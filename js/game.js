@@ -362,40 +362,95 @@ function warpSphere(ws, hs, fn) {
 }
 
 // ---------- ペンペンの体 ----------
-// 正面のイラストから測った体の輪郭（[半径, 高さ]）。下の方がふくらんだ卵形
+// 正面のイラストから測った体の輪郭（[半径, 高さ]）。高さ0が体の底で、体は足の上に PEN_LIFT だけ浮いて乗る
+const PEN_LIFT = .07;
 const BODY_PROFILE = new THREE.SplineCurve([
-  [0, 0], [.22, .006], [.33, .025], [.41, .06], [.47, .11], [.505, .17], [.525, .24], [.536, .32], [.538, .4], [.533, .49], [.524, .58],
-  [.512, .67], [.497, .76], [.48, .85], [.462, .94], [.44, 1.03], [.41, 1.11], [.37, 1.19], [.31, 1.26], [.235, 1.32], [.14, 1.37], [.06, 1.395], [0, 1.4],
-].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(46).map(v => new THREE.Vector2(Math.max(v.x, 1e-4), v.y));
-// 正面から見た顔とお腹の絵（単位はゲーム内の長さ。x：右が＋、y：上が＋）
+  [0, 0], [.12, .004], [.2, .016], [.27, .042], [.334, .081], [.392, .124], [.434, .167], [.465, .211], [.488, .254], [.504, .297], [.519, .351],
+  [.528, .405], [.532, .46], [.535, .52], [.53, .58], [.521, .64], [.513, .7], [.505, .76], [.496, .82], [.486, .88], [.471, .95], [.454, 1.02],
+  [.431, 1.087], [.404, 1.15], [.37, 1.21], [.33, 1.262], [.279, 1.313], [.221, 1.355], [.165, 1.383], [.1, 1.404], [.045, 1.416], [0, 1.42],
+].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(64).map(v => new THREE.Vector2(Math.max(v.x, 1e-4), v.y));
+// 横から見た形：前（お腹側）は少し平たく、おしりの下の方は後ろにふくらむ
+const bodyDepth = (y, z) => z >= 0 ? .965 - .06 * Math.exp(-(((y - .12) / .14) ** 2)) : .97 + .24 * Math.exp(-(((y - .13) / .2) ** 2));
+// 高さ y での体の半径（正面から見た幅の半分）
+function surfR(y) {
+  const P = BODY_PROFILE; let lo = 0, hi = P.length - 1;
+  if (y <= P[0].y) return P[0].x; if (y >= P[hi].y) return 0;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].y > y) hi = m; else lo = m; }
+  return P[lo].x + (P[hi].x - P[lo].x) * (y - P[lo].y) / (P[hi].y - P[lo].y);
+}
+// 正面から見て (x, y) の位置にある体の表面の前後位置
+const surfZ = (x, y) => Math.sqrt(Math.max(0, surfR(y) ** 2 - x * x)) * bodyDepth(y, 1);
+// 点 p が体にめりこんでいたら、方向 n に押し出して表面から gap だけ離す
+function conform(p, n, gap) {
+  for (let i = 0; i < 8; i++) {
+    const r = surfR(p.y); if (r <= 0) break;
+    const d = r + gap - Math.hypot(p.x, p.z / bodyDepth(p.y, p.z)); if (d <= 0) break;
+    p.addScaledVector(n, d * 1.15);
+  }
+  return p;
+}
+// くちばし（正面から見た形）。x' はくちばしの中心から端までを 0〜1 にした値
+const BK_W = .125, BK_Y = .898;
+const beakTop = q => BK_Y + .085 * Math.pow(Math.max(0, 1 - Math.pow(q, 1.9)), .9);   // 上の輪郭
+const beakMid = q => BK_Y - .027 * Math.pow(1 - q, 1.3);                               // 口の線
+const beakBot = q => BK_Y - .072 * Math.pow(Math.max(0, 1 - q * q), .9);               // 下の輪郭
+// チューリップ（お腹のマーク）：イラストの線をそのままなぞった点（右半分、上から時計回り）。左右対称に使う
+const TULIP = [[0, .5184], [.0198, .5004], [.0288, .4896], [.036, .4788], [.0432, .468], [.0486, .4572], [.054, .4464], [.0594, .4374], [.0612, .4464],
+  [.0684, .4572], [.0774, .468], [.0882, .4788], [.099, .4896], [.1134, .5004], [.1224, .5094], [.1278, .5004], [.135, .4896], [.1404, .4788],
+  [.144, .468], [.1494, .4572], [.1512, .4464], [.1548, .4356], [.1566, .4248], [.1584, .4068], [.1584, .3888], [.1566, .3708], [.1548, .36],
+  [.153, .3492], [.1494, .3384], [.144, .3276], [.1386, .3168], [.1314, .306], [.1242, .2952], [.1134, .2844], [.1008, .2736], [.0828, .2628],
+  [.0576, .252], [.0324, .2448], [0, .2412]];
+// お腹のクリーム色の部分の輪郭（[高さ, 半分の幅]）
+const BELLY = [[.737, 0], [.713, .128], [.686, .18], [.659, .218], [.632, .247], [.605, .27], [.578, .29], [.551, .308], [.524, .324], [.497, .337],
+  [.47, .349], [.443, .358], [.416, .367], [.389, .376], [.362, .382], [.335, .385], [.308, .388], [.281, .388], [.254, .384], [.227, .38],
+  [.2, .374], [.173, .365], [.146, .353], [.119, .338], [.092, .317], [.065, .29], [.038, .25], [.01, .2], [-.02, .12], [-.03, 0]];
+// 正面から見た顔とお腹の絵（単位はゲーム内の長さ。x：右が＋、y：上が＋）。目は別の部品（表情が変わる）
 function drawFace(c) {
-  // お腹（クリーム色のだ円と、黄色いチューリップ形のマーク）
-  c.beginPath(); c.ellipse(0, .375, .395, .35, 0, 0, Math.PI * 2);
-  const bg = c.createLinearGradient(0, .72, 0, .03); bg.addColorStop(0, '#fffbec'); bg.addColorStop(.65, '#fff3d3'); bg.addColorStop(1, '#ecdcbc');
-  c.fillStyle = bg; c.fill(); c.lineWidth = .008; c.strokeStyle = '#a8927a'; c.stroke();
-  c.save(); c.translate(0, .395);
-  c.beginPath(); c.moveTo(-.118, .09);
-  c.quadraticCurveTo(-.085, .058, -.058, .052); c.quadraticCurveTo(-.03, .07, 0, .11);
-  c.quadraticCurveTo(.03, .07, .058, .052); c.quadraticCurveTo(.085, .058, .118, .09);
-  c.bezierCurveTo(.165, .02, .15, -.095, 0, -.118); c.bezierCurveTo(-.15, -.095, -.165, .02, -.118, .09); c.closePath();
-  const eg = c.createLinearGradient(0, .11, 0, -.12); eg.addColorStop(0, '#ffe46a'); eg.addColorStop(1, '#f3c532');
-  c.fillStyle = eg; c.fill(); c.lineWidth = .007; c.strokeStyle = '#c99a1a'; c.stroke(); c.restore();
-  // ほっぺ（ピンクのぼかしと斜線）
+  const poly = (pts, mirror) => {
+    c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+    if (mirror) for (let i = pts.length - 1; i >= 0; i--) c.lineTo(-pts[i][0], pts[i][1]);
+    c.closePath();
+  };
+  // お腹（クリーム色。下の方は少し暗いベージュ）
+  poly(BELLY.map(([y, w]) => [w, y]), true);
+  c.save(); c.clip();
+  c.fillStyle = '#fff8e3'; c.fillRect(-.6, -.1, 1.2, 1);
+  c.fillStyle = '#ded1c0'; c.beginPath(); c.moveTo(-.6, -.1); c.lineTo(-.6, .25); c.lineTo(-.4, .25); c.quadraticCurveTo(0, -.03, .4, .25); c.lineTo(.6, .25); c.lineTo(.6, -.1); c.closePath(); c.fill();
+  c.restore();
+  poly(BELLY.map(([y, w]) => [w, y]), true); c.lineWidth = .0075; c.strokeStyle = '#a8927a'; c.stroke();
+  // チューリップ
+  poly(TULIP, true); c.fillStyle = '#fedf58'; c.fill(); c.lineWidth = .0075; c.lineJoin = 'round'; c.strokeStyle = '#b3913a'; c.stroke();
+  // くちばしの下の影（水色）と、口の中（くちばしを開けたときに見える）
+  c.fillStyle = '#c9d3e6'; c.beginPath();
+  for (let i = 0; i <= 24; i++) { const q = i / 12 - 1; c.lineTo(q * BK_W + .008, beakBot(Math.abs(q)) - .002); }
+  for (let i = 24; i >= 0; i--) { const q = i / 12 - 1; c.lineTo(q * BK_W * 1.02 + .012, beakBot(Math.abs(q)) - .03 * (1 - q * q) - .002); }
+  c.fill();
+  c.fillStyle = '#5c1a26'; c.beginPath();
+  for (let i = 0; i <= 24; i++) { const q = i / 12 - 1; c.lineTo(q * BK_W * .98, beakMid(Math.abs(q)) + .004); }
+  for (let i = 24; i >= 0; i--) { const q = i / 12 - 1; c.lineTo(q * BK_W * .98, beakBot(Math.abs(q)) + .004); }
+  c.fill();
+  c.fillStyle = '#d0506a'; c.beginPath(); c.ellipse(0, .848, .055, .018, 0, 0, Math.PI * 2); c.fill();
+  // くちばしのまわりの黒い線（顔に描いておくと、どの角度でも輪郭がとぎれない）
+  c.beginPath();
+  for (let i = 0; i <= 40; i++) { const q = i / 20 - 1; c.lineTo(q * BK_W, beakTop(Math.abs(q))); }
+  for (let i = 40; i >= 0; i--) { const q = i / 20 - 1; c.lineTo(q * BK_W, beakBot(Math.abs(q))); }
+  c.closePath(); c.lineWidth = .011; c.lineJoin = 'round'; c.strokeStyle = '#17131a'; c.stroke();
+  // 角の横に落ちる水色の影
   for (const s of [-1, 1]) {
-    c.save(); c.translate(.3 * s, .905); c.scale(1, .62);
-    const cg = c.createRadialGradient(0, 0, 0, 0, 0, .1); cg.addColorStop(0, 'rgba(255,128,140,.6)'); cg.addColorStop(1, 'rgba(255,150,160,0)');
-    c.fillStyle = cg; c.beginPath(); c.arc(0, 0, .1, 0, Math.PI * 2); c.fill(); c.restore();
-    c.strokeStyle = '#e35a68'; c.lineWidth = .0075; c.lineCap = 'round';
-    for (let i = 0; i < 3; i++) { const x = .3 * s - .034 + i * .03; c.beginPath(); c.moveTo(x - .009, .888); c.lineTo(x + .011, .922); c.stroke(); }
+    c.fillStyle = 'rgba(190,203,226,.9)'; c.beginPath();
+    c.moveTo(.291 * s, 1.132); c.lineTo(.331 * s, 1.3); c.lineTo(.352 * s, 1.3); c.lineTo(.314 * s, 1.12); c.closePath(); c.fill();
   }
-  // 目（黄色い丸、黒いふち、白い光）
+  // ほっぺ（ピンクのぼかしと、手描きの線：左は「ʌʌ/」、右は「N/」）
   for (const s of [-1, 1]) {
-    const x = .18 * s, y = 1.0, r = .068;
-    const g = c.createRadialGradient(x - .01, y + .02, .005, x, y, r); g.addColorStop(0, '#fff8b8'); g.addColorStop(.55, '#fbe35a'); g.addColorStop(1, '#efc22a');
-    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill(); c.lineWidth = .013; c.strokeStyle = '#17131a'; c.stroke();
-    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + .02, y + .022, .022, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(x - .024, y - .026, .009, 0, Math.PI * 2); c.fill();
+    c.save(); c.translate(.327 * s, .911); c.scale(1, .72);
+    const cg = c.createRadialGradient(0, 0, 0, 0, 0, .105); cg.addColorStop(0, 'rgba(255,140,150,.5)'); cg.addColorStop(.55, 'rgba(255,150,160,.3)'); cg.addColorStop(1, 'rgba(255,160,170,0)');
+    c.fillStyle = cg; c.beginPath(); c.arc(0, 0, .105, 0, Math.PI * 2); c.fill(); c.restore();
   }
+  c.strokeStyle = '#df7680'; c.lineWidth = .0068; c.lineCap = c.lineJoin = 'round';
+  const line = pts => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+  line([[-.379, .893], [-.341, .929], [-.339, .891], [-.302, .923], [-.302, .889], [-.273, .916]]);
+  line([[.269, .891], [.296, .923], [.301, .891], [.332, .925]]);
+  line([[.339, .891], [.368, .927]]);
 }
 // 正面の絵を、卵形の体に正面から投影して貼る（1回だけ作って全員で使い回す）
 function makeBodyTex() {
@@ -431,50 +486,272 @@ function makeBodyTex() {
   const tex = new THREE.CanvasTexture(tc); tex.anisotropy = 4;
   return tex;
 }
+// ---------- 目と表情 ----------
+// 目は顔の上に乗った薄いおわん形の部品。表情ごとの絵を1枚の画像（4×4マス）にまとめ、マスを切り替えて表情を変える
+const EXPR = ['normal', 'blink', 'angry', 'hurt', 'ko', 'happy', 'dizzy', 'sad'];
+const EYE_X = .188, EYE_Y = 1.01, EYE_R = .09;   // 目の中心と、1マスに描く範囲（半径）
+function drawEye(c, e, s) {
+  const r = .066, ink = '#17131a', inner = -s;   // inner：顔の中心側（x の向き）
+  c.lineCap = c.lineJoin = 'round';
+  const stroke = (w, pts) => { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+  const curve = (w, a, m, b) => { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(m[0], m[1], b[0], b[1]); c.stroke(); };
+  const ball = (lid, shine) => {
+    c.save();
+    if (lid) { c.beginPath(); c.moveTo(lid[0][0], lid[0][1]); c.lineTo(lid[1][0], lid[1][1]); c.lineTo(lid[1][0], -.2); c.lineTo(lid[0][0], -.2); c.closePath(); c.clip(); }
+    const g = c.createRadialGradient(-.016, .022, .004, 0, 0, r + .004);
+    g.addColorStop(0, '#fff3a0'); g.addColorStop(.45, '#fde35a'); g.addColorStop(1, '#e9bd22');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,249,196,.8)'; c.beginPath(); c.ellipse(-.004, -.035, .037, .019, 0, 0, Math.PI * 2); c.fill();
+    if (shine) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(shine[0], shine[1], shine[2], 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = ink; c.lineWidth = .0135; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
+    c.restore();
+    if (lid) { c.save(); c.beginPath(); c.arc(0, 0, r + .009, 0, Math.PI * 2); c.clip(); stroke(.017, lid); c.restore(); }
+  };
+  if (e === 'normal') ball(null, [.026, .03, .021]);
+  else if (e === 'blink') curve(.015, [-.06, .008], [0, -.04], [.06, .008]);
+  else if (e === 'angry') ball([[s * .09, .05], [inner * .09, -.002]], [.02, -.008, .015]);
+  else if (e === 'sad') ball([[inner * .09, .05], [s * .09, .004]], [.018, -.012, .014]);
+  else if (e === 'hurt') { const k = inner; stroke(.018, [[-k * .04, .045], [k * .036, 0], [-k * .04, -.045]]); }
+  else if (e === 'ko') { stroke(.017, [[-.042, -.042], [.042, .042]]); stroke(.017, [[-.042, .042], [.042, -.042]]); }
+  else if (e === 'happy') curve(.017, [-.054, -.018], [0, .07], [.054, -.018]);
+  else if (e === 'dizzy') {
+    ball(null, null); const pts = [];
+    for (let a = 0; a <= Math.PI * 6; a += .2) { const rr = .004 + .05 * a / (Math.PI * 6); pts.push([Math.cos(a * s) * rr, Math.sin(a * s) * rr]); }
+    stroke(.0095, pts);
+  }
+}
+let EYE_TEX = null;
+function makeEyeTex() {
+  const C = 256, cv = document.createElement('canvas'); cv.width = cv.height = C * 4;
+  const c = cv.getContext('2d'), K = C / (2 * EYE_R);
+  EXPR.forEach((e, i) => [-1, 1].forEach((s, j) => {
+    const n = i * 2 + j; c.setTransform(K, 0, 0, -K, (n % 4) * C + C / 2, (n >> 2) * C + C / 2); drawEye(c, e, s);
+  }));
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  return tex;
+}
+const EYE_V = `
+#include <fog_pars_vertex>
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const EYE_F = `
+#include <fog_pars_fragment>
+uniform sampler2D tMap; uniform vec2 uCell; varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(tMap, uCell + clamp(vUv, 0.01, 0.99) * 0.25);
+  if (c.a < 0.03) discard;
+  gl_FragColor = c;
+  #include <fog_fragment>
+}`;
+function eyeMat() {
+  if (!EYE_TEX) EYE_TEX = makeEyeTex();
+  const m = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) } }]),
+    vertexShader: EYE_V, fragmentShader: EYE_F, fog: true, transparent: true, depthWrite: false,
+  }), u = m.uniforms;
+  u.tMap.value = EYE_TEX;   // 画像は全員で1枚（merge の後に入れないと1羽ごとに複製される）
+  return m;
+}
+// 目のおわん：正面から見て丸く見えるように、正面の位置で絵を貼る
+function eyeGeo(s) {
+  const cx = EYE_X * s, cy = EYE_Y, RS = [0, .02, .038, .052, .062, .069, .0745, .08, .086, EYE_R], NA = 32;
+  const bump = q => q <= .0745 ? .012 + .02 * (1 - (q / .0745) ** 2) : .012 * Math.max(0, 1 - (q - .0745) / (EYE_R - .0745));
+  const pos = [], uv = [], idx = [];
+  RS.forEach((q, i) => {
+    const n = i ? NA : 1;
+    for (let j = 0; j < n; j++) {
+      const a = j / NA * Math.PI * 2, x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q;
+      pos.push(x, y, surfZ(x, y) + bump(q)); uv.push(.5 + Math.cos(a) * q / (2 * EYE_R), .5 + Math.sin(a) * q / (2 * EYE_R));
+    }
+  });
+  for (let j = 0; j < NA; j++) idx.push(0, 1 + j, 1 + (j + 1) % NA);
+  for (let i = 1; i < RS.length - 1; i++) for (let j = 0; j < NA; j++) {
+    const a = 1 + (i - 1) * NA + j, b = 1 + (i - 1) * NA + (j + 1) % NA, c = a + NA, d = b + NA;
+    idx.push(a, c, d, a, d, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); return g;
+}
+function setExpr(P, e) {
+  if (P.expr === e) return; P.expr = e;
+  const i = Math.max(0, EXPR.indexOf(e));
+  P.eyes.forEach((m, j) => { const n = i * 2 + j; m.material.uniforms.uCell.value.set((n % 4) * .25, 1 - ((n >> 2) + 1) * .25); });
+}
+// ---------- 角とくちばし（三角形を並べて作る） ----------
+// 三角形の配列から形を作る。dir を渡すと、その向きに面が向くように頂点の順番をそろえる
+// 輪郭線の向き（onrm）：点に .o があればそれを使い、なければ同じ位置の面の向きを平均する
+function triGeo(tris) {
+  const pos = [], col = [], ol = [], keys = [], acc = new Map(), a = V3(0, 0, 0), b = V3(0, 0, 0), n = V3(0, 0, 0);
+  for (const [p0, p1, p2, cl, dir] of tris) {
+    a.subVectors(p1, p0); b.subVectors(p2, p0); n.crossVectors(a, b);
+    if (n.lengthSq() < 1e-12) continue;
+    let q = [p0, p1, p2];
+    if (dir && n.dot(dir) < 0) { q = [p0, p2, p1]; n.negate(); }
+    n.normalize();
+    for (const p of q) {
+      pos.push(p.x, p.y, p.z); col.push(cl[0], cl[1], cl[2]); ol.push(p.o || null);
+      const k = Math.round(p.x * 1e4) + ',' + Math.round(p.y * 1e4) + ',' + Math.round(p.z * 1e4); keys.push(k);
+      if (!p.o) acc.set(k, (acc.get(k) || V3(0, 0, 0)).add(n));
+    }
+  }
+  const on = new Float32Array(pos.length);
+  ol.forEach((o, i) => { const v = o || acc.get(keys[i]).clone().normalize(); on[i * 3] = v.x; on[i * 3 + 1] = v.y; on[i * 3 + 2] = v.z; });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tcol', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  g.setAttribute('onrm', new THREE.BufferAttribute(on, 3));
+  g.computeVertexNormals(); return g;
+}
+const hex3 = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+// 角：目の上から頭に沿って生え、外側・上・少し後ろへ伸びる平たい刃。外側のふちは濃い金色の面取り、内側のふちは明るい線
+function hornGeo(s) {
+  const T = V3(.395 * s, 1.564, -.01);
+  const corner = [[.291, 1.132], [.241, 1.073], [.097, 1.055]];   // 根元：外側の角 → 面取りの角 → 内側の角（目に隠れる）
+  const base = w => {
+    const [A, B, k] = w <= .25 ? [corner[0], corner[1], w / .25] : [corner[1], corner[2], (w - .25) / .75];
+    const x = (A[0] + (B[0] - A[0]) * k) * s, y = A[1] + (B[1] - A[1]) * k;
+    return V3(x, y, surfZ(x, y));
+  };
+  const Bo = base(0), Bi = base(1), n = new THREE.Vector3().crossVectors(Bi.clone().sub(Bo), T.clone().sub(Bo)).normalize();
+  if (n.z < 0) n.negate();
+  const W = [0, .25, .92, 1], prof = [0, 1, .55, 0], NS = 18;
+  const H = t => (.004 + .03 * smooth(0, .2, t)) * Math.pow(1 - t, .8);
+  const back = [], front = [], nb = n.clone().negate(), down = Bo.clone().add(Bi).multiplyScalar(.5).sub(T).normalize();
+  // 輪郭線の向き：ふちは刃の面にそって外へ、表は前、裏は後ろ、先端は先へ、根元は下へ（薄い刃でも線が消えない）
+  const side = Bo.clone().sub(Bi); side.addScaledVector(n, -side.dot(n)).normalize();
+  const flat = v => v.addScaledVector(n, -v.dot(n)).normalize();
+  const eo = flat(side.clone().addScaledVector(down, -.35)), ei = flat(side.clone().negate().addScaledVector(down, -.2));
+  for (let i = 0; i <= NS; i++) {
+    const t = i / NS, bk = [], fr = [];
+    for (let k = 0; k < W.length; k++) {
+      const p = conform(base(W[k]).lerp(T, t), n, .003), f = p.clone().addScaledVector(n, H(t) * prof[k]);
+      if (k === 0 || k === W.length - 1) p.o = f.o = (k ? ei : eo).clone().addScaledVector(n, .3);
+      else { p.o = nb.clone(); f.o = n.clone(); }
+      if (i === 0) { p.o = p.o.clone().add(down); f.o = f.o.clone().add(down); }
+      if (i === NS) p.o = f.o = down.clone().negate().addScaledVector(n, .3);
+      p.o.normalize(); f.o.normalize();
+      bk.push(p); fr.push(f);
+    }
+    back.push(bk); front.push(fr);
+  }
+  const C = [hex3(0xd9a548), hex3(0xfee25c), hex3(0xfff3b4)], CB = hex3(0xf0c850), CC = hex3(0xcf9a42), tris = [];
+  for (let i = 0; i < NS; i++) for (let k = 0; k < W.length - 1; k++) {
+    const f = front, b = back;
+    tris.push([f[i][k], f[i + 1][k], f[i + 1][k + 1], C[k], n], [f[i][k], f[i + 1][k + 1], f[i][k + 1], C[k], n]);
+    tris.push([b[i][k], b[i + 1][k], b[i + 1][k + 1], CB, nb], [b[i][k], b[i + 1][k + 1], b[i][k + 1], CB, nb]);
+  }
+  for (let k = 0; k < W.length - 1; k++) {
+    tris.push([front[0][k], back[0][k], back[0][k + 1], CC, down], [front[0][k], back[0][k + 1], front[0][k + 1], CC, down]);
+  }
+  return triGeo(tris);
+}
+// くちばし：上と下に分かれた、先のとがった平たい形。顔の表面から生えるので、どの角度から見てもすき間ができない
+// part 'u'：上くちばし、'l'：下くちばし（口の線を軸に開く）
+function beakGeo(part) {
+  const up = part === 'u', Hm = up ? .082 : .066;
+  const US = [-1, -.88, -.75, -.6, -.45, -.3, -.15, 0, .15, .3, .45, .6, .75, .88, 1];
+  const VS = up ? [0, .14, .28, .42, .56, .7, .84, 1] : [0, .12, .3, .48, .66, .83, 1];
+  const edge = q => up ? beakTop(q) : beakBot(q);
+  const cross = u => Math.pow(Math.max(0, 1 - u * u), .55);
+  const prof = v => (1 - v) * (1 + (up ? .75 : .45) * v);
+  const P = (u, v, h) => {
+    const q = Math.abs(u), x = u * BK_W, y = beakMid(q) + (edge(q) - beakMid(q)) * v;
+    return V3(x, y, surfZ(x, y) + h);
+  };
+  // ふち（顔に接するところ）の輪郭線は、顔にそって外向き＋少し前に出す（顔に埋もれて消えないように）
+  const rimDir = p => { const s = V3(p.x, .3, p.z).normalize(), o = V3(p.x, p.y - BK_Y, 0); o.addScaledVector(s, -o.dot(s)).normalize(); return o.addScaledVector(s, .7).normalize(); };
+  const fr = [], bk = [], ins = [];
+  US.forEach(u => {
+    const F = [], B = [], L = [], rimU = Math.abs(u) === 1;
+    VS.forEach(v => {
+      const f = P(u, v, Hm * cross(u) * prof(v)), b = P(u, v, -.012 * cross(u) * (1 - v * v));
+      if (rimU || v === 1) f.o = b.o = rimDir(f);
+      F.push(f); B.push(b);
+    });
+    for (let k = 0; k <= 3; k++) { const p = P(u, 0, -.012 * cross(u) + (Hm + .012) * cross(u) * k / 3); if (rimU) p.o = rimDir(p); L.push(p); }
+    fr.push(F); bk.push(B); ins.push(L);
+  });
+  // 色：上は明るい黄色。下は濃い金色で、口の線（こげ茶）とそのすぐ下の明るい帯をつける
+  const CU = hex3(0xfdd560), CL = [hex3(0x4a3018), hex3(0xe8b452)], CLd = hex3(0xdaa946);
+  const colF = j => up ? CU : (j === 0 ? CL[0] : j === 1 ? CL[1] : CLd);
+  const CI = up ? hex3(0x7a2230) : hex3(0xc8485e), CB = up ? CU : CLd, tris = [];
+  const out = V3(0, 0, 1), inn = V3(0, 0, -1), lip = V3(0, up ? -1 : 1, 0);
+  for (let i = 0; i < US.length - 1; i++) {
+    for (let j = 0; j < VS.length - 1; j++) {
+      const c = colF(j);
+      tris.push([fr[i][j], fr[i + 1][j], fr[i + 1][j + 1], c, out], [fr[i][j], fr[i + 1][j + 1], fr[i][j + 1], c, out]);
+      tris.push([bk[i][j], bk[i + 1][j], bk[i + 1][j + 1], CB, inn], [bk[i][j], bk[i + 1][j + 1], bk[i][j + 1], CB, inn]);
+    }
+    for (let k = 0; k < 3; k++) tris.push([ins[i][k], ins[i + 1][k], ins[i + 1][k + 1], CI, lip], [ins[i][k], ins[i + 1][k + 1], ins[i][k + 1], CI, lip]);
+  }
+  return triGeo(tris);
+}
 let BODY_TEX = null;
 const PG = {};   // 部品の形（全員で使い回す）
 function penguinGeos() {
   const G = PG;
   if (G.body) return G;
   G.body = new THREE.LatheGeometry(BODY_PROFILE, 48, Math.PI, Math.PI * 2);
-  // ヒレ：根元が太く先がすぼまるしずく形。体に向いた内側はベージュ
+  // 前後の厚みを整え、法線を計算し直す（つなぎ目の法線はそろえる）
+  const bp = G.body.attributes.position, NP = BODY_PROFILE.length;
+  for (let i = 0; i < bp.count; i++) bp.setZ(i, bp.getZ(i) * bodyDepth(bp.getY(i), bp.getZ(i)));
+  G.body.computeVertexNormals();
+  const bn = G.body.attributes.normal;
+  for (let j = 0; j < NP; j++) {
+    const a = j, b = 48 * NP + j, x = bn.getX(a) + bn.getX(b), y = bn.getY(a) + bn.getY(b), z = bn.getZ(a) + bn.getZ(b), l = Math.hypot(x, y, z) || 1;
+    bn.setXYZ(a, x / l, y / l, z / l); bn.setXYZ(b, x / l, y / l, z / l);
+  }
+  // ヒレ：根元が細く、先の方が広い木の葉形。体に向いた内側はベージュ
   for (const s of [-1, 1]) {
-    const g = warpSphere(18, 14, (x, y, z) => { const t = (1 - y) / 2, w = 1 - .55 * t * t; return [x * w, y, z * w]; });
+    const g = warpSphere(20, 14, (x, y, z) => { const t = (1 - y) / 2, w = 1 - .45 * (1 - t) * (1 - t); return [x * w, y, z * w]; });
     const n = g.attributes.normal, col = new Float32Array(n.count * 3);
     for (let i = 0; i < n.count; i++) {
       const k = smooth(.05, .5, -s * n.getX(i) * .85 - n.getY(i) * .35);
-      col[i * 3] = 1 - .11 * k; col[i * 3 + 1] = 1 - .16 * k; col[i * 3 + 2] = 1 - .24 * k;
+      col[i * 3] = 1 - .125 * k; col[i * 3 + 1] = 1 - .18 * k; col[i * 3 + 2] = 1 - .243 * k;
     }
     g.setAttribute('tcol', new THREE.BufferAttribute(col, 3));
     G['flip' + s] = g;
+    G['horn' + s] = hornGeo(s);
+    G['eye' + s] = eyeGeo(s);
   }
-  // 足：3本指の平たい足（輪郭を作って厚みをつける）
-  const fs = new THREE.Shape(), FN = 72;
+  G.beakU = beakGeo('u'); G.beakL = beakGeo('l');
+  // 足：3本指の平たい足（輪郭を作って厚みをつける）。指は丸く、間に切れこみ
+  const fs = new THREE.Shape(), FN = 90;
   for (let i = 0; i <= FN; i++) {
     const a = i / FN * Math.PI * 2 - Math.PI;
-    let lobe = 0; for (const cc of [-.6, 0, .6]) lobe = Math.max(lobe, Math.exp(-(((a - cc) / .21) ** 2)));
-    const r = .082 + .1 * lobe * (Math.abs(a) < 1.2 ? 1 : 0);
-    const x = Math.sin(a) * r, y = Math.cos(a) * r * (Math.cos(a) < 0 ? .8 : 1);
+    let lobe = 0; for (const cc of [-.64, 0, .64]) lobe = Math.max(lobe, Math.exp(-(((a - cc) / .22) ** 2)));
+    const r = .092 + .14 * lobe * smooth(1.5, 1.08, Math.abs(a));
+    const x = Math.sin(a) * r, y = Math.cos(a) * r * (Math.cos(a) < 0 ? .85 : 1);
     if (i === 0) fs.moveTo(x, y); else if (i < FN) fs.lineTo(x, y);
   }
-  G.foot = new THREE.ExtrudeGeometry(fs, { depth: .028, bevelEnabled: true, bevelThickness: .022, bevelSize: .02, bevelSegments: 3, curveSegments: 4 });
-  G.foot.rotateX(Math.PI / 2); G.foot.translate(0, .05, 0); G.foot.computeVertexNormals();
-  // 角：断面がひし形の細長い刃（光の当たり方で2色に分かれて見える）
-  G.horn = new THREE.ConeGeometry(1, 1, 4, 1); G.horn.translate(0, .5, 0);
-  // くちばし：前にすぼまった形
-  G.beak = warpSphere(16, 10, (x, y, z) => { const k = z > 0 ? 1 - .62 * z : 1; return [x * k, y * k, z > 0 ? z * 1.2 : z]; });
+  G.foot = new THREE.ExtrudeGeometry(fs, { depth: .03, bevelEnabled: true, bevelThickness: .024, bevelSize: .022, bevelSegments: 3, curveSegments: 4 });
+  G.foot.rotateX(Math.PI / 2); G.foot.translate(0, .054, 0); G.foot.computeVertexNormals();
+  // しっぽ：おしりから後ろ下に出る、平たい三角
   G.tail = new THREE.ConeGeometry(1, 1, 8, 1); G.tail.translate(0, .5, 0);
   G.tail.setAttribute('tcol', new THREE.BufferAttribute(new Float32Array(G.tail.attributes.position.count * 3).fill(1), 3));
+  G.spike = new THREE.ConeGeometry(1, 1, 4, 1); G.spike.translate(0, .5, 0);   // 王冠のとげ
   G.sphere = new THREE.SphereGeometry(1, 20, 14);
   return G;
 }
 const PM = {};   // 体以外の共通の色
 function penguinMats() {
-  if (PM.yel) return PM;
-  PM.yel = toonMat(0xf8d43c, { shade: 0xe9b466 });   // 角は平らな面なので、つやを付けると面全体が白く光ってしまう
-  PM.foot = toonMat(0xf6c840, { shade: 0xe2a65c });
-  PM.beakU = toonMat(0xf8cb48, { shade: 0xe7ad62, gloss: .55, spec: 0xffeeb0 });
-  PM.beakL = toonMat(0xe9a63a, { shade: 0xd29360 });
+  if (PM.horn) return PM;
+  PM.horn = toonMat(0xffffff, { vcol: true, shade: 0xf0cfa0 });   // 角：色は頂点ごと（面取り・明るい縁）
+  PM.foot = toonMat(0xfcd45b, { shade: 0xdcab78, gloss: .45, spec: 0xfff4c0 });
+  PM.beakU = toonMat(0xffffff, { vcol: true, shade: 0xf0d0a0, gloss: .6, spec: 0xfff6cc });
+  PM.beakL = toonMat(0xffffff, { vcol: true, shade: 0xeed9cc });
+  // 目を回したときに頭の上を回る星（いつもカメラの方を向く板）
+  const sc = document.createElement('canvas'); sc.width = sc.height = 64; const x = sc.getContext('2d');
+  x.translate(32, 32); x.beginPath();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? 11 : 26; x.lineTo(Math.sin(a) * r, -Math.cos(a) * r); }
+  x.closePath(); x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = '#3a2a10'; x.stroke(); x.fillStyle = '#ffd84a'; x.fill();
+  PM.star = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc), depthWrite: false });
   return PM;
 }
 // 部品の向き：y軸を (dx,dy,dz) に向け、平たい面（z軸）をできるだけ前に向ける
@@ -488,33 +765,40 @@ function buildPenguin(o) {
   const g = penguinGeos(), pm = penguinMats();
   if (!BODY_TEX) BODY_TEX = makeBodyTex();
   const root = new THREE.Group(), model = new THREE.Group(), feet = []; root.add(model);
+  // torso：足より上の全部（体・角・顔・ヒレ・装備）。つぶれたり伸びたりするのはここ
+  const torso = new THREE.Group(); torso.position.y = PEN_LIFT; model.add(torso);
   // 体とヒレは1羽ずつ自分の材質を持つ（ダメージで赤く光らせるため）
   const bodyM = toonMat(0xffffff, { map: BODY_TEX, shade: 0xcbd3e8 });
   const flipM = toonMat(0xffffff, { vcol: true, shade: 0xcbd3e8 });
-  tm(g.body, bodyM, model, 0, 0, 0);
-  orient(tm(g.tail, flipM, model, 0, .26, -.45, .13, .2, .05), 0, -.45, -1);
+  tm(g.body, bodyM, torso, 0, 0, 0);
+  orient(tm(g.tail, flipM, torso, 0, .31, -.47, .15, .26, .08), 0, -.5, -1);
+  const eyes = [];
   for (const s of [-1, 1]) {
-    // 角：目の上から、外側・後ろ向きに伸びる
-    orient(tm(g.horn, pm.yel, model, .155 * s, 1.075, .37, .07, .66, .026), .38 * s, .8, -.5);
-    const ft = new THREE.Group(); ft.position.set(.27 * s, 0, .08); ft.rotation.y = .5 * s; model.add(ft);
-    tm(g.foot, pm.foot, ft, 0, 0, 0, 1.25, 1, 1.25);
+    tm(g['horn' + s], pm.horn, torso, 0, 0, 0);
+    const e = new THREE.Mesh(g['eye' + s], eyeMat()); e.renderOrder = 1; torso.add(e); eyes.push(e);
+    const ft = new THREE.Group(); ft.position.set(.27 * s, 0, .1); ft.rotation.y = .55 * s; model.add(ft);
+    tm(g.foot, pm.foot, ft, 0, 0, 0);
     feet.push(ft);
   }
-  const beak = new THREE.Group(); beak.position.set(0, .885, .46); beak.rotation.x = .1; model.add(beak);
-  tm(g.beak, pm.beakU, beak, 0, .022, 0, .1, .048, .135);
-  tm(g.beak, pm.beakL, beak, 0, -.022, -.01, .078, .034, .112);
-  // ヒレ（右側 arm は剣を持つ手。振る動きは arm / lf の回転で付ける）
+  tm(g.beakU, pm.beakU, torso, 0, 0, 0);
+  // 下くちばしは口の両端を結ぶ線を軸に開く
+  const jaw = new THREE.Group(); jaw.position.set(0, BK_Y, surfZ(BK_W, BK_Y)); torso.add(jaw);
+  tm(g.beakL, pm.beakL, jaw, 0, -BK_Y, -jaw.position.z);
+  // ヒレ（右側 arm は剣を持つ手。振る動きは arm / lf の回転で付ける）。少しねじって内側のベージュを前に見せる
   const flipper = (s, spread) => {
-    const pivot = new THREE.Group(); pivot.position.set(.47 * s, .8, 0); model.add(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(.47 * s, .9, .02); torso.add(pivot);
     const sp = new THREE.Group(); sp.rotation.z = spread * s; pivot.add(sp);
-    tm(g['flip' + s], flipM, sp, 0, -.21, 0, .045, .24, .13);
-    const hand = new THREE.Object3D(); hand.position.set(0, -.4, 0); sp.add(hand);
+    tm(g['flip' + s], flipM, sp, 0, -.25, 0, .042, .275, .125).rotation.y = .55 * s;
+    const hand = new THREE.Object3D(); hand.position.set(0, -.44, 0); sp.add(hand);
     return { pivot, hand, spread };
   };
-  const L = flipper(-1, .58), R = flipper(1, .3);
-  const head = new THREE.Group(); head.position.set(0, 1.32, -.04); model.add(head);
-  const back = new THREE.Group(); back.position.set(0, .8, -.49); model.add(back);
-  const P = { root, model, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread, lf: L.pivot, head, back, cape: null, feet };
+  const L = flipper(-1, .6), R = flipper(1, .3);
+  const head = new THREE.Group(); head.position.set(0, 1.32, -.04); torso.add(head);
+  const back = new THREE.Group(); back.position.set(0, .8, -.49); torso.add(back);
+  const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; torso.add(stars);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
+  const P = { root, model, torso, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread, lf: L.pivot, head, back, cape: null, feet, eyes, jaw, stars, expr: '' };
+  setExpr(P, 'normal');
   buildGear(P, o);
   return P;
 }
@@ -539,7 +823,7 @@ function buildGear(P, o) {
   if (o.head === 'crown') {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(.25, .22, .15, 20, 1, true), toonMat(0xf5c330, { shade: 0xd99a5a, gloss: .9, side: THREE.DoubleSide }));
     c.position.y = .07; c.castShadow = true; head.add(c);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; tm(g.horn, gm.gold, head, Math.sin(a) * .235, .14, Math.cos(a) * .235, .045, .14, .045); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; tm(g.spike, gm.gold, head, Math.sin(a) * .235, .14, Math.cos(a) * .235, .045, .14, .045); }
     for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * Math.PI * 2; tm(g.sphere, gm.gold, head, Math.sin(a) * .245, .08, Math.cos(a) * .245, .025, .025, .025, false); }
     tm(g.sphere, gm.ruby, head, 0, .07, .255, .045, .045, .025);
   } else if (o.head === 'helm') {
@@ -556,7 +840,7 @@ function buildGear(P, o) {
   }
   if (o.back === 'cape') {
     // マント：背中をつつむように曲がった布。上の端を軸にゆれる
-    const c = new THREE.Group(); c.position.set(0, 1.04, -.02); P.model.add(c);
+    const c = new THREE.Group(); c.position.set(0, 1.04, -.02); P.torso.add(c);
     const geo = new THREE.CylinderGeometry(.47, .62, .86, 18, 4, true, Math.PI - 1.1, 2.2); geo.translate(0, -.43, 0);
     const m = new THREE.Mesh(geo, toonMat(o.capeColor || 0xd33a2c, { shade: 0xb0a0c0, side: THREE.DoubleSide })); m.castShadow = true; c.add(m);
     const col = tm(new THREE.TorusGeometry(.47, .035, 8, 24, 2.2), gm.gold, c, 0, 0, 0); col.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - 1.1);
@@ -628,6 +912,8 @@ class Fighter {
     // home：ロビーや練習で戻ってくる定位置（ものさしの上なら、その高さに立つ）
     this.pos.y = groundAt(o.x, o.z, 0); this.home = this.pos.clone(); this.homeYaw = this.yaw; this.lobIn = null;
     this.net = null; this.sentAt = -1e9; this.sentKey = ''; this.sentPos = ''; this.koShown = false;
+    // 表情とリアクション：sq は体の伸び縮み（ばね）、blinkT はまばたきまでの時間、exprT/exprF はロビーで見せる表情
+    Object.assign(this, { sq: 0, sqv: 0, dsq: 0, blinkT: rnd(1, 4), joyT: 0, winT: 0, exprT: 0, exprF: '' });
     this.p = buildPenguin(o); scene.add(this.p.root); this.setWeapon(o.weapon); this.sync();
     if (!this.isPlayer) {
       this.tag = document.createElement('div'); this.tag.className = 'tag';
@@ -677,14 +963,14 @@ class Fighter {
         if (ml > .1) this.dodgeDir.set(mv.x / ml, 0, mv.z / ml); else this.dodgeDir.copy(this.fwd()).negate();
         puff(this.pos, 0xe8d2ad, 8);
       } else if (inp.attack) {
-        this.state = 'attack'; this.st = 0; this.didHit = false; this.atkId++;
+        this.state = 'attack'; this.st = 0; this.didHit = false; this.atkId++; this.sqv += 1.2;
         const a = tgtDir || this.autoAim(Wd.range + 1.6, ml > .1 ? mv : null); if (a) this.yaw = Math.atan2(a.x, a.z);
       } else if (inp.skill && this.skillCd <= 0) {
         this.state = 'skill'; this.st = 0; this.didHit = false; this.skillCd = 6; this.atkId++;
         const a = tgtDir || this.autoAim(12, ml > .1 ? mv : null); if (a) this.yaw = Math.atan2(a.x, a.z);
       } else {
         if (ml > .05) this.vel.set(mv.x * sp, 0, mv.z * sp);
-        if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; puff(this.pos, 0xe8d2ad, 4); }
+        if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; this.sqv += 2.2; puff(this.pos, 0xe8d2ad, 4); }
         const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);
         if (fd) this.faceTo(fd, 14, dt);
       }
@@ -715,7 +1001,7 @@ class Fighter {
     pushOut(this.pos, .5, this.pos.y);
     this.vy -= G * dt; this.pos.y += this.vy * dt;
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y);
-    if (this.pos.y <= g) { this.pos.y = g; this.vy = 0; this.ground = true; } else this.ground = false;
+    if (this.pos.y <= g) { if (!this.ground && this.vy < -4) this.sqv -= Math.min(3.2, -this.vy * .28); this.pos.y = g; this.vy = 0; this.ground = true; } else this.ground = false;
     const spd = Math.hypot(this.vel.x, this.vel.z);
     if (this.state === 'idle' && spd > .5 && this.ground) this.phase += dt * 13;
     else this.phase *= .85;
@@ -737,7 +1023,7 @@ class Fighter {
   hurt(dmg, src, silent, kbv, effect) {
     if (!this.alive || gs === 'title' || gs === 'lobby' || gs === 'room') return false;   // 試合の外ではダメージなし
     if (!silent && this.iT > 0) return false;
-    this.hp = Math.max(0, this.hp - dmg); this.flash = .12;
+    this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
     if (src && src !== this) src.dealt += dmg;
     dmgText(this, dmg, silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));
     if (!silent) {
@@ -759,7 +1045,7 @@ class Fighter {
     return true;
   }
   die(src) {
-    this.alive = false; this.state = 'dead'; this.st = 0; this.p.root.visible = true;
+    this.alive = false; this.state = 'dead'; this.st = 0; this.p.root.visible = true; this.koFace();
     this.place = fighters.filter(f => f.alive).length + 1;
     if (src && src !== this) src.kills++;
     toast(src && src !== this ? `${src.name} が ${this.name} を撃破！` : `${this.name} がダウン！`);
@@ -772,14 +1058,14 @@ class Fighter {
   revive() {
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, flash: 0, iT: 1.2, combo: 0, skillCd: 0, dodgeCd: 0 });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
-    const r = this.p.root; r.visible = true; r.rotation.x = 0;
+    const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
     if (this.isPlayer) { this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync();
   }
   // 他の端末のキャラが倒れたとき（撃破の表示は 'ko' イベント側で出す）
   markDead() {
     if (!this.alive) return;
-    this.alive = false; this.state = 'dead'; this.st = 0; this.hp = 0; this.p.root.visible = true;
+    this.alive = false; this.state = 'dead'; this.st = 0; this.hp = 0; this.p.root.visible = true; this.koFace();
     this.place = fighters.filter(f => f.alive).length + 1;
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xffffff, 24, 7);
     if (lockT === this) setLock(null);
@@ -821,7 +1107,7 @@ class Fighter {
     if (s !== 'dead' && (s !== this.state || atk !== this.atkId)) { this.state = s; this.st = st + .05; this.didHit = false; }
     this.atkId = atk;
     if (WCODE[wc] && WCODE[wc] !== this.weapon) this.setWeapon(WCODE[wc]);
-    if (hp < this.hp) this.flash = .12;
+    if (hp < this.hp) { this.flash = .12; this.sqv -= 2.8; }
     this.hp = hp;
     this.iT = fl & 1 ? 1 : 0; this.burnT = fl & 2 ? 1 : 0; this.slowT = fl & 4 ? 1 : 0;
     if (s === 'dead' || hp <= 0) this.markDead();
@@ -830,7 +1116,7 @@ class Fighter {
     if (this.inv[k] <= 0) return;
     if (k === 'potion') {
       if (this.hp >= this.max) { if (this.isPlayer) toast('HPは満タンです'); return; }
-      this.inv.potion--; this.hp = Math.min(this.max, this.hp + 35); this.burnT = 0;
+      this.inv.potion--; this.hp = Math.min(this.max, this.hp + 35); this.burnT = 0; this.joyT = .9;
       dmgText(this, '+35', '#7dff6a');
       for (let i = 0; i < 14; i++) particle(this.pos.clone().add(V3(rnd(-.6, .6), rnd(.2, 1.4), rnd(-.6, .6))), 0x7dff6a, V3(0, rnd(1, 2.5), 0), rnd(.5, .9), .08, 0);
     } else { this.inv.bomb--; throwBomb(this, face); }
@@ -840,7 +1126,8 @@ class Fighter {
   anim(dt, spd) {
     const p = this.p, m = p.model, Wd = this.W, t = this.st;
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
-    let ax = -.5, az = 0, lean = 0, sy = 1, spin = 0, direct = false;
+    if (this.winT && this.state === 'idle') { const h = Math.abs(Math.sin(clock * 7)); m.position.y = h * .28; if (h < .15 && this.hopT !== Math.floor(clock * 7 / Math.PI)) { this.hopT = Math.floor(clock * 7 / Math.PI); this.sqv -= 1.6; } }   // 勝ったら跳ねて喜ぶ
+    let ax = -.5, az = 0, lean = 0, dsq = 0, spin = 0, direct = false;
     if (this.state === 'attack') {
       const s = Wd.startup, a = Wd.active; direct = true;
       if (t < s) ax = -.5 - 2.1 * ease(t / s);
@@ -849,14 +1136,18 @@ class Fighter {
     } else if (this.state === 'skill') {
       if (this.weapon === 'great') { az = 1.4; ax = 0; spin = t < .25 ? -.5 * (t / .25) : t < .95 ? -.5 + (t - .25) / .7 * (Math.PI * 4 + .5) : 0; }
       else ax = t < .22 ? -.5 - 1.1 * (t / .22) : -1.6;
-    } else if (this.state === 'dodge') { sy = .78; lean = .4; }
+    } else if (this.state === 'dodge') { dsq = -.2; lean = .4; }
     else if (this.state === 'stun') lean = -.4;
     if (direct) p.arm.rotation.x = ax; else p.arm.rotation.x += (ax - p.arm.rotation.x) * Math.min(1, dt * 14);
     p.arm.rotation.z += (az - p.arm.rotation.z) * Math.min(1, dt * 20);
     p.lf.rotation.x = Math.sin(this.phase) * .5;
     m.rotation.x += (lean - m.rotation.x) * Math.min(1, dt * 12);
     m.rotation.y = spin;
-    m.scale.y += (sy - m.scale.y) * Math.min(1, dt * 20);
+    // 伸び縮み：ばね（被弾・着地でつぶれ、ジャンプ・攻撃で伸びる）＋回避中のかがみ。体積が変わらないように横は逆に
+    this.sqv += (-this.sq * 260 - this.sqv * 16) * dt; this.sq = clamp(this.sq + this.sqv * dt, -.3, .3);
+    this.dsq += (dsq - this.dsq) * Math.min(1, dt * 20);
+    const sy = 1 + this.sq + this.dsq, sx = 1 / Math.sqrt(sy); p.torso.scale.set(sx, sy, sx);
+    this.face(dt);
     const tint = this.flash > 0 ? 0xff3b2f : this.burnT > 0 ? 0x4a1800 : this.slowT > 0 ? 0x0c3050 : 0;
     for (const mt of p.mats) mt.emissive.setHex(tint);
     // 歩くときは足を交互に上げる
@@ -868,6 +1159,26 @@ class Fighter {
     }
     if (this.burnT > 0 && Math.random() < dt * 14) particle(this.pos.clone().add(V3(rnd(-.4, .4), rnd(.3, 1.2), rnd(-.4, .4))), pick([0xff7a1a, 0xffc14a]), V3(0, 1.6, 0), .4, .07, 0);
   }
+  // 表情と口：状態から決める（他の端末のキャラも、届いた状態から同じ規則で動く）
+  face(dt) {
+    const p = this.p, t = this.st;
+    this.blinkT -= dt; this.joyT = Math.max(0, this.joyT - dt); this.exprT = Math.max(0, this.exprT - dt);
+    let e = 'normal', mo = 0;
+    if (this.exprT > 0) e = this.exprF;
+    else if (this.state === 'stun' && this.stunDur >= .5) e = 'dizzy';
+    else if (this.flash > 0 || this.state === 'stun') e = 'hurt';
+    else if (this.state === 'attack' || this.state === 'skill') e = 'angry';
+    else if (this.joyT > 0 || this.winT) e = 'happy';
+    else if (this.hp < this.max * .3) e = 'sad';
+    if ((e === 'normal' || e === 'sad') && this.blinkT < .12) { e = 'blink'; if (this.blinkT < 0) this.blinkT = rnd(1.8, 4.5); }
+    if (e === 'angry') mo = this.state === 'attack' ? (t >= this.W.startup && t < this.W.startup + this.W.active + .12 ? .5 : .1) : .4;
+    else mo = { hurt: .45, happy: .32, dizzy: .2, ko: .3 }[e] || 0;
+    setExpr(p, e);
+    p.jaw.rotation.x += (mo - p.jaw.rotation.x) * Math.min(1, dt * 18);
+    p.stars.visible = e === 'dizzy';
+    if (p.stars.visible) p.stars.rotation.y += dt * 6;
+  }
+  koFace() { const p = this.p; setExpr(p, 'ko'); p.jaw.rotation.x = .3; p.stars.visible = false; p.torso.scale.set(1, 1, 1); }
   sync() {
     const r = this.p.root; r.position.copy(this.pos); r.rotation.y = this.yaw;
     r.visible = !(this.alive && this.iT > 0 && this.state !== 'dodge' && Math.floor(clock * 20) % 2);
@@ -1270,16 +1581,17 @@ function checkEnd() {
   if (online) {
     // 対人戦：自分が倒れても試合は続く（観戦）。残り1羽以下で終わり
     if (!player.alive && !spect) { spect = true; setLock(null); setTimeout(() => { if (gs === 'play') toast('観戦中… 最後まで見届けよう'); }, 1600); }
-    if (alive.length <= 1) { gs = 'ending'; endT = 1.6; if (player.alive) player.place = 1; won = player.place === 1; }
+    if (alive.length <= 1) { gs = 'ending'; endT = 1.6; if (player.alive) player.place = 1; won = player.place === 1; if (alive[0]) alive[0].winT = 1; }
     return;
   }
   if (!player.alive) { gs = 'ending'; endT = 1.6; won = false; }
   else if (alive.length === 1) { gs = 'ending'; endT = 1.3; won = true; player.place = 1; }
+  if (gs === 'ending' && alive.length === 1) alive[0].winT = 1;
 }
 function timeUp() {
   const alive = fighters.filter(f => f.alive).sort((a, b) => b.hp - a.hp);
   if (player.alive) player.place = alive.indexOf(player) + 1;
-  won = player.place === 1;
+  won = player.place === 1; if (alive[0]) alive[0].winT = 1;
   gs = 'ending'; endT = .8; toast('タイムアップ！ 残りHPで順位を決めます');
 }
 function showResult() {
@@ -1371,7 +1683,7 @@ viewEl.innerHTML = `
   <div class="vbot">
     <p class="vhint">${coarse ? 'なぞると回る・2本指で拡大' : 'ドラッグで回す・ホイールで拡大'}</p>
     <div class="acts">
-      <div class="grp">${[['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジャンプ'], ['dodge', '回避']].map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('')}</div>
+      <div class="grp">${[['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジャンプ'], ['dodge', '回避'], ['face', '表情']].map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('')}</div>
       <div class="grp">${['fire', 'ice', 'great'].map(k => `<button data-w="${k}" aria-label="${W[k].name}に持ちかえ">${ICONS[k]}<span>${W[k].name.replace('の剣', '')}</span></button>`).join('')}</div>
     </div>
   </div>`;
@@ -1383,8 +1695,16 @@ viewEl.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () 
 const selRing = new THREE.Mesh(new THREE.RingGeometry(.62, .78, 48), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: .85, depthWrite: false }));
 selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
 function lobbySel(d) { lob.sel = (lob.sel + d + fighters.length) % fighters.length; lob.idle = 0; updateView(); }
+// 表情ボタン：押すたびに次の表情を2秒ほど見せる
+const FACES = [['angry', 'おこり'], ['hurt', 'いたい'], ['dizzy', 'めまい'], ['happy', 'うれしい'], ['sad', 'しょんぼり'], ['ko', 'ダウン'], ['blink', 'まばたき']];
+let faceI = -1;
 function lobAct(k) {
   const f = fighters[lob.sel]; if (!f || !f.alive) return;
+  if (k === 'face') {
+    faceI = (faceI + 1) % FACES.length; const [e, name] = FACES[faceI];
+    f.exprF = e; f.exprT = 2.2; if (e !== 'ko' && e !== 'blink') f.sqv -= e === 'happy' ? -2 : 2.4;
+    toast(`表情：${name}`); return;
+  }
   queueAct(f, k);
 }
 // 技の予約：前の技の途中で押されても、終わったら出す（0.8秒まで待つ）
@@ -1397,6 +1717,7 @@ function lobbyKey(e) {
   else if (k === 'KeyK') lobAct('skl');
   else if (k === 'Space') { e.preventDefault(); lobAct('jump'); }
   else if (k === 'ShiftLeft' || k === 'ShiftRight') lobAct('dodge');
+  else if (k === 'KeyF') lobAct('face');
   else if (/^Digit[123]$/.test(k)) { const f = fighters[lob.sel]; if (f) { f.setWeapon(WCODE[+k[5] - 1]); updateView(); } }
 }
 function updateView() {
@@ -1700,6 +2021,7 @@ function frame(now) {
     if (gs === 'ending' && (endT -= dt) <= 0) showResult();
     if (quitArm > 0 && (quitArm -= dt) <= 0) $('#quit').classList.remove('arm');
   } else if (gs === 'title' || gs === 'room' || gs === 'lobby') lobbyTick(dt);
+  else if (gs === 'end') for (const f of fighters) if (f.alive && f.winT) { f.anim(dt, 0); f.sync(); }   // 結果画面の後ろで勝者が喜び続ける
   syncGs();
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
@@ -1709,7 +2031,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, camera, scene, renderer, setCam(f) { dbgCam = f; } };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; } };
 function init() { buildWorld(); buildChests(); spawnRoster(lobbyRoster()); renderTitle(); requestAnimationFrame(frame); }
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }
