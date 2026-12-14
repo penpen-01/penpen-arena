@@ -30,6 +30,24 @@ sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
 sun.shadow.bias = -0.0006;
 scene.add(sun);
+// ---------- 横画面に固定 ----------
+// スマホ・タブレットを縦に持っているとき（画面の向きを固定していても）は、ゲーム全体を90°回して横画面で表示する。
+// 画面の配置（CSS）は、端末の向きではなく「ゲーム画面の縦横」で決めたクラスで切りかえる
+let ROT = false, RW = innerWidth;
+function applyOrient() {
+  const w = innerWidth, h = innerHeight, gw = coarse && h > w ? h : w, gh = coarse && h > w ? w : h, root = document.documentElement;
+  ROT = coarse && h > w; RW = w;
+  root.classList.toggle('rot', ROT);
+  root.classList.toggle('port', gh > gw);
+  root.classList.toggle('pnarrow', gh > gw && gw <= 700);
+  root.classList.toggle('lsm', gw >= gh && gh <= 500);
+  for (const [k, v] of [['--rw', w], ['--rh', h], ['--vw', gw / 100], ['--vh', gh / 100]]) root.style.setProperty(k, v + 'px');
+}
+applyOrient();
+addEventListener('resize', applyOrient); addEventListener('orientationchange', () => setTimeout(applyOrient, 60));
+// 指やマウスの画面上の位置 → ゲーム画面の中の位置（90°回しているときは軸を入れかえる）
+const gpt = e => ROT ? { x: e.clientY, y: RW - e.clientX } : { x: e.clientX, y: e.clientY };
+function grect(el) { const r = el.getBoundingClientRect(); return ROT ? { left: r.top, top: RW - r.right, right: r.bottom, bottom: RW - r.left, width: r.height, height: r.width } : r; }
 let GW = 1, GH = 1;
 function resize() { GW = game.clientWidth; GH = game.clientHeight; renderer.setSize(GW, GH, false); camera.aspect = GW / GH; camera.updateProjectionMatrix(); }
 const ro = new ResizeObserver(resize); ro.observe(game); resize();
@@ -692,6 +710,47 @@ function beakGeo(part) {
   }
   return triGeo(tris);
 }
+// 足：上から見ると3本指の水かき。かかと（体の下）は厚く、指先に行くほど薄い。ふちは丸く、指の間に溝
+function footGeo() {
+  const NA = 120, FR = [.3, .55, .72, .84, .92, .97, 1], Z0 = -.02;
+  const toes = [-.62, 0, .62], gaps = [-.31, .31];
+  const R = a => {
+    let lobe = 0; toes.forEach((c, i) => { lobe = Math.max(lobe, (i === 1 ? 1.08 : 1) * Math.exp(-(((a - c) / .27) ** 2))); });
+    return .125 + .115 * lobe * smooth(1.55, 1.02, Math.abs(a));
+  };
+  const thick = z => .04 + .048 * (1 - smooth(-.06, .2, z));            // かかと .088 → 指先 .04
+  const prof = f => f < .5 ? 1 : Math.sqrt(Math.max(0, 1 - ((f - .5) / .5) ** 2));   // ふちの丸み
+  const pos = [], col = [], idx = [];
+  const C0 = hex3(0xfcd45b), CH = hex3(0xe3ae4a), CG = hex3(0xc8923a);
+  const put = (x, y, z, c) => { pos.push(x, y, z); col.push(c[0], c[1], c[2]); return pos.length / 3 - 1; };
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const top0 = put(0, thick(Z0), Z0, CH);
+  const ring = [];
+  FR.forEach(f => {
+    const row = [];
+    for (let j = 0; j < NA; j++) {
+      const a = j / NA * Math.PI * 2 - Math.PI, r = R(a) * f, x = Math.sin(a) * r, z = Z0 + Math.cos(a) * r * (Math.cos(a) < 0 ? .85 : 1);
+      let g = 0; for (const c of gaps) g = Math.max(g, Math.exp(-(((a - c) / .055) ** 2)) * smooth(.45, .75, f));
+      const y = thick(z) * prof(f) * (1 - .3 * g);
+      let c = mix(CH, C0, smooth(-.04, .1, z)); c = mix(c, CG, g * .9);
+      row.push(put(x, y, z, c));
+    }
+    ring.push(row);
+  });
+  for (let j = 0; j < NA; j++) idx.push(top0, ring[0][j], ring[0][(j + 1) % NA]);
+  for (let i = 0; i < FR.length - 1; i++) for (let j = 0; j < NA; j++) {
+    const a = ring[i][j], b = ring[i][(j + 1) % NA], c = ring[i + 1][j], d = ring[i + 1][(j + 1) % NA];
+    idx.push(a, c, d, a, d, b);
+  }
+  // 裏（平ら）
+  const bot0 = put(0, 0, Z0, CH), rim = ring[FR.length - 1].map(k => put(pos[k * 3], 0, pos[k * 3 + 2], CH));
+  for (let j = 0; j < NA; j++) idx.push(bot0, rim[(j + 1) % NA], rim[j]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('tcol', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
 let BODY_TEX = null;
 const PG = {};   // 部品の形（全員で使い回す）
 function penguinGeos() {
@@ -721,17 +780,7 @@ function penguinGeos() {
     G['eye' + s] = eyeGeo(s);
   }
   G.beakU = beakGeo('u'); G.beakL = beakGeo('l');
-  // 足：3本指の平たい足（輪郭を作って厚みをつける）。指は丸く、間に切れこみ
-  const fs = new THREE.Shape(), FN = 90;
-  for (let i = 0; i <= FN; i++) {
-    const a = i / FN * Math.PI * 2 - Math.PI;
-    let lobe = 0; for (const cc of [-.64, 0, .64]) lobe = Math.max(lobe, Math.exp(-(((a - cc) / .22) ** 2)));
-    const r = .092 + .14 * lobe * smooth(1.5, 1.08, Math.abs(a));
-    const x = Math.sin(a) * r, y = Math.cos(a) * r * (Math.cos(a) < 0 ? .85 : 1);
-    if (i === 0) fs.moveTo(x, y); else if (i < FN) fs.lineTo(x, y);
-  }
-  G.foot = new THREE.ExtrudeGeometry(fs, { depth: .03, bevelEnabled: true, bevelThickness: .024, bevelSize: .022, bevelSegments: 3, curveSegments: 4 });
-  G.foot.rotateX(Math.PI / 2); G.foot.translate(0, .054, 0); G.foot.computeVertexNormals();
+  G.foot = footGeo();
   // しっぽ：おしりから後ろ下に出る、平たい三角
   G.tail = new THREE.ConeGeometry(1, 1, 8, 1); G.tail.translate(0, .5, 0);
   G.tail.setAttribute('tcol', new THREE.BufferAttribute(new Float32Array(G.tail.attributes.position.count * 3).fill(1), 3));
@@ -743,7 +792,7 @@ const PM = {};   // 体以外の共通の色
 function penguinMats() {
   if (PM.horn) return PM;
   PM.horn = toonMat(0xffffff, { vcol: true, shade: 0xf0cfa0 });   // 角：色は頂点ごと（面取り・明るい縁）
-  PM.foot = toonMat(0xfcd45b, { shade: 0xdcab78, gloss: .45, spec: 0xfff4c0 });
+  PM.foot = toonMat(0xffffff, { vcol: true, shade: 0xdcab78, gloss: .45, spec: 0xfff4c0 });
   PM.beakU = toonMat(0xffffff, { vcol: true, shade: 0xf0d0a0, gloss: .6, spec: 0xfff6cc });
   PM.beakL = toonMat(0xffffff, { vcol: true, shade: 0xeed9cc });
   // 目を回したときに頭の上を回る星（いつもカメラの方を向く板）
@@ -776,7 +825,7 @@ function buildPenguin(o) {
   for (const s of [-1, 1]) {
     tm(g['horn' + s], pm.horn, torso, 0, 0, 0);
     const e = new THREE.Mesh(g['eye' + s], eyeMat()); e.renderOrder = 1; torso.add(e); eyes.push(e);
-    const ft = new THREE.Group(); ft.position.set(.27 * s, 0, .1); ft.rotation.y = .55 * s; model.add(ft);
+    const ft = new THREE.Group(); ft.position.set(.26 * s, 0, .12); ft.rotation.y = .5 * s; model.add(ft);
     tm(g.foot, pm.foot, ft, 0, 0, 0);
     feet.push(ft);
   }
@@ -1357,27 +1406,27 @@ document.addEventListener('dblclick', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!e.target.closest('#ov')) e.preventDefault(); }, { passive: false });
 const joy = $('#joy'), knob = $('#knob');
 let joyId = null, jx = 0, jy = 0, jc = null;
-function moveJoy(e) { let dx = e.clientX - jc.x, dy = e.clientY - jc.y; const L = Math.hypot(dx, dy), R = jc.R * .75; if (L > R) { dx *= R / L; dy *= R / L; } jx = dx / R; jy = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-joy.addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointerId; joy.setPointerCapture(e.pointerId); const r = joy.getBoundingClientRect(); jc = { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }; moveJoy(e); });
+function moveJoy(e) { const q = gpt(e); let dx = q.x - jc.x, dy = q.y - jc.y; const L = Math.hypot(dx, dy), R = jc.R * .75; if (L > R) { dx *= R / L; dy *= R / L; } jx = dx / R; jy = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+joy.addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointerId; joy.setPointerCapture(e.pointerId); const r = grect(joy); jc = { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }; moveJoy(e); });
 joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
 const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; jx = jy = 0; knob.style.transform = ''; } };
 joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
 let camId = null, camLX = 0, camLY = 0, camDX = 0, camDY = 0, downX = 0, downY = 0, downT = 0;
-cv.addEventListener('pointerdown', e => { if (camId !== null) return; camId = e.pointerId; cv.setPointerCapture(e.pointerId); camLX = downX = e.clientX; camLY = downY = e.clientY; downT = performance.now(); });
-cv.addEventListener('pointermove', e => { if (e.pointerId !== camId) return; camDX += e.clientX - camLX; camDY += e.clientY - camLY; camLX = e.clientX; camLY = e.clientY; });
+cv.addEventListener('pointerdown', e => { if (camId !== null) return; camId = e.pointerId; cv.setPointerCapture(e.pointerId); const q = gpt(e); camLX = downX = q.x; camLY = downY = q.y; downT = performance.now(); });
+cv.addEventListener('pointermove', e => { if (e.pointerId !== camId) return; const q = gpt(e); camDX += q.x - camLX; camDY += q.y - camLY; camLX = q.x; camLY = q.y; });
 const camEnd = e => {
   if (e.pointerId !== camId) return; camId = null;
-  if (e.type === 'pointerup' && e.pointerType === 'mouse' && Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && performance.now() - downT < 300) pressed.add('click');
+  if (e.type === 'pointerup' && e.pointerType === 'mouse' && Math.hypot(gpt(e).x - downX, gpt(e).y - downY) < 6 && performance.now() - downT < 300) pressed.add('click');
 };
 cv.addEventListener('pointerup', camEnd); cv.addEventListener('pointercancel', camEnd);
 // ロビー：2本指でつまんで拡大・縮小、マウスはホイール
 const pts = new Map();
 const pinchLen = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, gpt(e)); });
 cv.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return;
   const before = pts.size === 2 ? pinchLen() : 0;
-  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pts.set(e.pointerId, gpt(e));
   if (pts.size === 2) { if (gs === 'lobby' && before > 0) lob.zoom = clamp(lob.zoom * before / Math.max(1, pinchLen()), .45, 1.8); camDX = camDY = 0; }
 });
 const ptEnd = e => pts.delete(e.pointerId);
@@ -1774,7 +1823,7 @@ function lobbyCamera(dt) {
 // メニューに隠れない場所の真ん中にペンペンが来るように、カメラの中心をずらす
 let viewKey = '';
 function lobbyLayout() {
-  const pr = $('#panel').getBoundingClientRect(), gr = game.getBoundingClientRect();
+  const pr = grect($('#panel')), gr = grect(game);
   let x0 = 0, y0 = 0, x1 = GW, y1 = GH;
   if (pr.width > GW * .6) y1 = Math.max(GH * .35, pr.top - gr.top - 2); else x0 = Math.min(GW * .6, pr.right - gr.left + 2);
   const key = [x0, y0, x1, y1, GW, GH].map(Math.round).join();
@@ -1782,7 +1831,7 @@ function lobbyLayout() {
   viewKey = key;
   Object.assign(viewEl.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
   // 上の名前欄と下のボタンの間にペンペンが収まるように、中心と距離を決める
-  const sh = viewEl.querySelector('.sel').getBoundingClientRect().height, bh = viewEl.querySelector('.vbot').getBoundingClientRect().height;
+  const sh = grect(viewEl.querySelector('.sel')).height, bh = grect(viewEl.querySelector('.vbot')).height;
   const iy0 = y0 + sh + 12, iy1 = Math.max(iy0 + 80, y1 - bh - 8), ih = iy1 - iy0, iw = x1 - x0;
   // 距離はなるべく4前後に保ち（遠すぎると物にめり込む）、足りない分は画角を広げて合わせる
   const D = 4, need = Math.max(2.1 * GH / (.74 * ih * D), 2.6 * GH / (.85 * iw * D));

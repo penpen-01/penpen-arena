@@ -20,17 +20,22 @@
 :root{color-scheme:light dark;--bg:light-dark(#efe2cb,#1c140e);--ink:light-dark(#2b1d12,#f3e7d4);--card:light-dark(#fff8ec,#2a1f16);--line:light-dark(#d8c3a0,#4a3a2a);--muted:light-dark(#6b5641,#c4ad90);--red:#d33a2c;--gold:#f2c230}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+/* 画面の端の切り欠きを避ける余白（ゲーム画面から見た上下左右）。90°回して表示しているときは入れかえる */
+:root{--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+html.rot{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom);--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left)}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;position:fixed;inset:0;background:#f1dfc2;color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer}
 #game{position:fixed;inset:0;background:#f1dfc2;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* スマホ・タブレットを縦に持っているとき（画面の向きを固定していても）は、ゲーム全体を90°回して横画面で表示する */
+html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);transform:rotate(90deg);transform-origin:0 0}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ui{position:absolute;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;transform:translate(-50%,-100%);font:800 12px/1.2 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;text-shadow:0 1px 2px #000c;white-space:nowrap}
 .tag .bar{width:64px;height:6px;margin:3px auto 0}
 .tag .bar i{background:linear-gradient(#ff7a6a,#d33a2c)}
-.bar{width:min(34vw,220px);height:12px;background:#0008;border-radius:6px;overflow:hidden;border:1px solid #fff7}
+.bar{width:min(calc(var(--vw,1vw)*34),220px);height:12px;background:#0008;border-radius:6px;overflow:hidden;border:1px solid #fff7}
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(#8ee865,#3cae2a);transition:width .15s}
 .dmg{position:absolute;transform:translate(-50%,-50%);font:900 22px/1 "M PLUS Rounded 1c",sans-serif;text-shadow:0 0 3px #000,0 2px 0 #000}
 #lock{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:3px dashed #ff4d3d;border-radius:50%;box-shadow:0 0 12px #ff4d3d99;display:none;animation:spin 3s linear infinite}
@@ -66,7 +71,7 @@ button{font:inherit;cursor:pointer}
 .slot kbd{position:absolute;left:5px;top:3px;font:700 10px "M PLUS Rounded 1c";opacity:.6}
 #ov{position:absolute;inset:0;display:grid;place-items:safe center;background:radial-gradient(#0002,#000b);z-index:5;padding:16px;overflow:auto}
 .panel{background:#fff8ec;color:#2b1d12;border-radius:20px;padding:20px 26px 24px;width:min(560px,100%);text-align:center;box-shadow:0 12px 40px #0008;border:4px solid var(--gold)}
-.logo{font:900 clamp(40px,9vw,62px)/1 "M PLUS Rounded 1c",sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 3px 0 #1b2b55,3px 0 0 #1b2b55,-3px 0 0 #1b2b55,0 -3px 0 #1b2b55,0 7px 0 #1b2b5588}
+.logo{font:900 clamp(40px,calc(var(--vw,1vw)*9),62px)/1 "M PLUS Rounded 1c",sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 3px 0 #1b2b55,3px 0 0 #1b2b55,-3px 0 0 #1b2b55,0 -3px 0 #1b2b55,0 7px 0 #1b2b5588}
 .logo span+span{color:var(--gold)}
 .panel h2{margin:6px 0 2px;font-size:15px;font-weight:800;color:#6b4a24}
 .panel p{margin:8px 0;font-size:15px}
@@ -105,18 +110,18 @@ button{font:inherit;cursor:pointer}
 #rot{display:none}
 /* 試合中だけ使うもの（HUD）は、タイトル・ロビー・部屋の画面では隠す */
 body[data-gs=title] .hud,body[data-gs=lobby] .hud,body[data-gs=room] .hud,body[data-gs=end] #quit,body[data-online] #quit{display:none!important}
-#quit{position:absolute;right:calc(10px + env(safe-area-inset-right));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
+#quit{position:absolute;right:calc(10px + var(--sr));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
 #quit.arm{background:#d33a2c}
 /* タイトル画面：ジオラマの上に大きなロゴ */
 #ov.ttl{background:linear-gradient(#0000 45%,#0008);place-items:stretch;cursor:pointer}
-#ov.ttl .panel{background:none;border:0;box-shadow:none;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 0 5vh}
-.logo.big{font-size:clamp(44px,min(15vw,22vh),136px)}
-#ov.ttl h2{color:#fff;font-size:clamp(15px,min(3.2vw,5.5vh),28px);font-weight:900;text-shadow:0 2px 0 #1b2b55,2px 0 0 #1b2b55,-2px 0 0 #1b2b55,0 -2px 0 #1b2b55;margin-top:8px}
-.tap{font:900 clamp(18px,3vw,26px) "M PLUS Rounded 1c",sans-serif!important;color:#fff;text-shadow:0 2px 4px #000c;animation:blink 1.4s ease-in-out infinite;margin:0!important}
+#ov.ttl .panel{background:none;border:0;box-shadow:none;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(var(--vh,1vh)*3) 0 calc(var(--vh,1vh)*5)}
+.logo.big{font-size:clamp(44px,min(calc(var(--vw,1vw)*15),calc(var(--vh,1vh)*22)),136px)}
+#ov.ttl h2{color:#fff;font-size:clamp(15px,min(calc(var(--vw,1vw)*3.2),calc(var(--vh,1vh)*5.5)),28px);font-weight:900;text-shadow:0 2px 0 #1b2b55,2px 0 0 #1b2b55,-2px 0 0 #1b2b55,0 -2px 0 #1b2b55;margin-top:8px}
+.tap{font:900 clamp(18px,calc(var(--vw,1vw)*3),26px) "M PLUS Rounded 1c",sans-serif!important;color:#fff;text-shadow:0 2px 4px #000c;animation:blink 1.4s ease-in-out infinite;margin:0!important}
 @keyframes blink{50%{opacity:.35}}
 /* ロビー：メニューを左（縦画面では下）に寄せて、残りの場所でペンペンを眺める */
-#ov.dock{background:linear-gradient(90deg,#0005,#0000 45%);place-items:center start;pointer-events:none;padding:12px calc(12px + env(safe-area-inset-right)) 12px calc(12px + env(safe-area-inset-left))}
-#ov.dock .panel{pointer-events:auto;width:min(330px,40vw);max-height:100%;overflow:auto;padding:12px 16px 12px;border-width:3px}
+#ov.dock{background:linear-gradient(90deg,#0005,#0000 45%);place-items:center start;pointer-events:none;padding:12px calc(12px + var(--sr)) 12px calc(12px + var(--sl))}
+#ov.dock .panel{pointer-events:auto;width:min(330px,calc(var(--vw,1vw)*40));max-height:100%;overflow:auto;padding:12px 16px 12px;border-width:3px}
 .logo.sm{font-size:36px}
 .lob{display:grid;gap:8px;margin-top:8px;text-align:left}
 .lob .go,.lob .sub{width:100%;padding-left:10px;padding-right:10px}
@@ -155,65 +160,63 @@ body[data-gs=title] .hud,body[data-gs=lobby] .hud,body[data-gs=room] .hud,body[d
 .grp button svg{width:22px;height:22px}
 .grp button span{font-size:10px}
 .grp button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
-@media (orientation:portrait){
-  #ov.dock{place-items:end center;background:linear-gradient(0deg,#0005,#0000 50%)}
-  #ov.dock .panel{width:100%;max-width:520px;max-height:52%}
-  #ov.dock .logo.sm{display:none}
-  .pair{grid-template-columns:1fr 1fr}.pair2{grid-template-columns:auto 1fr}
-  .pair .go{font-size:17px}
-  .grp{gap:4px;padding:4px}
-  .grp button{min-width:0;padding:2px 6px;font-size:12px;height:42px}
-  .acts{gap:6px}
-}
-@media (orientation:portrait) and (max-width:700px){#rot{display:block;left:50%;top:96px;transform:translateX(-50%);font-size:12px;font-weight:800;background:#000a;padding:3px 10px;border-radius:8px;white-space:nowrap}#map{display:none}#slots{bottom:auto;top:120px}.slot{width:52px;height:60px}.slot svg{width:26px;height:26px}.slot em{top:24px}}
+
+  html.port #ov.dock{place-items:end center;background:linear-gradient(0deg,#0005,#0000 50%)}
+  html.port #ov.dock .panel{width:100%;max-width:520px;max-height:52%}
+  html.port #ov.dock .logo.sm{display:none}
+  html.port .pair{grid-template-columns:1fr 1fr}html.port .pair2{grid-template-columns:auto 1fr}
+  html.port .pair .go{font-size:17px}
+  html.port .grp{gap:4px;padding:4px}
+  html.port .grp button{min-width:0;padding:2px 6px;font-size:12px;height:42px}
+  html.port .acts{gap:6px}
+html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);font-size:12px;font-weight:800;background:#000a;padding:3px 10px;border-radius:8px;white-space:nowrap}html.pnarrow #map{display:none}html.pnarrow #slots{bottom:auto;top:120px}html.pnarrow .slot{width:52px;height:60px}html.pnarrow .slot svg{width:26px;height:26px}html.pnarrow .slot em{top:24px}
 /* スマホ横画面：ヘッダーを消してゲームを全画面にし、ボタンを小さく・端の切り欠きを避ける */
-@media (orientation:landscape) and (max-height:500px){
-  #map{display:none}
-  #hp{left:calc(10px + env(safe-area-inset-left));top:6px}
-  #face{width:40px;height:40px}#face svg{width:36px;height:36px}
-  .bar{width:150px;height:10px}
-  #top{top:6px;font-size:14px;padding:3px 14px}
-  #toast{top:38px}
-  #joy{left:calc(18px + env(safe-area-inset-left));bottom:18px;width:112px;height:112px}
-  #knob{width:50px;height:50px;margin:-25px}
-  #joy span{display:none}
-  .btn{width:52px;height:52px;font-size:11px}
-  .btn small{display:none}
-  #b-atk{right:calc(18px + env(safe-area-inset-right));bottom:18px;width:78px;height:78px;font-size:15px}
-  #b-skl{right:calc(106px + env(safe-area-inset-right));bottom:14px}
-  #b-dodge{right:calc(96px + env(safe-area-inset-right));bottom:76px}
-  #b-jump{right:calc(30px + env(safe-area-inset-right));bottom:106px}
-  #b-lock{right:calc(158px + env(safe-area-inset-right));bottom:120px}
-  #slots{bottom:8px;gap:4px}
-  .slot{width:48px;height:54px;font-size:9px;border-radius:10px}
-  .slot svg{width:24px;height:24px}
-  .slot em{top:22px;font-size:11px}
-  .slot kbd{display:none}
-  .panel{padding:12px 18px 16px}
-  .keys{margin:8px 0;font-size:12px}
-  .panel>p{font-size:13px;margin:4px 0}
-  .logo{font-size:38px}
-  .panel h2{font-size:13px}
-  .res{font-size:36px;margin:0}
-  .stats{margin:2px 0 8px;font-size:12px}
-  .stats b{font-size:18px}
-  .lobby{margin:4px 0 0}.row{margin:5px 0}
-  .lobby input{min-height:40px;padding:6px 10px;font-size:16px}
-  .code{font-size:40px}
-  .room{margin:4px 0}.room li{padding:3px 8px}.room li small{display:none}
-  .hint{font-size:12px;margin:3px 0}
-  #ov.dock .panel{width:min(300px,38vw);padding:8px 12px 10px}
-  .logo.sm{font-size:28px}
-  .lob{gap:6px;margin-top:4px}
-  .lob .go{font-size:16px;min-height:42px;padding-top:6px;padding-bottom:6px}
-  .lob .sub{min-height:38px;padding-top:4px;padding-bottom:4px;font-size:15px}
-  .lob input{min-height:38px;padding:4px 10px;font-size:16px}
-  .sel button{width:34px;height:34px}
-  .vn b{font-size:14px}
-  .grp button{min-width:46px;height:42px;font-size:12px;padding:2px 6px}
-  .grp button svg{width:20px;height:20px}
-  #view{padding:6px 4px 4px}
-}
+
+  html.lsm #map{display:none}
+  html.lsm #hp{left:calc(10px + var(--sl));top:6px}
+  html.lsm #face{width:40px;height:40px}html.lsm #face svg{width:36px;height:36px}
+  html.lsm .bar{width:150px;height:10px}
+  html.lsm #top{top:6px;font-size:14px;padding:3px 14px}
+  html.lsm #toast{top:38px}
+  html.lsm #joy{left:calc(18px + var(--sl));bottom:18px;width:112px;height:112px}
+  html.lsm #knob{width:50px;height:50px;margin:-25px}
+  html.lsm #joy span{display:none}
+  html.lsm .btn{width:52px;height:52px;font-size:11px}
+  html.lsm .btn small{display:none}
+  html.lsm #b-atk{right:calc(18px + var(--sr));bottom:18px;width:78px;height:78px;font-size:15px}
+  html.lsm #b-skl{right:calc(106px + var(--sr));bottom:14px}
+  html.lsm #b-dodge{right:calc(96px + var(--sr));bottom:76px}
+  html.lsm #b-jump{right:calc(30px + var(--sr));bottom:106px}
+  html.lsm #b-lock{right:calc(158px + var(--sr));bottom:120px}
+  html.lsm #slots{bottom:8px;gap:4px}
+  html.lsm .slot{width:48px;height:54px;font-size:9px;border-radius:10px}
+  html.lsm .slot svg{width:24px;height:24px}
+  html.lsm .slot em{top:22px;font-size:11px}
+  html.lsm .slot kbd{display:none}
+  html.lsm .panel{padding:12px 18px 16px}
+  html.lsm .keys{margin:8px 0;font-size:12px}
+  html.lsm .panel>p{font-size:13px;margin:4px 0}
+  html.lsm .logo{font-size:38px}
+  html.lsm .panel h2{font-size:13px}
+  html.lsm .res{font-size:36px;margin:0}
+  html.lsm .stats{margin:2px 0 8px;font-size:12px}
+  html.lsm .stats b{font-size:18px}
+  html.lsm .lobby{margin:4px 0 0}html.lsm .row{margin:5px 0}
+  html.lsm .lobby input{min-height:40px;padding:6px 10px;font-size:16px}
+  html.lsm .code{font-size:40px}
+  html.lsm .room{margin:4px 0}html.lsm .room li{padding:3px 8px}html.lsm .room li small{display:none}
+  html.lsm .hint{font-size:12px;margin:3px 0}
+  html.lsm #ov.dock .panel{width:min(300px,calc(var(--vw,1vw)*38));padding:8px 12px 10px}
+  html.lsm .logo.sm{font-size:28px}
+  html.lsm .lob{gap:6px;margin-top:4px}
+  html.lsm .lob .go{font-size:16px;min-height:42px;padding-top:6px;padding-bottom:6px}
+  html.lsm .lob .sub{min-height:38px;padding-top:4px;padding-bottom:4px;font-size:15px}
+  html.lsm .lob input{min-height:38px;padding:4px 10px;font-size:16px}
+  html.lsm .sel button{width:34px;height:34px}
+  html.lsm .vn b{font-size:14px}
+  html.lsm .grp button{min-width:46px;height:42px;font-size:12px;padding:2px 6px}
+  html.lsm .grp button svg{width:20px;height:20px}
+  html.lsm #view{padding:6px 4px 4px}
 /* タッチ操作の端末ではキーボードの説明とキー表示を隠す */
 @media (pointer:coarse){.keys,.btn small,.slot kbd{display:none}}
 @media (prefers-reduced-motion:reduce){#lock,.tap{animation:none}}
