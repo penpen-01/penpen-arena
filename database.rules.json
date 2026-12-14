@@ -1,0 +1,41 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid || data.child('createdAt').val() < now - 10800000)",
+        ".validate": "$code.matches(/^[0-9]{4}$/) && newData.hasChildren(['host', 'createdAt'])",
+        "host": { ".validate": "newData.isString()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "state": { ".validate": "newData.val() === 'lobby' || newData.val() === 'play'" },
+        "cpu": { ".validate": "newData.isBoolean()" },
+        "match": {},
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 'slot'])",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12" },
+            "slot": { ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 3" },
+            "$other": { ".validate": false }
+          }
+        },
+        "st": {
+          "$m": {
+            "$fid": {
+              ".write": "auth != null && auth.uid === $fid && root.child('rooms/' + $code + '/players/' + auth.uid).exists()"
+            }
+          }
+        },
+        "ev": {
+          "$e": {
+            ".write": "auth != null && !data.exists() && root.child('rooms/' + $code + '/players/' + auth.uid).exists()",
+            ".validate": "newData.child('u').val() === auth.uid && newData.child('k').isString()"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
