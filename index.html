@@ -103,6 +103,68 @@ button{font:inherit;cursor:pointer}
 .chk{display:block;font-size:14px;font-weight:700;margin:6px 0}
 .chk input{width:20px;height:20px;vertical-align:-4px;min-height:0}
 #rot{display:none}
+/* 試合中だけ使うもの（HUD）は、タイトル・ロビー・部屋の画面では隠す */
+body[data-gs=title] .hud,body[data-gs=lobby] .hud,body[data-gs=room] .hud,body[data-gs=end] #quit,body[data-online] #quit{display:none!important}
+#quit{position:absolute;right:calc(10px + env(safe-area-inset-right));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
+#quit.arm{background:#d33a2c}
+/* タイトル画面：ジオラマの上に大きなロゴ */
+#ov.ttl{background:linear-gradient(#0000 45%,#0008);place-items:stretch;cursor:pointer}
+#ov.ttl .panel{background:none;border:0;box-shadow:none;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 0 5vh}
+.logo.big{font-size:clamp(44px,min(15vw,22vh),136px)}
+#ov.ttl h2{color:#fff;font-size:clamp(15px,min(3.2vw,5.5vh),28px);font-weight:900;text-shadow:0 2px 0 #1b2b55,2px 0 0 #1b2b55,-2px 0 0 #1b2b55,0 -2px 0 #1b2b55;margin-top:8px}
+.tap{font:900 clamp(18px,3vw,26px) "M PLUS Rounded 1c",sans-serif!important;color:#fff;text-shadow:0 2px 4px #000c;animation:blink 1.4s ease-in-out infinite;margin:0!important}
+@keyframes blink{50%{opacity:.35}}
+/* ロビー：メニューを左（縦画面では下）に寄せて、残りの場所でペンペンを眺める */
+#ov.dock{background:linear-gradient(90deg,#0005,#0000 45%);place-items:center start;pointer-events:none;padding:12px calc(12px + env(safe-area-inset-right)) 12px calc(12px + env(safe-area-inset-left))}
+#ov.dock .panel{pointer-events:auto;width:min(330px,40vw);max-height:100%;overflow:auto;padding:12px 16px 12px;border-width:3px}
+.logo.sm{font-size:36px}
+.lob{display:grid;gap:8px;margin-top:8px;text-align:left}
+.lob .go,.lob .sub{width:100%;padding-left:10px;padding-right:10px}
+.lob .go{font-size:18px}
+.nm{display:flex;align-items:center;gap:8px;font-weight:800;color:#6b4a24;font-size:14px}
+.nm span{flex:none}
+.lob input{font:800 17px "M PLUS Rounded 1c",sans-serif;padding:7px 12px;border-radius:12px;border:2px solid #c9a46a;background:#fff;color:#2b1d12;min-height:42px;flex:1;width:100%}
+.tw{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#8a6a45;margin-top:2px}
+.tw::before,.tw::after{content:"";flex:1;height:2px;border-radius:1px;background:#e3cfa9}
+.jn{display:flex;gap:8px}
+.pair{display:grid;gap:8px}
+.jn .sub{width:auto;flex:none}
+.lob #msg{margin:0;text-align:center}
+.lob .hint{margin:0;text-align:center}
+.link{background:none;border:0;padding:0;color:#8a2a1e;text-decoration:underline;font:inherit;cursor:pointer}
+.help{background:#f3e4c8;border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.55;text-align:left}
+.help .keys{margin:0 0 6px;padding:0;background:none;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px}
+.help .keys b{display:block;min-width:0;line-height:1.3}
+.help p{margin:4px 0!important;font-size:12.5px!important}
+.touch-only{display:none}
+@media (pointer:coarse){.touch-only{display:block}.kb-only{display:none!important}}
+#view{position:absolute;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:10px 6px 8px}
+#view[hidden]{display:none}
+#view button{pointer-events:auto}
+.sel{display:flex;align-items:center;gap:6px;background:#000b;border:1px solid #fff5;border-radius:999px;padding:4px;color:#fff;text-align:center;box-shadow:0 4px 14px #0004}
+.sel button{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:#fff8ec;color:#1b2b55;font-size:15px;font-weight:900;padding:0}
+.vn{min-width:11em;line-height:1.25;padding:0 4px}
+.vn b{display:block;font-size:16px;font-weight:900}
+.vn small{display:block;font-size:11px;opacity:.85}
+.vbot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.vhint{margin:0;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000}
+.acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.grp{display:flex;gap:5px;background:#000a;border:1px solid #fff4;border-radius:14px;padding:5px}
+.grp button{min-width:52px;height:46px;border-radius:10px;border:1px solid #fff5;background:#ffffff1c;color:#fff;font-weight:900;font-size:13px;padding:2px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.grp button:active{background:#ffffff40}
+.grp button svg{width:22px;height:22px}
+.grp button span{font-size:10px}
+.grp button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+@media (orientation:portrait){
+  #ov.dock{place-items:end center;background:linear-gradient(0deg,#0005,#0000 50%)}
+  #ov.dock .panel{width:100%;max-width:520px;max-height:52%}
+  #ov.dock .logo.sm{display:none}
+  .pair{grid-template-columns:1fr 1fr}.pair2{grid-template-columns:auto 1fr}
+  .pair .go{font-size:17px}
+  .grp{gap:4px;padding:4px}
+  .grp button{min-width:0;padding:2px 6px;font-size:12px;height:42px}
+  .acts{gap:6px}
+}
 @media (orientation:portrait) and (max-width:700px){#rot{display:block;left:50%;top:96px;transform:translateX(-50%);font-size:12px;font-weight:800;background:#000a;padding:3px 10px;border-radius:8px;white-space:nowrap}#map{display:none}#slots{bottom:auto;top:120px}.slot{width:52px;height:60px}.slot svg{width:26px;height:26px}.slot em{top:24px}}
 /* スマホ横画面：ヘッダーを消してゲームを全画面にし、ボタンを小さく・端の切り欠きを避ける */
 @media (orientation:landscape) and (max-height:500px){
@@ -140,33 +202,46 @@ button{font:inherit;cursor:pointer}
   .code{font-size:40px}
   .room{margin:4px 0}.room li{padding:3px 8px}.room li small{display:none}
   .hint{font-size:12px;margin:3px 0}
+  #ov.dock .panel{width:min(300px,38vw);padding:8px 12px 10px}
+  .logo.sm{font-size:28px}
+  .lob{gap:6px;margin-top:4px}
+  .lob .go{font-size:16px;min-height:42px;padding-top:6px;padding-bottom:6px}
+  .lob .sub{min-height:38px;padding-top:4px;padding-bottom:4px;font-size:15px}
+  .lob input{min-height:38px;padding:4px 10px;font-size:16px}
+  .sel button{width:34px;height:34px}
+  .vn b{font-size:14px}
+  .grp button{min-width:46px;height:42px;font-size:12px;padding:2px 6px}
+  .grp button svg{width:20px;height:20px}
+  #view{padding:6px 4px 4px}
 }
 /* タッチ操作の端末ではキーボードの説明とキー表示を隠す */
 @media (pointer:coarse){.keys,.btn small,.slot kbd{display:none}}
-@media (prefers-reduced-motion:reduce){#lock{animation:none}}
+@media (prefers-reduced-motion:reduce){#lock,.tap{animation:none}}
 </style>
 </head>
-<body>
+<body data-gs="title">
 <div id="game">
   <canvas id="c" aria-label="ゲーム画面"></canvas>
   <div id="labels"><div id="lock"></div></div>
 
-  <div class="ui" id="hp">
+  <div class="ui hud" id="hp">
     <div id="face"><svg viewBox="0 0 60 60" width="50" height="50" aria-hidden="true"><ellipse cx="30" cy="36" rx="24" ry="24" fill="#fafbff" stroke="#333" stroke-width="1.5"/><path d="M19 26 L13 6 L24 23Z M41 26 L47 6 L36 23Z" fill="#f3c32a" stroke="#a87b00" stroke-width="1"/><circle cx="22" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="38" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="21" cy="29" r="1.4" fill="#fff"/><circle cx="37" cy="29" r="1.4" fill="#fff"/><path d="M25 35 L35 35 L30 41Z" fill="#f0a91e"/><ellipse cx="15" cy="38" rx="4" ry="2" fill="#ffb3b3"/><ellipse cx="45" cy="38" rx="4" ry="2" fill="#ffb3b3"/></svg></div>
     <div><b>ペンピン</b><span id="hpnum">100 / 100</span><div class="bar"><i id="hpfill"></i></div><div id="st"></div></div>
   </div>
-  <div class="ui" id="top">残り 4人 / 2:30</div>
-  <canvas class="ui" id="map" width="224" height="224"></canvas>
+  <div class="ui hud" id="top">残り 4人 / 2:30</div>
+  <canvas class="ui hud" id="map" width="224" height="224"></canvas>
   <div class="ui" id="toast"></div>
-  <div class="ui" id="rot">横画面がおすすめ</div>
+  <div class="ui hud" id="rot">横画面がおすすめ</div>
 
-  <div id="joy"><div id="knob"></div><span>移動</span></div>
-  <button class="btn" id="b-lock" data-act="lock">ロック<small>L</small></button>
-  <button class="btn" id="b-jump" data-act="jump">ジャンプ<small>Space</small></button>
-  <button class="btn" id="b-dodge" data-act="dodge">回避<small>Shift</small></button>
-  <button class="btn" id="b-skl" data-act="skl">スキル<small>K</small></button>
-  <button class="btn" id="b-atk" data-act="atk">攻撃<small>J</small></button>
-  <div class="ui" id="slots"></div>
+  <div class="hud" id="joy"><div id="knob"></div><span>移動</span></div>
+  <button class="btn hud" id="b-lock" data-act="lock">ロック<small>L</small></button>
+  <button class="btn hud" id="b-jump" data-act="jump">ジャンプ<small>Space</small></button>
+  <button class="btn hud" id="b-dodge" data-act="dodge">回避<small>Shift</small></button>
+  <button class="btn hud" id="b-skl" data-act="skl">スキル<small>K</small></button>
+  <button class="btn hud" id="b-atk" data-act="atk">攻撃<small>J</small></button>
+  <div class="ui hud" id="slots"></div>
+  <button class="hud" id="quit">やめる</button>
+  <div id="view" hidden></div>
 
   <div id="ov"><div class="panel" id="panel">
     <div class="logo"><span>PEN</span><span>PEN</span></div>

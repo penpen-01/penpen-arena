@@ -260,7 +260,7 @@ void main() {
 const TOON_F = `
 #include <fog_pars_fragment>
 uniform vec3 uColor; uniform vec3 uShade; uniform vec3 uTint; uniform vec3 uLight;
-uniform float uGloss; uniform float uOpacity;
+uniform float uGloss; uniform float uOpacity; uniform vec3 uSpec;
 #ifdef HAS_MAP
 uniform sampler2D tMap;
 #endif
@@ -283,7 +283,8 @@ void main() {
   float lit = smoothstep(-0.07, 0.03, dot(N, L));
   vec3 c = mix(base * uShade, base, lit);
   float s = pow(max(dot(N, normalize(L + V)), 0.0), 70.0);
-  c += uGloss * smoothstep(0.5, 0.58, s) * 0.75;
+  // つや：真っ白を足すのではなく「つや色」に寄せる（黄色い部品が白飛びしないように）
+  c = mix(c, uSpec, uGloss * smoothstep(0.5, 0.58, s) * 0.75);
   c += smoothstep(0.7, 0.92, 1.0 - max(dot(N, V), 0.0)) * lit * 0.07;
   float t = max(uTint.r, max(uTint.g, uTint.b));
   c = mix(c, uTint / max(t, 0.001) * 0.95, clamp(t * t * 0.9 + t * 0.35, 0.0, 0.85));
@@ -296,7 +297,7 @@ function toonMat(color, o) {
   const op = o.opacity === undefined ? 1 : o.opacity, defines = {};
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uColor: { value: new THREE.Color(color) }, uShade: { value: new THREE.Color(o.shade === undefined ? 0xc9d0e6 : o.shade) },
-    uTint: { value: new THREE.Color(o.tint || 0) }, uLight: { value: TOON_LIGHT }, uGloss: { value: o.gloss || 0 }, uOpacity: { value: op }, tMap: { value: null },
+    uTint: { value: new THREE.Color(o.tint || 0) }, uLight: { value: TOON_LIGHT }, uGloss: { value: o.gloss || 0 }, uSpec: { value: new THREE.Color(o.spec === undefined ? 0xffffff : o.spec) }, uOpacity: { value: op }, tMap: { value: null },
   }]);
   if (o.map) { defines.HAS_MAP = ''; uniforms.tMap.value = o.map; }
   if (o.vcol) defines.HAS_VCOL = '';
@@ -470,9 +471,9 @@ function penguinGeos() {
 const PM = {};   // 体以外の共通の色
 function penguinMats() {
   if (PM.yel) return PM;
-  PM.yel = toonMat(0xf8d43c, { shade: 0xe9b466, gloss: .55 });
+  PM.yel = toonMat(0xf8d43c, { shade: 0xe9b466 });   // 角は平らな面なので、つやを付けると面全体が白く光ってしまう
   PM.foot = toonMat(0xf6c840, { shade: 0xe2a65c });
-  PM.beakU = toonMat(0xf8cb48, { shade: 0xe7ad62, gloss: .5 });
+  PM.beakU = toonMat(0xf8cb48, { shade: 0xe7ad62, gloss: .55, spec: 0xffeeb0 });
   PM.beakL = toonMat(0xe9a63a, { shade: 0xd29360 });
   return PM;
 }
@@ -623,7 +624,9 @@ class Fighter {
       skillCd: 2, dodgeCd: 0, iT: 0, combo: 0, comboT: 0, flash: 0, phase: 0, didHit: false, dodgeDir: V3(0, 0, 1), place: 0, atkId: 0,
       dealt: 0, kills: 0, agg: o.agg || 1, skill: o.skill || .5, ai: { t: 0, target: null, strafe: 1, seen: -1, stuck: 0, last: V3(0, 0, 0) } });
     // id：通信で使う名前。owned：この端末が動かしているか（false なら他の端末から届く情報で動く）
-    this.id = o.id; this.owned = o.owned !== false; this.cpu = !!o.cpu; this.slot = o.slot;
+    this.id = o.id; this.owned = o.owned !== false; this.cpu = !!o.cpu; this.slot = o.slot; this.dummy = !!o.dummy;
+    // home：ロビーや練習で戻ってくる定位置（ものさしの上なら、その高さに立つ）
+    this.pos.y = groundAt(o.x, o.z, 0); this.home = this.pos.clone(); this.homeYaw = this.yaw; this.lobIn = null;
     this.net = null; this.sentAt = -1e9; this.sentKey = ''; this.sentPos = ''; this.koShown = false;
     this.p = buildPenguin(o); scene.add(this.p.root); this.setWeapon(o.weapon); this.sync();
     if (!this.isPlayer) {
@@ -640,6 +643,7 @@ class Fighter {
   fwd() { return V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   faceTo(v, rate, dt) { const d = angDiff(this.yaw, Math.atan2(v.x, v.z)), m = rate * dt; this.yaw += Math.abs(d) <= m ? d : Math.sign(d) * m; }
   autoAim(range, pref) {
+    if (gs === 'title' || gs === 'lobby') return null;   // ロビーでは隣のペンペンに向かず、まっすぐ技を出す
     const f = pref ? V3(pref.x, 0, pref.z).normalize() : this.fwd(); let best = null, bs = 1e9;
     for (const o of fighters) {
       if (o === this || !o.alive) continue;
@@ -731,7 +735,7 @@ class Fighter {
     if (any && (this.isPlayer || this.weapon === 'great')) shake(this.weapon === 'great' ? .22 : .1);
   }
   hurt(dmg, src, silent, kbv, effect) {
-    if (!this.alive) return false;
+    if (!this.alive || gs === 'title' || gs === 'lobby' || gs === 'room') return false;   // 試合の外ではダメージなし
     if (!silent && this.iT > 0) return false;
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12;
     if (src && src !== this) src.dealt += dmg;
@@ -763,6 +767,14 @@ class Fighter {
     if (lockT === this) setLock(null);
     if (online && this.owned) { sendState(this, true); netEvent({ k: 'ko', to: this.id, by: src && src !== this ? src.id : null }); }
     checkEnd();
+  }
+  // 練習モード：倒れても定位置で復活する
+  revive() {
+    Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, flash: 0, iT: 1.2, combo: 0, skillCd: 0, dodgeCd: 0 });
+    this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
+    const r = this.p.root; r.visible = true; r.rotation.x = 0;
+    if (this.isPlayer) { this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
+    sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync();
   }
   // 他の端末のキャラが倒れたとき（撃破の表示は 'ko' イベント側で出す）
   markDead() {
@@ -822,6 +834,7 @@ class Fighter {
       dmgText(this, '+35', '#7dff6a');
       for (let i = 0; i < 14; i++) particle(this.pos.clone().add(V3(rnd(-.6, .6), rnd(.2, 1.4), rnd(-.6, .6))), 0x7dff6a, V3(0, rnd(1, 2.5), 0), rnd(.5, .9), .08, 0);
     } else { this.inv.bomb--; throwBomb(this, face); }
+    if (mode === 'practice' && this.isPlayer) this.inv[k] = 99;   // 練習では使い放題
     if (this.isPlayer) refreshSlots();
   }
   anim(dt, spd) {
@@ -1017,6 +1030,10 @@ function separate() {
 const keys = {}, pressed = new Set();
 let gs = 'title';
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;   // 名前や部屋番号の入力中はゲームの操作にしない
+  if (gs === 'title') { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); goLobby(); } return; }
+  if (gs === 'lobby') { lobbyKey(e); return; }
+  if (e.code === 'Escape' && gs === 'play' && !online) { quitMatch(); return; }
   if (gs !== 'play') return;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed.add(e.code); keys[e.code] = true;
@@ -1042,6 +1059,19 @@ const camEnd = e => {
   if (e.type === 'pointerup' && e.pointerType === 'mouse' && Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && performance.now() - downT < 300) pressed.add('click');
 };
 cv.addEventListener('pointerup', camEnd); cv.addEventListener('pointercancel', camEnd);
+// ロビー：2本指でつまんで拡大・縮小、マウスはホイール
+const pts = new Map();
+const pinchLen = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const before = pts.size === 2 ? pinchLen() : 0;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) { if (gs === 'lobby' && before > 0) lob.zoom = clamp(lob.zoom * before / Math.max(1, pinchLen()), .45, 1.8); camDX = camDY = 0; }
+});
+const ptEnd = e => pts.delete(e.pointerId);
+cv.addEventListener('pointerup', ptEnd); cv.addEventListener('pointercancel', ptEnd);
+cv.addEventListener('wheel', e => { if (gs !== 'lobby') return; e.preventDefault(); lob.zoom = clamp(lob.zoom * Math.exp(e.deltaY * .0012), .45, 1.8); }, { passive: false });
 document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add('btn:' + b.dataset.act); }));
 
 // ---------- slots ----------
@@ -1060,7 +1090,7 @@ function refreshSlots() {
   slotsEl.querySelectorAll('.slot').forEach((b, i) => {
     const s = SLOTS[i];
     if (s.w) b.classList.toggle('on', player.weapon === s.w);
-    else { const n = player.inv[s.item]; b.querySelector('em').textContent = '×' + n; b.classList.toggle('empty', n <= 0); }
+    else { const n = player.inv[s.item]; b.querySelector('em').textContent = mode === 'practice' ? '∞' : '×' + n; b.classList.toggle('empty', n <= 0); }
   });
 }
 function playerInput() {
@@ -1090,8 +1120,16 @@ function cycleLock() {
   if (!best && !lockT) toast('近くにロックできる相手がいません');
 }
 const cam = { yaw: Math.PI, pitch: .38, dist: 6.4, look: V3(0, 1.5, 15) };
+// 画角（縦方向の角度）。縦長の画面では横が狭くなるので、タイトルとロビーでは広げる
+function setFov(f) { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }
 function updateCamera(dt) {
-  if (gs === 'title' || gs === 'room') { const t = clock * .12; camera.position.set(Math.sin(t) * 30, 17, Math.cos(t) * 30); camera.lookAt(0, 0, 0); return; }
+  if (gs === 'lobby') { lobbyCamera(dt); return; }
+  // タイトル・部屋：ものさしの上に並んだペンペンのまわりを、ゆっくり回る
+  if (gs === 'title' || gs === 'room') {
+    setFov(camera.aspect < 1.3 ? Math.min(80, 2 * Math.atan(.75 / camera.aspect) * 180 / Math.PI) : 55);
+    const t = clock * .09 + .5; camera.position.set(Math.sin(t) * 9.5, 3.6, 1 + Math.cos(t) * 9.5); camera.lookAt(0, camera.aspect < 1 ? 1.25 : 1.7, 1); return;
+  }
+  setFov(55);
   if (!lockT) {
     cam.yaw -= camDX * .006 + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt;
     cam.pitch = clamp(cam.pitch + camDY * .004, .05, 1.1);
@@ -1125,7 +1163,8 @@ function updateHud() {
   const s = (player.burnT > 0 ? '<span style="background:#c2410c">燃焼</span>' : '') + (player.slowT > 0 ? '<span style="background:#1d6fa8">鈍足</span>' : '') + (lockT ? '<span style="background:#b91c1c">ロック中</span>' : '');
   if (s !== stStr) { stEl.innerHTML = s; stStr = s; }
   const tl = Math.max(0, Math.ceil(timeLeft));
-  topEl.textContent = `残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
+  if (mode === 'practice') topEl.textContent = '練習モード';
+  else topEl.textContent = `残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
   sklBtn.style.setProperty('--cd', (player.skillCd / 6 * 100) + '%');
   // minimap
   const S = mapC.width, k = S / (2 * A + 2), X = x => (x + A + 1) * k;
@@ -1144,7 +1183,7 @@ function updateLabels(dt) {
   const placed = [];
   const list = fighters.filter(f => f.tag).map(f => ({ f, d: f.pos.distanceTo(camera.position) })).sort((a, b) => a.d - b.d);
   for (const { f, d } of list) {
-    const show = gs !== 'title' && gs !== 'room' && (f.alive || f.st < 1) && (d < 30 || f === lockT);
+    const show = gs !== 'title' && gs !== 'room' && gs !== 'lobby' && (f.alive || f.st < 1) && (d < 30 || f === lockT);
     const s = show && toScreen(f.pos.clone().add(V3(0, f.p.head.children.length ? 2.35 : 2, 0)));
     if (!s || !s.ok) { f.tag.style.display = 'none'; continue; }
     const k = clamp(1.25 - d / 28, .65, 1);
@@ -1181,6 +1220,8 @@ const quiet = p => { if (p && p.catch) p.catch(e => console.warn(e)); return p; 
 let endT = 0, won = false;
 // online：対人戦の部屋にいるか。room：部屋の情報。match：いま遊んでいる試合（開始前・部屋の画面では null）
 let online = false, room = null, match = null, spect = false, countN = 0;
+// mode：'cpu'（CPUと対戦）／'practice'（練習モード）／'online'（対人戦）
+let mode = 'cpu';
 const subs = [], matchSubs = [];
 const unsub = a => { while (a.length) a.pop()(); };
 const byId = id => fighters.find(f => f.id === id);
@@ -1188,6 +1229,14 @@ const byId = id => fighters.find(f => f.id === id);
 function myName() { let n = ''; try { n = localStorage.getItem('penpen-name') || ''; } catch (e) {} return n.trim().slice(0, 8) || 'ペンピン'; }
 function saveName() { const el = $('#nm'); if (!el) return; try { localStorage.setItem('penpen-name', el.value.trim().slice(0, 8)); } catch (e) {} }
 function offlineRoster() { return ROSTER.map((o, i) => Object.assign({}, o, { id: 'p' + i, slot: i, cpu: !o.player, name: i === 0 ? myName() : o.name })); }
+// ロビー：ものさしの上に4羽ならべる
+const LINE = [-4.5, -1.5, 1.5, 4.5];
+function lobbyRoster() { return offlineRoster().map((o, i) => Object.assign(o, { x: LINE[i], z: 1, yaw: 0 })); }
+// 練習モード：自分の前に、攻撃してこない練習相手を3羽
+const DUMMY_AT = [[0, 15], [-3.2, 10.8], [0, 10], [3.2, 10.8]];
+function practiceRoster() {
+  return offlineRoster().map((o, i) => Object.assign(o, { x: DUMMY_AT[i][0], z: DUMMY_AT[i][1], yaw: i ? 0 : Math.PI, dummy: i > 0, potion: i ? 0 : 99, bomb: i ? 0 : 99 }));
+}
 
 function spawnRoster(list) {
   for (const f of fighters) { scene.remove(f.p.root); if (f.tag) f.tag.remove(); }
@@ -1199,14 +1248,24 @@ function spawnRoster(list) {
   $('#hp b').textContent = player.name;
 }
 function beginCam() { cam.yaw = player.yaw; cam.pitch = .38; cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
-function startOffline() {
-  saveName(); online = false; match = null;
-  spawnRoster(offlineRoster()); beginCam(); gs = 'play'; timeLeft = 150;
-  $('#ov').style.display = 'none'; toast('最後の1羽になれ！');
+function startLocal(m) {
+  saveName(); online = false; match = null; mode = m;
+  spawnRoster(m === 'practice' ? practiceRoster() : offlineRoster()); beginCam(); gs = 'play'; timeLeft = 150; quitArm = 0;
+  $('#ov').style.display = 'none'; syncGs();
+  toast(m === 'practice' ? '練習モード：好きなだけ試そう（右上の「やめる」でロビーへ）' : '最後の1羽になれ！');
   cv.focus?.();
 }
+const startOffline = () => startLocal('cpu'), startPractice = () => startLocal('practice');
+// 右上の「やめる」：練習はすぐロビーへ。CPU戦はうっかり押しても大丈夫なように2回押しで戻る
+let quitArm = 0;
+function quitMatch() {
+  if (online || (gs !== 'play' && gs !== 'ending')) return;
+  if (mode === 'practice' || quitArm > 0) { goLobby(); return; }
+  quitArm = 2.5; $('#quit').classList.add('arm'); toast('もう一度押すとロビーに戻ります');
+}
+$('#quit').addEventListener('click', quitMatch);
 function checkEnd() {
-  if (gs !== 'play') return;
+  if (gs !== 'play' || mode === 'practice') return;
   const alive = fighters.filter(f => f.alive);
   if (online) {
     // 対人戦：自分が倒れても試合は続く（観戦）。残り1羽以下で終わり
@@ -1231,47 +1290,184 @@ function showResult() {
     <div class="stats"><div><b>${Math.round(player.dealt)}</b>与えたダメージ</div><div><b>${player.kills}</b>撃破数</div><div><b>${Math.round(150 - Math.max(0, timeLeft))}秒</b>試合時間</div></div>
     <p style="font-size:13px;color:#6b5641">${won ? '大剣は予備動作の後半に「ひるまない」性質があります。逆に炎・氷の剣は手数で押せます。' : 'ロックオンして横移動で回り込み、相手の攻撃の隙に打ち込むのが基本です。回避中は無敵です。'}</p>
     <button class="go" id="again">${online ? '部屋に戻る' : 'もう一度'}</button>
-    ${online ? '' : '<p><button class="sub" id="totitle">タイトルへ</button></p>'}`;
+    ${online ? '' : '<p><button class="sub" id="totitle">ロビーへ</button></p>'}`;
   if (online) {
     if (room && room.host) quiet(Net.update(room.path, { state: 'lobby' }));
     $('#again').addEventListener('click', backToRoom);
   } else {
     $('#again').addEventListener('click', startOffline);
-    $('#totitle').addEventListener('click', () => renderTitle());
+    $('#totitle').addEventListener('click', () => goLobby());
   }
-  $('#ov').style.display = 'grid';
+  $('#ov').style.display = 'grid'; syncGs();
 }
 
-// ---------- タイトル（ロビー）画面 ----------
+// ---------- タイトル画面・ロビー ----------
 function setMsg(t) { const m = $('#msg'); if (m) m.textContent = t || ''; }
 function busy(b) { document.querySelectorAll('#panel button').forEach(x => { x.disabled = b; }); }
-function renderTitle(msg) {
+// 画面（gs）が変わったときに、見た目の切り替え（HUDを隠す・ロビーの操作ボタンを出す など）をまとめて行う
+let gsShown = '', onlineShown = null;
+function syncGs() {
+  if (onlineShown !== online) { onlineShown = online; document.body.toggleAttribute('data-online', online); }
+  if (gs === gsShown) return;
+  gsShown = gs; document.body.dataset.gs = gs;
+  const ov = $('#ov');
+  ov.classList.toggle('ttl', gs === 'title'); ov.classList.toggle('dock', gs === 'lobby');
+  viewEl.hidden = gs !== 'lobby'; selRing.visible = gs === 'lobby';
+  if (gs !== 'lobby') { camera.clearViewOffset(); viewKey = ''; }
+  if (gs !== 'play' && gs !== 'ending') { quitArm = 0; $('#quit').classList.remove('arm'); }
+}
+function renderTitle() {
   gs = 'title';
   $('#panel').innerHTML = `
-    <div class="logo"><span>PEN</span><span>PEN</span></div>
-    <h2>ジオラマバトルアリーナ</h2>
-    <div class="lobby">
-      <div class="row"><label for="nm">なまえ</label><input id="nm" maxlength="8" autocomplete="off" placeholder="ペンピン"><button class="go" id="cpu">CPUと対戦</button></div>
-      <div class="row"><button class="sub" id="mk">部屋を作る</button><span class="or">または</span><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="部屋番号" autocomplete="off"><button class="sub" id="jn">部屋に入る</button></div>
+    <div><div class="logo big"><span>PEN</span><span>PEN</span></div><h2>ジオラマバトルアリーナ</h2></div>
+    <p class="tap">${coarse ? 'タップ' : 'クリック'}してスタート</p>`;
+  $('#ov').style.display = 'grid'; syncGs();
+}
+$('#ov').addEventListener('click', e => { if (gs === 'title' && !e.target.closest('a')) goLobby(); });
+function goLobby(msg) {
+  online = false; match = null; mode = 'cpu';
+  spawnRoster(lobbyRoster()); renderLobby(msg);
+}
+function renderLobby(msg) {
+  gs = 'lobby';
+  $('#panel').innerHTML = `
+    <div class="logo sm"><span>PEN</span><span>PEN</span></div>
+    <div class="lob">
+      <label class="nm"><span>なまえ</span><input id="nm" maxlength="8" autocomplete="off" placeholder="ペンピン"></label>
+      <div class="pair"><button class="go" id="cpu">CPUと対戦</button><button class="sub" id="prac">練習モード</button></div>
+      <div class="tw">ともだちと対戦</div>
+      <div class="pair pair2"><button class="sub" id="mk">部屋を作る</button><div class="jn"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="部屋番号" autocomplete="off" aria-label="部屋番号"><button class="sub" id="jn">入る</button></div></div>
       <p id="msg" role="status"></p>
-    </div>
-    <div class="keys">
-      <div><b>WASD</b>移動</div><div><b>ドラッグ</b>視点（Q/Eでも回る）</div>
-      <div><b>J・クリック</b>攻撃</div><div><b>K</b>スキル（武器ごとに違う）</div>
-      <div><b>Shift</b>回避（無敵あり）</div><div><b>Space</b>ジャンプ</div>
-      <div><b>L・Tab</b>ロックオン／切替</div><div><b>1〜5</b>武器・アイテム</div>
-    </div>
-    <p class="hint">最大4羽のバトルロイヤル。最後の1羽になれば勝ち（2分30秒）。対人戦は「部屋を作る」で出た4けたの番号を相手に伝えてね。</p>
-    <p class="hint"><a href="about.html">このゲームについて</a></p>`;
-  let n = ''; try { n = localStorage.getItem('penpen-name') || ''; } catch (e) {}
-  $('#nm').value = n;
-  $('#nm').addEventListener('change', saveName);
+      <div class="help" id="help" hidden>
+        <div class="keys kb-only">
+          <div><b>WASD</b>移動</div><div><b>ドラッグ</b>視点（Q/E）</div>
+          <div><b>J・クリック</b>攻撃</div><div><b>K</b>スキル</div>
+          <div><b>Shift</b>回避（無敵）</div><div><b>Space</b>ジャンプ</div>
+          <div><b>L・Tab</b>ロックオン</div><div><b>1〜5</b>武器・道具</div>
+        </div>
+        <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン。画面をなぞると視点が回ります。下のアイコンで武器と道具を切り替え。</p>
+        <p>最大4羽のバトルロイヤル。最後の1羽になれば勝ち（2分30秒）。対人戦は「部屋を作る」で出た4けたの番号を相手に伝えてね。</p>
+      </div>
+      <p class="hint"><button class="link" id="helpb" aria-expanded="false">遊び方</button>・<a href="about.html">このゲームについて</a></p>
+    </div>`;
+  $('#nm').value = (() => { try { return localStorage.getItem('penpen-name') || ''; } catch (e) { return ''; } })();
+  $('#nm').addEventListener('input', () => { saveName(); if (fighters[0]) fighters[0].name = myName(); updateView(); });
   $('#cpu').addEventListener('click', startOffline);
+  $('#prac').addEventListener('click', startPractice);
   $('#mk').addEventListener('click', createRoom);
   $('#jn').addEventListener('click', () => joinRoom($('#code').value));
   $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#code').value); });
+  $('#helpb').addEventListener('click', () => { const h = $('#help'); h.hidden = !h.hidden; $('#helpb').setAttribute('aria-expanded', String(!h.hidden)); });
   setMsg(msg);
-  $('#ov').style.display = 'grid';
+  $('#ov').style.display = 'grid'; syncGs(); updateView();
+}
+
+// ロビーでペンペンを眺める：◀▶で切り替え、ドラッグで回す、ボタンで技を出させる
+// a：まわりこむ角度（0で正面）、p：見下ろす角度、fit：画面の広さから決めた距離、zoom：ピンチ／ホイールでの拡大率
+const lob = { sel: 0, a: -.42, p: .16, fit: 4, zoom: 1, idle: 0, focus: V3(-4.5, 1.1, 1) };
+const viewEl = $('#view');
+viewEl.innerHTML = `
+  <div class="sel"><button id="vprev" aria-label="前のペンペン">◀</button><div class="vn" aria-live="polite"><b id="vname"></b><small id="vlook"></small></div><button id="vnext" aria-label="次のペンペン">▶</button></div>
+  <div class="vbot">
+    <p class="vhint">${coarse ? 'なぞると回る・2本指で拡大' : 'ドラッグで回す・ホイールで拡大'}</p>
+    <div class="acts">
+      <div class="grp">${[['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジャンプ'], ['dodge', '回避']].map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('')}</div>
+      <div class="grp">${['fire', 'ice', 'great'].map(k => `<button data-w="${k}" aria-label="${W[k].name}に持ちかえ">${ICONS[k]}<span>${W[k].name.replace('の剣', '')}</span></button>`).join('')}</div>
+    </div>
+  </div>`;
+$('#vprev').addEventListener('click', () => lobbySel(-1));
+$('#vnext').addEventListener('click', () => lobbySel(1));
+viewEl.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => lobAct(b.dataset.v)));
+viewEl.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { const f = fighters[lob.sel]; if (f) { f.setWeapon(b.dataset.w); updateView(); } }));
+// 選んでいるペンペンの足元の光る輪
+const selRing = new THREE.Mesh(new THREE.RingGeometry(.62, .78, 48), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: .85, depthWrite: false }));
+selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
+function lobbySel(d) { lob.sel = (lob.sel + d + fighters.length) % fighters.length; lob.idle = 0; updateView(); }
+function lobAct(k) {
+  const f = fighters[lob.sel]; if (!f || !f.alive) return;
+  queueAct(f, k);
+}
+// 技の予約：前の技の途中で押されても、終わったら出す（0.8秒まで待つ）
+function queueAct(f, k) { f.lobIn = { atk: { attack: true }, skl: { skill: true }, jump: { jump: true }, dodge: { dodge: true } }[k]; f.lobK = k; f.lobT = .8; }
+function lobbyKey(e) {
+  const k = e.code;
+  if (k === 'ArrowLeft' || k === 'KeyA') lobbySel(-1);
+  else if (k === 'ArrowRight' || k === 'KeyD') lobbySel(1);
+  else if (k === 'KeyJ') lobAct('atk');
+  else if (k === 'KeyK') lobAct('skl');
+  else if (k === 'Space') { e.preventDefault(); lobAct('jump'); }
+  else if (k === 'ShiftLeft' || k === 'ShiftRight') lobAct('dodge');
+  else if (/^Digit[123]$/.test(k)) { const f = fighters[lob.sel]; if (f) { f.setWeapon(WCODE[+k[5] - 1]); updateView(); } }
+}
+function updateView() {
+  const f = fighters[lob.sel]; if (!f || viewEl.hidden && gs !== 'lobby') return;
+  $('#vname').textContent = f.name + (f.isPlayer ? '（あなた）' : '');
+  $('#vlook').textContent = `${LOOK[f.slot]}・${W[f.weapon].name}`;
+  viewEl.querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === f.weapon));
+}
+// 定位置へ歩いて戻る入力（ものさしから落ちたらジャンプで登る）。着いたら faceYaw の向きへゆっくり向く
+function homeInput(f, dt, faceYaw) {
+  const inp = { move: { x: 0, z: 0 } };
+  if (!f.alive || f.state !== 'idle') return inp;
+  const dx = f.home.x - f.pos.x, dz = f.home.z - f.pos.z, L = Math.hypot(dx, dz);
+  if (L > .25) {
+    const k = Math.min(1, L / 1.5) * .7 + .3; inp.move = { x: dx / L * k, z: dz / L * k };
+    inp.jump = f.ground && f.pos.y < f.home.y - .1 && L < 2.4;
+  } else f.yaw += angDiff(f.yaw, faceYaw) * Math.min(1, dt * 5);
+  return inp;
+}
+let demoT = 2;
+function lobbyTick(dt) {
+  // タイトルでは、ときどき誰かが技を見せる
+  if (gs === 'title' && (demoT -= dt) <= 0) {
+    demoT = rnd(1.4, 2.6); queueAct(pick(fighters), pick(['atk', 'atk', 'skl', 'jump', 'dodge']));
+  }
+  for (const f of fighters) {
+    const inp = homeInput(f, dt, f.homeYaw);
+    if (f.lobIn && gs !== 'room' && f.state === 'idle' && (f.lobK !== 'jump' || f.ground)) {
+      if (f.lobK === 'skl') f.skillCd = 0;
+      if (f.lobK === 'dodge') f.dodgeCd = 0;
+      Object.assign(inp, f.lobIn); f.lobIn = null;
+    } else if (f.lobIn && (f.lobT -= dt) <= 0) f.lobIn = null;
+    f.update(dt, inp);
+  }
+  separate(); updateProjs(dt);
+  const f = fighters[lob.sel];
+  if (gs === 'lobby' && f) {
+    selRing.position.set(f.home.x, f.home.y + .015, f.home.z);
+    selRing.scale.setScalar(1 + Math.sin(clock * 3) * .04);
+    lobbyLayout();
+  }
+}
+function lobbyCamera(dt) {
+  const f = fighters[lob.sel]; if (!f) return;
+  if (camDX || camDY) lob.idle = 0; else lob.idle += dt;
+  lob.a -= camDX * .008; lob.p = clamp(lob.p + camDY * .005, -.12, 1.15);
+  if (lob.idle > 6 && !reduce) lob.a += dt * .2;   // しばらく触らないと、ゆっくり回って見せる
+  lob.focus.lerp(V3(f.pos.x, f.home.y + .95, f.pos.z), Math.min(1, dt * 6));
+  const cp = Math.cos(lob.p), d = lob.fit * lob.zoom;
+  camera.position.set(lob.focus.x + Math.sin(lob.a) * cp * d, lob.focus.y + Math.sin(lob.p) * d, lob.focus.z + Math.cos(lob.a) * cp * d);
+  if (camera.position.y < .35) camera.position.y = .35;
+  camera.lookAt(lob.focus);
+}
+// メニューに隠れない場所の真ん中にペンペンが来るように、カメラの中心をずらす
+let viewKey = '';
+function lobbyLayout() {
+  const pr = $('#panel').getBoundingClientRect(), gr = game.getBoundingClientRect();
+  let x0 = 0, y0 = 0, x1 = GW, y1 = GH;
+  if (pr.width > GW * .6) y1 = Math.max(GH * .35, pr.top - gr.top - 2); else x0 = Math.min(GW * .6, pr.right - gr.left + 2);
+  const key = [x0, y0, x1, y1, GW, GH].map(Math.round).join();
+  if (key === viewKey) return;
+  viewKey = key;
+  Object.assign(viewEl.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+  // 上の名前欄と下のボタンの間にペンペンが収まるように、中心と距離を決める
+  const sh = viewEl.querySelector('.sel').getBoundingClientRect().height, bh = viewEl.querySelector('.vbot').getBoundingClientRect().height;
+  const iy0 = y0 + sh + 12, iy1 = Math.max(iy0 + 80, y1 - bh - 8), ih = iy1 - iy0, iw = x1 - x0;
+  // 距離はなるべく4前後に保ち（遠すぎると物にめり込む）、足りない分は画角を広げて合わせる
+  const D = 4, need = Math.max(2.1 * GH / (.74 * ih * D), 2.6 * GH / (.85 * iw * D));
+  const t = clamp(need, 2 * Math.tan(20 * Math.PI / 180), 2 * Math.tan(50 * Math.PI / 180));
+  camera.fov = 2 * Math.atan(t / 2) * 180 / Math.PI; lob.fit = D * need / t;
+  camera.setViewOffset(GW, GH, -((x0 + x1) / 2 - GW / 2), -((iy0 + iy1) / 2 - GH / 2), GW, GH);
 }
 
 // ---------- 部屋（対人戦） ----------
@@ -1367,6 +1563,7 @@ function renderRoom() {
          <div class="row"><button class="sub" id="leave">部屋を出る</button></div>`}
     <p id="msg" role="status"></p>`;
   setMsg(total < 2 && room.host ? 'あと1羽以上そろうと始められます' : room.msg);
+  syncGs();
   $('#leave').addEventListener('click', () => leaveRoom());
   if (room.host) {
     $('#cpuf').addEventListener('change', e => quiet(Net.set(`${room.path}/cpu`, e.target.checked)));
@@ -1391,7 +1588,7 @@ async function hostStart() {
 function startOnline(m) {
   const list = Object.values(m.roster || {});
   if (!list.some(r => r.id === Net.uid)) { room.msg = 'この試合には参加できませんでした'; if (gs === 'room') renderRoom(); return; }
-  unsub(matchSubs); match = m; online = true;
+  unsub(matchSubs); match = m; online = true; mode = 'online';
   spawnRoster(list.map(r => Object.assign({}, ROSTER[r.slot], {
     id: r.id, name: r.name, slot: r.slot, cpu: !!r.cpu, player: r.id === Net.uid,
     owned: r.id === Net.uid || (!!r.cpu && room.host),   // CPU はホストの端末が動かす
@@ -1405,14 +1602,14 @@ function startOnline(m) {
   }));
   matchSubs.push(Net.onChildren(`${room.path}/ev`, { add: (k, e) => onEvent(e), change() {}, remove() {} }));
   beginCam(); timeLeft = 150; gs = 'count'; countN = 0; room.msg = '';
-  $('#ov').style.display = 'none';
+  $('#ov').style.display = 'none'; syncGs();
   for (const f of fighters) if (f.owned) sendState(f, true);
 }
 function beginPlay() { gs = 'play'; timeLeft = 150 - Math.max(0, (Net.now() - match.startAt) / 1000); toast('最後の1羽になれ！'); cv.focus?.(); }
 function backToRoom() {
-  if (!room) { renderTitle(); return; }
-  unsub(matchSubs); match = null; gs = 'room';
-  spawnRoster(offlineRoster());
+  if (!room) { goLobby(); return; }
+  unsub(matchSubs); match = null; gs = 'room'; mode = 'cpu';
+  spawnRoster(lobbyRoster());
   if (room.host) assignSlots();
   renderRoom();
 }
@@ -1422,7 +1619,7 @@ function leaveRoom(msg) {
   unsub(subs); unsub(matchSubs);
   if (R.host) quiet(Net.remove(R.path));
   else { quiet(Net.remove(`${R.path}/players/${Net.uid}`)); quiet(Net.cancelDisconnect(`${R.path}/players/${Net.uid}`)); }
-  spawnRoster(offlineRoster()); renderTitle(msg);
+  goLobby(msg);
 }
 
 // ---------- 通信：状態とイベント ----------
@@ -1493,15 +1690,17 @@ function frame(now) {
     for (const f of fighters) {
       if (f === player) continue;
       if (!f.owned) f.updateRemote(dt);
+      else if (f.dummy) f.update(dt, act ? homeInput(f, dt, Math.atan2(player.pos.x - f.pos.x, player.pos.z - f.pos.z)) : still);
       else f.update(dt, f.alive && act && f.cpu ? aiInput(f, dt) : still);
     }
     separate(); updateProjs(dt); updateBombs(dt); updateChests(dt);
     if (online) for (const f of fighters) if (f.owned) sendState(f);
-    if (gs === 'play') { timeLeft -= dt; if (timeLeft <= 0) timeUp(); }
+    if (mode === 'practice') { for (const f of fighters) if (!f.alive && f.st > 2.4) f.revive(); }
+    else if (gs === 'play') { timeLeft -= dt; if (timeLeft <= 0) timeUp(); }
     if (gs === 'ending' && (endT -= dt) <= 0) showResult();
-  } else if (gs === 'title' || gs === 'room') {
-    for (const f of fighters) { f.phase += dt * 3; f.anim(dt, 0); }
-  }
+    if (quitArm > 0 && (quitArm -= dt) <= 0) $('#quit').classList.remove('arm');
+  } else if (gs === 'title' || gs === 'room' || gs === 'lobby') lobbyTick(dt);
+  syncGs();
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
   pressed.clear(); camDX = camDY = 0;
@@ -1510,7 +1709,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, camera, scene, renderer, setCam(f) { dbgCam = f; } };
-function init() { buildWorld(); buildChests(); spawnRoster(offlineRoster()); renderTitle(); requestAnimationFrame(frame); }
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, camera, scene, renderer, setCam(f) { dbgCam = f; } };
+function init() { buildWorld(); buildChests(); spawnRoster(lobbyRoster()); renderTitle(); requestAnimationFrame(frame); }
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }
