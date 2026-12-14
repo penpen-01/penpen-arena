@@ -214,65 +214,359 @@ const W = {
   great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, effect: null },
 };
 const goldM = M(0xf5c330, { metalness: .7, roughness: .25 });
+const SWM = {};
 function buildSword(k) {
-  const g = new THREE.Group(), big = k === 'great', L = big ? 1.55 : 1.05, bw = big ? .28 : .15;
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .32, 8), M(0x5a3418)); grip.rotation.x = Math.PI / 2; grip.position.z = -.04; g.add(grip);
-  const guard = new THREE.Mesh(BX(.06, big ? .5 : .36, .08), goldM); guard.position.z = .13; g.add(guard);
-  const bm = k === 'fire' ? M(0xff8a2a, { emissive: 0xff4a00, emissiveIntensity: .9, roughness: .3 })
-    : k === 'ice' ? M(0xaef0ff, { emissive: 0x3ab8ff, emissiveIntensity: .55, roughness: .1, transparent: true, opacity: .88 })
-    : M(0xd5dae2, { metalness: .8, roughness: .25 });
-  const blade = new THREE.Mesh(BX(.045, bw, L), bm); blade.position.z = .17 + L / 2; g.add(blade);
-  const tipM = new THREE.Mesh(new THREE.ConeGeometry(bw * .72, .24, 4), bm); tipM.rotation.x = Math.PI / 2; tipM.scale.set(.3, 1, 1); tipM.position.z = .17 + L + .11; g.add(tipM);
-  const tip = new THREE.Object3D(); tip.position.z = .17 + L * .85; g.add(tip); g.userData.tip = tip;
-  g.position.set(.05, -.44, .06);
-  return shadowAll(g);
-}
-const SPH = new THREE.SphereGeometry(1, 24, 18);
-const yel = M(0xf3c32a, { roughness: .35 }), cream = M(0xfff3cf, { roughness: .6 });
-const cheekM = M(0xffa8a8, { roughness: .9, transparent: true, opacity: .75 });
-const shineM = new THREE.MeshBasicMaterial({ color: 0xffffff });
-function sph(mat, sx, sy, sz, x, y, z, p) { const m = new THREE.Mesh(SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; }
-function buildPenguin(o) {
-  const root = new THREE.Group(), model = new THREE.Group(); root.add(model);
-  const bodyM = M(0xfafbff, { roughness: .55 });
-  sph(bodyM, .62, .7, .59, 0, .72, 0, model);
-  sph(cream, .5, .525, .475, 0, .62, .16, model);
-  sph(yel, .14, .12, .04, 0, .6, .635, model);
-  for (const dx of [-.08, 0, .08]) { const c = new THREE.Mesh(new THREE.ConeGeometry(.05, .13, 8), yel); c.position.set(dx, .73, .62); model.add(c); }
-  for (const s of [-1, 1]) {
-    sph(yel, .095, .095, .06, .2 * s, 1.02, .5, model);
-    sph(shineM, .03, .03, .02, .2 * s - .03, 1.05, .56, model);
-    sph(cheekM, .08, .05, .02, .33 * s, .9, .47, model);
-    const h = new THREE.Mesh(new THREE.ConeGeometry(.085, .62, 12), yel); h.position.set(.17 * s, 1.38, .28); h.rotation.set(.25, 0, -.5 * s); h.castShadow = true; model.add(h);
-    sph(yel, .17, .07, .24, .2 * s, .05, .12, model);
+  if (!SWM.grip) {
+    SWM.grip = toonMat(0x6a3d1c, { shade: 0xb59a88 });
+    SWM.gold = toonMat(0xf5c330, { shade: 0xd99a5a, gloss: .9 });
+    SWM.fire = toonMat(0xff9b3d, { shade: 0xf0a070, tint: 0x3a1000, gloss: .7 });
+    SWM.ice = toonMat(0xc4f4ff, { shade: 0x9cc4f0, gloss: 1, opacity: .85 });
+    SWM.great = toonMat(0xdfe5ee, { shade: 0x95a2bc, gloss: 1 });
+    SWM.blade = new THREE.CylinderGeometry(1, 1, 1, 4, 1); SWM.blade.rotateX(Math.PI / 2); SWM.blade.translate(0, 0, .5);
+    SWM.tip = new THREE.ConeGeometry(1, 1, 4, 1); SWM.tip.rotateX(Math.PI / 2); SWM.tip.translate(0, 0, .5);
+    SWM.cyl = new THREE.CylinderGeometry(1, 1, 1, 10); SWM.cyl.rotateX(Math.PI / 2);
+    SWM.box = new THREE.BoxGeometry(1, 1, 1); SWM.ball = new THREE.SphereGeometry(1, 12, 8);
   }
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(.1, .24, 12), M(0xf0a91e, { roughness: .4 })); beak.rotation.x = Math.PI / 2; beak.position.set(0, .9, .64); model.add(beak);
-  const lf = new THREE.Group(); lf.position.set(-.56, .92, 0); lf.rotation.z = -.3; model.add(lf); sph(bodyM, .09, .3, .17, -.05, -.24, 0, lf);
-  const arm = new THREE.Group(); arm.position.set(.56, .92, .02); model.add(arm); sph(bodyM, .09, .3, .17, .05, -.24, 0, arm);
+  const g = new THREE.Group(), big = k === 'great', L = big ? 1.5 : 1.0, bw = big ? .3 : .17, bm = SWM[k], ol = k !== 'ice';
+  tm(SWM.cyl, SWM.grip, g, 0, 0, -.04, .045, .045, .3);
+  tm(SWM.ball, SWM.gold, g, 0, 0, -.2, .06, .06, .06);
+  tm(SWM.box, SWM.gold, g, 0, 0, .13, .07, big ? .52 : .38, .08);
+  tm(SWM.blade, bm, g, 0, 0, .17, .028, bw / 2, L, ol);
+  tm(SWM.tip, bm, g, 0, 0, .17 + L, .028, bw / 2, big ? .3 : .22, ol);
+  const tip = new THREE.Object3D(); tip.position.z = .17 + L * .85; g.add(tip); g.userData.tip = tip;
+  return g;
+}
+// ---------- アニメ調の塗り（トゥーン）と黒い輪郭線 ----------
+// 光が当たる面は元の色、影の面は少し青みがかった色の2段階で塗る（イラストと同じ塗り方）
+// 光の向きはカメラから見て固定（どの角度から見ても顔が明るく、下側とふちに影が入る）
+const TOON_LIGHT = V3(.25, .72, .65).normalize();
+const TOON_V = `
+#include <fog_pars_vertex>
+varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+#ifdef HAS_VCOL
+attribute vec3 tcol; varying vec3 vCol;
+#endif
+void main() {
+  vUv = uv;
+  #ifdef HAS_VCOL
+  vCol = tcol;
+  #endif
+  vN = normalize(normalMatrix * normal);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vV = -mvPosition.xyz;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const TOON_F = `
+#include <fog_pars_fragment>
+uniform vec3 uColor; uniform vec3 uShade; uniform vec3 uTint; uniform vec3 uLight;
+uniform float uGloss; uniform float uOpacity;
+#ifdef HAS_MAP
+uniform sampler2D tMap;
+#endif
+varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+#ifdef HAS_VCOL
+varying vec3 vCol;
+#endif
+void main() {
+  vec3 base = uColor;
+  #ifdef HAS_MAP
+  base *= texture2D(tMap, vUv).rgb;
+  #endif
+  #ifdef HAS_VCOL
+  base *= vCol;
+  #endif
+  vec3 N = normalize(vN);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(vV);
+  vec3 L = normalize(uLight);
+  float lit = smoothstep(-0.07, 0.03, dot(N, L));
+  vec3 c = mix(base * uShade, base, lit);
+  float s = pow(max(dot(N, normalize(L + V)), 0.0), 70.0);
+  c += uGloss * smoothstep(0.5, 0.58, s) * 0.75;
+  c += smoothstep(0.7, 0.92, 1.0 - max(dot(N, V), 0.0)) * lit * 0.07;
+  float t = max(uTint.r, max(uTint.g, uTint.b));
+  c = mix(c, uTint / max(t, 0.001) * 0.95, clamp(t * t * 0.9 + t * 0.35, 0.0, 0.85));
+  gl_FragColor = vec4(c, uOpacity);
+  #include <fog_fragment>
+}`;
+// emissive（uTint）：ダメージ時の赤・燃焼のオレンジ・鈍足の青などの「色かぶせ」に使う
+function toonMat(color, o) {
+  o = o || {};
+  const op = o.opacity === undefined ? 1 : o.opacity, defines = {};
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+    uColor: { value: new THREE.Color(color) }, uShade: { value: new THREE.Color(o.shade === undefined ? 0xc9d0e6 : o.shade) },
+    uTint: { value: new THREE.Color(o.tint || 0) }, uLight: { value: TOON_LIGHT }, uGloss: { value: o.gloss || 0 }, uOpacity: { value: op }, tMap: { value: null },
+  }]);
+  if (o.map) { defines.HAS_MAP = ''; uniforms.tMap.value = o.map; }
+  if (o.vcol) defines.HAS_VCOL = '';
+  const m = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: TOON_V, fragmentShader: TOON_F, fog: true, side: o.side || THREE.FrontSide, transparent: op < 1, depthWrite: op >= 1 });
+  m.emissive = uniforms.uTint.value;
+  return m;
+}
+// 輪郭線：形を法線方向に少しふくらませた「裏側だけ描く黒い殻」を重ねる。太さは画面上でほぼ一定
+const outlineM = new THREE.ShaderMaterial({
+  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uPx: { value: 1.7 }, uK: { value: .002 }, uColor: { value: new THREE.Color(0x1c1820) } }]),
+  vertexShader: `
+uniform float uPx; uniform float uK; attribute vec3 onrm;
+#include <fog_pars_vertex>
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vec3 n = normalize(normalMatrix * onrm);
+  mvPosition.xyz += n * clamp(uPx * uK * -mvPosition.z, 0.006, 0.035);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+  fragmentShader: `
+uniform vec3 uColor;
+#include <fog_pars_fragment>
+void main() {
+  gl_FragColor = vec4(uColor, 1.0);
+  #include <fog_fragment>
+}`,
+  side: THREE.BackSide, fog: true,
+});
+// 角ばった形でも輪郭線が割れないように、同じ位置の頂点の法線を平均したものを用意する
+function outlineNormals(geo) {
+  if (geo.attributes.onrm) return geo;
+  const p = geo.attributes.position, n = geo.attributes.normal, acc = new Map(), keys = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4);
+    keys.push(k); const a = acc.get(k) || [0, 0, 0];
+    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); acc.set(k, a);
+  }
+  const out = new Float32Array(p.count * 3);
+  keys.forEach((k, i) => { const a = acc.get(k), l = Math.hypot(a[0], a[1], a[2]) || 1; out[i * 3] = a[0] / l; out[i * 3 + 1] = a[1] / l; out[i * 3 + 2] = a[2] / l; });
+  geo.setAttribute('onrm', new THREE.BufferAttribute(out, 3));
+  return geo;
+}
+function addOutline(mesh) { const o = new THREE.Mesh(outlineNormals(mesh.geometry), outlineM); o.userData.ol = true; mesh.add(o); return mesh; }
+// トゥーン用の部品を置く（影を落とす・輪郭線つき）
+function tm(geo, mat, parent, x, y, z, sx, sy, sz, ol) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  if (sx !== undefined) m.scale.set(sx, sy, sz);
+  // 小さい部品は影を落とさない（スマホの負担を減らす）
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  m.castShadow = geo.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) > .2;
+  parent.add(m);
+  if (ol !== false) addOutline(m);
+  return m;
+}
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// 球を変形して作る形（しずく形のヒレ・くちばしなど）。法線は元の球のものを使う（継ぎ目が出ない）
+function warpSphere(ws, hs, fn) {
+  const g = new THREE.SphereGeometry(1, ws, hs), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const v = fn(p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, v[0], v[1], v[2]); }
+  return g;
+}
+
+// ---------- ペンペンの体 ----------
+// 正面のイラストから測った体の輪郭（[半径, 高さ]）。下の方がふくらんだ卵形
+const BODY_PROFILE = new THREE.SplineCurve([
+  [0, 0], [.22, .006], [.33, .025], [.41, .06], [.47, .11], [.505, .17], [.525, .24], [.536, .32], [.538, .4], [.533, .49], [.524, .58],
+  [.512, .67], [.497, .76], [.48, .85], [.462, .94], [.44, 1.03], [.41, 1.11], [.37, 1.19], [.31, 1.26], [.235, 1.32], [.14, 1.37], [.06, 1.395], [0, 1.4],
+].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(46).map(v => new THREE.Vector2(Math.max(v.x, 1e-4), v.y));
+// 正面から見た顔とお腹の絵（単位はゲーム内の長さ。x：右が＋、y：上が＋）
+function drawFace(c) {
+  // お腹（クリーム色のだ円と、黄色いチューリップ形のマーク）
+  c.beginPath(); c.ellipse(0, .375, .395, .35, 0, 0, Math.PI * 2);
+  const bg = c.createLinearGradient(0, .72, 0, .03); bg.addColorStop(0, '#fffbec'); bg.addColorStop(.65, '#fff3d3'); bg.addColorStop(1, '#ecdcbc');
+  c.fillStyle = bg; c.fill(); c.lineWidth = .008; c.strokeStyle = '#a8927a'; c.stroke();
+  c.save(); c.translate(0, .395);
+  c.beginPath(); c.moveTo(-.118, .09);
+  c.quadraticCurveTo(-.085, .058, -.058, .052); c.quadraticCurveTo(-.03, .07, 0, .11);
+  c.quadraticCurveTo(.03, .07, .058, .052); c.quadraticCurveTo(.085, .058, .118, .09);
+  c.bezierCurveTo(.165, .02, .15, -.095, 0, -.118); c.bezierCurveTo(-.15, -.095, -.165, .02, -.118, .09); c.closePath();
+  const eg = c.createLinearGradient(0, .11, 0, -.12); eg.addColorStop(0, '#ffe46a'); eg.addColorStop(1, '#f3c532');
+  c.fillStyle = eg; c.fill(); c.lineWidth = .007; c.strokeStyle = '#c99a1a'; c.stroke(); c.restore();
+  // ほっぺ（ピンクのぼかしと斜線）
+  for (const s of [-1, 1]) {
+    c.save(); c.translate(.3 * s, .905); c.scale(1, .62);
+    const cg = c.createRadialGradient(0, 0, 0, 0, 0, .1); cg.addColorStop(0, 'rgba(255,128,140,.6)'); cg.addColorStop(1, 'rgba(255,150,160,0)');
+    c.fillStyle = cg; c.beginPath(); c.arc(0, 0, .1, 0, Math.PI * 2); c.fill(); c.restore();
+    c.strokeStyle = '#e35a68'; c.lineWidth = .0075; c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { const x = .3 * s - .034 + i * .03; c.beginPath(); c.moveTo(x - .009, .888); c.lineTo(x + .011, .922); c.stroke(); }
+  }
+  // 目（黄色い丸、黒いふち、白い光）
+  for (const s of [-1, 1]) {
+    const x = .18 * s, y = 1.0, r = .068;
+    const g = c.createRadialGradient(x - .01, y + .02, .005, x, y, r); g.addColorStop(0, '#fff8b8'); g.addColorStop(.55, '#fbe35a'); g.addColorStop(1, '#efc22a');
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill(); c.lineWidth = .013; c.strokeStyle = '#17131a'; c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + .02, y + .022, .022, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x - .024, y - .026, .009, 0, Math.PI * 2); c.fill();
+  }
+}
+// 正面の絵を、卵形の体に正面から投影して貼る（1回だけ作って全員で使い回す）
+function makeBodyTex() {
+  const S = 800, DW = 960, DH = 1160;
+  const dc = document.createElement('canvas'); dc.width = DW; dc.height = DH;
+  const d = dc.getContext('2d'); d.setTransform(S, 0, 0, -S, DW / 2, DH); drawFace(d);
+  const src = d.getImageData(0, 0, DW, DH).data;
+  const TW = 2048, TH = 1024, tc = document.createElement('canvas'); tc.width = TW; tc.height = TH;
+  const t = tc.getContext('2d'), img = t.createImageData(TW, TH), o = img.data; o.fill(255);
+  const P = BODY_PROFILE, N = P.length - 1;
+  for (let j = 0; j < TH; j++) {
+    const f = (1 - (j + .5) / TH) * N, k = Math.min(N - 1, Math.floor(f)), u = f - k;
+    const r = P[k].x + (P[k + 1].x - P[k].x) * u, Y = P[k].y + (P[k + 1].y - P[k].y) * u;
+    const py = DH - Y * S - .5;
+    if (py < 0 || py >= DH - 1) continue;
+    const y0 = Math.floor(py), fy = py - y0;
+    for (let i = TW / 4; i < TW * 3 / 4; i++) {
+      const px = DW / 2 + r * Math.sin(Math.PI + (i + .5) / TW * Math.PI * 2) * S - .5;
+      if (px < 0 || px >= DW - 1) continue;
+      const x0 = Math.floor(px), fx = px - x0, a = (y0 * DW + x0) * 4, b = a + DW * 4;
+      const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+      const al = (src[a + 3] * w00 + src[a + 7] * w10 + src[b + 3] * w01 + src[b + 7] * w11) / 255;
+      if (al <= 0) continue;
+      const q = (j * TW + i) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        // 透明度で重みをつけて混ぜる（ふちが黒ずまないように）
+        const cv = (src[a + ch] * src[a + 3] * w00 + src[a + 4 + ch] * src[a + 7] * w10 + src[b + ch] * src[b + 3] * w01 + src[b + 4 + ch] * src[b + 7] * w11) / 255 / al;
+        o[q + ch] = 255 * (1 - al) + cv * al;
+      }
+    }
+  }
+  t.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(tc); tex.anisotropy = 4;
+  return tex;
+}
+let BODY_TEX = null;
+const PG = {};   // 部品の形（全員で使い回す）
+function penguinGeos() {
+  const G = PG;
+  if (G.body) return G;
+  G.body = new THREE.LatheGeometry(BODY_PROFILE, 48, Math.PI, Math.PI * 2);
+  // ヒレ：根元が太く先がすぼまるしずく形。体に向いた内側はベージュ
+  for (const s of [-1, 1]) {
+    const g = warpSphere(18, 14, (x, y, z) => { const t = (1 - y) / 2, w = 1 - .55 * t * t; return [x * w, y, z * w]; });
+    const n = g.attributes.normal, col = new Float32Array(n.count * 3);
+    for (let i = 0; i < n.count; i++) {
+      const k = smooth(.05, .5, -s * n.getX(i) * .85 - n.getY(i) * .35);
+      col[i * 3] = 1 - .11 * k; col[i * 3 + 1] = 1 - .16 * k; col[i * 3 + 2] = 1 - .24 * k;
+    }
+    g.setAttribute('tcol', new THREE.BufferAttribute(col, 3));
+    G['flip' + s] = g;
+  }
+  // 足：3本指の平たい足（輪郭を作って厚みをつける）
+  const fs = new THREE.Shape(), FN = 72;
+  for (let i = 0; i <= FN; i++) {
+    const a = i / FN * Math.PI * 2 - Math.PI;
+    let lobe = 0; for (const cc of [-.6, 0, .6]) lobe = Math.max(lobe, Math.exp(-(((a - cc) / .21) ** 2)));
+    const r = .082 + .1 * lobe * (Math.abs(a) < 1.2 ? 1 : 0);
+    const x = Math.sin(a) * r, y = Math.cos(a) * r * (Math.cos(a) < 0 ? .8 : 1);
+    if (i === 0) fs.moveTo(x, y); else if (i < FN) fs.lineTo(x, y);
+  }
+  G.foot = new THREE.ExtrudeGeometry(fs, { depth: .028, bevelEnabled: true, bevelThickness: .022, bevelSize: .02, bevelSegments: 3, curveSegments: 4 });
+  G.foot.rotateX(Math.PI / 2); G.foot.translate(0, .05, 0); G.foot.computeVertexNormals();
+  // 角：断面がひし形の細長い刃（光の当たり方で2色に分かれて見える）
+  G.horn = new THREE.ConeGeometry(1, 1, 4, 1); G.horn.translate(0, .5, 0);
+  // くちばし：前にすぼまった形
+  G.beak = warpSphere(16, 10, (x, y, z) => { const k = z > 0 ? 1 - .62 * z : 1; return [x * k, y * k, z > 0 ? z * 1.2 : z]; });
+  G.tail = new THREE.ConeGeometry(1, 1, 8, 1); G.tail.translate(0, .5, 0);
+  G.tail.setAttribute('tcol', new THREE.BufferAttribute(new Float32Array(G.tail.attributes.position.count * 3).fill(1), 3));
+  G.sphere = new THREE.SphereGeometry(1, 20, 14);
+  return G;
+}
+const PM = {};   // 体以外の共通の色
+function penguinMats() {
+  if (PM.yel) return PM;
+  PM.yel = toonMat(0xf8d43c, { shade: 0xe9b466, gloss: .55 });
+  PM.foot = toonMat(0xf6c840, { shade: 0xe2a65c });
+  PM.beakU = toonMat(0xf8cb48, { shade: 0xe7ad62, gloss: .5 });
+  PM.beakL = toonMat(0xe9a63a, { shade: 0xd29360 });
+  return PM;
+}
+// 部品の向き：y軸を (dx,dy,dz) に向け、平たい面（z軸）をできるだけ前に向ける
+const orient = (m, dx, dy, dz) => {
+  const y = V3(dx, dy, dz).normalize(), z = V3(0, 0, 1).addScaledVector(y, -y.z);
+  if (z.lengthSq() < 1e-4) z.set(0, 1, 0); z.normalize();
+  const x = new THREE.Vector3().crossVectors(y, z);
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); return m;
+};
+function buildPenguin(o) {
+  const g = penguinGeos(), pm = penguinMats();
+  if (!BODY_TEX) BODY_TEX = makeBodyTex();
+  const root = new THREE.Group(), model = new THREE.Group(), feet = []; root.add(model);
+  // 体とヒレは1羽ずつ自分の材質を持つ（ダメージで赤く光らせるため）
+  const bodyM = toonMat(0xffffff, { map: BODY_TEX, shade: 0xcbd3e8 });
+  const flipM = toonMat(0xffffff, { vcol: true, shade: 0xcbd3e8 });
+  tm(g.body, bodyM, model, 0, 0, 0);
+  orient(tm(g.tail, flipM, model, 0, .26, -.45, .13, .2, .05), 0, -.45, -1);
+  for (const s of [-1, 1]) {
+    // 角：目の上から、外側・後ろ向きに伸びる
+    orient(tm(g.horn, pm.yel, model, .155 * s, 1.075, .37, .07, .66, .026), .38 * s, .8, -.5);
+    const ft = new THREE.Group(); ft.position.set(.27 * s, 0, .08); ft.rotation.y = .5 * s; model.add(ft);
+    tm(g.foot, pm.foot, ft, 0, 0, 0, 1.25, 1, 1.25);
+    feet.push(ft);
+  }
+  const beak = new THREE.Group(); beak.position.set(0, .885, .46); beak.rotation.x = .1; model.add(beak);
+  tm(g.beak, pm.beakU, beak, 0, .022, 0, .1, .048, .135);
+  tm(g.beak, pm.beakL, beak, 0, -.022, -.01, .078, .034, .112);
+  // ヒレ（右側 arm は剣を持つ手。振る動きは arm / lf の回転で付ける）
+  const flipper = (s, spread) => {
+    const pivot = new THREE.Group(); pivot.position.set(.47 * s, .8, 0); model.add(pivot);
+    const sp = new THREE.Group(); sp.rotation.z = spread * s; pivot.add(sp);
+    tm(g['flip' + s], flipM, sp, 0, -.21, 0, .045, .24, .13);
+    const hand = new THREE.Object3D(); hand.position.set(0, -.4, 0); sp.add(hand);
+    return { pivot, hand, spread };
+  };
+  const L = flipper(-1, .58), R = flipper(1, .3);
   const head = new THREE.Group(); head.position.set(0, 1.32, -.04); model.add(head);
-  const back = new THREE.Group(); back.position.set(0, .8, -.52); model.add(back);
-  const P = { root, model, bodyM, arm, lf, head, back, cape: null };
+  const back = new THREE.Group(); back.position.set(0, .8, -.49); model.add(back);
+  const P = { root, model, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread, lf: L.pivot, head, back, cape: null, feet };
+  buildGear(P, o);
+  return P;
+}
+// 頭と背中の装備
+const GM = {};
+function gearMats() {
+  if (GM.gold) return GM;
+  GM.gold = toonMat(0xf5c330, { shade: 0xd99a5a, gloss: .9 });
+  GM.ruby = toonMat(0xe0243f, { shade: 0x9a6070, gloss: 1 });
+  GM.steel = toonMat(0xc9d0da, { shade: 0x8c97b0, gloss: 1 });
+  GM.blue = toonMat(0x2e63b8, { shade: 0x9aa8d8 });
+  GM.witch = toonMat(0x5b3a94, { shade: 0x9d90c8 });
+  GM.witchB = toonMat(0x4a2f7a, { shade: 0x9d90c8 });
+  GM.pack = toonMat(0x7d8a45, { shade: 0xa9b0a0 });
+  GM.packD = toonMat(0x5e6a32, { shade: 0xa9b0a0 });
+  GM.leather = toonMat(0x8a5a2b, { shade: 0xb39a86 });
+  GM.capeIn = toonMat(0xf0d27a, { shade: 0xc9b08a, side: THREE.DoubleSide });
+  return GM;
+}
+function buildGear(P, o) {
+  const gm = gearMats(), head = P.head, back = P.back, g = penguinGeos();
   if (o.head === 'crown') {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(.24, .21, .16, 18, 1, true), M(0xf5c330, { metalness: .7, roughness: .25, side: THREE.DoubleSide })); c.position.y = .06; head.add(c);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, s = new THREE.Mesh(new THREE.ConeGeometry(.05, .15, 6), goldM); s.position.set(Math.sin(a) * .22, .2, Math.cos(a) * .22); head.add(s); }
-    sph(M(0xd0213a, { roughness: .2 }), .045, .045, .03, 0, .06, .235, head);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(.25, .22, .15, 20, 1, true), toonMat(0xf5c330, { shade: 0xd99a5a, gloss: .9, side: THREE.DoubleSide }));
+    c.position.y = .07; c.castShadow = true; head.add(c);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; tm(g.horn, gm.gold, head, Math.sin(a) * .235, .14, Math.cos(a) * .235, .045, .14, .045); }
+    for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * Math.PI * 2; tm(g.sphere, gm.gold, head, Math.sin(a) * .245, .08, Math.cos(a) * .245, .025, .025, .025, false); }
+    tm(g.sphere, gm.ruby, head, 0, .07, .255, .045, .045, .025);
   } else if (o.head === 'helm') {
-    const h = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0xbfc6cf, { metalness: .7, roughness: .3 })); h.position.y = -.22; h.scale.set(1.07, .95, 1.07); head.add(h);
-    const pl = new THREE.Mesh(BX(.07, .3, .45), M(0x2e63b8)); pl.position.set(0, .3, -.05); head.add(pl);
+    const h = tm(new THREE.SphereGeometry(.46, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gm.steel, head, 0, -.15, 0, 1, .92, 1);
+    h.material = toonMat(0xc9d0da, { shade: 0x8c97b0, gloss: 1, side: THREE.DoubleSide });
+    tm(new THREE.TorusGeometry(.46, .03, 8, 32), gm.steel, head, 0, -.15, 0, 1, 1, 1).rotation.x = Math.PI / 2;
+    tm(new THREE.BoxGeometry(.05, .2, .045), gm.steel, head, 0, -.25, .47, 1, 1, 1).rotation.x = .25;
+    tm(g.sphere, gm.blue, head, 0, .36, -.06, .045, .13, .27);
   } else if (o.head === 'witch') {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .04, 24), M(0x4a2f7a)); br.position.y = -.04; head.add(br);
-    const cn = new THREE.Mesh(new THREE.ConeGeometry(.32, .8, 20), M(0x5b3a94)); cn.position.y = .38; cn.rotation.z = .18; head.add(cn);
-    const bd = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .08, 20), goldM); bd.position.y = .03; head.add(bd);
+    tm(new THREE.CylinderGeometry(.56, .56, .035, 32), gm.witchB, head, 0, -.03, 0);
+    const hat = new THREE.Group(); hat.position.set(.02, 0, -.02); hat.rotation.set(-.1, 0, .16); head.add(hat);
+    tm(new THREE.ConeGeometry(.31, .82, 24), gm.witch, hat, 0, .4, 0);
+    tm(new THREE.CylinderGeometry(.3, .31, .08, 24), gm.gold, hat, 0, .03, 0);
   }
   if (o.back === 'cape') {
-    const g = new THREE.Group(); g.position.set(0, .2, -.02); back.add(g);
-    const cp = new THREE.Mesh(new THREE.PlaneGeometry(.95, 1.05), M(o.capeColor || 0xd33a2c, { side: THREE.DoubleSide, roughness: .8 })); cp.position.y = -.52; g.add(cp); P.cape = g;
+    // マント：背中をつつむように曲がった布。上の端を軸にゆれる
+    const c = new THREE.Group(); c.position.set(0, 1.04, -.02); P.model.add(c);
+    const geo = new THREE.CylinderGeometry(.47, .62, .86, 18, 4, true, Math.PI - 1.1, 2.2); geo.translate(0, -.43, 0);
+    const m = new THREE.Mesh(geo, toonMat(o.capeColor || 0xd33a2c, { shade: 0xb0a0c0, side: THREE.DoubleSide })); m.castShadow = true; c.add(m);
+    const col = tm(new THREE.TorusGeometry(.47, .035, 8, 24, 2.2), gm.gold, c, 0, 0, 0); col.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - 1.1);
+    P.cape = c;
   } else if (o.back === 'pack') {
-    const b = new THREE.Mesh(BX(.62, .62, .32), M(0x6b7a3a)); b.position.z = -.05; back.add(b);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .7, 12), M(0x8a5a2b)); roll.rotation.z = Math.PI / 2; roll.position.set(0, .4, -.05); back.add(roll);
+    tm(new THREE.BoxGeometry(.6, .6, .3), gm.pack, back, 0, 0, -.1);
+    tm(new THREE.BoxGeometry(.62, .2, .33), gm.packD, back, 0, .22, -.1);
+    tm(new THREE.BoxGeometry(.34, .22, .1), gm.packD, back, 0, -.12, -.28);
+    const roll = tm(new THREE.CylinderGeometry(.13, .13, .74, 16), gm.leather, back, 0, .42, -.08); roll.rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) tm(new THREE.BoxGeometry(.06, .66, .05), gm.leather, back, .2 * s, .1, .08, 1, 1, 1, false);
   }
-  shadowAll(model);
-  return P;
 }
 
 // ---------- effects ----------
@@ -338,7 +632,10 @@ class Fighter {
       this.tag.firstChild.textContent = this.name; labels.appendChild(this.tag);
     }
   }
-  setWeapon(k) { const p = this.p; if (p.wpn) p.arm.remove(p.wpn); this.weapon = k; p.wpn = buildSword(k); p.arm.add(p.wpn); }
+  setWeapon(k) {
+    const p = this.p; if (p.wpn) p.hand.remove(p.wpn); this.weapon = k;
+    p.wpn = buildSword(k); p.wpn.position.set(0, 0, .05); p.wpn.rotation.z = p.handRoll; p.hand.add(p.wpn);
+  }
   get W() { return W[this.weapon]; }
   fwd() { return V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   faceTo(v, rate, dt) { const d = angDiff(this.yaw, Math.atan2(v.x, v.z)), m = rate * dt; this.yaw += Math.abs(d) <= m ? d : Math.sign(d) * m; }
@@ -547,7 +844,10 @@ class Fighter {
     m.rotation.x += (lean - m.rotation.x) * Math.min(1, dt * 12);
     m.rotation.y = spin;
     m.scale.y += (sy - m.scale.y) * Math.min(1, dt * 20);
-    p.bodyM.emissive.setHex(this.flash > 0 ? 0xff3b2f : this.burnT > 0 ? 0x4a1800 : this.slowT > 0 ? 0x0c3050 : 0);
+    const tint = this.flash > 0 ? 0xff3b2f : this.burnT > 0 ? 0x4a1800 : this.slowT > 0 ? 0x0c3050 : 0;
+    for (const mt of p.mats) mt.emissive.setHex(tint);
+    // 歩くときは足を交互に上げる
+    for (let i = 0; i < 2; i++) { const st = Math.max(0, Math.sin(this.phase + i * Math.PI)); p.feet[i].position.y = st * .1; p.feet[i].rotation.x = -st * .35; }
     if (p.cape) p.cape.rotation.x = .15 + Math.min(.9, spd * .09) + Math.sin(clock * 6 + this.yaw) * .05;
     if (this.weapon !== 'great' && Math.random() < dt * (this.weapon === 'fire' ? 16 : 7)) {
       const tp = p.wpn.userData.tip.getWorldPosition(V3(0, 0, 0));
@@ -1202,13 +1502,15 @@ function frame(now) {
   } else if (gs === 'title' || gs === 'room') {
     for (const f of fighters) { f.phase += dt * 3; f.anim(dt, 0); }
   }
-  updateFx(dt); updateCamera(dt); updateLabels(dt); updateHud();
+  outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
+  updateFx(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
   pressed.clear(); camDX = camDY = 0;
   renderer.render(scene, camera);
 }
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; } };
+let dbgCam = null;
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, camera, scene, renderer, setCam(f) { dbgCam = f; } };
 function init() { buildWorld(); buildChests(); spawnRoster(offlineRoster()); renderTitle(); requestAnimationFrame(frame); }
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }
