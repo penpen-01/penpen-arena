@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ペンペン このゲームについて</title>
+<meta name="claude:search" content="ブラウザで遊べる3Dペンギン対戦アクション『ペンペン』の試作版について、ブラウザ版とUnity版の違いを表で比べた説明ページです。">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe2cb,#1c140e);--ink:light-dark(#2b1d12,#f3e7d4);--card:light-dark(#fff8ec,#2a1f16);--line:light-dark(#d8c3a0,#4a3a2a);--muted:light-dark(#6b5641,#c4ad90);--red:#d33a2c;--gold:#f2c230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;background:#2b1d12;color:#fff3dc}
+header h1{font-size:18px;margin:0;font-weight:900}header h1 b{color:var(--gold)}
+.back{margin-left:auto;background:var(--red);color:#fff;text-decoration:none;font-weight:800;padding:8px 16px;border-radius:999px;white-space:nowrap}
+.back:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main.about{max-width:1000px;margin:0 auto;padding:36px 16px 56px}
+.about h2{font-size:clamp(24px,4vw,34px);line-height:1.2;margin:0 0 8px;font-weight:900}
+.about>p{max-width:68ch;color:var(--muted);margin:0 0 20px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#2b1d12;color:#fff3dc;font-weight:800}
+td:first-child{font-weight:800;white-space:nowrap}
+.verdict{margin-top:18px;padding:14px 18px;border-left:6px solid var(--red);background:var(--card);border-radius:0 12px 12px 0;font-weight:700}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+</head>
+<body>
+<header><h1>PEN<b>PEN</b> ジオラマバトルアリーナ</h1><a class="back" href="./">ゲームに戻る</a></header>
+<main class="about">
+  <h2>ブラウザ版で作る理由と、諦めること</h2>
+  <p>このゲームは Three.js（ブラウザで3Dを描くライブラリ）を使った1ファイルの試作です。Unity 版で計画していた設計（入力と処理の分離、武器ごとの予備動作と隙、ロックオンカメラ）を同じ考え方で組んでいます。</p>
+  <table class="stack">
+    <thead><tr><th>項目</th><th>ブラウザ版（採用）</th><th>Unity 版</th></tr></thead>
+    <tbody>
+      <tr><td>配り方</td><td>URLを開くだけ。インストール不要で、休み時間にすぐ遊べる</td><td>ストア配信か、インストール用ファイルを配る</td></tr>
+      <tr><td>3Dモデル</td><td>.glb を GLTFLoader で読める（別AIのモデルをそのまま使える）</td><td>.glb を glTFast で読める</td></tr>
+      <tr><td>通信対戦</td><td>WebSocket や WebRTC を使う。中継サーバーは自分で用意する</td><td>Relay・Lobby が公式サービスとして用意されている</td></tr>
+      <tr><td>スマホでの動作</td><td>機種とブラウザ次第。影や光の表現を増やすと重くなる</td><td>端末で直接動くので有利</td></tr>
+      <tr><td>作り方</td><td>コードだけで完結。保存して再読み込みすればすぐ試せる</td><td>エディタでステージを配置したり数値を調整したりしやすい</td></tr>
+    </tbody>
+  </table>
+  <p class="verdict">結論：このプロジェクトはブラウザ版で進めます。友達にURLを送るだけで遊べることが「休み時間にサクッと」という狙いに一番合うためです。ストア配信や、知らない人とのオンライン対戦が必要になったときは Unity を再検討します。</p>
+  <p class="note">この試作のキャラクターや小物は、球と箱を組み合わせたダミーです。CPUの強さや武器の数値も仮の値です。</p>
+</main>
+</body>
+</html>

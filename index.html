@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ペンペン ブラウザ試作版</title>
 <meta name="claude:search" content="白いペンギンが剣を持って戦う、ブラウザで遊べる3Dジオラマ対戦アクションの試作版です。勉強机の上の麻雀牌の壁や鉛筆、積み木のステージで、CPUのペンギン3羽と最後の1羽になるまで戦います。ロックオンでカメラが相手を追い、炎の剣・氷の剣・大剣の切り替えや回復薬・爆弾が使えます。三人称のバトルロイヤル型アクションゲームです。">
+<meta name="theme-color" content="#2b1d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ペンペン">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
@@ -12,13 +20,10 @@
 :root{color-scheme:light dark;--bg:light-dark(#efe2cb,#1c140e);--ink:light-dark(#2b1d12,#f3e7d4);--card:light-dark(#fff8ec,#2a1f16);--line:light-dark(#d8c3a0,#4a3a2a);--muted:light-dark(#6b5641,#c4ad90);--red:#d33a2c;--gold:#f2c230}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;position:fixed;inset:0;background:#f1dfc2;color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer}
-header{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;background:#2b1d12;color:#fff3dc}
-header h1{font-size:17px;margin:0;font-weight:900;letter-spacing:.02em}
-header h1 b{color:var(--gold)}
-header small{color:#d9bf98;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#game{position:relative;height:calc(100dvh - 44px);min-height:340px;background:#f1dfc2;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;background:#f1dfc2;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ui{position:absolute;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -78,8 +83,6 @@ header small{color:#d9bf98;font-size:13px;white-space:nowrap;overflow:hidden;tex
 @media (orientation:portrait) and (max-width:700px){#rot{display:block;left:50%;top:96px;transform:translateX(-50%);font-size:12px;font-weight:800;background:#000a;padding:3px 10px;border-radius:8px;white-space:nowrap}#map{display:none}#slots{bottom:auto;top:120px}.slot{width:52px;height:60px}.slot svg{width:26px;height:26px}.slot em{top:24px}}
 /* スマホ横画面：ヘッダーを消してゲームを全画面にし、ボタンを小さく・端の切り欠きを避ける */
 @media (orientation:landscape) and (max-height:500px){
-  header{display:none}
-  #game{height:100dvh;min-height:0}
   #map{display:none}
   #hp{left:calc(10px + env(safe-area-inset-left));top:6px}
   #face{width:40px;height:40px}#face svg{width:36px;height:36px}
@@ -106,26 +109,16 @@ header small{color:#d9bf98;font-size:13px;white-space:nowrap;overflow:hidden;tex
   .panel>p{font-size:13px;margin:4px 0}
   .logo{font-size:38px}
   .panel h2{font-size:13px}
+  .res{font-size:36px;margin:0}
+  .stats{margin:2px 0 8px;font-size:12px}
+  .stats b{font-size:18px}
 }
 /* タッチ操作の端末ではキーボードの説明とキー表示を隠す */
 @media (pointer:coarse){.keys,.btn small,.slot kbd{display:none}}
-main.about{max-width:1000px;margin:0 auto;padding:36px 16px 56px}
-.about h2{font-size:clamp(24px,4vw,34px);line-height:1.2;margin:0 0 8px;font-weight:900}
-.about>p{max-width:68ch;color:var(--muted);margin:0 0 20px}
-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;font-size:15px}
-th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-th{background:#2b1d12;color:#fff3dc;font-weight:800}
-td:first-child{font-weight:800;white-space:nowrap}
-.verdict{margin-top:18px;padding:14px 18px;border-left:6px solid var(--red);background:var(--card);border-radius:0 12px 12px 0;font-weight:700}
-.note{font-size:13px;color:var(--muted);margin-top:14px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800;color:var(--muted)}.stack td:empty{display:none}}
 @media (prefers-reduced-motion:reduce){#lock{animation:none}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header><h1>PEN<b>PEN</b> ジオラマバトルアリーナ</h1><small>ブラウザ試作版（ダミーモデル）</small></header>
-
 <div id="game">
   <canvas id="c" aria-label="ゲーム画面"></canvas>
   <div id="labels"><div id="lock"></div></div>
@@ -159,25 +152,10 @@ td:first-child{font-weight:800;white-space:nowrap}
     </div>
     <p style="font-size:13px;color:#6b5641">スマホは画面のボタンで操作し、右側のドラッグで視点を回します。3回連続で殴られると吹き飛んで少し無敵になるので、ハメ殺しはできません。</p>
     <button class="go" id="start">対戦スタート</button>
+    <p style="margin-top:12px;font-size:13px"><a href="about.html" style="color:#8a2a1e">このゲームについて（ブラウザ版とUnity版の比較）</a></p>
   </div></div>
 </div>
 
-<main class="about">
-  <h2>ブラウザ版は「試す」には最速、「本番」には弱い</h2>
-  <p>上のゲームは Three.js（ブラウザで3Dを描くライブラリ）を使った1ファイルの試作です。Unity 版で計画していた設計（入力と処理の分離、武器ごとの予備動作と隙、ロックオンカメラ）を同じ考え方で組んでいます。</p>
-  <table class="stack">
-    <thead><tr><th>項目</th><th>ブラウザ版（この試作）</th><th>Unity 版（本番の推奨）</th></tr></thead>
-    <tbody>
-      <tr><td>配り方</td><td>URLを開くだけ。インストール不要で、休み時間にすぐ遊べる</td><td>ストア配信か、インストール用ファイルを配る</td></tr>
-      <tr><td>3Dモデル</td><td>.glb を GLTFLoader で読める（別AIのモデルをそのまま使える）</td><td>.glb を glTFast で読める</td></tr>
-      <tr><td>通信対戦</td><td>WebSocket や WebRTC を使う。中継サーバーは自分で用意する</td><td>Relay・Lobby が公式サービスとして用意されている</td></tr>
-      <tr><td>スマホでの動作</td><td>機種とブラウザ次第。影や光の表現を増やすと重くなる</td><td>端末で直接動くので有利</td></tr>
-      <tr><td>作り方</td><td>コードだけで完結。保存して再読み込みすればすぐ試せる</td><td>エディタでステージを配置したり数値を調整したりしやすい</td></tr>
-    </tbody>
-  </table>
-  <p class="verdict">結論：遊びの面白さを確かめる試作と、企画発表のデモにはブラウザ版が向いています。4人のオンライン対戦とストア配信まで目指すなら、本番は引き続き Unity をおすすめします。</p>
-  <p class="note">この試作のキャラクターや小物は、球と箱を組み合わせたダミーです。CPUの強さや武器の数値も仮の値です。</p>
-</main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -842,6 +820,10 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// iPhone の2本指ズーム・ダブルタップ拡大・ページの引っぱりを止める（ゲーム中に画面が動かないように）
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (!e.target.closest('#ov')) e.preventDefault(); }, { passive: false });
 const joy = $('#joy'), knob = $('#knob');
 let joyId = null, jx = 0, jy = 0, jc = null;
 function moveJoy(e) { let dx = e.clientX - jc.x, dy = e.clientY - jc.y; const L = Math.hypot(dx, dy), R = jc.R * .75; if (L > R) { dx *= R / L; dy *= R / L; } jx = dx / R; jy = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; }
@@ -953,13 +935,20 @@ function updateHud() {
   mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, 12); mx.lineTo(8, -8); mx.lineTo(-8, -8); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
 }
 function updateLabels(dt) {
-  for (const f of fighters) {
-    if (!f.tag) continue;
-    const show = gs !== 'title' && (f.alive || f.st < 1);
-    if (!show) { f.tag.style.display = 'none'; continue; }
-    const s = toScreen(f.pos.clone().add(V3(0, f.p.head.children.length ? 2.35 : 2, 0)));
-    if (!s.ok) { f.tag.style.display = 'none'; continue; }
-    f.tag.style.display = ''; f.tag.style.left = s.x + 'px'; f.tag.style.top = s.y + 'px';
+  // 名前札：遠い相手は小さく、ロック中の相手は必ず表示。近い相手を優先して、重なった札は上へずらす
+  const placed = [];
+  const list = fighters.filter(f => f.tag).map(f => ({ f, d: f.pos.distanceTo(camera.position) })).sort((a, b) => a.d - b.d);
+  for (const { f, d } of list) {
+    const show = gs !== 'title' && (f.alive || f.st < 1) && (d < 30 || f === lockT);
+    const s = show && toScreen(f.pos.clone().add(V3(0, f.p.head.children.length ? 2.35 : 2, 0)));
+    if (!s || !s.ok) { f.tag.style.display = 'none'; continue; }
+    const k = clamp(1.25 - d / 28, .65, 1);
+    let y = s.y;
+    for (const q of placed) if (Math.abs(q.x - s.x) < 70 * Math.max(k, q.k) && Math.abs(q.y - y) < 30) y = q.y - 30;
+    placed.push({ x: s.x, y, k });
+    f.tag.style.display = ''; f.tag.style.left = s.x + 'px'; f.tag.style.top = y + 'px';
+    f.tag.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`;
+    f.tag.style.opacity = f === lockT ? 1 : k < .8 ? .8 : 1;
     f.tag.lastChild.firstChild.style.width = (f.hp / f.max * 100) + '%';
   }
   if (lockT) { const s = toScreen(lockT.pos.clone().add(V3(0, .8, 0))); lockEl.style.left = s.x + 'px'; lockEl.style.top = s.y + 'px'; lockEl.style.visibility = s.ok ? 'visible' : 'hidden'; }
