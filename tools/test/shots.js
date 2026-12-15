@@ -27,7 +27,7 @@ const SC = __dirname + '/out/'; const out = process.argv[2] || 'sh';
   await W(60); await p.screenshot({ path: SC + out + '-block.png' });
   await p.keyboard.press('KeyJ'); await snapAt(`${me}.state === 'attack' && ${me}.mv === 'ctr' && ${me}.st >= .36`, 'bash');
   await p.keyboard.up('KeyI'); await W(700);
-  await E(() => { __dbg.player.gauge = 100; });
+  await E(() => { __dbg.player.gauge = 3; });
   await W(100); await p.screenshot({ path: SC + out + '-full.png' });
   await p.keyboard.down('KeyK');
   await snapAt(`${me}.state === 'special' && ${me}.st >= .5`, 'leap'); await p.keyboard.up('KeyK');

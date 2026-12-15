@@ -242,13 +242,13 @@ function pencil(cx, cz, len, along, color) {
 // 武器の種類：動き・リーチ・速さを決める（モーションはこの単位で作る）。数字はすべて仮
 // bars：そうび画面の4本の棒（こうげき・はやさ・リーチ・まもり）。wip：まだ作っていない。box：宝箱でしか手に入らない
 const WT = {
-  none: { name: '素手', dmg: 4, range: 1.35, arc: 90, startup: .07, active: .08, recovery: .16, kb: 1.6, lunge: 2.2, bars: [1, 5, 1, 2],
-    role: '武器を持たずに羽でたたく。威力は弱い。スキルは頭からの体当たり' },
-  sword: { name: '片手剣＋盾', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3], act: 'guard',
-    role: '剣と盾で、なんでもできる基本の武器。3段の連続斬り、ためて突き、武器ボタンで盾ガード（ガード中に攻撃でカウンター）。スキルは剣から飛ばす斬撃、必殺技は大ジャンプ斬り' },
+  none: { name: '素手', dmg: 4, range: 1.35, arc: 90, startup: .07, active: .08, recovery: .16, kb: 1.6, lunge: 2.2, bars: [1, 5, 1, 2], skill: 'tackle', sp: 'hop',
+    role: '武器を持たずに羽でたたく。威力は弱い' },
+  sword: { name: '片手剣＋盾', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3], act: 'guard', skill: 'wave', sp: 'leap',
+    role: '剣と盾で、なんでもできる基本の武器。3段の連続斬り、ためて突き、武器ボタンで盾ガード（ガード中に攻撃でカウンター）' },
   onehand: { name: '片手剣', wip: true, role: '盾を持たない片手剣。盾がないぶん、手数と動きの速さで戦う' },
-  great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3],
-    role: '出は遅いが威力とふっとばしが大きい。振りかぶりの後半はひるまない。スキルは回転斬り' },
+  great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3], skill: 'whirl', sp: 'cyclone',
+    role: '出は遅いが威力とふっとばしが大きい。振りかぶりの後半はひるまない' },
   dual: { name: '双剣', wip: true, role: '手数と機動力。ふっとびに弱い' },
   spear: { name: '槍', wip: true, role: '長いリーチの突き。密着されると弱い' },
   staff: { name: '魔法の杖', wip: true, role: '遠距離・範囲。近づかれると弱い' },
@@ -272,7 +272,21 @@ const ELEM = {
 const EFX_COL = { burn: 0xff7a1a, slow: 0x9fe8ff, shock: 0xfff27a, blast: 0xc8ffd8, blind: 0xfffbe0, drain: 0xb48cff };
 // 通信で受け取ってよい効果（drain は攻撃した側が自分で回復するので送らない）
 const NET_EFX = ['burn', 'slow', 'shock', 'blast', 'blind'];
+// スキルと必殺技は「武器についている技」。武器の種類ごとに基本の技を決め（WT の skill・sp）、名前のある1本ずつ（WEAPONS）で別の技に変えられる。数字は仮
+// kind：動きのしくみ（Fighter.update・pose で分ける）、dur：技の長さ、t：当たる時刻、r：届く距離、arc：角度、snd：始めの音
+// use：CPU が使う距離 [近い, 遠い, 1秒あたりの使いやすさ]（必殺技は [遠い]）
+const SKILLS = {
+  wave: { name: '飛ぶ斬撃', kind: 'shot', dur: .5, t: .22, snd: 'skill', use: [2.5, 10, .8], note: '剣から斬撃を飛ばす（炎は火の玉、氷はつらら）' },
+  whirl: { name: '回転斬り', kind: 'whirl', dur: .95, t: .25, r: 3.3, arc: 360, dmg: 14, kb: 10, snd: 'skill', use: [0, 3, 2], note: '大剣ごと2回まわって、まわり全体を斬る' },
+  tackle: { name: '体当たり', kind: 'tackle', dur: .55, t: .16, r: 1.5, arc: 120, dmg: 7, kb: 7, snd: 'dash', use: [1.5, 4, 1.2], note: '前へ突進して頭からぶつかる' },
+};
+const SPECIALS = {
+  leap: { name: '大ジャンプ斬り', kind: 'leap', dur: 1.25, r: 4.2, dmg: 22, kb: 11, use: [5], note: '高く跳んで、着地の衝撃波でまわり全体をふっとばす。跳んでいる間は無敵' },
+  hop: { name: 'ジャンプたたきつけ', kind: 'leap', dur: 1.25, r: 3, dmg: 13, kb: 9, use: [5], note: '跳んで、おなかから地面にたたきつける（仮の動き）' },
+  cyclone: { name: '大回転', kind: 'cyclone', dur: 1.35, hits: [{ t: .3, r: 4.2, dmg: 15, kb: 7 }, { t: .8, r: 4.2, dmg: 18, kb: 12 }], use: [3.5], note: '大剣で大きく2回まわる（仮の動き）' },
+};
 // 武器：1本ずつ名前がある。type：種類（動き・性能）、elem：属性、start：最初から持っている、desc：説明。名前と説明は仮
+// skill・sp：その1本だけ別のスキル・必殺技にするとき（書かなければ種類の基本の技）
 const WEAPONS = {
   none: { name: '素手', type: 'none', elem: 'none', start: true, desc: '何も持たない。羽でぺちぺちたたく' },
   iron_sword: { name: 'アイアンソード', type: 'sword', elem: 'none', start: true, desc: 'くせのない鉄の片手剣と盾。最初から持っている' },
@@ -294,7 +308,8 @@ const WS = {};
 function wStats(id) {
   if (WS[id]) return WS[id];
   const t = wType(id), e = wElem(id), b = WT[t];
-  return (WS[id] = Object.assign({}, b, { id, type: t, elem: e, name: wName(id), effect: ELEM[e].effect, dmg: Math.round(b.dmg * (e === 'none' && t !== 'none' ? 1.1 : 1)) }));
+  const w = WEAPONS[id] || {}, sk = SKILLS[w.skill || b.skill] || SKILLS.tackle, sp = SPECIALS[w.sp || b.sp] || SPECIALS.hop;
+  return (WS[id] = Object.assign({}, b, { id, type: t, elem: e, name: wName(id), effect: ELEM[e].effect, dmg: Math.round(b.dmg * (e === 'none' && t !== 'none' ? 1.1 : 1)), sk, sp }));
 }
 // ---------- 技（モーション）のデータ ----------
 // 種類ごとに技を持つ。数字はすべて仮（さわって調整する）。
@@ -327,8 +342,13 @@ const moveOf = (wt, mv) => (MOVES[wt] || MOVES.none)[mv] || (MOVES[wt] || MOVES.
 // 通信で番号として送る技の名前（足すときは末尾に）
 const MVLIST = ['a1', 'a2', 'a3', 'cs', 'ctr', 'ra', 'ja'];
 // スタミナと技ゲージ（数字は仮）
-const STA = { max: 100, dodge: 22, rush: 15, dash: 22, regen: 34, delay: .7 };
-const GAUGE = { max: 100, start: 40, skill: 35, time: 2.5, hit: 5, hurt: 3, block: 4 };
+// rush：ロック中のダッシュ攻撃。近いと rush[0]、10m（rushFar）で rush[1] 使う（距離で決める）
+const STA = { max: 100, dodge: 22, rush: [8, 22], rushFar: 10, dash: 22, regen: 34, delay: .7 };
+// 技ゲージはストック制：gauge は「たまったストックの数」（0〜3。小数はたまりかけの1本）。スキル＝1つ、必殺技＝3つ（3つのときスキルを長押し）
+// time：1秒でたまる量、hit：攻撃を当てた1体ごと、hurt：攻撃を受けた、block：ガードで止めた（1本＝1）
+const GAUGE = { stock: 3, start: 1.15, skill: 1, special: 3, time: .07, hit: .14, hurt: .085, block: .11 };
+// ロック中のダッシュ攻撃に使うスタミナ（L：相手までの距離、near：ダッシュ攻撃になるいちばん近い距離）
+const rushCost = (L, near) => Math.round(STA.rush[0] + (STA.rush[1] - STA.rush[0]) * clamp((L - near) / Math.max(.1, STA.rushFar - near), 0, 1));
 // 頭と体の装備。体には、体につける部品すべてが入る（同時に付けられるのは1つ）
 const HEADS = {
   none: { name: 'なし' },
@@ -1336,8 +1356,8 @@ class Fighter {
     if (this.burnT > 0) { this.burnT -= dt; if ((this.burnTick -= dt) <= 0) { this.burnTick = .5; this.hurt(1.5, this.burner, true); if (!this.alive) return; } }
     // スタミナ：使ってから少し待つと回復する（ガード中はゆっくり）。技ゲージ：時間でたまる（練習モードでは早くたまる）
     if (this.staT <= 0) this.sta = Math.min(STA.max, this.sta + dt * STA.regen * (this.state === 'guard' ? .35 : 1));
-    this.gauge = Math.min(GAUGE.max, this.gauge + dt * GAUGE.time * (mode === 'practice' && this.isPlayer ? 4 : 1));
-    if (isMenu()) { this.sta = STA.max; this.gauge = GAUGE.max; }   // ホームなどでは使い放題
+    this.addG(dt * GAUGE.time * (mode === 'practice' && this.isPlayer ? 4 : 1));
+    if (isMenu()) { this.sta = STA.max; this.gauge = GAUGE.stock; }   // ホームなどでは使い放題
     const sp = 6.4 * (this.slowT > 0 ? .55 : 1), mv = inp.move, ml = Math.hypot(mv.x, mv.z);
     const tgt = inp.face && inp.face.alive ? inp.face : null, tgtDir = tgt ? tgt.pos.clone().sub(this.pos).setY(0) : null;
     const act = WT[this.wt].act;
@@ -1351,7 +1371,7 @@ class Fighter {
     if (this.state === 'idle') {
       if (inp.item) this.useItem(inp.item, inp.face);
       if (inp.dodge && this.dodgeCd <= 0) this.doDodge(mv, ml);
-      else if (this.spBuf > 0 && this.gauge >= GAUGE.max) this.doSpecial(tgt);
+      else if (this.spBuf > 0 && this.gauge >= GAUGE.special) this.doSpecial(tgt);
       else if (this.sBuf > 0) this.doSkill();
       else if (this.buf > 0) this.doAttack(tgt);
       else if (inp.charge && this.ground) { this.state = 'charge'; this.st = 0; this.chargeFull = false; this.atkId++; sfx('charge', this, .7); }
@@ -1398,26 +1418,19 @@ class Fighter {
       if (!d || this.st > .7 || d.length() <= M.hits[0].r * .7 + .3) { this.inAim = d; this.startMove('ra'); }
       else { this.faceTo(d, 20, dt); this.vel.copy(d.setLength(15)); if (Math.random() < .6) puff(this.pos, 0xe8d2ad, 1); }
     } else if (this.state === 'skill') {
-      if (this.wt === 'great') {
-        if (this.st >= .25 && !this.didHit) { this.didHit = true; this.swing(3.3, 360, 14, 10, 'roll'); }
-        if (this.st >= .95) this.state = 'idle';
-      } else if (this.wt === 'none') {
-        // 素手のスキル：前へ突進して頭からぶつかる
-        if (this.st < .34) this.vel.copy(this.fwd()).multiplyScalar(14 * (1 - this.st / .42));
-        if (this.st >= .16 && !this.didHit) { this.didHit = true; this.swing(1.5, 120, 7, 7, 'roll'); }
-        if (this.st >= .55) this.state = 'idle';
-      } else {
-        if (this.st < .2 && tgtDir) this.faceTo(tgtDir, 12, dt);
-        if (this.st >= .22 && !this.didHit) { this.didHit = true; shoot(this); }
-        if (this.st >= .5) this.state = 'idle';
-      }
+      // スキル：武器についている技（SKILLS）。属性の効果は確率で出る
+      const K = this.SK;
+      if (K.kind === 'tackle' && this.st < .34) this.vel.copy(this.fwd()).multiplyScalar(14 * (1 - this.st / .42));   // 前へ突進して頭からぶつかる
+      if (K.kind === 'shot' && this.st < K.t - .02 && tgtDir) this.faceTo(tgtDir, 12, dt);
+      if (this.st >= K.t && !this.didHit) { this.didHit = true; if (K.kind === 'shot') shoot(this); else this.swing(K.r, K.arc, K.dmg, K.kb, 'roll'); }
+      if (this.st >= K.dur) this.state = 'idle';
     } else if (this.state === 'special') {
-      const t = this.st;
-      if (this.wt === 'great') {
-        // 大剣の必殺技（仮）：大回転。2回まわって2回当たる
-        if (t >= .3 && this.hitI < 1) { this.hitI = 1; this.swing(4.2, 360, 15, 7, 'always'); }
-        if (t >= .8 && this.hitI < 2) { this.hitI = 2; this.swing(4.2, 360, 18, 12, 'always'); }
-        if (t >= 1.35) this.state = 'idle';
+      // 必殺技：武器についている技（SPECIALS）。属性の効果は必ず出る
+      const t = this.st, S = this.SP;
+      if (S.kind === 'cyclone') {
+        // 大回転（仮）：まわりながら何回か当たる
+        while (this.hitI < S.hits.length && t >= S.hits[this.hitI].t) { const h = S.hits[this.hitI++]; this.swing(h.r, 360, h.dmg, h.kb, 'always'); }
+        if (t >= S.dur) this.state = 'idle';
       } else {
         // 大ジャンプ斬り：かがんで高く跳び、着地の衝撃波でまわりをふっとばす
         if (t < .2 && tgtDir) this.faceTo(tgtDir, 12, dt);
@@ -1430,11 +1443,11 @@ class Fighter {
           leap = true; this.vel.copy(this.fwd()).multiplyScalar(this.leapV);
         }
         if (t >= .75 && this.hitI < 2) {
-          this.hitI = 2; const S = this.wt === 'none' ? [3, 13, 9] : [4.2, 22, 11];
-          this.swing(S[0], 360, S[1], S[2], 'always', false); slamFx(this, S[0]);
+          this.hitI = 2;
+          this.swing(S.r, 360, S.dmg, S.kb, 'always', false); slamFx(this, S.r);
           if (player && player.pos.distanceTo(this.pos) < 12) shake(.35);
         }
-        if (t >= 1.25) this.state = 'idle';
+        if (t >= S.dur) this.state = 'idle';
       }
     } else if (this.state === 'dodge') {
       this.vel.copy(this.dodgeDir).multiplyScalar(17 * (1 - this.st / .3) + 3);
@@ -1460,6 +1473,12 @@ class Fighter {
   }
   // いまの技のデータ（mv を渡すとその技）
   mvD(mv) { return moveOf(this.wt, mv || this.mv); }
+  // いまの武器のスキルと必殺技
+  get SK() { return this.Wd.sk; }
+  get SP() { return this.Wd.sp; }
+  // 技ゲージをためる（ストック3つまで。試合の外ではためない）
+  addG(v) { if (!isMenu()) this.gauge = Math.min(GAUGE.stock, this.gauge + v); }
+  get stocks() { return Math.floor(this.gauge + 1e-6); }
   useSta(n) { if (isMenu()) return true; if (this.sta < n) { this.staFail = .4; return false; } this.sta -= n; this.staT = STA.delay; return true; }
   // 技を始める。lv：1 ふつう、2 ためきり、3 ジャストカウンター（ガードした直後のカウンター）
   startMove(mv, lv) {
@@ -1473,8 +1492,11 @@ class Fighter {
     // ロックオン中で相手が少し遠いときは、ダッシュで近づいて攻撃（スタミナを使う）
     if (tgt && !isMenu()) {
       const L = Math.hypot(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z);
-      if (L > this.mvD('a1').hits[0].r + 1.2 && L < 10 && this.sta >= STA.rush) {
-        this.useSta(STA.rush); this.state = 'rush'; this.st = 0; this.rushTo = tgt; this.atkId++; this.sqv += 1; sfx('dash', this, .7); return;
+      const near = this.mvD('a1').hits[0].r + 1.2;
+      if (L > near && L < STA.rushFar) {
+        // スタミナは距離で決まる（近いと少なく、遠いと多く）。足りなければその場で攻撃して、棒を赤く光らせる
+        if (!this.useSta(rushCost(L, near))) { this.startMove('a1'); return; }
+        this.state = 'rush'; this.st = 0; this.rushTo = tgt; this.atkId++; this.sqv += 1; sfx('dash', this, .7); return;
       }
     }
     this.startMove('a1');
@@ -1492,14 +1514,14 @@ class Fighter {
   }
   doSkill() {
     this.sBuf = 0;
-    if (this.gauge < GAUGE.skill) { this.gFail = .5; if (this.isPlayer) sfx('deny', this, .5); return; }
-    this.gauge -= GAUGE.skill;
-    this.state = 'skill'; this.st = 0; this.didHit = false; this.atkId++; sfx(this.wt === 'none' ? 'dash' : 'skill', this);
+    if (this.gauge < GAUGE.skill && !isMenu()) { this.gFail = .5; if (this.isPlayer) sfx('deny', this, .5); return; }
+    if (!isMenu()) this.gauge -= GAUGE.skill;
+    this.state = 'skill'; this.st = 0; this.didHit = false; this.atkId++; sfx(this.SK.snd, this);
     const a = this.inAim || this.autoAim(12, this.inMv); if (a) this.yaw = Math.atan2(a.x, a.z);
   }
-  // 必殺技：技ゲージが満タンのとき、スキルを長押し。ゲージを全部使う
+  // 必殺技：ストックが3つのとき、スキルを長押し。ストックを3つ使う
   doSpecial(tgt) {
-    this.spBuf = this.sBuf = 0; this.gauge = 0;
+    this.spBuf = this.sBuf = 0; if (!isMenu()) this.gauge = Math.max(0, this.gauge - GAUGE.special);
     this.snap(); this.state = 'special'; this.st = 0; this.hitI = 0; this.atkId++; this.rushTo = tgt; sfx('special', this);
     const a = this.inAim || this.autoAim(8, this.inMv); if (a) this.yaw = Math.atan2(a.x, a.z);
     sparks(this.pos.clone().add(V3(0, 1, 0)), 0xffe27a, 18, 4);
@@ -1509,7 +1531,7 @@ class Fighter {
     const k = this.mvLv === 2 && M.full ? M.full : 1, just = this.mvLv === 3 ? 1.5 : 1;
     const bonus = this.el === 'none' && this.wt !== 'none' ? 1.1 : 1;   // 「なし」属性は少し強い
     const n = this.swing(h.r, h.arc, h.dmg * k * just * bonus, h.kb * (1 + (k - 1) * .8) * (just > 1 ? 1.3 : 1), null, h.shield ? 'bash' : M.anim);
-    if (n && !isMenu()) this.gauge = Math.min(GAUGE.max, this.gauge + GAUGE.hit * n);
+    if (n) this.addG(GAUGE.hit * n);
   }
   tipPos() { const t = this.p.wpn && this.p.wpn.userData.tip; return t ? t.getWorldPosition(V3(0, 0, 0)) : this.pos.clone().add(V3(0, 1, 0)); }
   heal(v) { if (v <= 0 || !this.alive) return; this.hp = Math.min(this.max, this.hp + v); dmgText(this, '+' + Math.max(1, Math.round(v)), '#c8a8ff'); }
@@ -1540,7 +1562,7 @@ class Fighter {
   // 盾で止めた：ダメージなし。かわりにスタミナが減り、なくなるとガードがくずれる（しばらく動けない）
   block(dmg, src, kbv) {
     this.sta -= Math.max(8, dmg * 2.2); this.staT = STA.delay; this.blockT = .6;
-    this.gauge = Math.min(GAUGE.max, this.gauge + GAUGE.block);
+    this.addG(GAUGE.block);
     if (kbv) this.kb.add(V3(kbv.x, 0, kbv.z).multiplyScalar(.35));
     this.sqv -= 1.2; blockFx(this);
     if (this.sta <= 0) {
@@ -1568,7 +1590,7 @@ class Fighter {
       if (effect === 'burn') { this.burnT = 3; this.burnTick = .5; this.burner = src; }
       if (effect === 'slow') this.slowT = 2.5;
       if (effect === 'blind') this.blind();
-      this.gauge = Math.min(GAUGE.max, this.gauge + GAUGE.hurt);
+      this.addG(GAUGE.hurt);
       const M = this.state === 'attack' ? this.mvD() : null;
       const armor = this.state === 'special' || (M && M.armor && this.st >= M.armor[0] && this.st < M.armor[1]);
       this.combo++; this.comboT = 1.2;
@@ -1633,11 +1655,12 @@ class Fighter {
     }
     // 技の見た目（斬撃エフェクト）だけ出す。ダメージは攻撃した側の端末が判定する
     if (this.state === 'attack') { const M = this.mvD(); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; slashFx(this, h.r, h.arc, h.shield ? 'bash' : M.anim); } }
-    if (this.state === 'skill' && this.wt === 'great' && !this.didHit && this.st >= .25) { this.didHit = true; slashFx(this, 3.3, 360); }
-    if (this.state === 'skill' && this.wt === 'none' && !this.didHit && this.st >= .16) { this.didHit = true; slashFx(this, 1.5, 120); }
+    // スキル・必殺技は武器から決まるので、届いた武器の番号だけで同じ見た目が出せる
+    const K = this.SK, S = this.SP;
+    if (this.state === 'skill' && K.kind !== 'shot' && !this.didHit && this.st >= K.t) { this.didHit = true; slashFx(this, K.r, K.arc); }
     if (this.state === 'special') {
-      if (this.wt === 'great') { if (this.st >= .3 && this.hitI < 1) { this.hitI = 1; slashFx(this, 4.2, 360); } if (this.st >= .8 && this.hitI < 2) { this.hitI = 2; slashFx(this, 4.2, 360); } }
-      else if (this.st >= .75 && this.hitI < 2) { this.hitI = 2; slamFx(this, this.wt === 'none' ? 3 : 4.2); }
+      if (S.kind === 'cyclone') { while (this.hitI < S.hits.length && this.st >= S.hits[this.hitI].t) slashFx(this, S.hits[this.hitI++].r, 360); }
+      else if (this.st >= .75 && this.hitI < 2) { this.hitI = 2; slamFx(this, S.r); }
     }
     if (this.state === 'charge' && this.st >= .9 && !this.chargeFull) { this.chargeFull = true; sfx('chargeFull', this); }
     const spd = Math.hypot(this.vel.x, this.vel.z);
@@ -1654,7 +1677,7 @@ class Fighter {
     const s = STATES[code] || 'idle';
     if (WLIST[wc] && WLIST[wc] !== this.weapon) this.setWeapon(WLIST[wc]);
     if (s !== 'dead' && (s !== this.state || atk !== this.atkId)) {
-      if (s === 'skill') sfx(this.wt === 'none' ? 'dash' : 'skill', this);
+      if (s === 'skill') sfx(this.SK.snd, this);
       else if (s === 'dodge' && this.state !== 'dodge') sfx('dodge', this);
       else if (s === 'special') sfx('special', this);
       else if (s === 'charge' && this.state !== 'charge') sfx('charge', this, .7);
@@ -1695,11 +1718,12 @@ class Fighter {
     const keys = K => { P.keyed = true; const p0 = this.pose0 || {}; for (const c in K) P[c] = keyAt(K[c], t, p0[c] !== undefined ? p0[c] : P[c]); };
     if (s === 'attack') { const M = this.mvD(); keys(M._k || (M._k = ANIMS[M.anim](M.hits[0].t, M.dur, M))); }
     else if (s === 'special') {
-      if (this.wt === 'great') { P.az = 1.4; P.ax = 0; P.spinD = true; P.spin = t < .3 ? -.5 * (t / .3) : t < 1.2 ? -.5 + (t - .3) / .9 * (Math.PI * 4 + .5) : 0; }
+      if (this.SP.kind === 'cyclone') { P.az = 1.4; P.ax = 0; P.spinD = true; P.spin = t < .3 ? -.5 * (t / .3) : t < 1.2 ? -.5 + (t - .3) / .9 * (Math.PI * 4 + .5) : 0; }
       else keys(ANIMS.slam());
     } else if (s === 'skill') {
-      if (this.wt === 'great') { P.az = 1.4; P.ax = 0; P.spinD = true; P.spin = t < .25 ? -.5 * (t / .25) : t < .95 ? -.5 + (t - .25) / .7 * (Math.PI * 4 + .5) : 0; }
-      else if (this.wt === 'none') { P.ax = .9; P.az = .5; P.lean = t < .4 ? .75 : .75 * Math.max(0, 1 - (t - .4) / .15); P.dsq = t < .34 ? -.12 : 0; }
+      const k = this.SK.kind;
+      if (k === 'whirl') { P.az = 1.4; P.ax = 0; P.spinD = true; P.spin = t < .25 ? -.5 * (t / .25) : t < .95 ? -.5 + (t - .25) / .7 * (Math.PI * 4 + .5) : 0; }
+      else if (k === 'tackle') { P.ax = .9; P.az = .5; P.lean = t < .4 ? .75 : .75 * Math.max(0, 1 - (t - .4) / .15); P.dsq = t < .34 ? -.12 : 0; }
       else P.ax = t < .22 ? -.5 - 1.1 * (t / .22) : -1.6;
     } else if (s === 'charge') {
       // ため：剣を後ろに引いて低く構える。ためきると小さくふるえる
@@ -1949,9 +1973,11 @@ function aiInput(f, dt) {
     if (WT[f.wt].act === 'guard' && f.sta > 30 && Math.random() < .55 * f.skill * 2) { inp.guard = true; ai.guardT = rnd(.4, .9); }
     else if (Math.random() < .4 * f.skill * 2) { inp.dodge = true; inp.move = { x: sx, z: sz }; }
   }
-  if (f.gauge >= GAUGE.max && L < (f.wt === 'great' ? 3.5 : 5) && Math.random() < dt * 1.2) inp.special = true;
-  else if (f.gauge >= GAUGE.skill && !(f.gauge > 70 && f.skill >= .5)) {   // うでのいいCPUは、満タン近くなったら必殺技のためにとっておく
-    if (f.wt === 'great' ? L < 3 && Math.random() < dt * 2 : f.wt === 'none' ? L > 1.5 && L < 4 && Math.random() < dt * 1.2 : L > 2.5 && L < 10 && Math.random() < dt * .8) inp.skill = true;
+  // スキルと必殺技：武器の技ごとに、使う距離が決まっている（SKILLS・SPECIALS の use）
+  const K = f.SK.use;
+  if (f.gauge >= GAUGE.special && L < f.SP.use[0] && Math.random() < dt * 1.2) inp.special = true;
+  else if (f.gauge >= GAUGE.skill && !(f.gauge >= 2 && f.skill >= .5)) {   // うでのいいCPUは、ストックが2つたまったら必殺技のためにとっておく
+    if (L > K[0] && L < K[1] && Math.random() < dt * K[2]) inp.skill = true;
   }
   if (f.hp < 40 && f.inv.potion > 0 && L > 4) inp.item = 'potion';
   else if (f.inv.bomb > 0 && L > 5 && L < 11 && Math.random() < dt * .35) inp.item = 'bomb';
@@ -2069,10 +2095,10 @@ function playerInput(dt) {
   if (P('slot0')) toast('武器はホームの「そうび」で変えられます');
   // 攻撃：短く押すとふつうの攻撃、0.25秒より長く押すとため（はなすとため攻撃）
   const a = holdKey('atk', H('KeyJ', 'btn:atk'), P('KeyJ', 'btn:atk', 'click'), dt, .25);
-  // スキル：短く押すとスキル、0.45秒より長く押すと（技ゲージが満タンなら）必殺技
+  // スキル：短く押すとスキル、0.45秒より長く押すと（ストックが3つなら）必殺技
   const s = holdKey('skl', H('KeyK', 'btn:skl'), P('KeyK', 'btn:skl'), dt, .45);
   let special = false;
-  if (s.long && player.gauge >= GAUGE.max) { special = true; HOLD.sp = true; }
+  if (s.long && player.gauge >= GAUGE.special) { special = true; HOLD.sp = true; }
   const skill = s.tap || (s.rel && !HOLD.sp);
   if (s.tap || s.rel) HOLD.sp = false;
   // 回避：押した瞬間に回避、そのまま押していればダッシュ
@@ -2127,7 +2153,11 @@ function updateCamera(dt) {
 
 // ---------- HUD ----------
 const hpFill = $('#hpfill'), hpNum = $('#hpnum'), stEl = $('#st'), topEl = $('#top'), sklBtn = $('#b-skl'), wpnBtn = $('#b-wpn');
-const staEl = $('#sta'), staFill = $('#stafill'), gauEl = $('#gau'), gFill = $('#gfill');
+const staEl = $('#sta'), staFill = $('#stafill'), gauEl = $('#gau');
+// 技ゲージ：ペンペンマーク（お腹のチューリップ）を3つ並べる。1つが1ストック
+const PM_D = 'M' + TULIP.concat(TULIP.slice(1, -1).reverse().map(([x, y]) => [-x, y])).map(([x, y]) => ((x + .17) * 100).toFixed(1) + ' ' + ((.53 - y) * 100).toFixed(1)).join('L') + 'Z';
+gauEl.innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 34 30" aria-hidden="true">${i ? '' : '<defs><linearGradient id="pm-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#2f7fd8"/></linearGradient><linearGradient id="pm-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".55" stop-color="#ffd54a"/><stop offset="1" stop-color="#e09a10"/></linearGradient></defs>'}<clipPath id="pmc${i}"><path d="${PM_D}"/></clipPath><g clip-path="url(#pmc${i})"><rect class="bg" width="34" height="30"/><rect class="pf" width="34" y="30" height="0"/></g><path class="ol" d="${PM_D}"/></svg>`).join('');
+const pmEls = [...gauEl.children], pmFill = pmEls.map(e => e.querySelector('.pf')), pmLast = [-1, -1, -1];
 const mapC = $('#map'), mx = mapC.getContext('2d');
 let timeLeft = 150, stStr = '';
 function updateHud() {
@@ -2137,7 +2167,11 @@ function updateHud() {
   hpNum.textContent = `${Math.ceil(player.hp)} / ${player.max}`;
   // スタミナと技ゲージ。足りなくて使えなかったときは赤く光る
   staFill.style.width = (player.sta / STA.max * 100) + '%'; staEl.classList.toggle('fail', player.staFail > 0);
-  gFill.style.width = (player.gauge / GAUGE.max * 100) + '%'; gauEl.classList.toggle('full', player.gauge >= GAUGE.max); gauEl.classList.toggle('fail', player.gFail > 0);
+  for (let i = 0; i < 3; i++) {
+    const v = Math.round(clamp(player.gauge - i, 0, 1) * 40) / 40;   // このマークのたまり具合（0〜1）
+    if (v !== pmLast[i]) { pmLast[i] = v; pmFill[i].setAttribute('y', 29 - v * 28); pmFill[i].setAttribute('height', v ? v * 28 + 1 : 0); pmEls[i].classList.toggle('on', v >= 1); }
+  }
+  gauEl.classList.toggle('full', player.gauge >= GAUGE.special); gauEl.classList.toggle('fail', player.gFail > 0);
   const s = (player.burnT > 0 ? '<span style="background:#c2410c">燃焼</span>' : '') + (player.slowT > 0 ? '<span style="background:#1d6fa8">鈍足</span>' : '')
     + (player.shockT > 0 ? '<span style="background:#a18a00">しびれ</span>' : '') + (player.blindT > 0 ? '<span style="background:#8a7a40">まぶしい</span>' : '')
     + (lockT ? '<span style="background:#b91c1c">ロック中</span>' : '');
@@ -2145,9 +2179,9 @@ function updateHud() {
   const tl = Math.max(0, Math.ceil(timeLeft));
   if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else topEl.textContent = `残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
-  // スキルボタン：ゲージが1回分たまるまで暗く、満タンで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
+  // スキルボタン：ストックが1つたまるまで暗く、3つで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
   sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
-  sklBtn.classList.toggle('full', player.gauge >= GAUGE.max);
+  sklBtn.classList.toggle('full', player.gauge >= GAUGE.special);
   const act = WT[player.wt].act;
   if (wpnBtn.hidden !== !act) wpnBtn.hidden = !act;
   wpnBtn.classList.toggle('on', player.state === 'guard');
@@ -2382,8 +2416,15 @@ const barsHtml = v => BARS.map((n, i) => `<div class="bar2"><b>${n}</b>${[0, 1, 
 const variants = t => WLIST.filter(id => wType(id) === t);
 // 武器を1本ずつ並べる（そうび・ずかん）
 const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}<span${wName(id).length >= 9 ? ' class="long"' : ''}>${esc(wName(id))}</span>${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
+// 武器についているスキルと必殺技の説明（そうび・ずかん）。まだ作っていない種類には出さない
+function skillHtml(id, how) {
+  const t = wType(id); if (WT[t].wip) return '';
+  const W = wStats(id), a = [['スキル', W.sk], ['必殺技', W.sp]];
+  return a.map(([k, v]) => how === 'dl' ? `<dt>${k}</dt><dd>${esc(v.name)}：${esc(v.note)}</dd>` : `<div><b>${k}「${esc(v.name)}」</b>：${esc(v.note)}</div>`).join('');
+}
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-15', t: '技ゲージがストック制になりました', b: '技ゲージは、HPの下のペンペンマーク3つになりました。1つたまるごとに金色になり、スキルで1つ、必殺技（3つのときにスキルを長押し）で3つ使います。スキルと必殺技は武器についている技になり、そうび・ずかんで名前が見られます。ロック中のダッシュ攻撃は、相手が遠いほどスタミナを多く使うようにしました（数字はすべて仮）。' },
   { d: '2026-12-15', t: 'スタミナ・技ゲージ・ガードが入りました', b: 'HPの下にスタミナ（黄）と技ゲージ（青）の棒が出ます。攻撃の長押しでため攻撃、技ゲージが満タンのときスキルの長押しで必殺技、回避の押したままでダッシュ、ロック中に遠い相手へ攻撃するとダッシュ攻撃。片手剣＋盾は3段の連続攻撃になり、武器ボタン（PCは I キーか右クリック）でガード、ガード中の攻撃でカウンター、必殺技は大ジャンプ斬りです。属性の効果は、スキルで当てたときにときどき出るように変えました（数字はすべて仮）。' },
   { d: '2026-12-15', t: '大剣を作り直し、盾の持ち方を直しました', b: 'ヘビーブレード・ボルケーノブレード・ブリザードブレードの見た目を新しくしました。剣は右手、盾は左手に持つように直し、盾をしっかり持って構えるようにしました。片手剣は「片手剣＋盾」という種類になりました（盾なしの片手剣は準備中です）。' },
   { d: '2026-12-15', t: '片手剣と盾を作り直しました', b: 'アイアンソード・バーニングソード・フロストソードの見た目を新しくして、盾も持つようにしました。剣のガードと盾の真ん中には、ペンペンマークが入っています。盾はまだ見た目だけです。大剣はこのあと作り直します。' },
@@ -2532,7 +2573,8 @@ function openCard(k) {
         <div><b>2・3</b>回復薬・爆弾</div>
       </div>
       <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のアイコンで回復薬・爆弾を使います。</p>
-      <p>攻撃は長押しでため攻撃、スキルは技ゲージ（青の棒）が満タンのとき長押しで必殺技。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します。</p>
+      <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。</p>
+      <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
       <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。武器の属性の効果は、スキルで当てたときにときどき出ます。</p>
       <p>最大4羽のバトルロイヤル。最後の1羽になれば勝ち（2分30秒）。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
@@ -2749,7 +2791,7 @@ function renderPick() {
       <div class="els">${chips}</div>
       <div class="grid wgrid">${list.map(w => weaponCell(w, w === id)).join('')}</div>
       <div class="det scroll"><div class="dl"><div class="dn">${esc(wName(id))}<small>${WT[t].name}${t === 'none' ? '' : `・${ELEM[e].name}属性`}</small></div>${barsHtml(WT[t].bars)}</div>
-        <div class="dt"><div>${esc(WEAPONS[id].desc)}</div><div><b>${WT[t].name}</b>：${esc(WT[t].role)}</div>${t === 'none' ? '' : `<div><b>${ELEM[e].name}属性</b>：${ELEM[e].note}</div>`}<div class="tbd">装備の効果：未定（名前と数字はすべて仮）</div>${beta}</div></div>`;
+        <div class="dt"><div>${esc(WEAPONS[id].desc)}</div><div><b>${WT[t].name}</b>：${esc(WT[t].role)}</div>${skillHtml(id, 'div')}${t === 'none' ? '' : `<div><b>${ELEM[e].name}属性</b>：${ELEM[e].note}</div>`}<div class="tbd">装備の効果：未定（名前と数字はすべて仮）</div>${beta}</div></div>`;
     pk.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { EQ.wf = b.dataset.f; renderPick(); }));
     pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => equipSet('weapon', b.dataset.id)));
   } else {
@@ -2792,7 +2834,7 @@ function zkInfo() {
   let body = '';
   if (tab === 'weapon' && !wip) {
     const t = wType(id), e = wElem(id);
-    body = `<dl><dt>説明</dt><dd>${esc(WEAPONS[id].desc)}</dd><dt>種類</dt><dd>${WT[t].name}：${esc(WT[t].role)}</dd>${t === 'none' ? '' : `<dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd>`}<dt>入手</dt><dd>${get}${BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
+    body = `<dl><dt>説明</dt><dd>${esc(WEAPONS[id].desc)}</dd><dt>種類</dt><dd>${WT[t].name}：${esc(WT[t].role)}</dd>${skillHtml(id, 'dl')}${t === 'none' ? '' : `<dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd>`}<dt>入手</dt><dd>${get}${BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
   } else {
     const it = tab === 'weapon' ? WT[id] : KIND[tab].list[id];
     body = `<dl><dt>とくちょう</dt><dd>${esc(it.role || '')}</dd><dt>入手</dt><dd>${get}</dd><dt>効果</dt><dd>未定</dd></dl>`;
@@ -3084,7 +3126,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, shieldPose, STA, GAUGE, MOVES, ELEM, rollElem, applyHit, setLock, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, freeze(v) { dbgFreeze = v; } };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, freeze(v) { dbgFreeze = v; } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); requestAnimationFrame(frame); }
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }

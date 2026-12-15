@@ -1,4 +1,4 @@
-// 共通の仕組み（スタミナ・技ゲージ・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性）を練習モードで確かめる
+// 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技）を練習モードで確かめる
 const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -80,34 +80,74 @@ const SC = __dirname + '/out/';
   check('dodge uses stamina', d1[0] < 10 && d2[0] !== 'dodge' && d2[1], [d1, d2]);
   await E(() => { __dbg.player.staT = 0; });
   await W(500);
-  // 7) スキル：技ゲージが足りないと出ない。満タンで長押しすると必殺技
-  await E(() => { __dbg.player.gauge = 10; });
+  // 7) スキル：ストックが1つもないと出ない。1つあれば出て、1つ減る
+  await E(() => { __dbg.player.gauge = .5; });
   await p.keyboard.press('KeyK'); await W(40);
   const s1 = await E(() => [__dbg.player.state, __dbg.player.gFail > 0]);
-  await E(() => { __dbg.player.gauge = 50; });
+  await E(() => { __dbg.player.gauge = 1.5; });
   await p.keyboard.press('KeyK'); await W(40);
-  const s2 = await E(() => [__dbg.player.state, Math.round(__dbg.player.gauge)]);
-  check('skill needs gauge', s1[0] !== 'skill' && s1[1] && s2[0] === 'skill' && s2[1] < 20, [s1, s2]);
+  const s2 = await E(() => [__dbg.player.state, +__dbg.player.gauge.toFixed(2), __dbg.player.stocks]);
+  check('skill uses 1 stock', s1[0] !== 'skill' && s1[1] && s2[0] === 'skill' && s2[1] > .45 && s2[1] < .6 && s2[2] === 0, [s1, s2]);
   await W(700);
-  await E(() => { __dbg.player.gauge = 100; __dbg.player.hp = __dbg.player.max; });
+  // ストックが2つ（3つ未満）では、長押ししても必殺技にならず、はなすとスキル
+  await E(() => { __dbg.player.gauge = 2.5; });   // 練習モードは4倍の速さでたまるので、長押しの間に3つにならない量
+  await p.keyboard.down('KeyK'); await W(600);
+  const n1 = await E(() => __dbg.player.state);
+  await p.keyboard.up('KeyK'); await W(40);
+  const n2 = await E(() => [__dbg.player.state, +__dbg.player.gauge.toFixed(2)]);
+  check('special needs 3 stocks', n1 !== 'special' && n2[0] === 'skill' && n2[1] < 2, [n1, n2]);
+  await W(700);
+  // ストックが3つで長押しすると必殺技（3つ使う）。HUD のペンペンマークは3つとも金色
+  await E(() => { __dbg.player.gauge = 3; __dbg.player.hp = __dbg.player.max; });
+  await W(60);
+  const hud = await E(() => [document.querySelectorAll('#gau svg.on').length, document.querySelector('#gau').classList.contains('full'), document.querySelector('#b-skl').classList.contains('full')]);
   await p.keyboard.down('KeyK'); await W(600);
   const sp = await E(() => [__dbg.player.state, __dbg.player.gauge]);
   await W(300);
   await p.screenshot({ path: SC + out + '-special.png' });
   await p.keyboard.up('KeyK'); await W(80);
   const sp2 = await E(() => __dbg.player.state);
-  check('special', sp[0] === 'special' && sp[1] < 5 && sp2 === 'special', [sp, sp2]);
+  check('special', sp[0] === 'special' && sp[1] < .1 && sp2 === 'special' && hud[0] === 3 && hud[1] && hud[2], [sp, sp2, hud]);
   await W(1300);
+  // ストックの表示：2.5 なら金色が2つ、3つ目は半分くらいまで青
+  await E(() => { __dbg.player.gauge = 2.5; });
+  await W(60);
+  const pm = await E(() => [document.querySelectorAll('#gau svg.on').length, +document.querySelectorAll('#gau .pf')[2].getAttribute('height')]);
+  check('stock marks', pm[0] === 2 && pm[1] > 12 && pm[1] < 20, pm);
   // 8) ロックオン中のダッシュ攻撃：相手が少し遠いと走って近づいてから攻撃
   await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; me.state = 'idle'; me.sta = 100; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 6); me.yaw = Math.PI; __dbg.setLock(o); });
   await W(200);
   await p.keyboard.press('KeyJ'); await W(40);
-  const r1 = await E(() => [__dbg.player.state, Math.round(__dbg.player.sta)]);
+  const r1 = await E(() => [__dbg.player.state, Math.round(__dbg.player.sta), __dbg.fighters[2].alive]);
   await W(450);
   const r2 = await E(() => [__dbg.player.state, __dbg.player.mv, +__dbg.player.pos.distanceTo(__dbg.fighters[2].pos).toFixed(2)]);
   check('rush', r1[0] === 'rush' && r1[1] < 90 && r2[1] === 'ra' && r2[2] < 3, [r1, r2]);
-  await E(() => __dbg.setLock(null));
   await W(700);
+  // ダッシュ攻撃のスタミナは距離で決まる：遠いほど多く使う。足りなければダッシュせずにその場で攻撃（棒が赤く光る）
+  const rc = [];
+  for (const dz of [4, 9.5]) {
+    await p.evaluate(dz => { const me = __dbg.player, o = __dbg.fighters[2]; if (!o.alive) o.revive(); o.hp = o.max; __dbg.setLock(o); me.state = 'idle'; me.sta = 100; me.staT = 5; me.pos.set(o.pos.x, o.pos.y, o.pos.z + dz); me.yaw = Math.PI; }, dz);
+    await W(60); await p.keyboard.press('KeyJ'); await W(40);
+    rc.push(await E(() => [__dbg.player.state, 100 - Math.round(__dbg.player.sta), __dbg.fighters[2].alive, !!__dbg.lockT]));
+    await W(800);
+  }
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; if (!o.alive) o.revive(); o.hp = o.max; __dbg.setLock(o); me.state = 'idle'; me.sta = 12; me.staT = 5; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 9.5); me.yaw = Math.PI; });
+  await W(60); await p.keyboard.press('KeyJ'); await W(40);
+  rc.push(await E(() => [__dbg.player.state, __dbg.player.mv, __dbg.player.staFail > 0]));
+  check('rush stamina by distance', rc[0][0] === 'rush' && rc[1][0] === 'rush' && rc[0][1] >= 8 && rc[0][1] < 12 && rc[1][1] > 18 && rc[1][1] <= 22 && rc[2][0] === 'attack' && rc[2][1] === 'a1' && rc[2][2], rc);
+  await E(() => { __dbg.player.staT = 0; __dbg.setLock(null); });
+  await W(900);
+  // 武器についている技：種類ごとの基本の技、1本だけ別の技に変えられる
+  const wk = await E(() => {
+    const me = __dbg.player, r = [];
+    for (const id of ['none', 'iron_sword', 'heavy_blade']) { me.setWeapon(id); r.push(me.SK.name + '/' + me.SP.name); }
+    __dbg.WEAPONS.frost_sword.skill = 'whirl'; __dbg.WEAPONS.frost_sword.sp = 'cyclone'; delete __dbg.WS.frost_sword;
+    me.setWeapon('frost_sword'); r.push(me.SK.name + '/' + me.SP.name);
+    delete __dbg.WEAPONS.frost_sword.skill; delete __dbg.WEAPONS.frost_sword.sp; delete __dbg.WS.frost_sword;
+    me.setWeapon('frost_sword'); r.push(me.SK.name + '/' + me.SP.name);
+    me.setWeapon('iron_sword'); return r;
+  });
+  check('weapon skills', wk.join() === '体当たり/ジャンプたたきつけ,飛ぶ斬撃/大ジャンプ斬り,回転斬り/大回転,回転斬り/大回転,飛ぶ斬撃/大ジャンプ斬り', wk);
   // 9) 属性：ふつうの攻撃では燃えない。必殺技は必ず燃える
   const el = await E(() => {
     const me = __dbg.player, o = __dbg.fighters[1]; me.setWeapon('burning_sword');
