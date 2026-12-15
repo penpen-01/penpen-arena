@@ -1,13 +1,30 @@
 #!/usr/bin/env bash
-# テストをまとめて動かす。使い方:
-#   bash tools/test/run.sh                 … いつもの一式（通信・戦闘・画面・回転・音・試合・結果・刃の向き。長いものから始める）
-#   bash tools/test/run.sh combat.js cpu.js … 指定したものだけ
+# テストを動かす。使い方:
+#   bash tools/test/run.sh motion          … 技・モーション（戦闘・刃の向き）
+#   bash tools/test/run.sh ui              … 画面（端末4つ・回転）
+#   bash tools/test/run.sh net             … 通信対戦
+#   bash tools/test/run.sh all             … 全部（ふだんは使わない。変えた所が広いときだけ）
+#   bash tools/test/run.sh combat.js cpu.js … 指定したものだけ。まとまりと混ぜてもよい（例：motion "play.js q"）
 #   bash tools/test/run.sh -j 1 ...        … 同時に動かす数（ふだんはCPUの数、多くて4。1 なら1つずつ順番に）
-# テストは同時にいくつか動かして、終わったら並べた順に結果を出す（1つずつだと長いので）
+# 変えた所に関係するまとまりだけ動かす（いらないテストで待たない）。引数なしは使い方を出すだけ
+# テストは同時にいくつか動かして、終わったら並べた順に結果を出す
 # 結果の画像は tools/test/out/ にできる（git には入らない）
 set -u
 N=$(nproc 2>/dev/null || echo 2); J=$(( N < 4 ? N : 4 ))
 if [ "${1:-}" = "-j" ]; then J="$2"; shift 2; fi
+if [ $# -eq 0 ]; then sed -n '2,8p' "$0" | sed 's/^# //'; exit 0; fi
+# まとまりの名前を中身に広げる（長いものを先に並べる）
+L=()
+for a in "$@"; do
+  case "$a" in
+    motion) L+=("combat.js cb" edge.js) ;;
+    ui) L+=("screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph") ;;
+    net) L+=(net2.js net3.js) ;;
+    all) L+=(net2.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js) ;;
+    *) L+=("$a") ;;
+  esac
+done
+set -- "${L[@]}"
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
 mkdir -p "$T/out/pose" "$T/.cache"
 # three.js r128 の写し（試合の画面と同じもの）。無ければ cdnjs から1回だけ取る
@@ -20,7 +37,6 @@ disown $SRV
 LOG="$(mktemp -d)"
 trap 'kill $SRV 2>/dev/null; rm -rf "$LOG"' EXIT
 sleep 1
-if [ $# -eq 0 ]; then set -- net2.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js; fi
 cd "$T"
 T0=$(date +%s)
 one() {

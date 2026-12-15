@@ -15,7 +15,7 @@ Three.js r128 だけで作っていて、ビルドは無い。GitHub Pages（htt
 
 ## 作業の流れ
 
-- `main` に直接コミットしてプッシュする（作者がそう決めている）。プッシュの前にテストを通す
+- `main` に直接コミットしてプッシュする（作者がそう決めている）。プッシュの前に、変えた所に関係するテストを通す（下の「テスト」）
 - おしらせ（`NEWS`）・ヘルプ・README・企画書も、変えた内容に合わせて更新する
 - Firebase の web 用 apiKey はコードに入っていてよい（公開前提。守りは `database.rules.json` のルール）
 - `kyokai`（作者の別のゲーム「境界の召喚士」）は読むだけ。プッシュしない
@@ -49,12 +49,17 @@ Three.js r128 だけで作っていて、ビルドは無い。GitHub Pages（htt
 Playwright と Chromium は環境に入っている（`playwright install` はしない）。
 
 ```bash
-bash tools/test/run.sh
+bash tools/test/run.sh motion        # 技・モーション（combat.js・edge.js）約2分
+bash tools/test/run.sh ui            # 画面（端末4つ・回転）約2分
+bash tools/test/run.sh net           # 通信対戦 約2分
+bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜてもよい
 ```
 
-- 引数なしでいつもの一式。`bash tools/test/run.sh "combat.js cb" cpu.js` のように選べる
-- テストは**同時に4つまで**動かす（約3分。1つずつだと約11分かかっていた）。`-j 1` で1つずつ。テストを足すときは、ほかのテストと同時に動いてもこわれないようにする（ポートは 8765 を共有、画像の名前は重ならないように）
-- **形やモーションを何度も直している間は、関係するテストだけ動かす**（`edge.js`・`combat.js cb`・`pose.js` など。数秒〜2分）。一式はプッシュの前に1回だけ
+- **いらないテストは動かさない**（作者の指示）。変えた所に関係するまとまりだけを動かす。`all`（全部・約3分）は、変えた所が広いとき（保存・HUD・`index.html`・`STATES` など）だけ
+  - 技・モーション・武器の形 → `motion`（武器の形を変えたら `"play.js q"` で重さも見る）。技の名前を `MVLIST` に足したら `net` も
+  - 画面・ボタン・文字 → `ui`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
+  - 形やモーションを何度も直している間は、`edge.js` と `pose.js` だけで回し、プッシュの前に関係するまとまりを1回
+- テストは同時に4つまで動かす。`-j 1` で1つずつ。テストを足すときは、ほかのテストと同時に動いてもこわれないようにする（ポートは 8765 を共有、画像の名前は重ならないように）
 - three.js は1回目だけ cdnjs から `tools/test/.cache/` に取る。画像は `tools/test/out/` にできる（git には入らない）
 - ソフトウェア描画なので実際の時間より遅く進む。待つときは**ゲームの時計**（`__dbg.clock`）で待つ
 - `fonts.googleapis.com` の 403 はネットワーク設定のせいで、無視してよい
