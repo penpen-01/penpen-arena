@@ -1,0 +1,131 @@
+// 共通の仕組み（スタミナ・技ゲージ・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性）を練習モードで確かめる
+const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
+const { chromium } = require('playwright');
+const fs = require('fs');
+const out = process.argv[2] || 'cb';
+const SC = __dirname + '/out/';
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+  const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+  await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
+  await p.route('https://fonts.**', r => r.abort());
+  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 20000 });
+  await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  await p.click('#h-vs'); await p.waitForSelector('#prac'); await p.click('#prac'); await p.waitForTimeout(1200);
+  const E = f => p.evaluate(f);
+  // ゲームの中の時間で待つ（ソフトウェア描画では実時間より遅く進むため）
+  const W = async s => { const c0 = await E(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock >= c, c0 + s / 1000, { timeout: 60000, polling: 16 }); };
+  const ok = [], bad = [];
+  const check = (name, c, info) => (c ? ok : bad).push(name + (info !== undefined ? ' ' + JSON.stringify(info) : ''));
+  // 1) 連続攻撃：3回押すと a1→a2→a3
+  await E(() => { const me = __dbg.player; me.setWeapon('iron_sword'); me.pos.set(0, 0, 14); me.yaw = Math.PI; });
+  await W(200);
+  await E(() => { window.__mv = []; const me = __dbg.player; window.__iv = setInterval(() => { const k = me.state + ':' + me.mv; if (window.__mv[window.__mv.length - 1] !== k) window.__mv.push(k); }, 10); });
+  for (let i = 0; i < 3; i++) { await p.keyboard.press('KeyJ'); await W(170); }
+  await W(800);
+  const seq = await E(() => { clearInterval(window.__iv); return window.__mv; });
+  check('combo a1-a2-a3', seq.join(',').includes('attack:a1,attack:a2,attack:a3'), seq);
+  // 2) ため：1.2秒押してはなすと、ためきりの突き（cs, lv2）
+  await W(300);
+  await p.keyboard.down('KeyJ'); await W(600);
+  const ch1 = await E(() => [__dbg.player.state, __dbg.player.chargeFull]);
+  await W(600);
+  const ch2 = await E(() => [__dbg.player.state, __dbg.player.chargeFull]);
+  await p.screenshot({ path: SC + out + '-charge.png' });
+  await p.keyboard.up('KeyJ'); await W(60);
+  const ch3 = await E(() => [__dbg.player.state, __dbg.player.mv, __dbg.player.mvLv]);
+  check('charge', ch1[0] === 'charge' && !ch1[1] && ch2[1] && ch3[0] === 'attack' && ch3[1] === 'cs' && ch3[2] === 2, [ch1, ch2, ch3]);
+  await W(700);
+  // 3) ガード：I を押している間ガード。前からの攻撃はダメージなしでスタミナが減る。後ろからは当たる
+  await p.keyboard.down('KeyI'); await W(200);
+  const g = await E(() => {
+    const me = __dbg.player, o = __dbg.fighters[1], V = (x, z) => new THREE.Vector3(x, 0, z);
+    const f = me.fwd(), hp0 = me.hp, st0 = me.sta;
+    o.pos.set(me.pos.x + f.x * 2, me.pos.y, me.pos.z + f.z * 2);
+    const r1 = __dbg.applyHit(me, 10, o, V(-f.x * 3, -f.z * 3), null);
+    const front = [me.state, me.hp === hp0, me.sta < st0, r1];
+    const hp1 = me.hp; o.pos.set(me.pos.x - f.x * 2, me.pos.y, me.pos.z - f.z * 2);
+    const r2 = __dbg.applyHit(me, 10, o, V(f.x * 3, f.z * 3), null);
+    return { front, back: [me.hp < hp1, r2, me.state] };
+  });
+  check('guard front blocks', g.front[0] === 'guard' && g.front[1] && g.front[2] && g.front[3] === false, g);
+  check('guard back hits', g.back[0] && g.back[1] === true, g);
+  await p.keyboard.up('KeyI'); await W(600);
+  // 4) ガードブレイク：スタミナが尽きるまで前から受けると、しばらく動けない
+  await E(() => { const me = __dbg.player; me.hp = me.max; me.state = 'idle'; me.iT = 0; });
+  await p.keyboard.down('KeyI'); await W(150);
+  const gb = await E(() => {
+    const me = __dbg.player, o = __dbg.fighters[1], f = me.fwd(); o.pos.set(me.pos.x + f.x * 2, me.pos.y, me.pos.z + f.z * 2);
+    let n = 0; while (me.state === 'guard' && n < 30) { __dbg.applyHit(me, 12, o, new THREE.Vector3(-f.x * 3, 0, -f.z * 3), null); n++; }
+    return [me.state, me.stunDur, n, me.sta];
+  });
+  check('guard break', gb[0] === 'stun' && gb[1] > 1 && gb[2] > 1, gb);
+  await p.keyboard.up('KeyI'); await W(1400);
+  // 5) カウンター：ガード中に攻撃。ガードした直後ならジャストカウンター（lv3）
+  await E(() => { const me = __dbg.player; me.sta = 100; me.hp = me.max; });
+  await p.keyboard.down('KeyI'); await W(150);
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[1], f = me.fwd(); o.pos.set(me.pos.x + f.x * 2, me.pos.y, me.pos.z + f.z * 2); __dbg.applyHit(me, 5, o, new THREE.Vector3(-f.x * 3, 0, -f.z * 3), null); });
+  await p.keyboard.press('KeyJ'); await W(40);
+  const ct = await E(() => [__dbg.player.state, __dbg.player.mv, __dbg.player.mvLv]);
+  check('just counter', ct[0] === 'attack' && ct[1] === 'ctr' && ct[2] === 3, ct);
+  await p.keyboard.up('KeyI'); await W(900);
+  // 6) スタミナ：回避を続けるとスタミナが減り、足りないと回避できない
+  await E(() => { __dbg.player.sta = 30; __dbg.player.staT = 5; __dbg.player.dodgeCd = 0; });
+  await p.keyboard.press('ShiftLeft'); await W(500);
+  const d1 = await E(() => [__dbg.player.sta]);
+  await E(() => { __dbg.player.dodgeCd = 0; __dbg.player.staT = 5; });
+  await p.keyboard.press('ShiftLeft'); await W(40);
+  const d2 = await E(() => [__dbg.player.state, __dbg.player.staFail > 0]);
+  check('dodge uses stamina', d1[0] < 10 && d2[0] !== 'dodge' && d2[1], [d1, d2]);
+  await E(() => { __dbg.player.staT = 0; });
+  await W(500);
+  // 7) スキル：技ゲージが足りないと出ない。満タンで長押しすると必殺技
+  await E(() => { __dbg.player.gauge = 10; });
+  await p.keyboard.press('KeyK'); await W(40);
+  const s1 = await E(() => [__dbg.player.state, __dbg.player.gFail > 0]);
+  await E(() => { __dbg.player.gauge = 50; });
+  await p.keyboard.press('KeyK'); await W(40);
+  const s2 = await E(() => [__dbg.player.state, Math.round(__dbg.player.gauge)]);
+  check('skill needs gauge', s1[0] !== 'skill' && s1[1] && s2[0] === 'skill' && s2[1] < 20, [s1, s2]);
+  await W(700);
+  await E(() => { __dbg.player.gauge = 100; __dbg.player.hp = __dbg.player.max; });
+  await p.keyboard.down('KeyK'); await W(600);
+  const sp = await E(() => [__dbg.player.state, __dbg.player.gauge]);
+  await W(300);
+  await p.screenshot({ path: SC + out + '-special.png' });
+  await p.keyboard.up('KeyK'); await W(80);
+  const sp2 = await E(() => __dbg.player.state);
+  check('special', sp[0] === 'special' && sp[1] < 5 && sp2 === 'special', [sp, sp2]);
+  await W(1300);
+  // 8) ロックオン中のダッシュ攻撃：相手が少し遠いと走って近づいてから攻撃
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; me.state = 'idle'; me.sta = 100; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 6); me.yaw = Math.PI; __dbg.setLock(o); });
+  await W(200);
+  await p.keyboard.press('KeyJ'); await W(40);
+  const r1 = await E(() => [__dbg.player.state, Math.round(__dbg.player.sta)]);
+  await W(450);
+  const r2 = await E(() => [__dbg.player.state, __dbg.player.mv, +__dbg.player.pos.distanceTo(__dbg.fighters[2].pos).toFixed(2)]);
+  check('rush', r1[0] === 'rush' && r1[1] < 90 && r2[1] === 'ra' && r2[2] < 3, [r1, r2]);
+  await E(() => __dbg.setLock(null));
+  await W(700);
+  // 9) 属性：ふつうの攻撃では燃えない。必殺技は必ず燃える
+  const el = await E(() => {
+    const me = __dbg.player, o = __dbg.fighters[1]; me.setWeapon('burning_sword');
+    let burnN = 0;
+    for (let i = 0; i < 12; i++) { o.burnT = 0; o.iT = 0; o.state = 'idle'; o.hp = o.max; me.yaw = Math.atan2(o.pos.x - me.pos.x, o.pos.z - me.pos.z); me.pos.set(o.pos.x, o.pos.y, o.pos.z + 1.5); me.yaw = Math.PI; me.mvLv = 1; me.moveHit(me.mvD('a1'), me.mvD('a1').hits[0]); if (o.burnT > 0) burnN++; }
+    o.burnT = 0; o.iT = 0; o.hp = o.max; me.swing(4, 360, 10, 5, 'always', false); const always = o.burnT > 0;
+    let roll = 0; for (let i = 0; i < 400; i++) if (__dbg.rollElem('fire', 'roll')) roll++;
+    return { burnN, always, roll };
+  });
+  check('element skill-only', el.burnN === 0 && el.always && el.roll > 150 && el.roll < 250, el);
+  // 10) ダッシュ：回避を押したままで速く走り、スタミナが減る
+  await E(() => { const me = __dbg.player; me.setWeapon('iron_sword'); me.sta = 100; me.state = 'idle'; me.pos.set(0, 0, 14); });
+  await p.keyboard.down('KeyW'); await p.keyboard.down('ShiftLeft'); await W(900);
+  const ds = await E(() => [__dbg.player.dash, Math.round(__dbg.player.sta)]);
+  await p.keyboard.up('ShiftLeft'); await p.keyboard.up('KeyW');
+  check('dash', ds[0] === true && ds[1] < 75, ds);
+  await p.screenshot({ path: SC + out + '-hud.png' });
+  console.log('OK:', ok.length, '\n  ' + ok.join('\n  '));
+  console.log('NG:', bad.length, '\n  ' + bad.join('\n  '));
+  console.log(errs.filter(e => !/GPU stall/.test(e)).join('\n') || 'NO ERRORS'); await b.close();
+})();
