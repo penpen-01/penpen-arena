@@ -1,6 +1,6 @@
 // ペンペン ジオラマバトルアリーナ：武器のひな形（部品キット）
 // 武器は部品（刃・つば・柄・柄頭・盾）の組み合わせで作る。部品の形・飾り・色を「レシピ」で変えると、別の武器になる
-// ペンペンマーク（お腹のチューリップ）は、つばの真ん中（刃の根元）と盾に入れて「ペンペンの武器」だとわかるようにする
+// ペンペンマーク（お腹のチューリップ）は、片手剣はつばの真ん中、盾は真ん中、大剣は刃の根元のメダル（宝石）に入れて「ペンペンの武器」だとわかるようにする
 // 座標：武器は z が刃の向き（手で持つところが 0 付近）、y が刃の幅の向き、x が刃の面の向き。盾は x 横・y 上・z 前
 window.WeaponKit = function (L) {
   const { THREE, toonMat, outlineM, SHARED, TULIP } = L;
@@ -14,6 +14,8 @@ window.WeaponKit = function (L) {
   }
   const MAT = {
     steel: { c: 0xd5dde8, sh: 0x8c99b6, gl: 1 },
+    gunmetal: { c: 0xaab6c9, sh: 0x7d89a8, gl: 1 },
+    ink: { c: 0x2a2430, sh: 0xffffff },   // 輪郭線と同じくらいの黒（平らな部品のふちに使う）
     edge: { c: 0xf8fbff, sh: 0xaab6d0, gl: 1 },
     groove: { c: 0x76839c, sh: 0x9aa4c0, gl: .5 },
     dark: { c: 0x4e5568, sh: 0x9aa2c2, gl: .8 },
@@ -195,26 +197,11 @@ window.WeaponKit = function (L) {
     // 結晶：ところどころ段のついた角ばった幅、先は長くまっすぐにとがる
     crystal: o => (s, side) => {
       const st = o.steps || (side > 0 ? [[.16, .3], [.46, .2]] : [[.28, .25], [.58, .16]]);
-      let w = o.w * (1 - .1 * s) * rcW(o, s);
+      let w = o.w * (1 - .1 * s);
       for (const [a, h] of (o.steps ? st[side > 0 ? 0 : 1] : st)) if (s > a && s < a + .07) w *= 1 + h * (1 - (s - a) / .07);
       const t0 = 1 - o.tip; return s < t0 ? w : w * Math.max(0, 1 - (s - t0) / o.tip);
     },
-    // 大剣：幅の広い刃。根元は刃のない細い部分（リカッソ）、先はまっすぐな三角
-    broad: o => (s, side) => {
-      const w = o.w * (1 - .12 * s) * rcW(o, s), t0 = 1 - o.tip;
-      return s < t0 ? w : w * Math.pow(Math.max(0, 1 - (s - t0) / o.tip), .92);
-    },
-    // 溶岩の岩：不ぞろいなぎざぎざ（ゆっくり出て、すっと戻る）。上と下でずらす
-    jagged: o => (s, side) => {
-      const rc = o.ricasso || 0, u = (s - rc) * o.teeth + (side > 0 ? 0 : .5), f = u - Math.floor(u), n = Math.floor(u);
-      const tooth = f < .72 ? f / .72 : 1 - (f - .72) / .28, big = 1 + .35 * Math.sin(n * 2.7 + (side > 0 ? 0 : 1.3));   // 歯の大きさを少しずつ変える
-      const k = Math.min(1, Math.max(0, (s - rc - .03) / .05)) * (1 - Math.max(0, (s - .78) / .22));
-      const w = o.w * (1 - .12 * s) * rcW(o, s) * (1 + o.amp * big * (tooth - .45) * k), t0 = 1 - o.tip;
-      return s < t0 ? w : w * Math.pow(Math.max(0, 1 - (s - t0) / o.tip), .92);
-    },
   };
-  // リカッソ（根元の刃のない部分）：o.ricasso までは幅を 0.74 倍にして、少しずつ広がる
-  function rcW(o, s) { const rc = o.ricasso || 0; if (!rc) return 1; return s < rc ? .74 : s < rc + .03 ? .74 + .26 * (s - rc) / .03 : 1; }
   // 刃の面に貼る細い線（溶岩のひびなど）。lines：[[s, f], ...] の折れ線（s：根元0→先1、f：幅の中の位置 -1〜1）。w：線の太さ
   function veins(B, len, lines, w) {
     const out = [];
@@ -335,7 +322,7 @@ window.WeaponKit = function (L) {
       [r.accent, [place(crystal(.1, .018), [0, 0, z - .07], [0, 0, -1]), place(crystal(.06, .012), [0, .012, z - .07], [0, .6, -1], .4), place(crystal(.06, .012), [0, -.012, z - .07], [0, -.6, -1], .4)]]],
   };
 
-  // 剣（片手剣・大剣）。大剣は gs（つば・マークの大きさ）、gripLen（柄の長さ）などを大きくする
+  // 片手剣（大剣は下の great で別に作る）。gs（つば・マークの大きさ）、gripLen（柄の長さ）、ps（柄頭の大きさ）でひな形の大きさを変えられる
   function sword(R) {
     const K = Kit(), b = R.blade, gs = R.gs || 1, zg = .1 + (gs - 1) * .05, z0 = zg - .025 - (gs - 1) * .01;
     // 刃
@@ -343,7 +330,7 @@ window.WeaponKit = function (L) {
     K.add(b.flat, B.flat); K.add(b.edge, B.edge);
     if (b.inlay) K.add(b.inlay.m, inlay(B, b.inlay.s0, b.inlay.s1, s => b.inlay.w * (b.inlay.taper ? 1 - .6 * (s - b.inlay.s0) / (b.inlay.s1 - b.inlay.s0) : 1)), false);
     if (b.veins) K.add(b.veins.m, veins(B, b.len, b.veins.lines, b.veins.w), false);
-    // つば（腕・飾り）。大剣は大きくする（厚みは少しだけ）
+    // つば（腕・飾り）。gs で大きくできる（厚みは少しだけ）
     const big = g => { if (gs !== 1) g.scale(1 + (gs - 1) * .55, gs, gs); return at(g, 0, 0, zg); };
     for (const [m, g] of GUARD[R.guard](R)) K.add(m, [].concat(g).map(big));
     // 真ん中のペンペンマーク（宝石つき）。刃の根元にかぶさり、3つのとがりが刃先を向く
@@ -354,34 +341,16 @@ window.WeaponKit = function (L) {
       for (const s of [1, -1]) { c.push(place(crystal(.13 * k, .017 * k), [0, .07 * k * s, mz + .06 * k], [0, .42 * s, 1], .2)); c.push(place(crystal(.08 * k, .012 * k), [0, .085 * k * s, mz + .02 * k], [0, .9 * s, .8], .6)); }
       K.add(R.accent, c);
     }
-    // 刃のふちから生える結晶（大剣の氷）：[s, 上=1/下=-1, 長さ]
-    if (R.edgeCrystals) K.add(R.accent, R.edgeCrystals.flatMap(([s, sd, l]) => { const a = B.at(s), y = sd > 0 ? a.wT : -a.wB; return [place(crystal(l, l * .2), [0, y * .6, a.z], [0, sd * .8, .6], .3), place(crystal(l * .55, l * .13), [0, y * .75, a.z - .03], [0, sd, .15], .8)]; }));
-    // リカッソの先の小さな突起（ラグ）：ペンペンの角の形・炎・氷
-    if (R.lugs && b.ricasso) {
-      const a = B.at(b.ricasso), m = R.lugs.m, g = [];
-      for (const sd of [1, -1]) {
-        const y = sd * a.wT * .74, z = a.z + .01, L = R.lugs.len || .07;
-        if (R.lugs.kind === 'crystal') g.push(place(crystal(L * 1.2, L * .2), [0, y, z], [0, sd, -.25], .3));
-        else g.push(...hornGeo([0, y * .96, z], [0, y + sd * L * .8, z + L * .05], [0, y + sd * L * .95, z - L * .75], L * .3, .003));
-      }
-      K.add(m, g);
-    }
-    // リカッソを包む金具（大剣）：上のふちは王冠のような3つの山（盾・マークと同じ形の考え方）
-    if (R.collar && b.ricasso) {
-      const hw = B.at(b.ricasso * .5).wT + .014, zr = B.at(b.ricasso).z + .012, zb = z0 - .006;
-      K.add(R.collar, extYZ(sym([[0, zb], [hw, zb], [hw, zr + .012], [hw * .5, zr - .028], [0, zr + .036]]), b.th * 2 + .014, .005));
-    }
     K.add(R.mark, extYZ(xf(MARK, mh, mh, 0, mz), mt, .008 * Math.sqrt(gs)));
     K.add(R.mark2 || MAT.goldL, extYZ(xf(MARK, mh * .74, mh * .74, 0, mz + mh * .02), mt * 1.22, .005 * Math.sqrt(gs)));   // 一段高い内側（彫りの段）
     K.add(R.gem, at(ball(.036 * Math.pow(gs, .9), 1.5, 1, 1.05), 0, 0, mz - mh * .05));
-    // 柄（巻いた革の段）と金具。大剣は長い柄の真ん中に金の輪
+    // 柄（巻いた革の段）と金具
     const gr = .03 * (R.gripR || 1), gz1 = zg - .04, gz0 = gz1 - (R.gripLen || .26), nb = Math.round((gz1 - gz0) / .26 * 6), rows = Math.round(nb * 4), prof = [];
     for (let i = 0; i <= rows; i++) { const t = i / rows, z = gz0 + (gz1 - gz0) * t; prof.push([gr + gr * .18 * Math.pow(Math.abs(Math.sin(t * Math.PI * nb)), .6), z]); }
     K.add(R.grip, lathe(prof, 10));
     const fr = gr * 1.33;
     K.add(R.metal, [lathe([[0, gz1 - .012], [fr, gz1 - .012], [fr * 1.07, gz1 + .002], [fr, gz1 + .018], [0, gz1 + .018]]), lathe([[0, gz0 + .012], [fr, gz0 + .012], [fr * 1.07, gz0 - .002], [fr * .95, gz0 - .012], [0, gz0 - .012]])]);
-    if (R.gripRing) { const zc = (gz0 + gz1) / 2; K.add(R.metal, lathe([[0, zc - .016], [fr * .95, zc - .016], [fr * 1.08, zc], [fr * .95, zc + .016], [0, zc + .016]])); }
-    // 柄頭：大剣は大きく
+    // 柄頭
     const ps = R.ps || 1;
     for (const [m, g] of POMMEL[R.pommel](R, 0)) K.add(m, [].concat(g).map(x => { if (ps !== 1) x.scale(ps, ps, ps); return at(x, 0, 0, gz0 - .012); }));
     return { parts: K.done(), tipZ: z0 + b.len * .86, len: b.len + z0 + (gz1 - gz0) + .045 + .1 * ps };
@@ -422,6 +391,164 @@ window.WeaponKit = function (L) {
     return { parts: K.done(), h: H };
   }
 
+  // ----- 大剣のひな形（2026-12-15 新しくデザイン。片手剣の部品は使わない） -----
+  // 片刃の幅広い刃：+y が刃（光る刃先の帯）、-y が峰（厚い背の金具と、武器ごとの飾り）。先は峰の側を斜めに落とした形（クリップポイント）
+  // ペンペンマークは、刃の根元の金のメダル（ひし形）にはめこんだマークの形の宝石。つばは刃の根元を包む金具のかたまりと、そこから下へ広がる2枚のヒレ（ペンペンのヒレ）
+  // 柄は両手で持てる長さで、革をらせんに巻く。柄頭は円盤
+  const nz = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  // 線 C（[y, z] の列）の外向き（進む向きの右側）の向き。かどでは2本の線の間を向き、少し長くなる（とがりを保つ）
+  function normalsR(C) {
+    return C.map((p, i) => {
+      const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)];
+      const t1 = nz(i > 0 ? [p[0] - a[0], p[1] - a[1]] : [b[0] - p[0], b[1] - p[1]]), t2 = nz(i < C.length - 1 ? [b[0] - p[0], b[1] - p[1]] : [p[0] - a[0], p[1] - a[1]]);
+      const n1 = [t1[1], -t1[0]], n2 = [t2[1], -t2[0]], m = nz([n1[0] + n2[0], n1[1] + n2[1]]), c = Math.max(.35, m[0] * n1[0] + m[1] * n1[1]);
+      return [m[0] / c, m[1] / c];
+    });
+  }
+  // 折れ線を太さ w の帯の輪郭にする（taper：終わりの太さの割合）
+  function strip(line, w, taper = 1) {
+    const n = line.length, A = [], B = [];
+    for (let i = 0; i < n; i++) {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], t = nz([b[0] - a[0], b[1] - a[1]]), h = w / 2 * (1 - (1 - taper) * i / Math.max(1, n - 1));
+      A.push([line[i][0] - t[1] * h, line[i][1] + t[0] * h]); B.push([line[i][0] + t[1] * h, line[i][1] - t[0] * h]);
+    }
+    return A.concat(B.reverse());
+  }
+  // 2次の曲線（a → 制御点 c → b）を n 個に分けた点（a はふくまない）
+  const quad = (a, c, b, n) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; });
+  // 刃先の帯：内側の線 C から外へ幅 W[i] の帯を、刃の面（厚み tb）から刃先（厚み te）へ細くしながら作る
+  function edgeBand(C, W, tb, te) {
+    const N = normalsR(C);
+    return grid(C.map((p, i) => { const o = [p[0] + N[i][0] * W[i], p[1] + N[i][1] * W[i]]; return [[tb, p[0], p[1]], [te, o[0], o[1]], [-te, o[0], o[1]], [-tb, p[0], p[1]]]; }), true);
+  }
+  // 革をらせんに巻いた柄（z0 → z1、半径 r、ひと巻きの長さ P）
+  function wrapGrip(z0, z1, r, P, seg = 12) {
+    const rows = [], n = Math.ceil(Math.abs(z1 - z0) / P * 7);
+    for (let i = 0; i <= n; i++) {
+      const z = z0 + (z1 - z0) * i / n, row = [];
+      for (let j = 0; j <= seg; j++) { const q = j / seg, f = ((q + (z - z0) / P) % 1 + 1) % 1, rr = r * (1 + .17 * Math.pow(f, .45)); row.push([Math.cos(q * Math.PI * 2) * rr, Math.sin(q * Math.PI * 2) * rr, z]); }
+      rows.push(row);
+    }
+    return grid(rows, z1 > z0);
+  }
+  // ヒレの輪郭（根元が原点、+x へ長さ len）。kind：'fin'（なめらか）・'flame'（上のふちに炎の舌）・'crystal'（角ばった結晶）
+  function finPts(len, wid, bend, kind) {
+    const n = kind === 'crystal' ? 5 : 12, up = [], dn = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, c = bend * u * u, h = wid * (.45 + .55 * Math.sin(Math.PI * Math.pow(u, .75))) * (1 - Math.pow(u, 5));
+      let hu = h * 1.15, hd = h * .85;
+      if (kind === 'flame' && u > .2 && u < .95) hu *= 1 + .55 * Math.max(0, Math.sin((u - .2) * Math.PI * 4.2));
+      if (kind === 'crystal' && i % 2) { hu *= 1.25; hd *= 1.2; }
+      up.push([u * len, c + hu]); dn.push([u * len, c - hd]);
+    }
+    return clean(dn.concat(up.reverse()));
+  }
+  const rot2 = (pts, a, ox, oy, sy = 1) => pts.map(([x, y]) => [(x * Math.cos(a) - y * Math.sin(a)) * sy + ox, x * Math.sin(a) + y * Math.cos(a) + oy]);
+  // 柄頭（円盤）の輪郭。kind：'disc'・'rock'（ごつごつ）・'snow'（雪の結晶の星）
+  function pommelPts(kind, r) {
+    const n = kind === 'snow' ? 12 : kind === 'rock' ? 9 : 18;
+    return Array.from({ length: n }, (_, i) => {
+      const a = -Math.PI / 2 + i / n * Math.PI * 2, k = kind === 'snow' ? (i % 2 ? .62 : 1.12) : kind === 'rock' ? 1 + .2 * Math.sin(i * 2.4) : 1;
+      return [Math.cos(a) * r * k, Math.sin(a) * r * k];
+    });
+  }
+
+  const M_INK = MAT.ink;
+  function great(R) {
+    const K = Kit(), b = R.blade, zb = .13, L = b.len, S = b.spine, E0 = b.e0, tb = .024, zT = zb + L, zc = zb + L * (b.clip || .74);
+    // 刃の内側の線（光る帯の内側のふち）：刃の始まり → 刃（先へ少し広がる）→ 先 → 峰の側の斜めの線 → 峰のかど
+    const zs = zb + .19, zt = zb + L * .86, ey = z => E0 + b.flare * (z - zs) / (zt - zs) + b.belly * Math.sin(Math.PI * (z - zs) / (zt - zs));
+    const C = [];
+    for (let i = 0; i <= 30; i++) { const z = zs + (zt - zs) * i / 30; C.push([ey(z), z]); }
+    C.push(...quad(C[C.length - 1], [ey(zt) + .004, zt + (zT - zt) * .55], [b.tipY, zT], 6));
+    const nTip = C.length - 1;
+    C.push(...quad([b.tipY, zT], [(b.tipY - S) / 2 + b.clipBow, (zT + zc) / 2 - b.clipBow * .6], [-S, zc], 10));
+    // 帯の幅：刃の始まりで 0 から広がり、先の斜めの線（にせの刃）は細い。jag：溶岩のぎざぎざ、steps：氷の段
+    const len = [0]; for (let i = 1; i < C.length; i++) len.push(len[i - 1] + Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1]));
+    const W = C.map((p, i) => {
+      let w = i <= nTip ? b.edge : b.edge + (b.edge * .62 - b.edge) * Math.min(1, (i - nTip) / 3);
+      w *= Math.min(1, len[i] / .07);
+      if (b.jag) { const u = len[i] / b.jag.p + (i > nTip ? .5 : 0), f = u - Math.floor(u), big = 1 + .4 * Math.sin(Math.floor(u) * 2.7); w *= 1 + b.jag.amp * big * ((f < .7 ? f / .7 : 1 - (f - .7) / .3) - .35) * Math.min(1, len[i] / .12); }
+      if (b.steps) for (const [a, h] of b.steps) { const d = (p[1] - zb) / L - a; if (d > 0 && d < .06) w *= 1 + h * (1 - d / .06); }
+      return Math.max(0, w);
+    });
+    // 刃の身。平らな面に乗る部品は、輪郭線（ふくらませた黒い殻）を付けない（殻が面から浮いて細い線に見えるため）。
+    // 外側の輪郭は、刃先の帯・峰の金具・かぎが受け持つ
+    const body = [[-S, zb], [E0 - .022, zb], [E0 - .022, zs - .05], [E0 - .004, zs - .004], ...C];
+    K.add(b.flat, extYZ(clean(body), tb * 2 - .012, .006), false);
+    K.add(b.edgeM, edgeBand(C, W, tb, .003));
+    // 刃の始まりの下の「かぎ」（受け止め用の突起）：刃の線より外へ出て、ペンペンの角のように先の方へ反ってとがる。刃より厚い別の部品
+    const hk = b.hook || [.1, .08], hz = zs - .085, hx = E0 - .02;
+    const hook = [[hx, hz - .03], [hx + .05, hz - .03], ...quad([hx + .05, hz - .03], [hx + hk[0] * 1.05, hz - .02], [hx + hk[0] + .02, hz + hk[1]], 6),
+      ...quad([hx + hk[0] + .02, hz + hk[1]], [hx + hk[0] * .55, hz + .01], [hx + .02, hz + .045], 6), [hx, hz + .045]];
+    K.add(R.hookM || R.spineM, extYZ(hook, tb * 2 + .012, .005));
+    // 刃の根元のメダル（ひし形）と、はめこんだペンペンマークの形の宝石。ふちは黒い帯（形で作った輪郭）
+    const mc = [(E0 - S) / 2, zb + .21], mw = Math.min(.1, (E0 + S) / 2 - .022);
+    const medal = [[mc[0], mc[1] - .135], [mc[0] + mw, mc[1] - .03], [mc[0] + mw * .82, mc[1] + .07], [mc[0], mc[1] + .13], [mc[0] - mw * .82, mc[1] + .07], [mc[0] - mw, mc[1] - .03]];
+    K.add(M_INK, [extYZ(inset(medal, -.008), tb * 2 + .002, .002), extYZ(inset(xf(MARK, .12, .12, mc[0], mc[1] - .004), -.006), tb * 2 + .016, .002)], false);
+    K.add(R.frame, extYZ(medal, tb * 2 + .006, .006), false);
+    K.add(R.gem, extYZ(xf(MARK, .12, .12, mc[0], mc[1] - .004), tb * 2 + .022, .005), false);
+    // 刃の面の飾り（樋・溶岩のひび・ルーン。面の外へ少しだけ出す）
+    for (const d of b.decals || []) K.add(d.m, d.lines.map(l => extYZ(strip(l, d.w, d.taper), tb * 2 + .004, 0)), false);
+    // 峰：背の金具（刃より厚い）と、武器ごとの飾り
+    K.add(R.spineM, extYZ([[-S + .012, zb], [-S - .022, zb], [-S - .022, zc - .02], [-S + .004, zc + .014], [-S + .03, zc - .01]], .076, .006));
+    const sp = R.spine || {};
+    if (sp.studs) K.add(sp.studM || R.frame, sp.studs.flatMap(z => [1, -1].map(sd => at(ball(.014, .7, 1, 1, 8), sd * .044, -S - .005, z))), false);
+    if (sp.teeth) K.add(sp.teethM || R.spineM, sp.teeth.map(z => extYZ([[-S - .015, z], [-S - .058, z + .014], [-S - .058, z + .046], [-S - .015, z + .06]], .056, .004)));
+    if (sp.horn) K.add(sp.horn, hornGeo([0, -S - .012, zc - .045], [0, -S - .1, zc - .01], [0, -S - .085, zc + .12], .024, .003));
+    if (sp.rocks) {
+      const rk = [], gl = [];
+      sp.rocks.forEach(([z, h, w], i) => {
+        const pts = Array.from({ length: 7 }, (_, k) => { const a = Math.PI * (k / 6), rr = 1 + .25 * Math.sin(k * 2.1 + i); return [-S - .012 - Math.sin(a) * h * rr, z + w / 2 - Math.cos(a) * w / 2 * rr]; });
+        rk.push(extYZ(pts, .07 - (i % 2) * .012, .006));
+        gl.push(extYZ([[-S - .01, z - w * .62], [-S - .03 - h * .35, z - w * .55], [-S - .03 - h * .35, z - w * .45], [-S - .01, z - w * .4]], .05, 0));
+      });
+      K.add(sp.rockM, rk); K.add(sp.glowM, gl, false);
+    }
+    if (sp.crystals) K.add(sp.crystalM, sp.crystals.map(([z, l, ang]) => place(crystal(l, l * .17), [0, -S - .012, z], [0, -Math.cos(ang), Math.sin(ang)], .4)));
+    // 鍔元の金具：刃の根元を包むかたまり（外のわく＋内の板＋宝石）
+    const blk = sym([[0, .012], [.1, .012], [.165, .058], [.205, .112], [.172, .166], [.07, .176], [0, .19]]);
+    K.add(R.block, extYZ(blk, .09, .008));
+    K.add(R.plate, extYZ(inset(blk, .026), .104, .004));
+    // 宝石は表と裏の面にひとつずつ（金具の厚みに埋もれないように面の上に置く）
+    const gx = .053, gems = [];
+    for (const sd of [1, -1]) {
+      gems.push(at(ball(.034, .5, 1.15, 1.05), sd * gx, 0, .09));
+      if (R.blockGem2) for (const y of [.125, -.125]) gems.push(at(ball(.016, .5, 1, 1), sd * gx, y, .1));
+    }
+    K.add(R.gem, gems);
+    // ヒレ：金具の横から下へ広がる2枚。ふち（ひとまわり大きく薄い）と本体
+    const f = R.fin, fp = finPts(f.len, f.wid, f.bend, f.kind), fa = f.ang * Math.PI / 180, fins = [], rims = [];
+    for (const sd of [1, -1]) {
+      fins.push(extYZ(rot2(fp, fa, .15 * sd, .085, sd), .042, .006));
+      rims.push(extYZ(rot2(inset(fp, -.014), fa, .15 * sd, .085, sd), .026, .004));
+    }
+    K.add(f.m, fins); K.add(f.rim, rims);
+    if (f.crystals) {
+      const cr = [];
+      for (const sd of [1, -1]) for (const [u, l, d] of f.crystals) {
+        const q = rot2([[u * f.len, 0], [u * f.len + Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)]], fa, .15 * sd, .085, sd);
+        cr.push(place(crystal(l, l * .18), [0, q[0][0], q[0][1]], [0, q[1][0] - q[0][0], q[1][1] - q[0][1]], .3));
+      }
+      K.add(f.crystalM || f.m, cr);
+    }
+    // 柄：上の金具 → らせん巻きの革（2つに分け、間に輪）→ 下の金具 → 首 → 円盤の柄頭
+    const gr = .034, z1 = .014, zr0 = -.2, zr1 = -.236, z0 = -.45, fr = gr * 1.36;
+    K.add(R.grip, [wrapGrip(z1 - .012, zr0, gr, .062), wrapGrip(zr1, z0, gr, .062)]);
+    const ring = (za, zb2, r) => lathe([[0, za], [r * .94, za], [r * 1.06, (za + zb2) / 2], [r * .94, zb2], [0, zb2]]);
+    K.add(R.metal, [ring(z1 + .004, z1 - .024, fr), ring(zr0 + .004, zr1 - .004, fr * 1.04), ring(z0 + .006, z0 - .026, fr), lathe([[0, z0 - .02], [gr * 1.05, z0 - .02], [gr * .8, z0 - .05], [0, z0 - .05]], 10)]);
+    const pz = z0 - .112, pr = .072, pp = pommelPts(R.pommel, pr);
+    K.add(R.pommelM || R.metal, extYZ(xf(pp, 1, 1, 0, pz), .056, .006));
+    K.add(R.plate, extYZ(xf(pommelPts(R.pommel === 'snow' ? 'disc' : R.pommel, pr * .62), 1, 1, 0, pz), .068, .004));
+    K.add(R.gem, [1, -1].map(sd => at(ball(.028, .55, 1, 1), sd * .036, 0, pz)));
+    if (R.pommel === 'snow') K.add(R.fin.crystalM || R.metal, [0, 1, 2, 3, 4, 5].map(i => { const a = -Math.PI / 2 + i / 6 * Math.PI * 2; return place(crystal(.05, .009), [0, Math.cos(a) * pr * .95, pz + Math.sin(a) * pr * .95], [0, Math.cos(a), Math.sin(a)]); }));
+    if (R.pommel === 'rock') {
+      const fl = path([['M', -.03, 0], ['Q', -.05, -.06, -.012, -.105], ['Q', -.016, -.06, 0, -.05], ['Q', .02, -.07, .006, -.13], ['Q', .056, -.07, .03, 0]], 8);
+      K.add(R.fin.rim, extYZ(xf(fl, 1.1, 1.1, 0, pz - pr * .8), .034, .005));
+    } else K.add(R.metal, lathe([[0, pz - pr - .004], [.018, pz - pr - .012], [0, pz - pr - .05]], 8));
+    return { parts: K.done(), tipZ: zb + L * .8, len: L + zb - (pz - pr - .05) };
+  }
+
   // ----- レシピ（名前はすべて仮） -----
   const M = MAT;
   const RECIPES = {
@@ -443,28 +570,30 @@ window.WeaponKit = function (L) {
         guard: 'crystal', arm: M.bsteel, accent: M.ice, mark: M.gold, gem: M.aqua, grip: M.wrapB, metal: M.silver, pommel: 'crystal', bladeCrystals: 1 },
       shield: { rim: M.silver, field: M.glacier, trim: M.silver, mark: M.gold, gem: M.aqua, rivet: M.silver, deco: 'crystal', decoM: M.ice },
     },
-    // ----- 大剣：片手剣と同じ部品を大きくして、幅広の刃・刃のない根元（リカッソ）・小さな角の突起・長い柄を足す -----
-    // ヘビーブレード：鋼の幅広の刃に暗い樋。大きな角の金のつば、リカッソの先に金の小さな角
+    // ----- 大剣（great のひな形）。blade：刃（len 長さ、spine 峰の位置、e0 刃の帯の内側、flare 先への広がり、belly ふくらみ、tipY 先の位置、clipBow 斜めの線のへこみ、edge 帯の幅）
+    // spine：峰の飾り、fin：ヒレ（len 長さ、wid 幅、bend 反り、ang 向き〔度〕、kind 形）、block / plate：鍔元の金具、frame：窓のふち、pommel：柄頭の形 -----
+    // ヘビーブレード：鋼の刃に暗い樋。峰はのこぎりの歯と、斜めの線のかどにペンペンの角（金）。暗い鉄のヒレに金のふち、円盤の柄頭
     heavy_blade: {
-      sword: { blade: { prof: 'broad', len: 1.55, w: .14, tip: .16, th: .036, bev: .03, ricasso: .2, seg: 48, flat: M.steel, edge: M.edge, inlay: { m: M.groove, s0: .24, s1: .76, w: .026 } },
-        guard: 'horn', gs: 1.6, arm: M.dark, accent: M.gold, mark: M.gold, markH: .27, markT: .09, gem: M.sapphire, grip: M.leather, metal: M.gold, pommel: 'orb', ps: 1.45,
-        gripLen: .42, gripR: 1.15, gripRing: 1, collar: M.dark, lugs: { m: M.gold, kind: 'horn', len: .1 } },
+      great: { blade: { len: 1.42, spine: .13, e0: .11, flare: .035, belly: .004, tipY: .0, clip: .8, clipBow: -.012, edge: .044, flat: M.gunmetal, edgeM: M.edge,
+          decals: [{ m: M.groove, w: .03, taper: .6, lines: [[[-.09, .5], [-.09, 1.2]]] }, { m: M.groove, w: .008, lines: [[[-.04, .5], [-.04, 1.0]]] }] },
+        spineM: M.dark, spine: { studs: [.42, .56, .7, .84, .98], horn: M.gold }, hookM: M.gold, block: M.gold, plate: M.dark, gem: M.sapphire, frame: M.gold,
+        fin: { len: .27, wid: .05, bend: .05, ang: -38, kind: 'fin', m: M.dark, rim: M.gold }, grip: M.leather, metal: M.gold, pommel: 'disc', blockGem2: 1 },
     },
-    // ボルケーノブレード：黒い溶岩の岩のような、ぎざぎざの刃。刃先と、中央の筋・ひびが溶岩の色に光る
+    // ボルケーノブレード：黒い溶岩の刃。刃先はぎざぎざに光り、面に溶岩のひび。峰は岩のこぶの間から溶岩がのぞく。ヒレは炎の舌
     volcano_blade: {
-      sword: { blade: { prof: 'jagged', len: 1.52, w: .14, tip: .16, th: .036, bev: .034, ricasso: .2, teeth: 5, amp: .3, seg: 120, flat: M.iron, edge: M.blaze,
-          // 溶岩のひび：ジグザグの太い筋と、そこから枝分かれする細いひび
-          veins: { m: M.lava, w: .02, lines: [[[.22, 0], [.29, .14], [.36, -.08], [.44, .12], [.52, -.1], [.6, .08], [.68, -.05], [.76, .02]],
-            [[.29, .14], [.33, .4], [.37, .5]], [[.36, -.08], [.41, -.42], [.44, -.48]], [[.44, .12], [.49, .38]], [[.52, -.1], [.57, -.4], [.6, -.44]], [[.6, .08], [.64, .3]], [[.41, -.42], [.46, -.3]]] } },
-        guard: 'flame', gs: 1.6, arm: M.iron, accent: M.blaze, accent2: M.lava, mark: M.gold, markH: .27, markT: .09, gem: M.ruby, grip: M.wrapR, metal: M.goldD, pommel: 'flame', ps: 1.45,
-        gripLen: .42, gripR: 1.15, gripRing: 1, collar: M.ember, lugs: { m: M.blaze, kind: 'horn', len: .1 } },
+      great: { blade: { len: 1.4, spine: .13, e0: .11, flare: .02, belly: .01, tipY: .02, clip: .79, clipBow: .02, edge: .046, jag: { p: .12, amp: .7 }, hook: [.11, .085], flat: M.iron, edgeM: M.blaze,
+          decals: [{ m: M.lava, w: .016, taper: .35, lines: [[[-.02, .45], [.03, .55], [-.04, .66], [.02, .78], [-.03, .9], [.01, 1.04], [-.02, 1.16]], [[.03, .55], [.075, .62]], [[-.04, .66], [-.09, .74]], [[.02, .78], [.07, .86]], [[-.03, .9], [-.085, .98]]] }] },
+        spineM: M.ember, hookM: M.iron, spine: { rocks: [[.42, .045, .11], [.55, .06, .13], [.69, .05, .12], [.82, .065, .14], [.96, .045, .11], [1.08, .035, .09]], rockM: M.iron, glowM: M.lava },
+        block: M.goldD, plate: M.ember, gem: M.ruby, frame: M.goldD,
+        fin: { len: .27, wid: .05, bend: .07, ang: -36, kind: 'flame', m: M.ember, rim: M.blaze }, grip: M.wrapR, metal: M.goldD, pommel: 'rock', pommelM: M.iron },
     },
-    // ブリザードブレード：段のついた大きな氷の刃に青いルーン。刃の根元とふちから氷の結晶が生える
+    // ブリザードブレード：氷の刃。刃先は段のついた白い霜、面に青く光るルーン。峰から氷の結晶がならんで生え、ヒレも結晶。柄頭は雪の結晶
     blizzard_blade: {
-      sword: { blade: { prof: 'crystal', len: 1.55, w: .135, tip: .28, th: .038, bev: .03, ricasso: .2, seg: 72, steps: [[[.3, .22], [.48, .18], [.64, .14]], [[.38, .2], [.56, .16]]], flat: M.frost, edge: M.rime,
-          inlay: { m: M.rune, s0: .24, s1: .66, w: .013 } },
-        guard: 'crystal', gs: 1.6, arm: M.bsteel, accent: M.ice, mark: M.gold, markH: .27, markT: .09, gem: M.aqua, grip: M.wrapB, metal: M.silver, pommel: 'crystal', ps: 1.45,
-        gripLen: .42, gripR: 1.15, gripRing: 1, bladeCrystals: 1.5, edgeCrystals: [[.4, 1, .16], [.55, -1, .14], [.71, 1, .12]], collar: M.silver, lugs: { m: M.ice, kind: 'crystal', len: .09 } },
+      great: { blade: { len: 1.44, spine: .125, e0: .11, flare: .01, belly: .004, tipY: .0, clip: .8, clipBow: .012, edge: .042, steps: [[.3, .5], [.46, .45], [.62, .4]], hook: [.09, .075], flat: M.frost, edgeM: M.rime,
+          decals: [{ m: M.rune, w: .012, lines: [[[-.01, .46], [-.01, 1.2]]] }, { m: M.rune, w: .03, lines: [[[-.01, .6], [-.01, .64]], [[-.01, .8], [-.01, .84]], [[-.01, 1], [-.01, 1.04]]] }] },
+        spineM: M.silver, hookM: M.ice, spine: { crystals: [[.46, .1, .5], [.6, .14, .55], [.76, .17, .6], [.92, .13, .65], [1.06, .09, .7]], crystalM: M.ice },
+        block: M.silver, plate: M.glacier, gem: M.aqua, frame: M.silver,
+        fin: { len: .25, wid: .045, bend: .04, ang: -40, kind: 'crystal', m: M.ice, rim: M.silver, crystals: [[.55, .1, 20], [.9, .12, -10]], crystalM: M.ice }, grip: M.wrapB, metal: M.silver, pommel: 'snow' },
     },
   };
 
@@ -474,7 +603,7 @@ window.WeaponKit = function (L) {
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾）、tip：刃先、len：長さ
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
       const off = c.sh ? meshes(c.sh.parts) : null;
       return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0 };
