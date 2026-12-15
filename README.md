@@ -24,5 +24,6 @@ Three.js（r128）で動きます。公開ページ：https://penpen-01.github.i
 - `index.html`：画面の部品と見た目（CSS）
 - `js/game.js`：ゲーム本体（ステージ、ペンペンのモデル、操作、CPU、画面の流れ、通信対戦）
 - `js/net.js`：Firebase（Realtime Database と匿名ログイン）とのやりとり
+- `docs/design.md`：企画書 第2版（決まったこと・未定のこと・作る順番）
 - `database.rules.json`：Firebase のセキュリティルール（コンソールに貼るもの）
 - `tools/fake-firebase.js`：通信なしで対人戦を試すための偽物（URLに `?mock` を付けると使われる）
