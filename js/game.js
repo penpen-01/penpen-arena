@@ -247,8 +247,8 @@ const WT = {
   sword: { name: '片手剣＋盾', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3], act: 'guard', skill: 'wave', sp: 'leap',
     role: '剣と盾で、なんでもできる基本の武器。3段の連続斬り、ためて突き、武器ボタンで盾ガード（ガード中に攻撃でカウンター）' },
   onehand: { name: '片手剣', wip: true, role: '盾を持たない片手剣。盾がないぶん、手数と動きの速さで戦う' },
-  great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3], skill: 'whirl', sp: 'cyclone',
-    role: '出は遅いが威力とふっとばしが大きい。振りかぶりの後半はひるまない' },
+  great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3], skill: 'whirl', sp: 'cyclone', two: true,
+    role: '両手で持つ重い剣。出は遅いが威力とふっとばしが大きく、振りかぶりの後半はひるまない。けさ斬り→横なぎ→斬り上げの3段、ためて渾身の振り下ろし' },
   dual: { name: '双剣', wip: true, role: '手数と機動力。ふっとびに弱い' },
   spear: { name: '槍', wip: true, role: '長いリーチの突き。密着されると弱い' },
   staff: { name: '魔法の杖', wip: true, role: '遠距離・範囲。近づかれると弱い' },
@@ -283,7 +283,7 @@ const SKILLS = {
 const SPECIALS = {
   leap: { name: '大ジャンプ斬り', kind: 'leap', dur: 1.25, r: 4.2, dmg: 22, kb: 11, use: [5], note: '高く跳んで、着地の衝撃波でまわり全体をふっとばす。跳んでいる間は無敵' },
   hop: { name: 'ジャンプたたきつけ', kind: 'leap', dur: 1.25, r: 3, dmg: 13, kb: 9, use: [5], note: '跳んで、おなかから地面にたたきつける（仮の動き）' },
-  cyclone: { name: '大回転', kind: 'cyclone', dur: 1.35, hits: [{ t: .3, r: 4.2, dmg: 15, kb: 7 }, { t: .8, r: 4.2, dmg: 18, kb: 12 }], use: [3.5], note: '大剣で大きく2回まわる（仮の動き）' },
+  cyclone: { name: '大回転', kind: 'cyclone', dur: 1.35, hits: [{ t: .3, r: 4.2, dmg: 15, kb: 7 }, { t: .8, r: 4.2, dmg: 18, kb: 12 }], use: [3.5], note: '大剣を両手で横に構え、大きく2回まわる（刃の側から当たる）' },
 };
 // 武器：1本ずつ名前がある。type：種類（動き・性能）、elem：属性、start：最初から持っている、desc：説明。名前と説明は仮
 // skill・sp：その1本だけ別のスキル・必殺技にするとき（書かなければ種類の基本の技）
@@ -316,6 +316,7 @@ function wStats(id) {
 // dur：技の長さ（秒）／hits：当たる瞬間 { t：時刻, r：届く距離, arc：角度（360 は全方向）, dmg：威力, kb：ふっとばし }
 // go：前へ進む [始め, 終わり, 速さ]／next：続けて攻撃を押すと出る次の技（open 秒から受け付ける）
 // full：ためきったときの威力・ふっとばし・進む速さの倍率／armor：この時間の間はひるまない／anim：動き（Fighter.pose）
+// hop：小さく跳ぶ高さ／quake：ためきりで地面に衝撃波を出す（その半径）
 // 技の名前：a1〜a3 連続攻撃、cs ため攻撃、ctr ガードからの攻撃、ra ロックオン中のダッシュ攻撃、ja ジャンプ中の攻撃
 const MOVES = {
   none: {
@@ -332,10 +333,14 @@ const MOVES = {
     ctr: { dur: .64, hits: [{ t: .1, r: 1.7, arc: 100, dmg: 5, kb: 3, shield: true }, { t: .34, r: 2.3, arc: 130, dmg: 9, kb: 6.5 }], go: [[0, .14, 5], [.26, .38, 3]], anim: 'bash' },
     ra: { dur: .5, hits: [{ t: .08, r: 2.3, arc: 100, dmg: 9, kb: 5 }], go: [[0, .14, 7]], anim: 'thrust' },
   },
+  // 大剣（両手持ち）：けさ斬り → 横なぎ → 斬り上げ（浮かせる）。ためは渾身の振り下ろし（ためきりで地面に衝撃波 quake）
   great: {
-    a1: { dur: 1.06, hits: [{ t: .4, r: 2.7, arc: 110, dmg: 21, kb: 9 }], go: [[0, .4, 1.4], [.4, .54, 3.4]], armor: [.12, .54], anim: 'chop' },
-    cs: { dur: .9, hits: [{ t: .18, r: 3, arc: 120, dmg: 24, kb: 10 }], go: [[0, .3, 4]], full: 1.4, armor: [0, .3], anim: 'chop' },
-    ra: { dur: .95, hits: [{ t: .2, r: 2.8, arc: 110, dmg: 18, kb: 9 }], go: [[0, .3, 5]], armor: [0, .34], anim: 'chop' },
+    a1: { dur: 1.0, hits: [{ t: .4, r: 2.7, arc: 120, dmg: 19, kb: 6 }], go: [[0, .34, 1.2], [.34, .5, 3.2]], armor: [.12, .5], next: 'a2', open: .58, anim: 'gKesa' },
+    a2: { dur: .95, hits: [{ t: .3, r: 2.8, arc: 170, dmg: 17, kb: 6 }], go: [[0, .3, 1.6], [.3, .42, 2.6]], armor: [.08, .4], next: 'a3', open: .5, anim: 'gSweep' },
+    a3: { dur: 1.15, hits: [{ t: .42, r: 2.6, arc: 110, dmg: 25, kb: 11 }], go: [[0, .4, 1.4], [.4, .55, 3]], armor: [.1, .56], anim: 'gRise', hop: .5 },
+    cs: { dur: 1.0, hits: [{ t: .22, r: 3, arc: 110, dmg: 24, kb: 10 }], go: [[0, .24, 4.5]], full: 1.5, armor: [0, .3], anim: 'gSlam', quake: 2.6 },
+    ja: { dur: .62, hits: [{ t: .16, r: 2.4, arc: 110, dmg: 14, kb: 6 }], go: [[0, .18, 2.5]], anim: 'gSlam' },
+    ra: { dur: .9, hits: [{ t: .2, r: 2.8, arc: 110, dmg: 18, kb: 9 }], go: [[0, .26, 5]], armor: [0, .34], anim: 'gRise' },
   },
 };
 const moveOf = (wt, mv) => (MOVES[wt] || MOVES.none)[mv] || (MOVES[wt] || MOVES.none).a1;
@@ -1022,11 +1027,13 @@ function buildPenguin(o) {
   };
   const R = flipper(-1, .3), L = flipper(1, .6);
   R.pivot.rotation.order = 'YXZ';   // 右腕：横に開く→前後に振る→水平に回す、の順（水平に斬る動きのため）
+  // 両手持ちの武器（大剣）を置く所。剣の位置と向きをキーで動かし、両方のヒレが柄をつかみに行く（twoHands）
+  const grip = new THREE.Group(); torso.add(grip);
   const head = new THREE.Group(); head.position.set(0, 1.32, -.04); torso.add(head);
   const back = new THREE.Group(); back.position.set(0, .8, -.49); torso.add(back);
   const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; torso.add(stars);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
-  const P = { root, model, torso, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, head, back, cape: null, feet, eyes, jaw, stars, expr: '' };
+  const P = { root, model, torso, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, grip, two: false, flips: [R, L], head, back, cape: null, feet, eyes, jaw, stars, expr: '' };
   setExpr(P, 'normal');
   buildGear(P, o);
   return P;
@@ -1136,20 +1143,31 @@ function updateTrails(dt) {
     const k = o.life / o.max; o.m.material.opacity = o.op * k; o.m.scale.setScalar(o.s1 + (o.s0 - o.s1) * k);
   }
 }
-// 当たりの見た目と音。kind：技の動き（cutR/cutL/chop/thrust/bash）。軌跡の形を決める
+// 技の動きごとの軌跡：[形（v 縦・h 横・line 突き）, かたむき（+ で右上→左下）]
+const TRAIL = { chop: ['v', .6], cutR: ['h', .3], cutL: ['h', -.3], thrust: ['line', 0], gKesa: ['v', .55], gSweep: ['h', -.12], gRise: ['v', -.45], gSlam: ['v', .15] };
+// 当たりの見た目と音。kind：技の動き（cutR/cutL/chop/thrust/bash や大剣の gKesa など）。軌跡の形を決める
 function slashFx(f, range, arc, kind) {
   if (kind === 'bash') {   // 盾で押す：前に白い火花
     sfx('bash', f); const fw = f.fwd();
     sparks(f.pos.clone().add(V3(fw.x * 1.1, .9, fw.z * 1.1)), 0xe8f4ff, 8, 3); return;
   }
   sfx(arc >= 360 ? 'spin' : f.wt === 'great' ? 'swingBig' : f.wt === 'none' ? 'punch' : 'swing', f);
-  if (f.wt !== 'none') trail(f, kind === 'chop' ? 'v' : kind === 'thrust' ? 'line' : 'h', Math.max(1, range * .9), arc, kind === 'chop' ? .6 : kind === 'cutR' ? .3 : kind === 'cutL' ? -.3 : 0);
+  const tr = TRAIL[kind] || ['h', 0];
+  if (f.wt !== 'none') trail(f, tr[0], Math.max(1, range * .9), arc, tr[1]);
   const n = arc >= 360 ? 20 : 9;
   for (let i = 0; i < n; i++) {
     const a = f.yaw + (arc >= 360 ? i / n * Math.PI * 2 : (i / (n - 1) - .5) * arc * Math.PI / 180);
     const p = V3(f.pos.x + Math.sin(a) * range * .8, f.pos.y + .8, f.pos.z + Math.cos(a) * range * .8);
     particle(p, ELEM[f.el].col, V3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(2), .22, .13, 0);
   }
+}
+// 渾身の振り下ろし（ためきり）：剣を落とした所から地面を走る輪と土けむり
+function quakeFx(f, r) {
+  const fw = f.fwd(), c = f.pos.clone().add(V3(fw.x * 1.6, 0, fw.z * 1.6));
+  sfx('slam', f, .8); if (player && player.pos.distanceTo(f.pos) < 12) shake(.3);
+  const o = { pos: c, yaw: f.yaw, el: f.el }; trail(o, 'wave', r, 360);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; puff(c.clone().add(V3(Math.sin(a) * .5, 0, Math.cos(a) * .5)), 0xe8d2ad, 1); }
+  sparks(c.clone().add(V3(0, .2, 0)), ELEM[f.el].col, 10, 4);
 }
 // 必殺技の着地：地面を走る衝撃波の輪と土けむり
 function slamFx(f, r) {
@@ -1233,6 +1251,43 @@ function shieldBlend(p, g, push) {
   _v.lerp(V3(GUARD2.x, GUARD2.y, GUARD2.z + push * GUARD2.push), g); _q.slerp(_gq, g);
   _C.compose(_v, _q, _s).premultiply(_H.invert()).decompose(p.off.position, p.off.quaternion, p.off.scale);
 }
+// ---------- 両手持ち（大剣） ----------
+// 剣の位置と向きをキーで動かし、両方のヒレの先が柄に届くようにヒレを向ける（ヒレは短いので、付け根を少し前に出し、少しだけ伸ばす）。
+// 体（torso）の座標で：gx/gy/gz 両手のまん中、yw 剣の向き（左右）、pt 剣の向き（上下。-1.57 で真上、0 で前、+ で下）、rl 剣のひねり、tz 剣を振る面のかたむき（+ で右上→左下）。
+// 刃は剣の -y の側（武器の edge）。rl=0 のとき、pt を増やす（上から前へ振り下ろす）と刃が先になる。rl=π なら振り上げで刃が先
+const G2 = {
+  idle: { gx: -.06, gy: .52, gz: .62, yw: 0, pt: -1.6, rl: .7, tz: .8 },   // 構え：両手でおなかの前に持ち、刃を右上へ立てる（うしろから刃の広い面が見え、刃は前を向く）
+  keys: ['gx', 'gy', 'gz', 'yw', 'pt', 'rl', 'tz'],
+  hold: .17,          // 両手のまん中から剣の根元（刃の始まりの下）までの長さ
+  hands: [.1, -.1],   // 右手・左手のつかむ所（両手のまん中から剣の向きに）
+  sh: [.32, .84, .36], // 両手持ちのときのヒレの付け根（体の前の横。少し下げて、両手を胸より下で持てるように）
+  reach: .44,         // ヒレの長さ（付け根から手の先）
+};
+const _gq2 = new THREE.Quaternion(), _gz = new THREE.Quaternion(), _ge = new THREE.Euler(0, 0, 0, 'YXZ'), _gm = new THREE.Matrix4();
+const _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _gzv = new THREE.Vector3(), _gt = new THREE.Vector3();
+// 両手持ちにする／やめる（ヒレの付け根と形を戻す）
+function setTwo(p, on) {
+  p.two = on; p.grip.visible = on;
+  for (const F of p.flips) {
+    const sp = F.pivot.children[0];
+    if (on) { F.pivot.position.set(G2.sh[0] * F.s, G2.sh[1], G2.sh[2]); sp.rotation.z = 0; }
+    else { F.pivot.position.set(.47 * F.s, .9, .02); sp.rotation.z = F.spread * F.s; F.pivot.scale.set(1, 1, 1); F.pivot.rotation.set(0, 0, 0); }
+  }
+}
+// 剣を置いて、両方のヒレで柄をつかむ
+function twoHands(p, G) {
+  _ge.set(G.pt, G.yw, G.rl); _gq2.setFromEuler(_ge); _gz.setFromAxisAngle(_gzv.set(0, 0, 1), G.tz);
+  p.grip.quaternion.copy(_gz.multiply(_gq2)); p.grip.position.set(G.gx, G.gy, G.gz);
+  for (let i = 0; i < 2; i++) {
+    const F = p.flips[i], pv = F.pivot;
+    _gt.set(0, 0, G2.hands[i]).applyQuaternion(p.grip.quaternion).add(p.grip.position).sub(pv.position);   // 付け根から、つかむ所まで
+    const L = _gt.length(); _gy.copy(_gt).multiplyScalar(-1 / (L || 1));   // ヒレの +y は手と逆の向き
+    _gx.set(1, 0, 0).addScaledVector(_gy, -_gy.x); if (_gx.lengthSq() < .01) _gx.set(0, 0, 1).addScaledVector(_gy, -_gy.z);
+    _gx.normalize(); _gzv.crossVectors(_gx, _gy);
+    pv.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gzv));
+    pv.scale.set(1, clamp(L / G2.reach, .7, 1.35), 1);   // 届かないときは少しだけ伸ばす
+  }
+}
 // ---------- 技の動き（キー） ----------
 // [時刻, 値] を並べ、その間をなめらかにつなぐ。値が null のところは「技が始まったときの姿勢」
 // h：当たる時刻、d：技の長さ。腕：ax 前後（-1.57 で前に水平）、ay 水平に回す（+ で左へ）、az 横に開く。roll 1.45 で刃が横向き（水平斬り用）
@@ -1282,7 +1337,50 @@ const ANIMS = {
     lean: [[0, null], [.18, .15], [.4, -.2], [.72, -.15], [.8, .45], [1.25, 0]],
     ay: [[0, null], [.2, 0]], az: [[0, null], [.2, 0]], roll: [[0, null], [.2, 0]], spin: [[0, null], [.2, 0]],
   }),
+  // ----- 両手持ち（大剣）。値は G2 の説明を参照。h：当たる時刻、d：技の長さ -----
+  // けさ斬り（1段目）：右の頭の上へ振りかぶり、右上から左下へ斜めに斬りおろす
+  gKesa: (h, d) => {
+    const a = h - .06, b = h + .06, c = h + .3, I = G2.idle;
+    return {
+      gx: [[0, null], [a, -.04], [b, -.08], [c, -.08], [d, I.gx]], gy: [[0, null], [a, 1.2], [b, .7], [c, .7], [d, I.gy]], gz: [[0, null], [a, .34], [b, .58], [c, .58], [d, I.gz]],
+      yw: [[0, null], [a, 0], [d, I.yw]], pt: [[0, null], [a, -2.35], [b, .2], [c, .2], [d, I.pt]],
+      rl: [[0, null], [a - .06, 0], [c, 0], [d, I.rl]], tz: [[0, null], [a, .55], [c, .55], [d, I.tz]],
+      spin: [[0, null], [a, -.45], [b, .35], [c, .3], [d, 0]], lean: [[0, null], [a, -.12], [b, .22], [c, .18], [d, 0]], dsq: [[0, null], [a, .02], [b, -.12], [c, -.1], [d, 0]],
+    };
+  },
+  // 横なぎ（2段目）：体を左へひねって剣を左に寝かせ、体ごと左から右へ大きくなぐ
+  gSweep: (h, d) => {
+    const a = h - .07, b = h + .07, c = h + .28, I = G2.idle;
+    return {
+      gx: [[0, null], [a, .04], [b, -.04], [c, -.04], [d, I.gx]], gy: [[0, null], [a, .76], [b, .76], [c, .76], [d, I.gy]], gz: [[0, null], [a, .54], [b, .6], [c, .6], [d, I.gz]],
+      yw: [[0, null], [a, 1.35], [b, -1.35], [c, -1.35], [d, I.yw]], pt: [[0, null], [a, -.12], [b, -.05], [c, -.05], [d, I.pt]],
+      rl: [[0, null], [a, -1.57], [c, -1.57], [d, I.rl]], tz: [[0, null], [a, 0], [c, 0], [d, I.tz]],
+      spin: [[0, null], [a, .65], [b, -.75], [c, -.7], [d, 0]], lean: [[0, null], [a, -.05], [b, .2], [c, .15], [d, 0]], dsq: [[0, null], [a, -.06], [b, -.12], [c, -.1], [d, 0]],
+    };
+  },
+  // 斬り上げ（3段目・ダッシュ攻撃）：右下へ低く構え、右下から左上へ斬り上げる（M.hop：跳ぶ高さ）
+  gRise: (h, d, M) => {
+    const a = h - .07, b = h + .07, c = h + .3, I = G2.idle;
+    return Object.assign({
+      gx: [[0, null], [a, -.08], [b, .02], [c, .02], [d, I.gx]], gy: [[0, null], [a, .62], [b, 1.16], [c, 1.16], [d, I.gy]], gz: [[0, null], [a, .55], [b, .36], [c, .36], [d, I.gz]],
+      yw: [[0, null], [a, 0], [d, I.yw]], pt: [[0, null], [a, .22], [b, -2], [c, -2], [d, I.pt]],
+      rl: [[0, null], [a, Math.PI], [c, Math.PI], [d, I.rl]], tz: [[0, null], [a, -.45], [c, -.45], [d, I.tz]],
+      spin: [[0, null], [a, -.4], [b, .4], [c, .35], [d, 0]], lean: [[0, null], [a, .15], [b, -.15], [c, -.1], [d, 0]], dsq: [[0, null], [a, -.15], [b, .05], [c, 0], [d, 0]],
+    }, M && M.hop ? { hop: [[0, 0], [b, M.hop], [b + .2, 0]] } : {});
+  },
+  // 渾身の振り下ろし（ため攻撃・ジャンプ攻撃）：頭のうしろへ振りかぶった所から、まっすぐ前へたたきつける
+  gSlam: (h, d) => {
+    const a = h - .06, b = h + .05, c = h + .35, I = G2.idle, U = G2.up;
+    return {
+      gx: [[0, null], [a, U.gx], [b, 0], [c, 0], [d, I.gx]], gy: [[0, null], [a, U.gy], [b, .66], [c, .66], [d, I.gy]], gz: [[0, null], [a, U.gz], [b, .58], [c, .58], [d, I.gz]],
+      yw: [[0, null], [a, 0], [d, I.yw]], pt: [[0, null], [a, U.pt], [b, .1], [c, .1], [d, I.pt]],
+      rl: [[0, null], [a, 0], [c, 0], [d, I.rl]], tz: [[0, null], [a, U.tz], [c, U.tz], [d, I.tz]],
+      spin: [[0, null], [a, -.2], [b, .1], [c, .1], [d, 0]], lean: [[0, null], [a, -.15], [b, .3], [c, .25], [d, 0]], dsq: [[0, null], [a, -.1], [b, -.18], [c, -.12], [d, 0]],
+    };
+  },
 };
+// 両手持ちの振りかぶり（ため・渾身の振り下ろしの始め）：頭のうしろへ剣を倒す
+G2.up = { gx: 0, gy: 1.14, gz: .32, yw: 0, pt: -2.55, rl: 0, tz: .15 };
 // 属性の効果を出すか決める。em：null（出さない）・'roll'（その属性の確率で）・'always'（必ず）
 function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) return null; return em === 'always' || Math.random() < E.p ? E.effect : null; }
 
@@ -1314,13 +1412,16 @@ class Fighter {
   // 武器を持ちかえる。wt：武器の種類、el：属性
   setWeapon(k) {
     const p = this.p; k = okWeapon(k);
-    if (p.wpn) { p.hand.remove(p.wpn); disposeTree(p.wpn); }
+    if (p.wpn) { p.wpn.parent.remove(p.wpn); disposeTree(p.wpn); }
     if (p.off) { p.lhand.remove(p.off); disposeTree(p.off); p.off = null; }
     this.weapon = k; this.wt = wType(k); this.el = wElem(k); this.Wd = wStats(k);
-    p.wpn = buildWeapon(k); p.wpn.position.set(0, 0, .05); p.wpn.rotation.z = p.handRoll; p.hand.add(p.wpn);
+    p.wpn = buildWeapon(k);
+    setTwo(p, !!WT[this.wt].two);
+    if (p.two) { p.wpn.position.set(0, 0, G2.hold); p.grip.add(p.wpn); this.g2 = Object.assign({}, G2.idle); twoHands(p, this.g2); }
+    else { p.wpn.position.set(0, 0, .05); p.wpn.rotation.z = p.handRoll; p.hand.add(p.wpn); }
     // 盾：左のヒレの先が盾の裏（取っ手）に入るように持つ
     if (p.wpn.userData.off) { p.off = p.wpn.userData.off; shieldPose(p); p.lhand.add(p.off); }
-    else { p.lf.rotation.z = 0; }
+    else if (!p.two) { p.lf.rotation.z = 0; }
   }
   // 頭と体の装備を付け替える
   setGear(head, body) {
@@ -1532,6 +1633,7 @@ class Fighter {
     const bonus = this.el === 'none' && this.wt !== 'none' ? 1.1 : 1;   // 「なし」属性は少し強い
     const n = this.swing(h.r, h.arc, h.dmg * k * just * bonus, h.kb * (1 + (k - 1) * .8) * (just > 1 ? 1.3 : 1), null, h.shield ? 'bash' : M.anim);
     if (n) this.addG(GAUGE.hit * n);
+    if (M.quake && this.mvLv === 2) quakeFx(this, M.quake);   // ためきり：地面に衝撃波（見た目。当たりは上の swing）
   }
   tipPos() { const t = this.p.wpn && this.p.wpn.userData.tip; return t ? t.getWorldPosition(V3(0, 0, 0)) : this.pos.clone().add(V3(0, 1, 0)); }
   heal(v) { if (v <= 0 || !this.alive) return; this.hp = Math.min(this.max, this.hp + v); dmgText(this, '+' + Math.max(1, Math.round(v)), '#c8a8ff'); }
@@ -1654,7 +1756,7 @@ class Fighter {
       this.vel.set(n.vx, 0, n.vz);
     }
     // 技の見た目（斬撃エフェクト）だけ出す。ダメージは攻撃した側の端末が判定する
-    if (this.state === 'attack') { const M = this.mvD(); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; slashFx(this, h.r, h.arc, h.shield ? 'bash' : M.anim); } }
+    if (this.state === 'attack') { const M = this.mvD(); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; slashFx(this, h.r, h.arc, h.shield ? 'bash' : M.anim); if (M.quake && this.mvLv === 2) quakeFx(this, M.quake); } }
     // スキル・必殺技は武器から決まるので、届いた武器の番号だけで同じ見た目が出せる
     const K = this.SK, S = this.SP;
     if (this.state === 'skill' && K.kind !== 'shot' && !this.didHit && this.st >= K.t) { this.didHit = true; slashFx(this, K.r, K.arc); }
@@ -1711,9 +1813,11 @@ class Fighter {
     const p = this.p, m = p.model;
     this.pose0 = { ax: p.arm.rotation.x, ay: p.arm.rotation.y, az: p.arm.rotation.z * p.ws, roll: p.wpn ? p.wpn.rotation.z - p.handRoll : 0,
       spin: m.rotation.y, lean: m.rotation.x, gb: this.gb, push: 0, dsq: this.dsq, hop: 0 };
+    if (p.two) Object.assign(this.pose0, this.g2);
   }
   // いまの状態の姿勢。ax/ay/az 右腕（前後・水平・横に開く）、roll 剣のひねり、spin 体のひねり、lean 前かがみ、dsq かがみ、gb 盾の構え、push 盾で押す、hop 浮き
   pose(t) {
+    if (this.p.two) return this.pose2(t);
     const P = { ax: -.5, ay: 0, az: 0, roll: 0, spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, keyed: false, spinD: false }, s = this.state;
     const keys = K => { P.keyed = true; const p0 = this.pose0 || {}; for (const c in K) P[c] = keyAt(K[c], t, p0[c] !== undefined ? p0[c] : P[c]); };
     if (s === 'attack') { const M = this.mvD(); keys(M._k || (M._k = ANIMS[M.anim](M.hits[0].t, M.dur, M))); }
@@ -1737,6 +1841,31 @@ class Fighter {
     else if (this.dash) P.lean = .22;
     return P;
   }
+  // 両手持ち（大剣）の姿勢。剣の位置と向き（G2 の値）と、体のひねり・前かがみ・かがみ・浮き
+  pose2(t) {
+    const P = Object.assign({ spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, keyed: false, spinD: false }, G2.idle), s = this.state;
+    const keys = K => { P.keyed = true; const p0 = this.pose0 || {}; for (const c in K) P[c] = keyAt(K[c], t, p0[c] !== undefined ? p0[c] : P[c]); };
+    // 回る技：剣を右へ水平にのばし、刃を前（回る向き）に向ける
+    const spinPose = () => Object.assign(P, { gx: -.02, gy: .76, gz: .62, yw: -1.5, pt: -.08, rl: 1.57, tz: 0, lean: .1, dsq: -.08, spinD: true });
+    if (s === 'attack') { const M = this.mvD(); keys(M._k || (M._k = ANIMS[M.anim](M.hits[0].t, M.dur, M))); }
+    else if (s === 'special') {
+      if (this.SP.kind === 'cyclone') { spinPose(); P.spin = t < .3 ? -.5 * (t / .3) : t < 1.2 ? -.5 + (t - .3) / .9 * (Math.PI * 4 + .5) : 0; }
+      else keys(ANIMS._gLeap || (ANIMS._gLeap = Object.assign(ANIMS.gSlam(.75, 1.25), { dsq: [[0, null], [.15, -.25], [.22, .05], [.72, 0], [.78, -.22], [.95, 0]] })));
+    } else if (s === 'skill') {
+      const k = this.SK.kind;
+      if (k === 'whirl') { spinPose(); P.spin = t < .25 ? -.5 * (t / .25) : t < .95 ? -.5 + (t - .25) / .7 * (Math.PI * 4 + .5) : 0; }
+      else if (k === 'tackle') { P.lean = t < .4 ? .75 : .75 * Math.max(0, 1 - (t - .4) / .15); P.dsq = t < .34 ? -.12 : 0; }
+      else Object.assign(P, G2.up, { pt: t < .22 ? G2.idle.pt + (G2.up.pt - G2.idle.pt) * (t / .22) : G2.up.pt });
+    } else if (s === 'charge') {
+      // ため：頭のうしろへ大きく振りかぶる。ためきると小さくふるえる
+      const f = this.chargeFull ? Math.sin(clock * 70) * .04 : 0;
+      Object.assign(P, G2.up, { pt: G2.up.pt + f, spin: -.25, lean: -.12, dsq: -.12 });
+    } else if (s === 'rush') Object.assign(P, { lean: .45, dsq: -.06, gy: .66, pt: -1.45 });
+    else if (s === 'dodge') { P.dsq = -.2; P.lean = .4; }
+    else if (s === 'stun') P.lean = -.4;
+    else if (this.dash) P.lean = .22;
+    return P;
+  }
   anim(dt, spd) {
     const p = this.p, m = p.model, t = this.st;
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
@@ -1745,10 +1874,17 @@ class Fighter {
     m.position.y += P.hop;
     // 技の動きはキーどおりにそのまま、それ以外はなめらかに寄せる
     const k = P.keyed ? 1 : Math.min(1, dt * 14), k2 = P.keyed ? 1 : Math.min(1, dt * 20);
-    p.arm.rotation.x += (P.ax - p.arm.rotation.x) * k;
-    p.arm.rotation.y += (P.ay - p.arm.rotation.y) * k;
-    p.arm.rotation.z += (P.az * p.ws - p.arm.rotation.z) * k2;   // az は「外へ開く」向き（右手は -x 側なので符号を合わせる）
-    if (p.wpn) p.wpn.rotation.z += (p.handRoll + P.roll - p.wpn.rotation.z) * k;
+    if (p.two) {
+      // 両手持ち：剣の位置と向きを寄せて、両方のヒレで柄をつかむ
+      const G = this.g2 || (this.g2 = Object.assign({}, G2.idle));
+      for (const c of G2.keys) G[c] += (P[c] - G[c]) * k;
+      twoHands(p, G);
+    } else {
+      p.arm.rotation.x += (P.ax - p.arm.rotation.x) * k;
+      p.arm.rotation.y += (P.ay - p.arm.rotation.y) * k;
+      p.arm.rotation.z += (P.az * p.ws - p.arm.rotation.z) * k2;   // az は「外へ開く」向き（右手は -x 側なので符号を合わせる）
+      if (p.wpn) p.wpn.rotation.z += (p.handRoll + P.roll - p.wpn.rotation.z) * k;
+    }
     // 左のヒレ：盾を持っているときは構えたまま小さく揺らす（ガードでは前に出す）。何も持っていなければ歩きに合わせて大きく振る
     if (p.off) {
       this.gb = P.keyed ? P.gb : this.gb + (P.gb - this.gb) * Math.min(1, dt * 18);
@@ -1759,7 +1895,7 @@ class Fighter {
       // ガード中は前にうすい青い膜を出す（うしろから見ている自分にも、ガードしているのが分かるように）
       if (g > .05 && !this.hidden && !p.barrier) { p.barrier = new THREE.Mesh(BARRIER_GEO, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); p.model.add(p.barrier); }
       if (p.barrier) { p.barrier.visible = g > .05 && !this.hidden; p.barrier.material.opacity = .22 * g * (this.blockT > 0 ? 2 : 1); }
-    } else { p.lf.rotation.x = Math.sin(this.phase) * .5; p.lf.rotation.z = 0; }
+    } else if (!p.two) { p.lf.rotation.x = Math.sin(this.phase) * .5; p.lf.rotation.z = 0; }
     m.rotation.x += (P.lean - m.rotation.x) * (P.keyed ? 1 : Math.min(1, dt * 12));
     m.rotation.y = P.spinD || P.keyed ? P.spin : m.rotation.y + (P.spin - m.rotation.y) * Math.min(1, dt * 12);
     // 伸び縮み：ばね（被弾・着地でつぶれ、ジャンプ・攻撃で伸びる）＋回避中のかがみ。体積が変わらないように横は逆に
@@ -2425,6 +2561,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-15', t: '大剣が両手持ちになり、技とモーションを作りました', b: '大剣は両手で持つようになりました。構えは刃を右上へ立て、うしろからでも刃の広い面が見えます。連続攻撃は、けさ斬り（右上から左下）→横なぎ（左から右）→斬り上げ（小さく跳んで浮かせる）の3段。ためると頭のうしろへ振りかぶり、渾身の振り下ろし（ためきると地面に衝撃波）。ジャンプ攻撃・ダッシュ攻撃・回転斬り・大回転も両手持ちの動きにしました。どの技も刃の側から当たります（数字はすべて仮）。' },
   { d: '2026-12-15', t: '大剣の見た目を新しくしました（監修中）', b: 'ヘビーブレード・ボルケーノブレード・ブリザードブレードを、片手剣とは別の形で作り直しました。片刃の幅広い刃、刃の根元のメダルにはめこんだペンペンマークの宝石、下へ広がる2枚のヒレのつば、両手で持つ長い柄が目印です。片刃なので、構えでは刃が相手を向き、斬るときは刃の側から当たるようにしました。動き（モーション）はこれから大剣用に作ります。' },
   { d: '2026-12-15', t: '技ゲージがストック制になりました', b: '技ゲージは、HPの下のペンペンマーク3つになりました。1つたまるごとに金色になり、スキルで1つ、必殺技（3つのときにスキルを長押し）で3つ使います。スキルと必殺技は武器についている技になり、そうび・ずかんで名前が見られます。ロック中のダッシュ攻撃は、相手が遠いほどスタミナを多く使うようにしました（数字はすべて仮）。' },
   { d: '2026-12-15', t: 'スタミナ・技ゲージ・ガードが入りました', b: 'HPの下にスタミナ（黄）と技ゲージ（青）の棒が出ます。攻撃の長押しでため攻撃、技ゲージが満タンのときスキルの長押しで必殺技、回避の押したままでダッシュ、ロック中に遠い相手へ攻撃するとダッシュ攻撃。片手剣＋盾は3段の連続攻撃になり、武器ボタン（PCは I キーか右クリック）でガード、ガード中の攻撃でカウンター、必殺技は大ジャンプ斬りです。属性の効果は、スキルで当てたときにときどき出るように変えました（数字はすべて仮）。' },
@@ -2577,7 +2714,7 @@ function openCard(k) {
       <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のアイコンで回復薬・爆弾を使います。</p>
       <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。</p>
       <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
-      <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。武器の属性の効果は、スキルで当てたときにときどき出ます。</p>
+      <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波。武器の属性の効果は、スキルで当てたときにときどき出ます。</p>
       <p>最大4羽のバトルロイヤル。最後の1羽になれば勝ち（2分30秒）。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
   } else if (k === 'news') {

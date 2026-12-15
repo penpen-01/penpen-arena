@@ -1,5 +1,6 @@
 // 片刃の武器（大剣）の刃の向き：技で振ったとき、刃の側から当たっているか（峰から当たっていないか）を数字で確かめる
-// 使い方: node edge.js [武器 ...]   （なしなら片刃の武器ぜんぶ）
+// 使い方: node edge.js [武器 ... | all]   （なしなら片刃の武器を、種類と技の組み合わせごとに1本ずつ。all で全部）
+// 刃の向きは武器の種類（ひな形）で決まり、測るのは武器の中の決まった点なので、同じ種類・同じ技の武器は同じ結果になる。だから1本だけ見る
 // 当たるところ（当たりの時間の .03 前〜.05 後。回る技は回っている間）で刃の中ほどが速く動いているコマを見て、
 // 「動く向き」と「刃の向き」がどれだけそろっているか（lead：+1 で刃が先、-1 で峰が先）を速さで重みをつけて平均する。
 // 振りかぶり（峰が先に動くのが自然）は見ない
@@ -15,7 +16,10 @@ const OK_LEAD = .3;   // これより小さいと NG（峰から当たって見�
   await p.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#title'); await p.waitForTimeout(300); await p.click('#h-eq'); await p.waitForTimeout(300);
-  const ids = process.argv.length > 2 ? process.argv.slice(2) : await p.evaluate(() => Object.keys(__dbg.WEAPONS).filter(k => { const g = __dbg.buildWeapon(k); return g.userData.edge; }));
+  const arg = process.argv.slice(2);
+  const ids = arg.length && arg[0] !== 'all' ? arg : await p.evaluate(all => { const seen = new Set();
+    return Object.keys(__dbg.WEAPONS).filter(k => { if (!__dbg.buildWeapon(k).userData.edge) return false; if (all) return true;
+      const w = __dbg.WEAPONS[k], key = [w.type, w.skill, w.sp].join('|'); if (seen.has(key)) return false; seen.add(key); return true; }); }, arg[0] === 'all');
   let ng = 0;
   for (const id of ids) {
     await p.evaluate(id => document.querySelector(`#e-pick [data-id=${id}]`).click(), id); await p.waitForTimeout(200);
