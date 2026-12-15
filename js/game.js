@@ -34,8 +34,12 @@ scene.add(sun);
 // スマホ・タブレットを縦に持っているとき（画面の向きを固定していても）は、ゲーム全体を90°回して横画面で表示する。
 // 画面の配置（CSS）は、端末の向きではなく「ゲーム画面の縦横」で決めたクラスで切りかえる
 let ROT = false, RW = innerWidth;
+// 画面の広さは、画面いっぱいに置いた見えない箱（#vp）で測る。
+// iPhone のホーム画面から開いたときは innerHeight がステータスバーの分だけ短くなることがあり、下にすき間ができていた
+const vpEl = $('#vp');
+function viewSize() { const r = vpEl.getBoundingClientRect(); return [Math.round(r.width) || innerWidth, Math.round(r.height) || innerHeight]; }
 function applyOrient() {
-  const w = innerWidth, h = innerHeight, gw = coarse && h > w ? h : w, gh = coarse && h > w ? w : h, root = document.documentElement;
+  const [w, h] = viewSize(), gw = coarse && h > w ? h : w, gh = coarse && h > w ? w : h, root = document.documentElement;
   ROT = coarse && h > w; RW = w;
   root.classList.toggle('rot', ROT);
   root.classList.toggle('port', gh > gw);
@@ -47,6 +51,9 @@ function applyOrient() {
 }
 applyOrient();
 addEventListener('resize', applyOrient); addEventListener('orientationchange', () => setTimeout(applyOrient, 60));
+new ResizeObserver(() => applyOrient()).observe(vpEl);
+// キーボードを閉じたあとは、画面の広さが戻るのが遅れることがあるので測り直す
+addEventListener('focusout', () => { setTimeout(applyOrient, 250); setTimeout(applyOrient, 800); });
 // 指やマウスの画面上の位置 → ゲーム画面の中の位置（90°回しているときは軸を入れかえる）
 const gpt = e => ROT ? { x: e.clientY, y: RW - e.clientX } : { x: e.clientX, y: e.clientY };
 function grect(el) { const r = el.getBoundingClientRect(); return ROT ? { left: r.top, top: RW - r.right, right: r.bottom, bottom: RW - r.left, width: r.height, height: r.width } : r; }
@@ -255,10 +262,24 @@ const ELEM = {
   fire: { name: '炎', effect: 'burn', col: 0xffa040, note: '当てると燃えて、少しずつダメージ' },
   ice: { name: '氷', effect: 'slow', col: 0xbff3ff, note: '当てると相手の動きが遅くなる' },
 };
+// 武器：1本ずつ名前がある。type：種類（動き・性能）、elem：属性、start：最初から持っている、desc：説明。名前と説明は仮
+const WEAPONS = {
+  none: { name: '素手', type: 'none', elem: 'none', start: true, desc: '何も持たない。羽でぺちぺちたたく' },
+  iron_sword: { name: 'アイアンソード', type: 'sword', elem: 'none', start: true, desc: 'くせのない鉄の片手剣。最初から持っている' },
+  burning_sword: { name: 'バーニングソード', type: 'sword', elem: 'fire', desc: '刃がいつも燃えている片手剣。当てた相手を燃やす' },
+  frost_sword: { name: 'フロストソード', type: 'sword', elem: 'ice', desc: '溶けない氷でできた片手剣。当てた相手の動きがにぶる' },
+  heavy_blade: { name: 'ヘビーブレード', type: 'great', elem: 'none', start: true, desc: '分厚い鉄のかたまりのような大剣。最初から持っている' },
+  volcano_blade: { name: 'ボルケーノブレード', type: 'great', elem: 'fire', desc: '火山の熱をためこんだ大剣' },
+  blizzard_blade: { name: 'ブリザードブレード', type: 'great', elem: 'ice', desc: '吹雪をまとう氷の大剣' },
+};
 // 通信で番号として送る順（あとから足すときは末尾に足す）
-const WLIST = ['none', 'sword', 'sword_fire', 'sword_ice', 'great', 'great_fire', 'great_ice'];
-const wType = id => String(id).split('_')[0], wElem = id => String(id).split('_')[1] || 'none';
-const wName = id => { const t = WT[wType(id)], e = wElem(id); return e === 'none' ? t.name : ELEM[e].name + 'の' + t.name; };
+const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade'];
+// 前の版で保存した武器の名前 → 新しい名前
+const OLD_W = { sword: 'iron_sword', sword_fire: 'burning_sword', sword_ice: 'frost_sword', great: 'heavy_blade', great_fire: 'volcano_blade', great_ice: 'blizzard_blade' };
+// まだ作っていない種類（ずかん用）は、種類の名前そのものを id にしている
+const wType = id => WEAPONS[id] ? WEAPONS[id].type : WT[id] ? id : 'none';
+const wElem = id => WEAPONS[id] ? WEAPONS[id].elem : 'none';
+const wName = id => WEAPONS[id] ? WEAPONS[id].name : WT[id] ? WT[id].name : '素手';
 const WS = {};
 function wStats(id) {
   if (WS[id]) return WS[id];
@@ -283,7 +304,7 @@ const BODIES = {
   neck: { name: 'ネックレス', wip: true, role: '首かざり' },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
-const okWeapon = id => WLIST.includes(id) ? id : 'none';
+const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
 const okHead = id => HEADS[id] && !HEADS[id].wip ? id : 'none';
 const okBody = id => BODIES[id] && !BODIES[id].wip ? id : 'none';
 function lookName(o) { const a = [HEADS[o.head], BODIES[o.body]].filter(x => x && x !== HEADS.none && x !== BODIES.none).map(x => x.name); return a.length ? a.join('＋') : '装備なし'; }
@@ -294,15 +315,16 @@ const SAVE_KEY = 'penpen-save';
 const save = (() => {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   if (!s || typeof s !== 'object') s = {};
-  const eq = Object.assign({ head: 'crown', body: 'cape', weapon: 'sword_fire' }, s.eq);
+  const eq = Object.assign({ head: 'crown', body: 'cape', weapon: 'burning_sword' }, s.eq);
   s.eq = { head: okHead(eq.head), body: okBody(eq.body), weapon: okWeapon(eq.weapon) };
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
+  s.opt = Object.assign({ bgm: 2, se: 2 }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）
   return s;
 })();
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-// 使えるか：属性なしの武器と「なし」は最初から持っている。ほかは1人用で手に入れると使える
-function owned(kind, id) { return BETA || id === 'none' || (kind === 'weapon' && wElem(id) === 'none') || save.own.includes(kind + ':' + id); }
+// 使えるか：start の武器と「なし」は最初から持っている。ほかは1人用で手に入れると使える
+function owned(kind, id) { return BETA || id === 'none' || (kind === 'weapon' && WEAPONS[id] && WEAPONS[id].start) || save.own.includes(kind + ':' + id); }
 const goldM = M(0xf5c330, { metalness: .7, roughness: .25 });
 const SWM = {};
 // 手に持つ武器の形。g.userData.tip：刃先（炎や氷の粒を出す場所）、len：全体の長さ（ずかんの表示に使う）
@@ -1016,6 +1038,7 @@ function updateFx(dt) {
   }
 }
 function slashFx(f, range, arc) {
+  sfx(arc >= 360 ? 'spin' : f.wt === 'great' ? 'swingBig' : f.wt === 'none' ? 'punch' : 'swing', f);
   const n = arc >= 360 ? 20 : 9;
   for (let i = 0; i < n; i++) {
     const a = f.yaw + (arc >= 360 ? i / n * Math.PI * 2 : (i / (n - 1) - .5) * arc * Math.PI / 180);
@@ -1042,6 +1065,22 @@ function toast(msg) { toastEl.textContent = msg; toastEl.style.opacity = 1; toas
 // ---------- fighters ----------
 let fighters = [], player = null, lockT = null;
 const projs = [], bombs = [];
+
+// ---------- 効果音（音そのものは js/sound.js） ----------
+// f：音の出どころ（ペンペンなど pos を持つもの）。遠いほど小さく、画面の左右の位置に合わせて左右から鳴らす
+const Snd = window.Snd || { play() {}, bgm() {}, jingle() {}, setVol() {} };
+function sfx(name, f, v = 1) {
+  let pan = 0;
+  if (f && f.pos) {
+    const ear = (gs === 'play' || gs === 'ending' || gs === 'count') && player ? player.pos : camera.position;
+    v *= clamp(1.3 - Math.hypot(f.pos.x - ear.x, f.pos.z - ear.z) / 24, .15, 1);
+    if (gs === 'title') v *= .45;   // タイトルの見せ技は控えめに
+    if (f !== player) { const q = toScreen(f.pos); pan = q.ok ? clamp(q.x / GW * 2 - 1, -1, 1) * .5 : 0; }
+  }
+  Snd.play(name, v, pan);
+}
+// 当たった音（炎はパチパチ、氷はキラン）。同じ当たりで2回鳴らないように、鳴らした時刻を覚える
+function hitSnd(o, effect) { o.sndT = clock; sfx(effect === 'burn' ? 'hitFire' : effect === 'slow' ? 'hitIce' : 'hit', o); }
 class Fighter {
   constructor(o) {
     Object.assign(this, { name: o.name, isPlayer: !!o.player, hp: 100, max: 100, alive: true, pos: V3(o.x, 0, o.z), vy: 0, yaw: o.yaw || 0, ground: true,
@@ -1052,7 +1091,7 @@ class Fighter {
     this.id = o.id; this.owned = o.owned !== false; this.cpu = !!o.cpu; this.slot = o.slot; this.dummy = !!o.dummy;
     // home：ロビーや練習で戻ってくる定位置（ものさしの上なら、その高さに立つ）
     this.pos.y = groundAt(o.x, o.z, 0); this.home = this.pos.clone(); this.homeYaw = this.yaw; this.lobIn = null;
-    this.net = null; this.sentAt = -1e9; this.sentKey = ''; this.sentPos = ''; this.koShown = false;
+    this.net = null; this.sentAt = -1e9; this.sentKey = ''; this.sentPos = ''; this.koShown = false; this.sndT = -9;
     // 表情とリアクション：sq は体の伸び縮み（ばね）、blinkT はまばたきまでの時間、exprT/exprF はロビーで見せる表情
     Object.assign(this, { sq: 0, sqv: 0, dsq: 0, blinkT: rnd(1, 4), joyT: 0, winT: 0, exprT: 0, exprF: '' });
     // head / body：頭と体の装備。hidden：スタジオ表示（そうび・ずかん）で隠しているか
@@ -1110,18 +1149,18 @@ class Fighter {
     if (this.state === 'idle') {
       if (inp.item) this.useItem(inp.item, inp.face);
       if (inp.dodge && this.dodgeCd <= 0) {
-        this.state = 'dodge'; this.st = 0; this.iT = .3; this.dodgeCd = .8;
+        this.state = 'dodge'; this.st = 0; this.iT = .3; this.dodgeCd = .8; sfx('dodge', this);
         if (ml > .1) this.dodgeDir.set(mv.x / ml, 0, mv.z / ml); else this.dodgeDir.copy(this.fwd()).negate();
         puff(this.pos, 0xe8d2ad, 8);
       } else if (inp.attack) {
         this.state = 'attack'; this.st = 0; this.didHit = false; this.atkId++; this.sqv += 1.2;
         const a = tgtDir || this.autoAim(Wd.range + 1.6, ml > .1 ? mv : null); if (a) this.yaw = Math.atan2(a.x, a.z);
       } else if (inp.skill && this.skillCd <= 0) {
-        this.state = 'skill'; this.st = 0; this.didHit = false; this.skillCd = 6; this.atkId++;
+        this.state = 'skill'; this.st = 0; this.didHit = false; this.skillCd = 6; this.atkId++; sfx(this.wt === 'none' ? 'dash' : 'skill', this);
         const a = tgtDir || this.autoAim(12, ml > .1 ? mv : null); if (a) this.yaw = Math.atan2(a.x, a.z);
       } else {
         if (ml > .05) this.vel.set(mv.x * sp, 0, mv.z * sp);
-        if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; this.sqv += 2.2; puff(this.pos, 0xe8d2ad, 4); }
+        if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; this.sqv += 2.2; puff(this.pos, 0xe8d2ad, 4); sfx('jump', this, .8); }
         const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);
         if (fd) this.faceTo(fd, 14, dt);
       }
@@ -1182,6 +1221,8 @@ class Fighter {
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
     if (src && src !== this) src.dealt += dmg;
     dmgText(this, dmg, silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));
+    if (silent) sfx('burn', this, .7);
+    else { hitSnd(this, effect); if (this.isPlayer) sfx('ouch', this); }
     if (!silent) {
       sparks(this.pos.clone().add(V3(0, .9, 0)), effect === 'burn' ? 0xff7a1a : effect === 'slow' ? 0x9fe8ff : 0xfff2b0, 10, 5);
       if (effect === 'burn') { this.burnT = 3; this.burnTick = .5; this.burner = src; }
@@ -1201,7 +1242,7 @@ class Fighter {
     return true;
   }
   die(src) {
-    this.alive = false; this.state = 'dead'; this.st = 0; this.p.root.visible = true; this.koFace();
+    this.alive = false; this.state = 'dead'; this.st = 0; this.p.root.visible = true; this.koFace(); sfx('ko', this);
     this.place = fighters.filter(f => f.alive).length + 1;
     if (src && src !== this) src.kills++;
     toast(src && src !== this ? `${src.name} が ${this.name} を撃破！` : `${this.name} がダウン！`);
@@ -1216,12 +1257,12 @@ class Fighter {
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
     if (this.isPlayer) { this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
-    sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync();
+    sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync(); sfx('revive', this, .7);
   }
   // 他の端末のキャラが倒れたとき（撃破の表示は 'ko' イベント側で出す）
   markDead() {
     if (!this.alive) return;
-    this.alive = false; this.state = 'dead'; this.st = 0; this.hp = 0; this.p.root.visible = true; this.koFace();
+    this.alive = false; this.state = 'dead'; this.st = 0; this.hp = 0; this.p.root.visible = true; this.koFace(); sfx('ko', this);
     this.place = fighters.filter(f => f.alive).length + 1;
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xffffff, 24, 7);
     if (lockT === this) setLock(null);
@@ -1261,11 +1302,19 @@ class Fighter {
     this.net = { x, y, z, yaw, vx, vz, at: now };
     if (!n) { this.pos.set(x, y, z); this.yaw = yaw; }
     const s = STATES[code] || 'idle';
-    if (s !== 'dead' && (s !== this.state || atk !== this.atkId)) { this.state = s; this.st = st + .05; this.didHit = false; }
+    if (s !== 'dead' && (s !== this.state || atk !== this.atkId)) {
+      if (s === 'skill') sfx(this.wt === 'none' ? 'dash' : 'skill', this);
+      else if (s === 'dodge' && this.state !== 'dodge') sfx('dodge', this);
+      this.state = s; this.st = st + .05; this.didHit = false;
+    }
     this.atkId = atk;
     if (WLIST[wc] && WLIST[wc] !== this.weapon) this.setWeapon(WLIST[wc]);
     if (HLIST[hc] && BLIST[bc]) this.setGear(HLIST[hc], BLIST[bc]);
-    if (hp < this.hp) { this.flash = .12; this.sqv -= 2.8; }
+    if (hp < this.hp) {
+      this.flash = .12; this.sqv -= 2.8;
+      // 当たった音：攻撃した本人の端末ではもう鳴らしているので、少し前に鳴っていたら鳴らさない
+      if (clock - this.sndT > .35) { if (this.hp - hp <= 2 && fl & 2) sfx('burn', this, .7); else hitSnd(this); }
+    }
     this.hp = hp;
     this.iT = fl & 1 ? 1 : 0; this.burnT = fl & 2 ? 1 : 0; this.slowT = fl & 4 ? 1 : 0;
     if (s === 'dead' || hp <= 0) this.markDead();
@@ -1274,7 +1323,7 @@ class Fighter {
     if (this.inv[k] <= 0) return;
     if (k === 'potion') {
       if (this.hp >= this.max) { if (this.isPlayer) toast('HPは満タンです'); return; }
-      this.inv.potion--; this.hp = Math.min(this.max, this.hp + 35); this.burnT = 0; this.joyT = .9;
+      this.inv.potion--; this.hp = Math.min(this.max, this.hp + 35); this.burnT = 0; this.joyT = .9; sfx('potion', this);
       dmgText(this, '+35', '#7dff6a');
       for (let i = 0; i < 14; i++) particle(this.pos.clone().add(V3(rnd(-.6, .6), rnd(.2, 1.4), rnd(-.6, .6))), 0x7dff6a, V3(0, rnd(1, 2.5), 0), rnd(.5, .9), .08, 0);
     } else { this.inv.bomb--; throwBomb(this, face); }
@@ -1357,6 +1406,7 @@ function shoot(f) {
   if (k === 'none') mesh.rotation.set(-Math.PI / 2, 0, 0);
   g.add(mesh); g.rotation.y = f.yaw; g.position.copy(f.pos).add(V3(0, .85, 0)).addScaledVector(dir, .9); scene.add(g);
   projs.push({ g, vel: dir.multiplyScalar(SHOT[k].spd), owner: f, owned: f.owned, life: .9, k });
+  sfx(k === 'fire' ? 'shotFire' : k === 'ice' ? 'shotIce' : 'shotNone', f);
   if (online && f.owned) netEvent({ k: 'shot', f: f.id });
 }
 function updateProjs(dt) {
@@ -1388,7 +1438,7 @@ function spawnBomb(from, vel, f) {
   const g = new THREE.Group();
   add(new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), M(0x222428, { roughness: .35, metalness: .3 })), 0, 0, 0, g);
   add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .2, 6), M(0x8a6a45)), 0, .36, 0, g);
-  g.position.copy(from); scene.add(g);
+  g.position.copy(from); scene.add(g); sfx('throw', f);
   bombs.push({ g, vel, owner: f, owned: f.owned, landed: false, fuse: .75 });
 }
 function updateBombs(dt) {
@@ -1409,7 +1459,7 @@ function explode(b) {
   const p = b.g.position, R = 3.4;
   particle(p, 0xffa53a, V3(0, 0, 0), .4, R, 0, true);
   particle(p, 0xfff1b0, V3(0, 0, 0), .25, R * .6, 0, true);
-  sparks(p, 0xff7a1a, 26, 9);
+  sparks(p, 0xff7a1a, 26, 9); sfx('boom', { pos: p });
   if (b.owned) for (const o of fighters) {
     if (!o.alive) continue;
     const d = o.pos.clone().add(V3(0, .6, 0)).sub(p), L = d.length(); if (L > R) continue;
@@ -1434,7 +1484,7 @@ function buildChests() {
     return { g, lid, x, z, active: true, open: 0, respawn: 0 };
   });
 }
-function openChest(c) { if (!c || !c.active) return; c.active = false; c.open = .6; sparks(V3(c.x, .8, c.z), 0xffe27a, 16, 4); }
+function openChest(c) { if (!c || !c.active) return; c.active = false; c.open = .6; sparks(V3(c.x, .8, c.z), 0xffe27a, 16, 4); sfx('chest', { pos: V3(c.x, 0, c.z) }); }
 function updateChests(dt) {
   for (const c of chests) {
     if (c.active) {
@@ -1682,10 +1732,10 @@ function updateLabels(dt) {
 // 席（スロット）ごとの見た目と初期位置。対人戦でも席番号でこの見た目を使う
 // 席0はあなた（装備は「そうび」で選んだもの）。CPUの見た目と武器はここで決める
 const ROSTER = [
-  { name: 'ペンピン', player: true, x: 0, z: 15, yaw: Math.PI, weapon: 'sword_fire', head: 'crown', body: 'cape', potion: 1, bomb: 2 },
-  { name: 'ナイト', x: -15, z: 0, yaw: Math.PI / 2, weapon: 'sword_ice', head: 'helm', body: 'kcape', potion: 1, bomb: 1, agg: 1, skill: .55 },
-  { name: 'マジョリン', x: 15, z: 0, yaw: -Math.PI / 2, weapon: 'sword_fire', head: 'witch', body: 'none', potion: 1, bomb: 1, agg: 1.1, skill: .45 },
-  { name: 'ボウケン', x: 0, z: -15, yaw: 0, weapon: 'great', head: 'none', body: 'pack', potion: 1, bomb: 1, agg: .9, skill: .4 },
+  { name: 'ペンピン', player: true, x: 0, z: 15, yaw: Math.PI, weapon: 'burning_sword', head: 'crown', body: 'cape', potion: 1, bomb: 2 },
+  { name: 'ナイト', x: -15, z: 0, yaw: Math.PI / 2, weapon: 'frost_sword', head: 'helm', body: 'kcape', potion: 1, bomb: 1, agg: 1, skill: .55 },
+  { name: 'マジョリン', x: 15, z: 0, yaw: -Math.PI / 2, weapon: 'burning_sword', head: 'witch', body: 'none', potion: 1, bomb: 1, agg: 1.1, skill: .45 },
+  { name: 'ボウケン', x: 0, z: -15, yaw: 0, weapon: 'heavy_blade', head: 'none', body: 'pack', potion: 1, bomb: 1, agg: .9, skill: .4 },
 ];
 const STATES = ['idle', 'attack', 'skill', 'dodge', 'stun', 'dead'];
 const r2 = v => Math.round(v * 100) / 100;
@@ -1729,7 +1779,7 @@ function startLocal(m) {
   online = false; match = null; mode = m;
   spawnRoster(m === 'practice' ? practiceRoster() : offlineRoster()); beginCam(); gs = 'play'; timeLeft = 150; quitArm = 0;
   syncGs();
-  toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう（右上の「やめる」でホームへ）' : '最後の1羽になれ！');
+  toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう（右上の「やめる」でホームへ）' : '最後の1羽になれ！'); sfx('go');
   cv.focus?.();
 }
 const startOffline = () => startLocal('cpu'), startPractice = () => startLocal('practice');
@@ -1764,6 +1814,7 @@ function showResult() {
   gs = 'end';
   // 勝った数を数える（れんしゅうは数えない）
   if (won && (mode === 'cpu' || mode === 'online')) { save.wins[mode]++; writeSave(); }
+  Snd.jingle(won ? 'win' : 'lose');
   const panel = $('#panel');
   panel.innerHTML = `<div class="res ${won ? 'win' : 'lose'}">${won ? '勝利！' : '敗北…'}</div>
     <h2>${player.place}位 / ${fighters.length}羽</h2>
@@ -1830,9 +1881,14 @@ const BARS = ['こうげき', 'はやさ', 'リーチ', 'まもり'];
 const barsHtml = v => BARS.map((n, i) => `<div class="bar2"><b>${n}</b>${[0, 1, 2, 3, 4].map(j => `<i${j < v[i] ? ' class="f"' : ''}></i>`).join('')}</div>`).join('');
 // 武器の種類ごとに、その種類で選べる属性の武器
 const variants = t => WLIST.filter(id => wType(id) === t);
+// 武器を1本ずつ並べる（そうび・ずかん）
+const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}<span${wName(id).length >= 9 ? ' class="long"' : ''}>${esc(wName(id))}</span>${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
 // おしらせ（新しいものを上に）
 const NEWS = [
-  { d: '2026-12-15', t: 'ホーム・そうび・ずかんができました', b: '武器は「種類×属性」になりました。頭・体・武器は、ホームの「そうび」で選びます（試合中の持ちかえはなくなりました）。ずかんでは、まだ作っていない武器や装備の予定も見られます。' },
+  { d: '2026-12-15', t: '音が出るようになりました', b: 'ボタン・攻撃・スキルなどの効果音と、ホーム・対戦のBGMを入れました（どれも仮）。大きさは ⚙ せってい で変えられます。iPhone はマナーモードのあいだは鳴りません。' },
+  { d: '2026-12-15', t: '武器に名前がつきました', b: 'バーニングソード（片手剣・炎）、ブリザードブレード（大剣・氷）など、1本ずつ名前のある武器になりました。そうびでは、作った武器が全部並びます。名前と数字はすべて仮です。' },
+  { d: '2026-12-15', t: 'iPhone で遊びやすくしました', b: '部屋番号はゲームの中のテンキーで入れるようにしました。なまえは ⚙ せってい から変えられます。画面の向きのロックを外して横に持つと、いちばんきれいに表示されます。' },
+  { d: '2026-12-15', t: 'ホーム・そうび・ずかんができました', b: '頭・体・武器は、ホームの「そうび」で選びます（試合中の持ちかえはなくなりました）。ずかんでは、まだ作っていない武器や装備の予定も見られます。' },
   { d: '2026-12-15', t: 'ベータ版のあいだは全部使えます', b: 'まだ手に入れていない装備も、ためしに全部使えるようにしています。武器の数字はすべて仮です。' },
   { d: '2026-12-14', t: 'ペンペンを作り直しました', b: '顔・角・くちばし・水かきのある足・表情とリアクション。スマホは縦に持っても横画面で表示します。' },
   { d: '2026-12-14', t: '部屋番号で対人戦', b: '「たいせん」→「部屋を作る」で出た4けたの番号を、相手に伝えて入ってもらいます。' },
@@ -1880,20 +1936,26 @@ function setFog(n, f) { if (scene.fog.near !== n || scene.fog.far !== f) { scene
 
 // 画面（gs）が変わったときに、見た目の切り替え（HUDを隠す・画面を出す など）をまとめて行う
 let gsShown = '', onlineShown = null;
+const themeMeta = document.querySelector('meta[name=theme-color]');
 function syncGs() {
   if (onlineShown !== online) { onlineShown = online; document.body.toggleAttribute('data-online', online); }
   if (gs === gsShown) return;
   gsShown = gs; document.body.dataset.gs = gs;
+  // BGM：メニューの画面はホームの曲、試合は対戦の曲。試合が終わったら止める（結果画面で勝ち負けの短い曲）
+  if (gs !== 'end') Snd.bgm(isMenu() ? 'home' : gs === 'ending' ? null : 'battle');
   for (const k of SHOWN) $('#' + k).hidden = gs !== k;
   $('#ov').style.display = gs === 'room' || gs === 'end' ? 'grid' : 'none';
   setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : 'full');
+  // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
+  const bg = studioOn ? '#17335d' : '#f1dfc2';
+  document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (gs !== 'home' && gs !== 'equip' && gs !== 'zukan' && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') { quitArm = 0; $('#quit').classList.remove('arm'); }
 }
 
 // ----- タイトル -----
 function renderTitle() { spawnRoster(titleRoster()); gs = 'title'; syncGs(); }
-$('#title').addEventListener('click', e => { if (gs === 'title' && !e.target.closest('a')) goHome(); });
+$('#title').addEventListener('click', e => { if (gs === 'title' && !e.target.closest('a')) { goHome(); sfx('start'); } });
 
 // ----- ホーム -----
 // ホームでは自分のペンペン1羽だけを、ものさしの上に立たせる
@@ -1916,21 +1978,30 @@ function renderHome() {
 let cardK = '';
 function openCard(k) {
   cardK = k; const cb = $('#h-cb');
-  const T = { vs: 'たいせん', solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
+  const T = { vs: 'たいせん', join: '番号で入る', solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
   $('#h-ct').textContent = T[k];
   if (k === 'vs') {
     cb.innerHTML = `
       <button class="mb red big" id="cpu"><i>${ICO.vs}</i><span>CPUと対戦<small>CPU 3羽とバトルロイヤル（2分30秒）</small></span></button>
       <button class="mb blue" id="prac"><span>れんしゅう<small>攻撃してこない相手で技を試す</small></span></button>
       <div class="tw">ともだちと対戦</div>
-      <button class="mb green" id="mk"><span>部屋を作る<small>出た4けたの番号を相手に伝える</small></span></button>
-      <div class="jn"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="部屋番号" autocomplete="off" aria-label="部屋番号"><button class="mb blue jbtn" id="jn">番号で入る</button></div>
+      <div class="row2"><button class="mb green" id="mk"><span>部屋を作る<small>番号を相手に伝える</small></span></button><button class="mb green" id="tojoin"><span>番号で入る<small>相手の部屋に入る</small></span></button></div>
       <p id="msg" role="status"></p>`;
     $('#cpu').addEventListener('click', startOffline);
     $('#prac').addEventListener('click', startPractice);
     $('#mk').addEventListener('click', createRoom);
-    $('#jn').addEventListener('click', () => joinRoom($('#code').value));
-    $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#code').value); });
+    $('#tojoin').addEventListener('click', () => openCard('join'));
+  } else if (k === 'join') {
+    // 部屋番号は、ゲームの中のテンキーで入れる（スマホのキーボードを出さない。縦持ちで回しているときに横向きになるため）
+    codeIn = '';
+    cb.innerHTML = `
+      <p class="note" style="text-align:center">相手から聞いた4けたの部屋番号</p>
+      <div class="codev" id="codev"><span></span><span></span><span></span><span></span></div>
+      <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join('')}<button data-n="del" aria-label="1文字けす">けす</button><button data-n="0">0</button><button class="ok" id="jn">入る</button></div>
+      <p id="msg" role="status"></p>`;
+    cb.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => codeKey(b.dataset.n)));
+    $('#jn').addEventListener('click', () => joinRoom(codeIn));
+    showCode();
   } else if (k === 'solo') {
     cb.innerHTML = `
       <p><b style="color:#ffd54a">ダンジョン（準備中）</b></p>
@@ -1941,14 +2012,14 @@ function openCard(k) {
     $('#prac2').addEventListener('click', startPractice);
   } else if (k === 'set') {
     cb.innerHTML = `
-      <label class="tw" for="nm">なまえ（8文字まで）</label>
-      <input id="nm" maxlength="8" autocomplete="off" placeholder="ペンピン">
-      <p style="font-size:12px;color:#cfe6ff">なまえ・そうび・勝った数は、このブラウザの中だけに保存されます。</p>
+      <div class="tw">なまえ</div>
+      <button class="mb blue" id="nm-edit"><span>${esc(myName())}<small>押すと変えられます（8文字まで）</small></span></button>
+      <div id="sndset"></div>
+      <p style="font-size:12px;color:#cfe6ff">なまえ・そうび・勝った数・音の大きさは、このブラウザの中だけに保存されます。</p>
       <div class="tw">このゲームについて</div>
       <p>ベータ版（試作）です。<a href="about.html">このゲームについて</a></p>`;
-    const nm = $('#nm');
-    nm.value = (() => { try { return localStorage.getItem('penpen-name') || ''; } catch (e) { return ''; } })();
-    nm.addEventListener('input', () => { saveName(); if (player) player.name = myName(); renderHome(); });
+    $('#nm-edit').addEventListener('click', openName);
+    renderSound($('#sndset'));
   } else if (k === 'help') {
     cb.innerHTML = `<div class="help">
       <div class="keys kb-only">
@@ -1967,7 +2038,47 @@ function openCard(k) {
   const f = cb.querySelector('button,input'); if (f && !coarse) f.focus({ preventScroll: true });
 }
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
-$('#h-close').addEventListener('click', closeCard);
+$('#h-close').addEventListener('click', () => { if (cardK === 'join') openCard('vs'); else closeCard(); });
+// ボタンを押した音（技のボタン・道具・テンキー・そうびの選択は、それぞれの動きの音を鳴らすので除く）
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (!b || b.disabled || b.closest('[data-act],.slot,#e-acts,.pad') || (gs === 'equip' && b.closest('.grid'))) return;
+  sfx(b.matches('[data-back],#h-close,#nb-cancel') ? 'back' : 'tap');
+}, true);
+// せってい：音の大きさ（スライダーより押しやすいボタンで4段階）
+const VOL = ['なし', '小', '中', '大'];
+function renderSound(el) {
+  if (!el) return;
+  el.innerHTML = `<div class="tw">音</div>${[['bgm', 'BGM'], ['se', '効果音']].map(([k, n]) => `
+    <div class="snd"><b>${n}</b><div class="seg" role="group" aria-label="${n}の大きさ">${VOL.map((t, i) => `<button data-k="${k}" data-v="${i}" aria-pressed="${save.opt[k] === i}"${save.opt[k] === i ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`).join('')}
+    <p class="note">${Snd.ok === false ? 'このブラウザでは音を出せません' : 'iPhone は、マナーモード（横の消音スイッチ）のあいだは鳴りません'}</p>`;
+  el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
+    save.opt[b.dataset.k] = +b.dataset.v; writeSave(); Snd.setVol(b.dataset.k, +b.dataset.v); renderSound(el);
+  }));
+}
+Snd.setVol('bgm', save.opt.bgm); Snd.setVol('se', save.opt.se);
+// 部屋番号のテンキー
+let codeIn = '';
+function showCode() { const v = $('#codev'); if (v) [...v.children].forEach((e, i) => { e.textContent = codeIn[i] || ''; e.classList.toggle('cur', i === codeIn.length); }); }
+function codeKey(n) {
+  if (n === 'del') codeIn = codeIn.slice(0, -1);
+  else if (n === 'ok') { joinRoom(codeIn); return; }
+  else if (codeIn.length < 4) codeIn += n;
+  sfx(n === 'del' ? 'back' : 'tap'); setMsg(''); showCode();
+}
+// なまえの入力：ゲームの外（回さない）に出す小さな窓。縦持ちで回しているときも、キーボードと同じ向きで入力できる
+const nameBox = $('#namebox'), nameIn = $('#nm');
+function openName() {
+  nameIn.value = (() => { try { return localStorage.getItem('penpen-name') || ''; } catch (e) { return ''; } })();
+  $('#nb-note').textContent = ROT ? '入力のあいだだけ、縦向きで表示します' : '';
+  nameBox.hidden = false; nameIn.focus();
+}
+function closeName(ok) {
+  if (ok) { saveName(); if (player) player.name = myName(); renderHome(); if (cardK === 'set') openCard('set'); }
+  nameIn.blur(); nameBox.hidden = true;
+}
+$('#nb-form').addEventListener('submit', e => { e.preventDefault(); closeName(true); });
+$('#nb-cancel').addEventListener('click', () => closeName(false));
 $('#h-vs').addEventListener('click', () => openCard('vs'));
 $('#h-solo').addEventListener('click', () => openCard('solo'));
 $('#h-news').addEventListener('click', () => openCard('news'));
@@ -1995,7 +2106,7 @@ function lobAct(k) {
   if (k === 'face') {
     faceI = (faceI + 1) % FACES.length; const [e, name] = FACES[faceI];
     f.exprF = e; f.exprT = 2.2; if (e !== 'ko' && e !== 'blink') f.sqv -= e === 'happy' ? -2 : 2.4;
-    toast(`表情：${name}`); return;
+    toast(`表情：${name}`); sfx('poke'); return;
   }
   queueAct(f, k);
 }
@@ -2004,7 +2115,7 @@ function queueAct(f, k) { f.lobIn = { atk: { attack: true }, skl: { skill: true 
 // 装備を付け替えたとき：うれしい顔で、ぴょこっと縮む
 function cheer(f) { if (!f || f.hidden) return; f.exprF = 'happy'; f.exprT = 1.2; f.sqv += 1.6; }
 // さわったときのリアクション
-function poke(f) { if (!f || f.hidden || f.state !== 'idle') return; f.exprF = pick(['happy', 'happy', 'dizzy', 'angry']); f.exprT = 1.4; f.sqv += 2.2; if (Math.random() < .6) queueAct(f, 'jump'); }
+function poke(f) { if (!f || f.hidden || f.state !== 'idle') return; sfx('poke'); f.exprF = pick(['happy', 'happy', 'dizzy', 'angry']); f.exprT = 1.4; f.sqv += 2.2; if (Math.random() < .6) queueAct(f, 'jump'); }
 function tapPenguin(q) {
   const f = player; if (!f || f.hidden) return false;
   const a = toScreen(f.pos.clone().add(V3(0, .1, 0))), b = toScreen(f.pos.clone().add(V3(0, 1.9, 0)));
@@ -2016,7 +2127,13 @@ $('#e-acts').innerHTML = [['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジ
 $('#e-acts').querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => lobAct(b.dataset.v)));
 function menuKey(e) {
   const k = e.code;
-  if (k === 'Escape') { if (gs === 'home') closeCard(); else backHome(); return; }
+  if (k === 'Escape') { if (gs === 'home') { if (cardK === 'join') openCard('vs'); else closeCard(); } else backHome(); return; }
+  if (cardK === 'join') {
+    const d = /^(Digit|Numpad)(\d)$/.exec(k);
+    if (d) { codeKey(d[2]); return; }
+    if (k === 'Backspace') { codeKey('del'); return; }
+    if (k === 'Enter' || k === 'NumpadEnter') { e.preventDefault(); codeKey('ok'); return; }
+  }
   if (e.target && e.target.closest && e.target.closest('button,a') && (k === 'Space' || k === 'Enter')) return;
   if (k === 'KeyJ') lobAct('atk');
   else if (k === 'KeyK') lobAct('skl');
@@ -2100,7 +2217,7 @@ function orbitCamera() {
 }
 
 // ----- そうび -----
-const EQ = { slot: 'weapon' };
+const EQ = { slot: 'weapon', wf: 'all' };
 function goEquip() { gs = 'equip'; zkClear(); if (player) player.hidden = false; renderEquip(); syncGs(); }
 function renderEquip() {
   const e = save.eq;
@@ -2113,32 +2230,24 @@ function renderEquip() {
 function equipSet(kind, id) {
   save.eq[kind] = id; writeSave();
   if (kind === 'weapon') player.setWeapon(id); else player.setGear(save.eq.head, save.eq.body);
-  cheer(player); renderEquip();
+  cheer(player); sfx('equip'); renderEquip();
 }
 function renderPick() {
   const k = EQ.slot, pk = $('#e-pick'), beta = BETA ? '<p class="tbd">ベータ版：まだ手に入れていない物も使えます</p>' : '';
   if (k === 'weapon') {
-    const id = save.eq.weapon, t = wType(id), e = wElem(id), W = wStats(id);
-    const cells = Object.keys(WT).map(tk => {
-      const T = WT[tk], tag = T.box ? '<em class="box">宝箱</em>' : T.wip ? '<em>準備中</em>' : '';
-      return `<button class="cell${tk === t ? ' sel' : ''}${T.wip ? ' wip' : ''}" data-t="${tk}" aria-pressed="${tk === t}">${gearIcon('weapon', tk === t ? id : tk)}<span>${T.name}</span>${tag}</button>`;
-    }).join('');
-    const chips = Object.keys(ELEM).map(ek => {
-      const wid = ek === 'none' ? t : t + '_' + ek, ok = WLIST.includes(wid) && owned('weapon', wid);
-      return `<button class="chip ${ek}${ek === e ? ' sel' : ''}" data-e="${ek}" ${ok ? '' : 'disabled'} aria-pressed="${ek === e}">${ELEM[ek].name}${ok || t === 'none' ? '' : ' 🔒'}</button>`;
-    }).join('');
-    pk.innerHTML = `<div class="ph">武器をえらぶ<small>属性なしは最初から持っている</small></div>
-      <div class="grid">${cells}</div>
-      <div class="els"><b>属性</b>${chips}${t === 'none' ? '<small style="color:#cfe6ff">素手は属性なし</small>' : ''}</div>
-      <div class="det scroll"><div class="dl"><div class="dn">${esc(W.name)}<small>${WT[t].name}・属性 ${ELEM[e].name}</small></div>${barsHtml(WT[t].bars)}</div>
-        <div class="dt"><div>${esc(WT[t].role)}</div><div><b>属性</b>：${t === 'none' ? 'なし（素手には属性をつけられない）' : ELEM[e].note}</div><div class="tbd">装備の効果：未定（数字はすべて仮）</div>${beta}</div></div>`;
-    pk.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => {
-      const tk = b.dataset.t, T = WT[tk];
-      if (T.wip) { toast(`${T.name}はまだ作っていません（ずかんで予定が見られます）`); return; }
-      const keep = tk + '_' + e, nid = e !== 'none' && WLIST.includes(keep) && owned('weapon', keep) ? keep : tk;
-      equipSet('weapon', nid);
-    }));
-    pk.querySelectorAll('[data-e]').forEach(b => b.addEventListener('click', () => equipSet('weapon', b.dataset.e === 'none' ? t : t + '_' + b.dataset.e)));
+    // 持っている武器を1本ずつ並べる。上のボタンで種類ごとに絞り込める
+    const id = save.eq.weapon, t = wType(id), e = wElem(id);
+    const types = ['all', ...Object.keys(WT).filter(tk => !WT[tk].wip)];
+    if (!types.includes(EQ.wf)) EQ.wf = 'all';
+    const list = WLIST.filter(w => owned('weapon', w) && (EQ.wf === 'all' || wType(w) === EQ.wf));
+    const chips = types.map(tk => `<button class="chip${EQ.wf === tk ? ' sel' : ''}" data-f="${tk}" aria-pressed="${EQ.wf === tk}">${tk === 'all' ? 'すべて' : WT[tk].name}</button>`).join('');
+    pk.innerHTML = `<div class="ph">武器をえらぶ<small>ほかの種類は準備中（ずかんで見られます）</small></div>
+      <div class="els">${chips}</div>
+      <div class="grid wgrid">${list.map(w => weaponCell(w, w === id)).join('')}</div>
+      <div class="det scroll"><div class="dl"><div class="dn">${esc(wName(id))}<small>${WT[t].name}${t === 'none' ? '' : `・${ELEM[e].name}属性`}</small></div>${barsHtml(WT[t].bars)}</div>
+        <div class="dt"><div>${esc(WEAPONS[id].desc)}</div><div><b>${WT[t].name}</b>：${esc(WT[t].role)}</div>${t === 'none' ? '' : `<div><b>${ELEM[e].name}属性</b>：${ELEM[e].note}</div>`}<div class="tbd">装備の効果：未定（名前と数字はすべて仮）</div>${beta}</div></div>`;
+    pk.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { EQ.wf = b.dataset.f; renderPick(); }));
+    pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => equipSet('weapon', b.dataset.id)));
   } else {
     const L = KIND[k].list, cur = save.eq[k], it = L[cur];
     const cells = Object.keys(L).map(id => `<button class="cell${id === cur ? ' sel' : ''}${L[id].wip ? ' wip' : ''}" data-id="${id}" aria-pressed="${id === cur}">${gearIcon(k, id)}<span>${L[id].name}</span>${L[id].wip ? '<em>準備中</em>' : ''}</button>`).join('');
@@ -2156,10 +2265,10 @@ function renderPick() {
 
 // ----- ずかん -----
 // turn：武器だけを見せる回転台、h：画面に収める高さ、hold：ペンペンに持たせて見る
-const zk = { tab: 'weapon', id: 'sword_fire', hold: false, turn: null, h: 2.4 };
+const zk = { tab: 'weapon', id: 'burning_sword', hold: false, turn: null, h: 2.4 };
 function goZukan() { gs = 'zukan'; renderZukan(); syncGs(); }
 function zkItems(tab) {
-  if (tab === 'weapon') return Object.keys(WT).flatMap(t => WT[t].wip ? [{ id: t, wip: true, box: WT[t].box }] : variants(t).map(id => ({ id })));
+  if (tab === 'weapon') return [...WLIST.map(id => ({ id })), ...Object.keys(WT).filter(t => WT[t].wip).map(t => ({ id: t, wip: true, box: WT[t].box }))];
   const L = KIND[tab].list; return Object.keys(L).filter(id => id !== 'none').map(id => ({ id, wip: !!L[id].wip }));
 }
 function zkName(tab, id) { return tab === 'weapon' ? (WT[id] && WT[id].wip ? WT[id].name : wName(id)) : KIND[tab].list[id].name; }
@@ -2168,18 +2277,18 @@ function renderZukan() {
   if (!items.some(o => o.id === zk.id)) zk.id = items[0].id;
   $('#z-tabs').innerHTML = [['weapon', '武器'], ['head', '頭'], ['body', '体']].map(([k, n]) => `<button class="tab${zk.tab === k ? ' sel' : ''}" role="tab" aria-selected="${zk.tab === k}" data-z="${k}">${n}</button>`).join('');
   $('#z-tabs').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zk.tab = b.dataset.z; zk.id = ''; zk.hold = false; renderZukan(); }));
-  $('#z-list').innerHTML = `<div class="ph">${{ weapon: '武器', head: '頭', body: '体' }[zk.tab]}<small>${items.length}こ</small></div><div class="grid">${items.map(o => `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}<span>${esc(zkName(zk.tab, o.id))}</span>${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('')}</div>`;
+  $('#z-list').innerHTML = `<div class="ph">${{ weapon: '武器', head: '頭', body: '体' }[zk.tab]}<small>${items.length}こ</small></div><div class="grid">${items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}<span>${esc(zkName(zk.tab, o.id))}</span>${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('')}</div>`;
   $('#z-list').querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { zk.id = b.dataset.id; renderZukan(); }));
   zkInfo(); zkShow();
 }
 function zkInfo() {
   const tab = zk.tab, id = zk.id, wip = tab === 'weapon' ? !!(WT[id] && WT[id].wip) : !!KIND[tab].list[id].wip;
   const box = tab === 'weapon' && WT[id] && WT[id].box;
-  const get = box ? '宝箱でしか手に入らない' : wip ? '未定' : tab === 'weapon' && wElem(id) === 'none' ? '最初から持っている' : '「ひとりで」で手に入る（準備中）';
+  const get = box ? '宝箱でしか手に入らない' : wip ? '未定' : tab === 'weapon' && WEAPONS[id].start ? '最初から持っている' : '「ひとりで」で手に入る（準備中）';
   let body = '';
   if (tab === 'weapon' && !wip) {
     const t = wType(id), e = wElem(id);
-    body = `<dl><dt>種類</dt><dd>${WT[t].name}</dd><dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd><dt>とくちょう</dt><dd>${esc(WT[t].role)}</dd><dt>入手</dt><dd>${get}${BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
+    body = `<dl><dt>説明</dt><dd>${esc(WEAPONS[id].desc)}</dd><dt>種類</dt><dd>${WT[t].name}：${esc(WT[t].role)}</dd>${t === 'none' ? '' : `<dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd>`}<dt>入手</dt><dd>${get}${BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
   } else {
     const it = tab === 'weapon' ? WT[id] : KIND[tab].list[id];
     body = `<dl><dt>とくちょう</dt><dd>${esc(it.role || '')}</dd><dt>入手</dt><dd>${get}</dd><dt>効果</dt><dd>未定</dd></dl>`;
@@ -2221,7 +2330,7 @@ function zkShow() {
 
 // ---------- 部屋（対人戦） ----------
 async function createRoom() {
-  saveName(); busy(true); setMsg('通信の準備中…');
+  busy(true); setMsg('通信の準備中…');
   try {
     const uid = await Net.init();
     for (let i = 0; i < 8; i++) {
@@ -2238,7 +2347,7 @@ async function createRoom() {
 async function joinRoom(code) {
   code = String(code || '').replace(/\D/g, '');
   if (!/^\d{4}$/.test(code)) { setMsg('4けたの部屋番号を入れてください'); return; }
-  saveName(); busy(true); setMsg('部屋をさがしています…');
+  busy(true); setMsg('部屋をさがしています…');
   try {
     const uid = await Net.init(), p = `rooms/${code}`;
     const [host, state, players] = await Promise.all([Net.get(p + '/host'), Net.get(p + '/state'), Net.get(p + '/players')]);
@@ -2355,7 +2464,7 @@ function startOnline(m) {
   syncGs();
   for (const f of fighters) if (f.owned) sendState(f, true);
 }
-function beginPlay() { gs = 'play'; timeLeft = 150 - Math.max(0, (Net.now() - match.startAt) / 1000); toast('最後の1羽になれ！'); cv.focus?.(); }
+function beginPlay() { gs = 'play'; timeLeft = 150 - Math.max(0, (Net.now() - match.startAt) / 1000); toast('最後の1羽になれ！'); sfx('go'); cv.focus?.(); }
 function backToRoom() {
   if (!room) { goHome(); return; }
   unsub(matchSubs); match = null; gs = 'room'; mode = 'cpu';
@@ -2395,7 +2504,7 @@ function applyHit(o, dmg, src, kbv, effect) {
   if (o.owned) return o.hurt(dmg, src, false, kbv, effect);
   if (!o.alive || o.iT > 0) return false;
   if (src && src !== o) src.dealt += dmg;
-  o.flash = .12;
+  o.flash = .12; hitSnd(o, effect);
   dmgText(o, dmg, '#ffffff');
   sparks(o.pos.clone().add(V3(0, .9, 0)), effect === 'burn' ? 0xff7a1a : effect === 'slow' ? 0x9fe8ff : 0xfff2b0, 10, 5);
   netEvent({ k: 'hit', to: o.id, by: src ? src.id : null, d: r2(dmg), kb: kbv ? [r2(kbv.x), r2(kbv.z)] : null, e: effect || null });
@@ -2428,7 +2537,7 @@ function frame(now) {
   if (gs === 'count') {
     const n = Math.ceil((match.startAt - Net.now()) / 1000);
     if (n <= 0) beginPlay();
-    else if (n !== countN) { countN = n; toast(n <= 3 ? String(n) : 'まもなく開始'); }
+    else if (n !== countN) { countN = n; toast(n <= 3 ? String(n) : 'まもなく開始'); if (n <= 3) sfx('tick'); }
   }
   if (gs === 'play' || gs === 'ending' || gs === 'count') {
     const act = gs === 'play';
@@ -2446,7 +2555,11 @@ function frame(now) {
     separate(); updateProjs(dt); updateBombs(dt); updateChests(dt);
     if (online) for (const f of fighters) if (f.owned) sendState(f);
     if (mode === 'practice') { for (const f of fighters) if (!f.alive && f.st > 2.4) f.revive(); }
-    else if (gs === 'play') { timeLeft -= dt; if (timeLeft <= 0) timeUp(); }
+    else if (gs === 'play') {
+      const s0 = Math.ceil(timeLeft); timeLeft -= dt;
+      if (Math.ceil(timeLeft) !== s0 && s0 <= 6 && s0 > 1) sfx('tick');   // 残り5秒からカウント
+      if (timeLeft <= 0) timeUp();
+    }
     if (gs === 'ending' && (endT -= dt) <= 0) showResult();
     if (quitArm > 0 && (quitArm -= dt) <= 0) $('#quit').classList.remove('arm');
   } else if (isMenu()) lobbyTick(dt);
