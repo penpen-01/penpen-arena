@@ -230,7 +230,8 @@ window.WeaponKit = function (L) {
     const parts = new Map();
     return {
       add(m, geos, ol = true) { const k = JSON.stringify(m) + ol; if (!parts.has(k)) parts.set(k, { m, ol, geos: [] }); for (const g of [].concat(geos)) parts.get(k).geos.push(g); },
-      done() {
+      // flip：z（刃の向き）のまわりに半回転させてから合わせる（大剣は刃の側を手の向きに合わせるのに使う）
+      done(flip = false) {
         const out = [];
         for (const { m, ol, geos } of parts.values()) {
           const list = geos.map(g => g.index ? g.toNonIndexed() : g);
@@ -242,6 +243,7 @@ window.WeaponKit = function (L) {
             if (g.attributes.cap) cap.set(g.attributes.cap.array, o);
             o += g.attributes.position.count;
           }
+          if (flip) for (let i = 0; i < n * 3; i += 3) { pos[i] = -pos[i]; pos[i + 1] = -pos[i + 1]; nor[i] = -nor[i]; nor[i + 1] = -nor[i + 1]; }
           const geo = new T.BufferGeometry();
           geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
           geo.computeBoundingSphere(); if (ol) olNormals(geo, cap); SHARED.add(geo);
@@ -546,7 +548,9 @@ window.WeaponKit = function (L) {
       const fl = path([['M', -.03, 0], ['Q', -.05, -.06, -.012, -.105], ['Q', -.016, -.06, 0, -.05], ['Q', .02, -.07, .006, -.13], ['Q', .056, -.07, .03, 0]], 8);
       K.add(R.fin.rim, extYZ(xf(fl, 1.1, 1.1, 0, pz - pr * .8), .034, .005));
     } else K.add(R.metal, lathe([[0, pz - pr - .004], [.018, pz - pr - .012], [0, pz - pr - .05]], 8));
-    return { parts: K.done(), tipZ: zb + L * .8, len: L + zb - (pz - pr - .05) };
+    // ここまでは刃を +y に描いた。手に持つと +y は峰の側になる（片手剣と同じ動きで、振り下ろしたときに進む側は -y）。
+    // だから最後に半回転させて、刃を -y に置く（構えで刃が相手を向き、斬るときに刃から当たる）
+    return { parts: K.done(true), tipZ: zb + L * .8, len: L + zb - (pz - pr - .05), edge: -1 };
   }
 
   // ----- レシピ（名前はすべて仮） -----
@@ -600,13 +604,13 @@ window.WeaponKit = function (L) {
   const cache = {};
   return {
     has: id => !!RECIPES[id],
-    // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾）、tip：刃先、len：長さ
+    // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
       const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
       const off = c.sh ? meshes(c.sh.parts) : null;
-      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0 };
+      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0 };
     },
     RECIPES, MAT,
   };
