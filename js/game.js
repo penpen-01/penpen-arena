@@ -245,7 +245,7 @@ const WT = {
   none: { name: '素手', dmg: 4, range: 1.35, arc: 90, startup: .07, active: .08, recovery: .16, kb: 1.6, lunge: 2.2, bars: [1, 5, 1, 2],
     role: '武器を持たずに羽でたたく。威力は弱い。スキルは頭からの体当たり' },
   sword: { name: '片手剣', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3],
-    role: 'なんでもできる基本の武器。スキルは剣から飛ばす技（盾とガードはモーション作りのときに付ける）' },
+    role: 'なんでもできる基本の武器。盾を持つ。スキルは今は剣から飛ばす技（盾で防ぐ動きはモーション作りのときに付ける）' },
   great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3],
     role: '出は遅いが威力とふっとばしが大きい。振りかぶりの後半はひるまない。スキルは回転斬り' },
   dual: { name: '双剣', wip: true, role: '手数と機動力。ふっとびに弱い' },
@@ -329,6 +329,11 @@ const goldM = M(0xf5c330, { metalness: .7, roughness: .25 });
 const SWM = {};
 // 手に持つ武器の形。g.userData.tip：刃先（炎や氷の粒を出す場所）、len：全体の長さ（ずかんの表示に使う）
 function buildWeapon(id) {
+  // ひな形ができた武器は js/weapons.js の部品キットで作る（off：左手の盾）
+  if (WK && WK.has(id)) {
+    const r = WK.build(id); Object.assign(r.g.userData, { tip: r.tip, len: r.len, off: r.off, shieldH: r.shieldH });
+    return r.g;
+  }
   if (!SWM.grip) {
     SWM.grip = toonMat(0x6a3d1c, { shade: 0xb59a88 });
     SWM.gold = toonMat(0xf5c330, { shade: 0xd99a5a, gloss: .9 });
@@ -525,6 +530,8 @@ const TULIP = [[0, .5184], [.0198, .5004], [.0288, .4896], [.036, .4788], [.0432
   [.144, .468], [.1494, .4572], [.1512, .4464], [.1548, .4356], [.1566, .4248], [.1584, .4068], [.1584, .3888], [.1566, .3708], [.1548, .36],
   [.153, .3492], [.1494, .3384], [.144, .3276], [.1386, .3168], [.1314, .306], [.1242, .2952], [.1134, .2844], [.1008, .2736], [.0828, .2628],
   [.0576, .252], [.0324, .2448], [0, .2412]];
+// 武器の部品キット（js/weapons.js）
+const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP }) : null;
 // お腹のクリーム色の部分の輪郭（[高さ, 半分の幅]）
 const BELLY = [[.737, 0], [.713, .128], [.686, .18], [.659, .218], [.632, .247], [.605, .27], [.578, .29], [.551, .308], [.524, .324], [.497, .337],
   [.47, .349], [.443, .358], [.416, .367], [.389, .376], [.362, .382], [.335, .385], [.308, .388], [.281, .388], [.254, .384], [.227, .38],
@@ -1107,8 +1114,16 @@ class Fighter {
   setWeapon(k) {
     const p = this.p; k = okWeapon(k);
     if (p.wpn) { p.hand.remove(p.wpn); disposeTree(p.wpn); }
+    if (p.off) { p.lhand.remove(p.off); disposeTree(p.off); p.off = null; }
     this.weapon = k; this.wt = wType(k); this.el = wElem(k); this.Wd = wStats(k);
     p.wpn = buildWeapon(k); p.wpn.position.set(0, 0, .05); p.wpn.rotation.z = p.handRoll; p.hand.add(p.wpn);
+    // 盾：左のヒレの外側に付ける（面が外向き・少し前向き）
+    if (p.wpn.userData.off) {
+      // ヒレは外へ 0.6 開いているので、その分を戻してから「左前を向いて立てる」向きにする
+      p.off = p.wpn.userData.off; p.off.position.set(.04, .12, .15); p.off.scale.setScalar(.9);
+      p.off.quaternion.setFromEuler(new THREE.Euler(0, -.62, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), .6));
+      p.lhand.add(p.off);
+    }
   }
   // 頭と体の装備を付け替える
   setGear(head, body) {
@@ -1872,8 +1887,39 @@ const ICO = (() => {
   };
 })();
 const BLADE_HEX = { none: '#e8eef6', fire: '#ff9b3d', ice: '#bff3ff' };
+// ひな形で作った武器のアイコン：3Dの形をそのまま小さな絵にする（1本につき1回だけ描いて覚えておく）
+const THUMB = {};
+function weaponThumb(id) {
+  if (id in THUMB) return THUMB[id];
+  THUMB[id] = null;
+  if (!WK || !WK.has(id)) return null;
+  const S = 160, rt = new THREE.WebGLRenderTarget(S, S), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 20);
+  const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), uk = outlineM.uniforms.uK.value;
+  const w = buildWeapon(id), off = w.userData.off;
+  try {
+    sc.fog = new THREE.Fog(0, 1e4, 2e4);   // 本編と同じ描き方（霧あり）を使う
+    // 剣：刃先を右上へななめに。盾は左下の後ろに小さく
+    const hold = new THREE.Group(), diag = new THREE.Group();
+    w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.position.y = -.4; diag.add(hold); diag.rotation.z = -Math.PI / 4; sc.add(diag);
+    if (off) { off.scale.setScalar(.78); off.position.set(-.3, -.14, -.35); off.rotation.y = .35; sc.add(off); }
+    cam.position.set(0, 0, 2.75); cam.lookAt(0, 0, 0);
+    outlineM.uniforms.uK.value = 2 * Math.tan(15 * Math.PI / 180) / S * 1.3;
+    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam);
+    const px = new Uint8Array(S * S * 4); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px);
+    const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), img = x.createImageData(S, S);
+    for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);   // 上下を戻す
+    x.putImageData(img, 0, 0);
+    THUMB[id] = c.toDataURL();
+  } catch (e) { console.warn(e); }
+  renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); outlineM.uniforms.uK.value = uk;
+  rt.dispose(); disposeTree(w); if (off) disposeTree(off);
+  return THUMB[id];
+}
 function gearIcon(kind, id) {
-  if (kind === 'weapon') { const t = wType(id), w = ICO.w[t]; return typeof w === 'function' ? w(BLADE_HEX[wElem(id)]) : w; }
+  if (kind === 'weapon') {
+    const th = weaponThumb(id); if (th) return `<img class="wth" src="${th}" alt="">`;
+    const t = wType(id), w = ICO.w[t]; return typeof w === 'function' ? w(BLADE_HEX[wElem(id)]) : w;
+  }
   return (kind === 'head' ? ICO.head : ICO.body)[id] || ICO.head.none;
 }
 const KIND = { head: { name: '頭', list: HEADS }, body: { name: '体', list: BODIES }, weapon: { name: '武器' } };
@@ -1885,6 +1931,7 @@ const variants = t => WLIST.filter(id => wType(id) === t);
 const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}<span${wName(id).length >= 9 ? ' class="long"' : ''}>${esc(wName(id))}</span>${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-15', t: '片手剣と盾を作り直しました', b: 'アイアンソード・バーニングソード・フロストソードの見た目を新しくして、盾も持つようにしました。剣のガードと盾の真ん中には、ペンペンマークが入っています。盾はまだ見た目だけです。大剣はこのあと作り直します。' },
   { d: '2026-12-15', t: '音が出るようになりました', b: 'ボタン・攻撃・スキルなどの効果音と、ホーム・対戦のBGMを入れました（どれも仮）。大きさは ⚙ せってい で変えられます。iPhone はマナーモードのあいだは鳴りません。' },
   { d: '2026-12-15', t: '武器に名前がつきました', b: 'バーニングソード（片手剣・炎）、ブリザードブレード（大剣・氷）など、1本ずつ名前のある武器になりました。そうびでは、作った武器が全部並びます。名前と数字はすべて仮です。' },
   { d: '2026-12-15', t: 'iPhone で遊びやすくしました', b: '部屋番号はゲームの中のテンキーで入れるようにしました。なまえは ⚙ せってい から変えられます。画面の向きのロックを外して横に持つと、いちばんきれいに表示されます。' },
@@ -2315,10 +2362,13 @@ function zkShow() {
     f.setWeapon(zk.hold || wType(id) === 'none' ? id : e.weapon);
     if (zk.hold || wType(id) === 'none') return;
     // 武器だけ：刃を上に向けて、ペンペンの1.3倍の大きさで回す
-    const w = buildWeapon(id), s = 1.3, L = w.userData.len * s;
-    const turn = new THREE.Group(), tilt = new THREE.Group();
-    w.rotation.x = -Math.PI / 2; w.scale.setScalar(s); w.position.y = .25 * s;
-    tilt.add(w); tilt.rotation.z = .22; turn.add(tilt); turn.position.set(f.home.x, f.home.y + .15, f.home.z);
+    const w = buildWeapon(id), s = 1.3, L = w.userData.len * s, off = w.userData.off;
+    const turn = new THREE.Group(), tilt = new THREE.Group(), hold = new THREE.Group();
+    // 刃を上に向け、刃の面（つばのマーク）が正面を向くように置く
+    w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.scale.setScalar(s); hold.position.y = .25 * s;
+    tilt.add(hold); tilt.rotation.z = .22; turn.add(tilt); turn.position.set(f.home.x, f.home.y + .15, f.home.z);
+    // 盾があれば、剣の後ろに立てる
+    if (off) { off.scale.setScalar(s); off.position.set(0, .25 * s + L * .3, -.2); turn.add(off); }
     zk.h = Math.max(2.1, L + .4); zk.turn = turn; scene.add(turn); f.hidden = true;
   } else {
     const wip = KIND[tab].list[id].wip;
@@ -2573,7 +2623,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; } };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); requestAnimationFrame(frame); }
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }
