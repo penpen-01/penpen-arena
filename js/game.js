@@ -244,8 +244,9 @@ function pencil(cx, cz, len, along, color) {
 const WT = {
   none: { name: '素手', dmg: 4, range: 1.35, arc: 90, startup: .07, active: .08, recovery: .16, kb: 1.6, lunge: 2.2, bars: [1, 5, 1, 2],
     role: '武器を持たずに羽でたたく。威力は弱い。スキルは頭からの体当たり' },
-  sword: { name: '片手剣', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3],
-    role: 'なんでもできる基本の武器。盾を持つ。スキルは今は剣から飛ばす技（盾で防ぐ動きはモーション作りのときに付ける）' },
+  sword: { name: '片手剣＋盾', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3],
+    role: '剣と盾で、なんでもできる基本の武器。スキルは今は剣から飛ばす技（盾で防ぐ動き・防御ボタンはモーション作りのときに付ける）' },
+  onehand: { name: '片手剣', wip: true, role: '盾を持たない片手剣。盾がないぶん、手数と動きの速さで戦う' },
   great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3],
     role: '出は遅いが威力とふっとばしが大きい。振りかぶりの後半はひるまない。スキルは回転斬り' },
   dual: { name: '双剣', wip: true, role: '手数と機動力。ふっとびに弱い' },
@@ -265,9 +266,9 @@ const ELEM = {
 // 武器：1本ずつ名前がある。type：種類（動き・性能）、elem：属性、start：最初から持っている、desc：説明。名前と説明は仮
 const WEAPONS = {
   none: { name: '素手', type: 'none', elem: 'none', start: true, desc: '何も持たない。羽でぺちぺちたたく' },
-  iron_sword: { name: 'アイアンソード', type: 'sword', elem: 'none', start: true, desc: 'くせのない鉄の片手剣。最初から持っている' },
-  burning_sword: { name: 'バーニングソード', type: 'sword', elem: 'fire', desc: '刃がいつも燃えている片手剣。当てた相手を燃やす' },
-  frost_sword: { name: 'フロストソード', type: 'sword', elem: 'ice', desc: '溶けない氷でできた片手剣。当てた相手の動きがにぶる' },
+  iron_sword: { name: 'アイアンソード', type: 'sword', elem: 'none', start: true, desc: 'くせのない鉄の片手剣と盾。最初から持っている' },
+  burning_sword: { name: 'バーニングソード', type: 'sword', elem: 'fire', desc: '刃がいつも燃えている片手剣と盾。当てた相手を燃やす' },
+  frost_sword: { name: 'フロストソード', type: 'sword', elem: 'ice', desc: '溶けない氷でできた片手剣と盾。当てた相手の動きがにぶる' },
   heavy_blade: { name: 'ヘビーブレード', type: 'great', elem: 'none', start: true, desc: '分厚い鉄のかたまりのような大剣。最初から持っている' },
   volcano_blade: { name: 'ボルケーノブレード', type: 'great', elem: 'fire', desc: '火山の熱をためこんだ大剣' },
   blizzard_blade: { name: 'ブリザードブレード', type: 'great', elem: 'ice', desc: '吹雪をまとう氷の大剣' },
@@ -948,20 +949,21 @@ function buildPenguin(o) {
   // 下くちばしは口の両端を結ぶ線を軸に開く
   const jaw = new THREE.Group(); jaw.position.set(0, BK_Y, surfZ(BK_W, BK_Y)); torso.add(jaw);
   tm(g.beakL, pm.beakL, jaw, 0, -BK_Y, -jaw.position.z);
-  // ヒレ（右側 arm は剣を持つ手。振る動きは arm / lf の回転で付ける）。少しねじって内側のベージュを前に見せる
+  // ヒレ。ペンペンは +z を向いているので、ペンペンの右手は -x、左手は +x。
+  // 右（arm）は武器を持つ手、左（lf）は盾などを持つ手。振る動きは arm / lf の回転で付ける。少しねじって内側のベージュを前に見せる
   const flipper = (s, spread) => {
     const pivot = new THREE.Group(); pivot.position.set(.47 * s, .9, .02); torso.add(pivot);
     const sp = new THREE.Group(); sp.rotation.z = spread * s; pivot.add(sp);
     tm(g['flip' + s], flipM, sp, 0, -.25, 0, .042, .275, .125).rotation.y = .55 * s;
     const hand = new THREE.Object3D(); hand.position.set(0, -.44, 0); sp.add(hand);
-    return { pivot, hand, spread };
+    return { pivot, hand, spread, s };
   };
-  const L = flipper(-1, .6), R = flipper(1, .3);
+  const R = flipper(-1, .3), L = flipper(1, .6);
   const head = new THREE.Group(); head.position.set(0, 1.32, -.04); torso.add(head);
   const back = new THREE.Group(); back.position.set(0, .8, -.49); torso.add(back);
   const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; torso.add(stars);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
-  const P = { root, model, torso, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread, lf: L.pivot, lhand: L.hand, head, back, cape: null, feet, eyes, jaw, stars, expr: '' };
+  const P = { root, model, torso, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, head, back, cape: null, feet, eyes, jaw, stars, expr: '' };
   setExpr(P, 'normal');
   buildGear(P, o);
   return P;
@@ -1088,6 +1090,19 @@ function sfx(name, f, v = 1) {
 }
 // 当たった音（炎はパチパチ、氷はキラン）。同じ当たりで2回鳴らないように、鳴らした時刻を覚える
 function hitSnd(o, effect) { o.sndT = clock; sfx(effect === 'burn' ? 'hitFire' : effect === 'slow' ? 'hitIce' : 'hit', o); }
+// 盾の構え：左のヒレを少し前へ出して（x）、外へ開く（z）。ヒレが体から離れて見えるので「持っている」とわかる。盾はほぼ正面向きに立てる
+// yaw：盾の面の向き（0＝真正面、+で外向き）、tilt：上下の傾き、back：手の先から盾の中心までの距離、s：盾の大きさ
+const GUARD = { x: -.55, z: .3, yaw: .25, tilt: .05, back: .075, drop: .05, s: .9 };
+function shieldPose(p) {
+  // 構えたときの手の先の位置を体の座標で求め、そこに盾の裏が来るように、盾の置き場所を手の座標に直す
+  const sp = p.lf.children[0];
+  p.lf.rotation.set(GUARD.x, 0, GUARD.z); p.lf.updateMatrix(); sp.updateMatrix(); p.lhand.updateMatrix();
+  const M = p.lf.matrix.clone().multiply(sp.matrix).multiply(p.lhand.matrix);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(GUARD.tilt, GUARD.yaw, 0, 'YXZ'));
+  const pos = new THREE.Vector3().setFromMatrixPosition(M).addScaledVector(V3(0, 0, 1).applyQuaternion(q), GUARD.back).addScaledVector(V3(0, 1, 0).applyQuaternion(q), -GUARD.drop);
+  const W = new THREE.Matrix4().compose(pos, q, V3(GUARD.s, GUARD.s, GUARD.s));
+  M.invert().multiply(W).decompose(p.off.position, p.off.quaternion, p.off.scale);
+}
 class Fighter {
   constructor(o) {
     Object.assign(this, { name: o.name, isPlayer: !!o.player, hp: 100, max: 100, alive: true, pos: V3(o.x, 0, o.z), vy: 0, yaw: o.yaw || 0, ground: true,
@@ -1117,13 +1132,9 @@ class Fighter {
     if (p.off) { p.lhand.remove(p.off); disposeTree(p.off); p.off = null; }
     this.weapon = k; this.wt = wType(k); this.el = wElem(k); this.Wd = wStats(k);
     p.wpn = buildWeapon(k); p.wpn.position.set(0, 0, .05); p.wpn.rotation.z = p.handRoll; p.hand.add(p.wpn);
-    // 盾：左のヒレの外側に付ける（面が外向き・少し前向き）
-    if (p.wpn.userData.off) {
-      // ヒレは外へ 0.6 開いているので、その分を戻してから「左前を向いて立てる」向きにする
-      p.off = p.wpn.userData.off; p.off.position.set(.04, .12, .15); p.off.scale.setScalar(.9);
-      p.off.quaternion.setFromEuler(new THREE.Euler(0, -.62, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), .6));
-      p.lhand.add(p.off);
-    }
+    // 盾：左のヒレの先が盾の裏（取っ手）に入るように持つ
+    if (p.wpn.userData.off) { p.off = p.wpn.userData.off; shieldPose(p); p.lhand.add(p.off); }
+    else { p.lf.rotation.z = 0; }
   }
   // 頭と体の装備を付け替える
   setGear(head, body) {
@@ -1362,8 +1373,10 @@ class Fighter {
     } else if (this.state === 'dodge') { dsq = -.2; lean = .4; }
     else if (this.state === 'stun') lean = -.4;
     if (direct) p.arm.rotation.x = ax; else p.arm.rotation.x += (ax - p.arm.rotation.x) * Math.min(1, dt * 14);
-    p.arm.rotation.z += (az - p.arm.rotation.z) * Math.min(1, dt * 20);
-    p.lf.rotation.x = Math.sin(this.phase) * .5;
+    p.arm.rotation.z += (az * p.ws - p.arm.rotation.z) * Math.min(1, dt * 20);   // az は「外へ開く」向き（右手は -x 側なので符号を合わせる）
+    // 左のヒレ：盾を持っているときは構えたまま小さく揺らす。何も持っていなければ歩きに合わせて大きく振る
+    if (p.off) { p.lf.rotation.x = GUARD.x + Math.sin(this.phase) * .1; p.lf.rotation.z = GUARD.z; }
+    else { p.lf.rotation.x = Math.sin(this.phase) * .5; p.lf.rotation.z = 0; }
     m.rotation.x += (lean - m.rotation.x) * Math.min(1, dt * 12);
     m.rotation.y = spin;
     // 伸び縮み：ばね（被弾・着地でつぶれ、ジャンプ・攻撃で伸びる）＋回避中のかがみ。体積が変わらないように横は逆に
@@ -1860,6 +1873,7 @@ const ICO = (() => {
     w: {
       none: g('<g transform="scale(2)" stroke-width="1"><path d="M7 4c5 1 9 6 10 13 .3 2-1.5 3.5-3.4 2.6C9.5 17.5 6.4 12 6 6c0-1.4.4-2.2 1-2z" fill="#fff"/><path d="M9 7c3 2 5 6 5.6 10" stroke="#ded1c0" stroke-width="1.6" fill="none"/></g>'),
       sword: c => g(`<path d="M36 4l6 2-1 6-20 20-6-6z" fill="${c}"/><path d="M12 24l12 12-3 3-12-12z" fill="#ffc928"/><path d="M13 33l-6 6 2 2 6-6" fill="#8a5a2b"/>`),
+      onehand: c => g(`<path d="M36 4l6 2-1 6-20 20-6-6z" fill="${c}"/><path d="M12 24l12 12-3 3-12-12z" fill="#ffc928"/><path d="M13 33l-6 6 2 2 6-6" fill="#8a5a2b"/>`),
       great: c => g(`<path d="M34 3l10 1 1 10-22 22-10-10z" fill="${c}"/><path d="M8 22l18 18-3 3L5 25z" fill="#ffc928"/><path d="M12 36l-7 7 2 2 7-7" fill="#8a5a2b"/>`),
       dual: g('<path d="M10 4h4v26h-4z" fill="#e8eef6"/><path d="M5 30h14v3H5z" fill="#ffc928"/><path d="M10 33h4v9h-4z" fill="#8a5a2b"/><path d="M34 4h4v26h-4z" fill="#e8eef6"/><path d="M29 30h14v3H29z" fill="#ffc928"/><path d="M34 33h4v9h-4z" fill="#8a5a2b"/>'),
       spear: g('<path d="M42 3l1 12-5-2-3-5z" fill="#e8eef6"/><path d="M37 10l2 2L8 43l-2-2z" fill="#8a5a2b"/><path d="M34 12l4 4" stroke="#ffc928" stroke-width="4"/>'),
@@ -1900,7 +1914,11 @@ function weaponThumb(id) {
     sc.fog = new THREE.Fog(0, 1e4, 2e4);   // 本編と同じ描き方（霧あり）を使う
     // 剣：刃先を右上へななめに。盾は左下の後ろに小さく
     const hold = new THREE.Group(), diag = new THREE.Group();
-    w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.position.y = -.4; diag.add(hold); diag.rotation.z = -Math.PI / 4; sc.add(diag);
+    w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.updateMatrixWorld(true);
+    // 真ん中が絵の中心に来るように。長い武器（大剣）は小さくして絵からはみ出さないように
+    const bb = new THREE.Box3().setFromObject(hold), sz = bb.getSize(V3(0, 0, 0));
+    hold.position.y = -bb.getCenter(V3(0, 0, 0)).y; diag.scale.setScalar(Math.min(1, 1.42 / sz.y));
+    diag.add(hold); diag.rotation.z = -Math.PI / 4; sc.add(diag);
     if (off) { off.scale.setScalar(.78); off.position.set(-.3, -.14, -.35); off.rotation.y = .35; sc.add(off); }
     cam.position.set(0, 0, 2.75); cam.lookAt(0, 0, 0);
     outlineM.uniforms.uK.value = 2 * Math.tan(15 * Math.PI / 180) / S * 1.3;
@@ -1931,6 +1949,7 @@ const variants = t => WLIST.filter(id => wType(id) === t);
 const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}<span${wName(id).length >= 9 ? ' class="long"' : ''}>${esc(wName(id))}</span>${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-15', t: '大剣を作り直し、盾の持ち方を直しました', b: 'ヘビーブレード・ボルケーノブレード・ブリザードブレードの見た目を新しくしました。剣は右手、盾は左手に持つように直し、盾をしっかり持って構えるようにしました。片手剣は「片手剣＋盾」という種類になりました（盾なしの片手剣は準備中です）。' },
   { d: '2026-12-15', t: '片手剣と盾を作り直しました', b: 'アイアンソード・バーニングソード・フロストソードの見た目を新しくして、盾も持つようにしました。剣のガードと盾の真ん中には、ペンペンマークが入っています。盾はまだ見た目だけです。大剣はこのあと作り直します。' },
   { d: '2026-12-15', t: '音が出るようになりました', b: 'ボタン・攻撃・スキルなどの効果音と、ホーム・対戦のBGMを入れました（どれも仮）。大きさは ⚙ せってい で変えられます。iPhone はマナーモードのあいだは鳴りません。' },
   { d: '2026-12-15', t: '武器に名前がつきました', b: 'バーニングソード（片手剣・炎）、ブリザードブレード（大剣・氷）など、1本ずつ名前のある武器になりました。そうびでは、作った武器が全部並びます。名前と数字はすべて仮です。' },
@@ -2623,7 +2642,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, shieldPose };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); requestAnimationFrame(frame); }
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }
