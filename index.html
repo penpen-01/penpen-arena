@@ -46,6 +46,18 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 #hp b{font-size:15px;font-weight:900}
 #hpnum{font-size:12px;margin-left:6px;opacity:.9}
 #st{display:flex;gap:4px;margin-top:4px;min-height:18px}
+/* スタミナ（黄）と技ゲージ（青）。技ゲージの白い線はスキル1回分、満タンで金色に光る（スキル長押しで必殺技） */
+.bar.thin{position:relative;height:6px;margin-top:3px;width:min(calc(var(--vw,1vw)*28),180px);border-radius:4px}
+#sta i{background:linear-gradient(#ffe88a,#e0a020);transition:width .08s}
+#sta.fail{border-color:#ff5a4a;box-shadow:0 0 6px #ff5a4a}
+#gau i{background:linear-gradient(#9fd6ff,#2f7fd8)}
+#gau::after{content:"";position:absolute;left:35%;top:0;bottom:0;width:2px;background:#fffc}
+#gau.full i{background:linear-gradient(#fff3b0,#f2b81a);animation:glow .6s ease-in-out infinite alternate}
+#gau.fail{border-color:#ff5a4a;box-shadow:0 0 6px #ff5a4a}
+@keyframes glow{to{filter:brightness(1.35)}}
+.btn i{display:none;position:absolute;top:-8px;left:50%;transform:translateX(-50%);font:900 10px/1 "M PLUS Rounded 1c",sans-serif;font-style:normal;background:#f2b81a;color:#3a2600;padding:2px 5px;border-radius:6px;text-shadow:none;white-space:nowrap}
+.btn.full{border-color:#ffd54a;box-shadow:0 0 14px #ffd54acc}
+.btn.full i{display:block}
 #st span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:#0009}
 #top{left:50%;top:10px;transform:translateX(-50%);background:#000a;border-radius:999px;padding:4px 18px;font-weight:900;font-size:16px;border:1px solid #fff5;white-space:nowrap}
 #map{left:12px;top:78px;width:112px;height:112px;border-radius:10px;border:2px solid #fff9;box-shadow:0 2px 8px #0004}
@@ -63,6 +75,9 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 #b-dodge{right:124px;bottom:110px}
 #b-jump{right:44px;bottom:146px}
 #b-lock{right:30px;bottom:222px}
+#b-wpn{right:206px;bottom:96px;background:#1d4f8acc}
+#b-wpn.on{background:#3d8ae0;border-color:#d4ecff}
+#b-wpn[hidden]{display:none}
 #slots{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
 .slot{position:relative;width:60px;height:70px;border-radius:12px;background:#000a;border:2px solid #fff6;color:#fff;font-weight:800;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;touch-action:none}
 .slot svg{width:32px;height:32px}
@@ -139,6 +154,8 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   html.lsm #b-dodge{right:calc(96px + var(--sr));bottom:76px}
   html.lsm #b-jump{right:calc(30px + var(--sr));bottom:106px}
   html.lsm #b-lock{right:calc(158px + var(--sr));bottom:120px}
+  html.lsm #b-wpn{right:calc(168px + var(--sr));bottom:60px}
+  html.lsm .bar.thin{width:120px;height:5px;margin-top:2px}
   html.lsm #slots{bottom:8px;gap:4px}
   html.lsm .slot{width:48px;height:54px;font-size:9px;border-radius:10px}
   html.lsm .slot svg{width:24px;height:24px}
@@ -324,7 +341,8 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 
   <div class="ui hud" id="hp">
     <div id="face"><svg viewBox="0 0 60 60" width="50" height="50" aria-hidden="true"><ellipse cx="30" cy="36" rx="24" ry="24" fill="#fafbff" stroke="#333" stroke-width="1.5"/><path d="M19 26 L13 6 L24 23Z M41 26 L47 6 L36 23Z" fill="#f3c32a" stroke="#a87b00" stroke-width="1"/><circle cx="22" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="38" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="21" cy="29" r="1.4" fill="#fff"/><circle cx="37" cy="29" r="1.4" fill="#fff"/><path d="M25 35 L35 35 L30 41Z" fill="#f0a91e"/><ellipse cx="15" cy="38" rx="4" ry="2" fill="#ffb3b3"/><ellipse cx="45" cy="38" rx="4" ry="2" fill="#ffb3b3"/></svg></div>
-    <div><b>ペンピン</b><span id="hpnum">100 / 100</span><div class="bar"><i id="hpfill"></i></div><div id="st"></div></div>
+    <div><b>ペンピン</b><span id="hpnum">100 / 100</span><div class="bar"><i id="hpfill"></i></div>
+      <div class="bar thin" id="sta" title="スタミナ"><i id="stafill"></i></div><div class="bar thin" id="gau" title="技ゲージ"><i id="gfill"></i></div><div id="st"></div></div>
   </div>
   <div class="ui hud" id="top">残り 4人 / 2:30</div>
   <canvas class="ui hud" id="map" width="224" height="224"></canvas>
@@ -335,7 +353,8 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   <button class="btn hud" id="b-lock" data-act="lock">ロック<small>L</small></button>
   <button class="btn hud" id="b-jump" data-act="jump">ジャンプ<small>Space</small></button>
   <button class="btn hud" id="b-dodge" data-act="dodge">回避<small>Shift</small></button>
-  <button class="btn hud" id="b-skl" data-act="skl">スキル<small>K</small></button>
+  <button class="btn hud" id="b-skl" data-act="skl">スキル<small>K</small><i>必殺</i></button>
+  <button class="btn hud" id="b-wpn" data-act="wpn" hidden>ガード<small>I</small></button>
   <button class="btn hud" id="b-atk" data-act="atk">攻撃<small>J</small></button>
   <div class="ui hud" id="slots"></div>
   <button class="hud" id="quit">やめる</button>

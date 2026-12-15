@@ -88,6 +88,18 @@ window.Snd = (() => {
       for (let i = 0; i < 5; i++) noise(d, t + .03 + i * .035 + Math.random() * .02, { type: 'highpass', f: 2500, dur: .03, vol: .3 });
       return .38;
     },
+    hitShock: (d, t) => { SE.hit(d, t); for (let i = 0; i < 4; i++) osc(d, t + .02 + i * .035, { type: 'square', f: 1800 - i * 300, f2: 900, dur: .03, vol: .1, lp: 5000 }); return .2; },
+    // ガード：盾に当たる金属音。ガードブレイク：割れるような低い音
+    guard: (d, t) => { osc(d, t, { type: 'triangle', f: 1250, f2: 1150, dur: .22, vol: .26 }); osc(d, t, { type: 'triangle', f: 1870, dur: .14, vol: .14 }); noise(d, t, { type: 'highpass', f: 2500, dur: .06, vol: .5 }); return .24; },
+    guardBreak: (d, t) => { noise(d, t, { type: 'lowpass', f: 2600, f2: 300, dur: .35, vol: .9 }); osc(d, t, { type: 'square', f: 400, f2: 90, dur: .35, vol: .16, lp: 1500 }); return .36; },
+    bash: (d, t) => { noise(d, t, { type: 'lowpass', f: 1400, f2: 300, dur: .1, vol: 1 }); osc(d, t, { f: 160, f2: 70, dur: .12, vol: .5 }); return .13; },
+    counter: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(88), dur: .1, vol: .22 }); osc(d, t + .06, { type: 'triangle', f: mtof(95), dur: .2, vol: .2 }); return .26; },
+    // ため：はじめ（低くうなる）とためきり（キラン）
+    charge: (d, t) => { osc(d, t, { type: 'sawtooth', f: 160, f2: 320, dur: .5, vol: .07, lp: 900 }); return .5; },
+    chargeFull: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(96), dur: .25, vol: .2 }); osc(d, t + .04, { type: 'triangle', f: mtof(100), dur: .3, vol: .14 }); return .34; },
+    // 必殺技：力がたまる音と、着地の地ひびき
+    special: (d, t) => { osc(d, t, { type: 'sawtooth', f: 180, f2: 900, dur: .45, vol: .14, lp: 2400 }); arp(d, t + .05, [76, 79, 84, 88], .05, { type: 'triangle', dur: .18, vol: .14 }); return .5; },
+    slam: (d, t) => { noise(d, t, { type: 'lowpass', f: 1800, f2: 100, dur: .7, vol: 1, a: .005 }); osc(d, t, { f: 95, f2: 32, dur: .55, vol: .95 }); osc(d, t, { type: 'square', f: 220, f2: 60, dur: .2, vol: .12, lp: 900 }); return .72; },
     hitIce: (d, t) => { SE.hit(d, t); osc(d, t + .02, { type: 'triangle', f: 2637, dur: .18, vol: .16 }); osc(d, t + .06, { type: 'triangle', f: 3520, dur: .22, vol: .12 }); return .3; },
     burn: (d, t) => { for (let i = 0; i < 3; i++) noise(d, t + i * .03, { type: 'highpass', f: 3000, dur: .025, vol: .3 }); return .1; },
     ouch: (d, t) => { osc(d, t, { type: 'triangle', f: 1100, f2: 620, dur: .14, vol: .3 }); return .15; },
