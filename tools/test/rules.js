@@ -75,12 +75,23 @@ const SP = __dirname + '/out';
   await p.tap('[data-k="rule:duel"]'); await p.waitForTimeout(150);
   ok(await p.$$eval('.seat', a => a.length) === 1, '1対1の席は1つ');
   await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');
-  r = await ev(() => [__dbg.fighters.length, __dbg.fighters[1].pos.z, document.querySelector('#top').textContent, getComputedStyle(document.querySelector('#score')).display]);
-  ok(r[0] === 2 && r[1] < -10 && /残り 2人/.test(r[2]) && r[3] === 'none', '1対1：2羽・向かいの席・点数の帯なし ' + r);
+  r = await ev(() => [__dbg.fighters.length, __dbg.fighters[1].pos.z, document.querySelector('#top').textContent, document.querySelector('#score').textContent]);
+  ok(r[0] === 2 && r[1] < -10 && r[2] === 'ラウンド1　1:30' && r[3].includes('○○'), '1対1：2羽・向かいの席・ラウンド1・1分30秒 ' + r);
+  // ラウンド1：自分の勝ち → 次のラウンドで全部もどる
+  await ev(() => { const F = __dbg.fighters; F[0].hp = 40; F[0].inv.potion = 0; });
+  await kill(1, 0);
+  await p.waitForFunction(() => __dbg.gs === 'play' && /ラウンド2/.test(document.querySelector('#top').textContent), null, { timeout: 60000 });
+  r = await ev(() => { const F = __dbg.fighters; return [F[0].rw, F[1].rw, F[0].hp, F[1].alive, F[1].hp, F[0].inv.potion, Math.hypot(F[1].pos.x - F[1].home.x, F[1].pos.z - F[1].home.z) < 3, document.querySelector('#mysc').textContent]; });
+  ok(r.join() === '1,0,100,true,100,1,true,1勝', 'ラウンド2：HP・アイテム・場所がもどる ' + r);
+  await shot('duel-r2');
+  // ラウンド2：時間切れでHPの多い相手の勝ち（1−1）→ ラウンド3：自分の勝ちで2本先取
+  await ev(() => { __dbg.fighters[0].hp = 30; __dbg.setTime(.3); });
+  await p.waitForFunction(() => __dbg.gs === 'play' && /ラウンド3/.test(document.querySelector('#top').textContent), null, { timeout: 60000 });
+  ok(await ev(() => __dbg.fighters.map(f => f.rw).join()) === '1,1', '時間切れはHPの多いほうのラウンド（1−1）');
   await kill(1, 0);
   await p.waitForFunction(() => __dbg.gs === 'end', null, { timeout: 60000 });
   r = await ev(() => [document.querySelector('.res').textContent, document.querySelector('#panel h2').textContent, document.querySelector('#ov').classList.contains('side')]);
-  ok(r[0] === '勝利！' && r[1].startsWith('1位 / 2羽') && r[2], '1対1の結果（表彰つき） ' + r);
+  ok(r[0] === '勝利！' && r[1].startsWith('2 − 1') && r[2], '1対1の結果（2本先取・表彰つき） ' + r);
   // 撃破数（4羽で全員が敵）。CPUどうしで倒して、時間切れでCPUの勝ち
   await p.tap('#torule'); await p.waitForSelector('#cpugo'); await p.tap('[data-k="rule:score"]'); await p.waitForTimeout(150);
   await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');
