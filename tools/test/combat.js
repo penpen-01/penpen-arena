@@ -1,5 +1,5 @@
 // 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技・大剣のガードと衝撃波・
-// 双剣の5段・当たりの数え方・ステップ・見切り・X字斬り・乱れ牙）を練習モードで確かめる
+// 双剣の5段・当たりの数え方・ステップ・見切り・X字斬り・乱れ牙・雷と風の双剣）を練習モードで確かめる
 const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -245,6 +245,23 @@ const SC = __dirname + '/out/';
   await W(1500);
   const bz2 = await E(() => [__dbg.player.state, Math.round(__dbg.fighters[2].max - __dbg.fighters[2].hp), __dbg.fighters[2].stunDur]);
   check('dual blitz', bz1[0] === 'special' && bz1[1] && bz2[0] === 'idle' && bz2[1] === 27 && bz2[2] > .5, [bz1, bz2]);
+  // 18) 雷と風の双剣：雷の効果はしびれ（0.8秒動けない）。風のX字斬りは必ず大きくふっとばす（ダウン）
+  await W(300);
+  const th = await E(() => {
+    const me = __dbg.player, o = __dbg.fighters[1]; if (!o.alive) o.revive();
+    me.setWeapon('bolt_fang'); me.state = 'idle'; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; o.shockT = 0; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 1.5); me.yaw = Math.PI;
+    me.swing(4, 360, 10, 5, 'always', false);
+    return [me.el, o.state, o.stunDur, o.shockT > 0];
+  });
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.setWeapon('gale_fang'); me.state = 'idle'; me.gauge = 1.2; me.pos.set(0, 0, 14); me.yaw = Math.PI; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; o.stunDur = 0; o.kb.set(0, 0, 0); o.shockT = 0; o.pos.set(0, 0, 10.5); __dbg.setLock(o); });
+  await W(300);
+  await E(() => { const o = __dbg.fighters[1]; o.state = 'idle'; o.iT = 0; o.combo = 0; o.stunDur = 0; o.pos.set(0, 0, 10.5); });
+  await W(60); await p.keyboard.press('KeyK'); await W(40);
+  const ws = await E(() => __dbg.player.state);
+  await W(700);
+  // ふつうのX字斬りなら少しひるむだけ（0.22秒）。大きくふっとばされたときだけダウン（0.6秒）になる
+  const wd = await p.evaluate(ws => { const me = __dbg.player, o = __dbg.fighters[1]; return [me.el, ws, Math.round(o.max - o.hp), o.stunDur]; }, ws);
+  check('dual thunder/wind', th[0] === 'thunder' && th[1] === 'stun' && th[2] >= .8 && th[3] && wd[0] === 'wind' && wd[1] === 'skill' && wd[2] > 0 && wd[3] === .6, [th, wd]);
   await E(() => { __dbg.setLock(null); __dbg.player.setWeapon('iron_sword'); });
   await p.screenshot({ path: SC + out + '-hud.png' });
   console.log('OK:', ok.length, '\n  ' + ok.join('\n  '));

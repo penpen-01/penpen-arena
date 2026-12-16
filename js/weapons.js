@@ -44,6 +44,19 @@ window.WeaponKit = function (L) {
     aqua: { c: 0x47d0ff, sh: 0x6aa0d8, gl: 1, sp: 0xf0fdff },
     glacier: { c: 0x3f9bd8, sh: 0xa6bfe0, gl: .4 },
     wrapB: { c: 0x22355a, sh: 0xa8b0cc },
+    // 雷
+    storm: { c: 0x34303f, sh: 0xa49cbc, gl: .8, sp: 0xfff2a8 },
+    volt: { c: 0xffe12e, glow: 1 },
+    voltL: { c: 0xfff7b0, glow: 1 },
+    amethyst: { c: 0x9a5cff, sh: 0x8a6ac8, gl: 1, sp: 0xf4eaff },
+    wrapV: { c: 0x2c2440, sh: 0xaaa0c4 },
+    // 風
+    plume: { c: 0xeefaf4, sh: 0xa6cdbf, gl: 1 },
+    mint: { c: 0x8ee8c2, sh: 0x86c4ae, gl: 1, sp: 0xf0fff8 },
+    gust: { c: 0xc4ffe2, glow: 1 },
+    gale: { c: 0x6fefb4, glow: 1 },
+    emerald: { c: 0x22c47a, sh: 0x5aa08a, gl: 1, sp: 0xe8fff4 },
+    wrapG: { c: 0x1f4a3e, sh: 0xa8c0b8 },
   };
 
   // ----- 形を作る道具 -----
@@ -562,8 +575,20 @@ window.WeaponKit = function (L) {
     const K = Kit(), b = R.blade, zb = .09, L = b.len, cv = b.curve;
     // 刃の中心の線（先へいくほど峰の側へ反る）と、刃・峰までの幅
     const cy = s => -cv * s * s, wE = s => b.w * (.6 + .55 * Math.sin(Math.PI * s)) * (1 - Math.pow(s, 4)), wS = s => b.ws * (1 - .6 * s);
-    const N = 26, C = [], Sp = [];
-    for (let i = 0; i <= N; i++) { const s = i / N * .97, z = zb + s * L; C.push([cy(s) + wE(s), z]); }
+    // zig：稲妻の刃。[s0, s1] の間の刃の線を n 段のジグザグにする。1段は外の先へ amp だけ広がり、内の根元の側へ折れ返る（back：折れ返りの深さ〔1段の長さの割合〕）
+    const zg = b.zig, N = 26, C = [], Sp = [], eAt = s => [cy(s) + wE(s), zb + s * L];
+    let zz = !zg;
+    for (let i = 0; i <= N; i++) {
+      const s = i / N * .97;
+      if (zz ? !zg || s >= zg.s1 : s <= zg.s0) { C.push(eAt(s)); continue; }
+      if (zz) continue;
+      zz = true; const D = (zg.s1 - zg.s0) / zg.n;
+      for (let k = 0; k < zg.n; k++) {
+        const a = zg.s0 + k * D - (k ? zg.back * D : 0), e = zg.s0 + (k + 1) * D, amp = zg.amp * (1 - .25 * k / zg.n);
+        for (let j = k ? 1 : 0; j <= 6; j++) { const q = eAt(a + (e - a) * j / 6); C.push([q[0] + amp * j / 6, q[1]]); }
+        C.push(eAt(e - zg.back * D));
+      }
+    }
     const tip = [cy(1.02) - .006, zb + L * 1.03];
     C.push(...quad(C[C.length - 1], [cy(.99) + wE(.97) * .5, zb + L], tip, 4));
     // 峰の線：先から根元へ。根元の近くに V の切れこみ（notches：[s, 深さ]）
@@ -583,7 +608,10 @@ window.WeaponKit = function (L) {
     // 峰の金の鋲（根元の近く。ぎざぎざより下）
     K.add(R.mark, [.12, .21].flatMap(sv => { const k = Math.round((1 - sv / .97) * N); return [1, -1].map(sd => at(ball(.012, .6, 1, 1, 8), sd * .021, Sp[k][0] - .001, Sp[k][1])); }), false);
     // 樋：峰に沿って細い溝の線
-    K.add(b.groove, extYZ(strip(Array.from({ length: 14 }, (_, i) => { const s = .1 + i / 13 * .62; return [cy(s) + wE(s) * .18, zb + s * L]; }), .016, .3), .044, 0), false);
+    if (b.groove) K.add(b.groove, extYZ(strip(Array.from({ length: 14 }, (_, i) => { const s = .1 + i / 13 * .62; return [cy(s) + wE(s) * .18, zb + s * L]; }), .016, .3), .044, 0), false);
+    // 刃の面の飾り（稲妻・羽のすじ）。点は [s（根元0〜先1）, f（刃の側へ +1、峰の側へ -1 の割合）]
+    const bp2 = ([s, f]) => [cy(s) + (f >= 0 ? f * wE(s) : f * wS(s)), zb + s * L];
+    for (const d of b.decals || []) K.add(d.m, d.lines.map(l => extYZ(strip(l.map(bp2), d.w, d.taper), .046, 0)), false);
     // 峰の根元から前（刃先の向き）へ反るとげ
     K.add(R.spikeM, hornGeo([0, cy(.05) - wS(.05) + .01, zb + .02], [0, cy(.05) - wS(.05) - .05, zb + .03], [0, cy(.05) - wS(.05) - .07, zb + .1], .016, .002, 8, 6));
     // 刃の根元の金の王冠（ペンペンマーク）と宝石。ふちは黒い帯
@@ -610,6 +638,15 @@ window.WeaponKit = function (L) {
     const bp = t => [0, 1, 2].map(k => (1 - t) * (1 - t) * ba[k] + 2 * (1 - t) * t * bc[k] + t * t * be[k]);
     K.add(R.spikeM, [.2, .35, .5, .65, .8].flatMap(t => { const q = bp(t), dq = bp(t + .01), ty = dq[2] - q[2], tz = -(dq[1] - q[1]), tl = Math.hypot(ty, tz) || 1, ny = -bs * ty / tl, nz2 = -bs * tz / tl;
       return hornGeo(q, [0, q[1] + ny * .03, q[2] + nz2 * .03], [0, q[1] + ny * .058, q[2] + nz2 * .058], .011, .002, 5, 6); }));   // 弓の外向きへ
+    // 風の渦：つばの両はしから外へ出て、上へ巻きこむ渦（curl：m 材質、r 大きさ、turns 巻く数、w 太さ）
+    if (R.curl) {
+      const c = R.curl;
+      K.add(c.m, [1, -1].map(sd => {
+        const cx = mc + sd * .095, cz = zb - .015 + c.r, n = 34, line = [];
+        for (let i = 0; i <= n; i++) { const t = i / n, ph = -Math.PI / 2 + t * c.turns * Math.PI * 2, r = c.r * (1 - .78 * t); line.push([cx + sd * Math.cos(ph) * r, cz + Math.sin(ph) * r]); }
+        return extYZ(strip(line, c.w, .35), .03, .004);
+      }));
+    }
     return { parts: K.done(true), tipZ: zb + L * .82, len: L + zb - (pz - pr), edge: -1, pair: true };
   }
 
@@ -664,6 +701,19 @@ window.WeaponKit = function (L) {
     twin_fang: {
       dual: { blade: { len: .62, w: .1, ws: .04, curve: .12, notches: [[.3, .036], [.42, .042], [.54, .038], [.66, .028]], edge: .03, flat: M.steel, edgeM: M.edge, groove: M.groove },
         spineM: M.dark, spikeM: M.silver, mark: M.gold, gem: M.sapphire, guardM: M.gold, grip: M.wrapB, metal: M.gold, bowM: M.dark },
+    },
+    // ボルトファング：黒い刃に、稲妻の形に折れて光る黄色の刃先と、刃の面を走る稲妻。紫の宝石、黒紫の巻き、黄色いとげ
+    bolt_fang: {
+      dual: { blade: { len: .62, w: .095, ws: .04, curve: .12, notches: [[.3, .036], [.42, .042], [.54, .038], [.66, .028]], edge: .028, zig: { n: 3, s0: .14, s1: .88, amp: .05, back: .28 }, flat: M.storm, edgeM: M.volt,
+          decals: [{ m: M.voltL, w: .014, taper: .4, lines: [[[.12, -.2], [.3, .35], [.34, -.25], [.55, .3], [.59, -.2], [.8, .15]]] }] },
+        spineM: M.dark, spikeM: M.volt, mark: M.gold, gem: M.amethyst, guardM: M.gold, grip: M.wrapV, metal: M.gold, bowM: M.storm },
+    },
+    // ゲイルファング：白い羽の刃（峰に細かい羽の切れこみ、面に羽のすじ）と、うすい緑に光る刃先。根元を風の輪が巻く。緑の宝石、銀の金具
+    gale_fang: {
+      dual: { blade: { len: .64, w: .1, ws: .045, curve: .14, notches: [.22, .3, .38, .46, .54, .62, .7, .78].map((a, i) => [a, .026 - i * .0015]), edge: .03, flat: M.plume, edgeM: M.gale,
+          decals: [{ m: M.gale, w: .016, taper: .25, lines: [[[.14, .62], [.32, .5], [.5, .25], [.68, -.05]], [[.34, .78], [.5, .62], [.66, .38], [.82, .08]]] }] },
+        spineM: M.mint, spikeM: M.mint, mark: M.gold, gem: M.emerald, guardM: M.silver, grip: M.wrapG, metal: M.silver, bowM: M.silver,
+        curl: { m: M.mint, r: .075, turns: 1.2, w: .026 } },
     },
   };
 
