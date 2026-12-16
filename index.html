@@ -351,6 +351,8 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 /* タッチ操作の端末ではキーボードの説明とキー表示を隠す */
 @media (pointer:coarse){.keys,.btn small,.slot kbd{display:none}}
 @media (prefers-reduced-motion:reduce){#lock,.ttap span{animation:none}}
+/* 工房のプレビュー（?prev）：ペンペンと武器だけ見せる */
+body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.prev .ui { visibility: hidden !important; }
 </style>
 </head>
 <body data-gs="title">
@@ -445,6 +447,21 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 <script src="js/sound.js"></script>
 <script src="js/weapons.js"></script>
 <script src="js/net.js"></script>
-<script src="js/game.js"></script>
+<script>
+// 工房（admin.html）で変えた数字を読んでから game.js を始める。
+// ?draft：工房の下書き（このブラウザに保存されたもの）を使う。ふつうは game-data.json（工房から公開したもの）。
+// ?mock（テスト）では、?gd がなければ読まない（コードの数字で確かめるため）。3秒で読めなければコードの数字で始める
+(function () {
+  var q = location.search, done = false;
+  function go(d) {
+    if (done) return; done = true; window.GAME_DATA = d && typeof d === 'object' ? d : null;
+    var s = document.createElement('script'); s.src = 'js/game.js'; document.body.appendChild(s);
+  }
+  if (/[?&]draft\b/.test(q)) { try { var d = JSON.parse(localStorage.getItem('penpen-kobo-draft')); if (d) { d.draft = true; return go(d); } } catch (e) {} }
+  if (/[?&]mock\b/.test(q) && !/[?&]gd\b/.test(q)) return go(null);
+  setTimeout(go, 3000);
+  fetch('game-data.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(go, function () { go(null); });
+})();
+</script>
 </body>
 </html>

@@ -404,6 +404,49 @@ const STEP = { sta: 12, dur: .22, v: 15, win: .2, cd: .2, mk: 1, far: 7 };
 const GAUGE = { stock: 3, start: 1.15, skill: 1, special: 3, time: .07, hit: .14, hurt: .085, block: .11 };
 // ロック中のダッシュ攻撃に使うスタミナ（L：相手までの距離、near：ダッシュ攻撃になるいちばん近い距離）
 const rushCost = (L, near) => Math.round(STA.rush[0] + (STA.rush[1] - STA.rush[0]) * clamp((L - near) / Math.max(.1, STA.rushFar - near), 0, 1));
+// ---------- 工房（admin.html）で変えた数字 ----------
+// window.GAME_DATA：game-data.json（工房から公開したもの）か、工房の下書き（?draft）。index.html が game.js より先に読む。
+// data：コードの数字との「違い」だけ（{ 表の名前: { … } }。配列も { 番号: 値 } で書く）。look：武器の色。news：工房で足したおしらせ
+// GD.reg で表を登録すると、その時点の数字を「元」（base）として残してから自分の数字を重ねる。
+// 通信対戦は部屋を作った人の data（match.gd）にそろえ、ほかの試合では自分の数字に戻す（GD.use）
+const GD = (() => {
+  const raw = window.GAME_DATA && typeof window.GAME_DATA === 'object' ? window.GAME_DATA : {};
+  const isObj = v => !!v && typeof v === 'object';
+  const clone = v => JSON.parse(JSON.stringify(v));
+  // src を dst に重ねる。型がちがう値は使わない。dst にない名前は、いちばん上（武器の名前など）では足さず、その下では文字・数字・真偽だけ足す
+  function merge(dst, src, top) {
+    if (!isObj(dst) || !isObj(src)) return;
+    for (const k of Object.keys(src)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      const s = src[k], d = dst[k];
+      if (isObj(s)) { if (isObj(d)) merge(d, s); continue; }
+      if (s === null || isObj(d)) continue;
+      if (d === undefined ? !top && ['string', 'number', 'boolean'].includes(typeof s) : typeof d === typeof s) dst[k] = s;
+    }
+  }
+  // dst を元（base）の数字に戻す（物はそのまま使い、中身だけ戻す。ほかの所が持っている参照がこわれないように）
+  function reset(dst, base) {
+    for (const k of Object.keys(dst)) if (!(k in base)) delete dst[k];
+    for (const k of Object.keys(base)) { const b = base[k], d = dst[k]; if (isObj(b) && isObj(d)) reset(d, b); else dst[k] = isObj(b) ? clone(b) : b; }
+  }
+  const T = {}, base = {}, own = isObj(raw.data) ? raw.data : {};
+  let cur = own;
+  return {
+    info: { version: +raw.version || 0, updated: String(raw.updated || ''), draft: !!raw.draft },
+    own, base, isObj,
+    look: isObj(raw.look) ? raw.look : {},
+    news: Array.isArray(raw.news) ? raw.news.filter(n => isObj(n) && typeof n.t === 'string') : [],
+    reg(n, o) { T[n] = o; base[n] = clone(o); merge(o, own[n], true); },
+    // 数字を d（なければ自分の数字）にする。同じなら何もしない
+    use(d) {
+      d = isObj(d) ? d : own; if (d === cur) return; cur = d;
+      for (const n in T) { reset(T[n], base[n]); merge(T[n], d[n], true); }
+      for (const k in WS) delete WS[k];
+    },
+  };
+})();
+GD.reg('wt', WT); GD.reg('elem', ELEM); GD.reg('skills', SKILLS); GD.reg('specials', SPECIALS); GD.reg('weapons', WEAPONS);
+GD.reg('moves', MOVES); GD.reg('sta', STA); GD.reg('step', STEP); GD.reg('gauge', GAUGE);
 // 頭と体の装備。体には、体につける部品すべてが入る（同時に付けられるのは1つ）
 const HEADS = {
   none: { name: 'なし' },
@@ -440,7 +483,9 @@ const save = (() => {
   s.opt = Object.assign({ bgm: 2, se: 2, cam: 'std' }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）、cam：試合の視点（CAMS）
   return s;
 })();
-function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+// ?prev=武器：工房の見た目のプレビュー（そうび画面をその武器で開く。保存はしない）
+const PREV = new URLSearchParams(location.search).get('prev');
+function writeSave() { if (PREV !== null) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 // 使えるか：start の武器と「なし」は最初から持っている。ほかは1人用で手に入れると使える
 function owned(kind, id) { return BETA || id === 'none' || (kind === 'weapon' && WEAPONS[id] && WEAPONS[id].start) || save.own.includes(kind + ':' + id); }
 const goldM = M(0xf5c330, { metalness: .7, roughness: .25 });
@@ -650,6 +695,21 @@ const TULIP = [[0, .5184], [.0198, .5004], [.0288, .4896], [.036, .4788], [.0432
   [.0576, .252], [.0324, .2448], [0, .2412]];
 // 武器の部品キット（js/weapons.js）
 const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP }) : null;
+// 工房で変えた武器の色（GD.look：{ 武器: { 'sword.blade.flat': '#rrggbb' } }）。元の色の材質の名前は GD.lookBase に残す（工房が読む）
+GD.lookBase = {};
+if (WK) {
+  const names = new Map(Object.entries(WK.MAT).map(([k, v]) => [v, k]));
+  const walk = (o, path, out) => { for (const k of Object.keys(o)) { const v = o[k], p = path ? path + '.' + k : k; if (names.has(v)) out[p] = names.get(v); else if (GD.isObj(v)) walk(v, p, out); } };
+  for (const id of Object.keys(WK.RECIPES)) walk(WK.RECIPES[id], '', GD.lookBase[id] = {});
+  for (const id of Object.keys(GD.look)) {
+    const L = GD.look[id], B = GD.lookBase[id]; if (!GD.isObj(L) || !B) continue;
+    for (const [path, hex] of Object.entries(L)) {
+      if (!B[path] || !/^#[0-9a-f]{6}$/i.test(hex)) continue;
+      const ks = path.split('.'), last = ks.pop(); let o = WK.RECIPES[id]; for (const k of ks) o = o[k];
+      o[last] = Object.assign({}, WK.MAT[B[path]], { c: parseInt(hex.slice(1), 16) });
+    }
+  }
+}
 // お腹のクリーム色の部分の輪郭（[高さ, 半分の幅]）
 const BELLY = [[.737, 0], [.713, .128], [.686, .18], [.659, .218], [.632, .247], [.605, .27], [.578, .29], [.551, .308], [.524, .324], [.497, .337],
   [.47, .349], [.443, .358], [.416, .367], [.389, .376], [.362, .382], [.335, .385], [.308, .388], [.281, .388], [.254, .384], [.227, .38],
@@ -2466,6 +2526,7 @@ const gunCol = el => el === 'none' ? 0x1f86ff : el === 'light' ? 0xff9a00 : el =
 // （2026-12-16 作者「弾が思ったより速くて軽い。遠くの剣の相手がギリギリよけられるくらいに」：速さを26→15、見た目を大きく、ふちどりをつけた）
 const BUL = { n: { spd: 15, life: .95, r: .6, s: .15, len: 3 }, h: { spd: 15, life: 1, r: .7, s: .21, len: 3 }, c: { spd: 12, life: 1.25, r: .95, s: .28, len: 2.2, pierce: true }, p: { spd: 18, life: .36, r: .75, s: .11, len: 2 } };
 const BOOM = { r: 2.4, dmg: 16, kb: 10 };
+GD.reg('shot', SHOT); GD.reg('xshot', XSHOT); GD.reg('bul', BUL); GD.reg('boom', BOOM);
 const BULLET_REACT = .6;   // CPUが飛んでくる弾に反応する確率の倍率（剣の攻撃を1として。2026-12-16 作者「正確にガードや見切りをされて、ふつうの弾が当たらない」）
 const SLIDE_WIN = .45;   // ダッシュ・回避をやめてから、スライディング撃ちが出せる時間（秒）
 const BG = {};   // 弾の形と材質（使い回す）
@@ -3035,6 +3096,7 @@ const CPUS = [
   { name: 'キラリ', weapon: 'flash_blaster', head: 'crown', body: 'none', agg: .95, skill: .45 },
   { name: 'ホムラ', weapon: 'burning_sword', head: 'witch', body: 'cape', agg: 1.05, skill: .5 },
 ];
+GD.reg('cpus', CPUS);
 // CPUを n 羽、重ならないようにランダムに選ぶ（CPUS の番号）
 function pickCpus(n) { const a = CPUS.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
 // 席 slot に CPUS[c] を座らせる（位置は席のもの。c が正しくなければ席の初めの CPU）
@@ -3081,7 +3143,7 @@ function spawnRoster(list) {
 }
 function beginCam() { const C = camC(); cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); camLabel(); }
 function startLocal(m) {
-  online = false; match = null; mode = m;
+  online = false; match = null; mode = m; GD.use();
   spawnRoster(m === 'practice' ? practiceRoster() : offlineRoster(pickCpus(3))); beginCam(); gs = 'play'; timeLeft = 150; quitArm = 0;
   syncGs();
   toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう（右上の「やめる」でホームへ）' : '最後の1羽になれ！'); sfx('go');
@@ -3269,6 +3331,8 @@ const NEWS = [
   { d: '2026-12-14', t: 'ペンペンを作り直しました', b: '顔・角・くちばし・水かきのある足・表情とリアクション。スマホは縦に持っても横画面で表示します。' },
   { d: '2026-12-14', t: '部屋番号で対人戦', b: '「たいせん」→「部屋を作る」で出た4けたの番号を、相手に伝えて入ってもらいます。' },
 ];
+// 工房で足したおしらせ（日付の新しい順。同じ日ならコードのおしらせより前）
+NEWS.push(...GD.news.map(n => ({ d: String(n.d || ''), t: n.t, b: String(n.b || '') })).concat(NEWS.splice(0)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
 const SHOWN = ['title', 'home', 'equip', 'zukan'];
 const isMenu = () => gs === 'title' || gs === 'home' || gs === 'equip' || gs === 'zukan' || gs === 'room';
 function setMsg(t) { const m = $('#msg'); if (m) m.textContent = t || ''; }
@@ -3338,7 +3402,7 @@ $('#title').addEventListener('click', e => { if (gs === 'title' && !e.target.clo
 function homeRoster() { return [Object.assign(offlineRoster()[0], { x: 0, z: 1, yaw: 0 })]; }
 // card：開いておくカード（部屋から出たときは「たいせん」に戻る）
 function goHome(msg, card) {
-  online = false; match = null; mode = 'cpu';
+  online = false; match = null; mode = 'cpu'; GD.use();
   spawnRoster(homeRoster()); Object.assign(lob, { a: -.42, p: .16, zoom: 1, idle: 0 });
   gs = 'home'; renderHome(); closeCard();
   if (msg || card) { openCard(card || 'vs'); setMsg(msg); }
@@ -3872,13 +3936,15 @@ async function hostStart() {
   try {
     // 前の試合の位置情報とイベントを消してから、3.5秒後に全員同時に始める
     await Promise.all([Net.remove(`${room.path}/st`), Net.remove(`${room.path}/ev`)]);
-    await Net.update(room.path, { state: 'play', match: { id: Net.newKey(`${room.path}/ev`), startAt: Net.now() + 3500, roster } });
+    // gd：部屋を作った人の工房の数字（みんなこれにそろえる）
+    await Net.update(room.path, { state: 'play', match: { id: Net.newKey(`${room.path}/ev`), startAt: Net.now() + 3500, roster, gd: GD.own } });
   } catch (e) { console.error(e); setMsg('開始できませんでした：' + (e.message || e)); busy(false); }
 }
 function startOnline(m) {
   const list = Object.values(m.roster || {});
   if (!list.some(r => r.id === Net.uid)) { room.msg = 'この試合には参加できませんでした'; if (gs === 'room') renderRoom(); return; }
   unsub(matchSubs); match = m; online = true; mode = 'online';
+  GD.use(m.gd || {});   // 部屋を作った人の数字にそろえる（なければコードの数字）
   spawnRoster(list.map(r => Object.assign({}, r.cpu ? seatCpu(r.slot, r.c) : ROSTER[r.slot], r.id === Net.uid ? save.eq : {}, {
     id: r.id, name: r.name, slot: r.slot, cpu: !!r.cpu, player: r.id === Net.uid,
     owned: r.id === Net.uid || (!!r.cpu && room.host),   // CPU はホストの端末が動かす
@@ -4021,6 +4087,20 @@ function frame(now) {
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, freeze(v) { dbgFreeze = v; } };
-function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); requestAnimationFrame(frame); }
+function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); }
+// 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
+window.PP = { GD, WK, HEADS, BODIES, WLIST };
+function startPrev() {
+  document.body.classList.add('prev');
+  Object.assign(save.eq, { weapon: okWeapon(PREV), head: 'none', body: 'none' }); goHome(); goEquip();   // 武器が見えるように頭と体は外す（保存はしない）
+  // カメラはペンペンに寄せる（a：ペンペンのまわりを回る角度〔0 が前、3.14 がうしろ〕、d：距離）。工房のボタンで変える（postMessage の pv）
+  const V = { a: -.6, d: 3 };
+  dbgCam = cam => {
+    const f = player; if (!f) return; const c = f.pos.clone(); c.y += .75; const y = f.p.root.rotation.y + V.a;
+    cam.clearViewOffset(); cam.fov = 40; cam.aspect = innerWidth / Math.max(1, innerHeight); cam.updateProjectionMatrix();
+    cam.position.set(c.x + Math.sin(y) * V.d, c.y + .35, c.z + Math.cos(y) * V.d); cam.lookAt(c);
+  };
+  addEventListener('message', e => { const m = e.origin === location.origin && e.data && e.data.pv; if (m) for (const k of ['a', 'd']) if (typeof m[k] === 'number') V[k] = m[k]; });
+}
 Promise.race([document.fonts ? document.fonts.load('800 64px "M PLUS Rounded 1c"', '東南西北中發萬一五九') : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).then(init, init);
 }

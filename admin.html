@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ペンペン工房（管理者ページ）</title>
+<style>
+:root { --bg: #f4f1ea; --card: #fff; --ink: #2a2430; --sub: #6d6577; --line: #ddd5c8; --acc: #2f6fd6; --chg: #fff1c2; --chgL: #e0a400; --bad: #c8402e; --ok: #2c8a4a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "IPAGothic", Meiryo, sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: #2a2430; color: #fff; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+header h1 { margin: 0; font-size: 17px; }
+header .st { font-size: 12px; opacity: .85; }
+header .st b { color: #ffd65a; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; background: #fffaf0; border-bottom: 1px solid var(--line); position: sticky; top: 42px; z-index: 4; }
+nav button { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 4px 12px; font: inherit; cursor: pointer; }
+nav button.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+nav button i { font-style: normal; display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 5px; border-radius: 8px; background: var(--chgL); color: #fff; font-size: 11px; }
+#wrap { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 12px; max-width: 1400px; margin: 0 auto; }
+@media (min-width: 1000px) { #wrap { grid-template-columns: 1fr 340px; } #pv { position: sticky; top: 100px; align-self: start; } }
+@media (max-width: 999px) { body:not(.t-look) #pv { display: none; } #pv { order: -1; } }
+main { min-width: 0; }
+.hint { color: var(--sub); font-size: 12px; margin: 4px 0 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.card h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.card h3 small { color: var(--sub); font-weight: normal; }
+.card h4 { margin: 10px 0 4px; font-size: 13px; color: var(--sub); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
+.f { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--sub); }
+.f.wide { grid-column: 1 / -1; }
+.f input, .f select, .f textarea { font: inherit; font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: #fff; width: 100%; }
+.f textarea { min-height: 52px; resize: vertical; }
+.f input[type=checkbox] { width: auto; }
+.f input[type=color] { height: 32px; padding: 2px; }
+.f.chg input, .f.chg select, .f.chg textarea { background: var(--chg); border-color: var(--chgL); }
+.f .base { font-size: 11px; color: var(--chgL); }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.t th, table.t td { border-bottom: 1px solid #eee6da; padding: 3px 4px; text-align: left; vertical-align: middle; }
+table.t th { color: var(--sub); font-weight: normal; font-size: 12px; }
+table.t td .f { min-width: 64px; }
+table.t td .f input { padding: 2px 4px; }
+.btn { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+.btn.bad { color: var(--bad); border-color: #e8b4ab; }
+.btn:disabled { opacity: .5; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.mini { font-size: 12px; padding: 2px 8px; }
+#pv .card { padding: 8px; }
+#pv iframe { width: 100%; aspect-ratio: 1 / 1; border: 0; border-radius: 8px; background: #cfe6f3; display: block; }
+#pv .row { justify-content: center; }
+.diff { font-size: 13px; margin: 0; padding-left: 18px; }
+.diff li { margin: 2px 0; }
+.diff .o { color: var(--sub); text-decoration: line-through; }
+.diff .n { color: var(--ok); font-weight: bold; }
+.msg { padding: 8px 10px; border-radius: 8px; background: #eef4ff; margin: 8px 0; }
+.msg.bad { background: #fdeceb; color: var(--bad); }
+.msg.ok { background: #e8f6ec; color: var(--ok); }
+details summary { cursor: pointer; }
+code { background: #f1ece3; padding: 0 4px; border-radius: 4px; }
+#load { padding: 40px; text-align: center; color: var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐧 ペンペン工房</h1>
+  <span class="st" id="st">読みこみ中…</span>
+</header>
+<nav id="tabs"></nav>
+<div id="wrap">
+  <main id="main"><p id="load">ゲームのデータを読みこんでいます…</p></main>
+  <aside id="pv">
+    <div class="card">
+      <iframe id="pvf" title="武器のプレビュー"></iframe>
+      <div class="row">
+        <button class="btn mini" data-pv="-0.6">前</button>
+        <button class="btn mini" data-pv="3.14">うしろ</button>
+        <button class="btn mini" data-pv="1.57">右の横</button>
+        <button class="btn mini" data-pv="-1.57">左の横</button>
+        <button class="btn mini" data-pvd="1">ちかく／とおく</button>
+      </div>
+      <p class="hint" id="pvn" style="text-align:center;margin:0"></p>
+    </div>
+  </aside>
+</div>
+<script src="js/admin.js"></script>
+</body>
+</html>
