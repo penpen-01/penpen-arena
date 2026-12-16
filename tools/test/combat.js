@@ -1,4 +1,5 @@
-// 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技・大剣のガードと衝撃波）を練習モードで確かめる
+// 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技・大剣のガードと衝撃波・
+// 双剣の5段・当たりの数え方・ステップ・見切り・X字斬り・乱れ牙）を練習モードで確かめる
 const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -104,9 +105,9 @@ const SC = __dirname + '/out/';
   await p.keyboard.down('KeyK'); await W(600);
   const sp = await E(() => [__dbg.player.state, __dbg.player.gauge]);
   await W(300);
-  await p.screenshot({ path: SC + out + '-special.png' });
   await p.keyboard.up('KeyK'); await W(80);
   const sp2 = await E(() => __dbg.player.state);
+  await p.screenshot({ path: SC + out + '-special.png' });   // 撮っている間もゲームは進むので、確かめてから撮る
   check('special', sp[0] === 'special' && sp[1] < .1 && sp2 === 'special' && hud[0] === 3 && hud[1] && hud[2], [sp, sp2, hud]);
   await W(1300);
   // ストックの表示：2.5 なら金色が2つ、3つ目は半分くらいまで青
@@ -189,6 +190,62 @@ const SC = __dirname + '/out/';
     return r;
   });
   check('great quake', qk[0][0] === 40 && qk[0][1] === 12 && qk[1][1] === 0, qk);
+  // 13) 双剣の連続攻撃：5回押すと a1→a5。武器ボタンの名前は「ステップ」
+  await E(() => { const me = __dbg.player; me.setWeapon('twin_fang'); me.sta = 100; me.hp = me.max; me.state = 'idle'; me.iT = 0; me.pos.set(0, 0, 14); me.yaw = Math.PI; __dbg.setLock(null); });
+  await W(200);
+  await E(() => { window.__mv = []; const me = __dbg.player; window.__iv = setInterval(() => { const k = me.state + ':' + me.mv; if (window.__mv[window.__mv.length - 1] !== k) window.__mv.push(k); }, 10); });
+  for (let i = 0; i < 5; i++) { await p.keyboard.press('KeyJ'); await W(100); }   // 双剣は1段が短い（.3秒）。続けて押す
+  await W(800);
+  const dq = await E(() => { clearInterval(window.__iv); return [window.__mv, document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn').hidden]; });
+  check('dual combo a1-a5', dq[0].join(',').includes('attack:a1,attack:a2,attack:a3,attack:a4,attack:a5') && dq[1] === 'ステップ' && !dq[2], dq);
+  // 双剣の当たりは少しずつ数える（cw）：4段目まで（6回）当ててもダウンせず全部入り、5段目でふっとばしてダウン
+  const dd = await E(() => {
+    const me = __dbg.player, o = __dbg.fighters[1], r = [];
+    o.alive = true; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; o.kb.set(0, 0, 0); o.pos.set(0, 0, 12.6); me.pos.set(0, 0, 14); me.yaw = Math.PI; me.mvLv = 1;
+    for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5']) { const M = me.mvD(mv); for (const h of M.hits) { o.pos.set(0, 0, 12.6); me.moveHit(M, h); r.push(o.state + (o.iT > 0 ? '!' : '')); } }
+    return [r, Math.round(o.max - o.hp), o.stunDur];
+  });
+  check('dual hits chain', dd[0].length === 6 && dd[0].slice(0, 5).every(x => x === 'stun') && dd[0][5] === 'stun!' && dd[1] === 32 && dd[2] > .5, dd);
+  await W(900);
+  // 14) ステップ：武器ボタンで短く動く（スタミナ12）。攻撃の途中からも出せる
+  await E(() => { const me = __dbg.player; me.state = 'idle'; me.sta = 100; me.staT = 5; me.dodgeCd = 0; me.pos.set(0, 0, 14); });
+  await p.keyboard.press('KeyI'); await W(40);
+  const st1 = await E(() => [__dbg.player.state, __dbg.player.stepK, Math.round(__dbg.player.sta)]);
+  await W(400);
+  await E(() => { __dbg.player.dodgeCd = 0; __dbg.player.sta = 100; });
+  await p.keyboard.press('KeyJ'); await W(60); await p.keyboard.press('KeyI'); await W(40);
+  const st2 = await E(() => [__dbg.player.state, __dbg.player.stepK]);
+  check('dual step', st1[0] === 'dodge' && st1[1] && st1[2] === 88 && st2[0] === 'dodge' && st2[1], [st1, st2]);
+  await W(400);
+  // 15) 見切り：ステップの無敵の間に攻撃を受けるとダメージなしで見切り。すぐ攻撃すると、よけた相手へ走って斬り抜ける（強さ3）
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.state = 'idle'; me.sta = 100; me.staT = 0; me.dodgeCd = 0; me.hp = me.max; me.mkT = 0; me.pos.set(0, 0, 14); me.yaw = Math.PI; o.alive = true; o.hp = o.max; o.state = 'idle'; o.pos.set(0, 0, 10.5); });
+  await p.keyboard.press('KeyI'); await W(40);
+  const mk = await E(() => { const me = __dbg.player, o = __dbg.fighters[1], hp0 = me.hp; const r = __dbg.applyHit(me, 10, o, new THREE.Vector3(0, 0, 3), null); return [r, me.hp === hp0, me.mkT > 0]; });
+  await W(150); mk.push(await E(() => document.querySelector('#b-wpn').classList.contains('on')));   // 反撃できる間は武器ボタンが光る
+  await p.keyboard.press('KeyJ'); await W(40);
+  const mk2 = await E(() => [__dbg.player.state, __dbg.player.rushTo === __dbg.fighters[1], __dbg.player.rushLv]);
+  await W(500);
+  const mk3 = await E(() => [__dbg.player.mv, __dbg.player.mvLv]);
+  check('dual mikiri', mk[0] === false && mk[1] && mk[2] && mk[3] && mk2[0] === 'rush' && mk2[1] && mk2[2] === 3 && mk3[0] === 'ra' && mk3[1] === 3, [mk, mk2, mk3]);
+  await W(800);
+  // 16) X字斬り：ストックを1つ使って、X字の斬撃を飛ばす（前の相手に当たる）
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.state = 'idle'; me.gauge = 1.2; me.pos.set(0, 0, 14); me.yaw = Math.PI; o.alive = true; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.pos.set(0, 0, 10.5); __dbg.setLock(o); });
+  await W(60); await p.keyboard.press('KeyK'); await W(40);
+  const xs1 = await E(() => __dbg.player.state);
+  await W(600);
+  const xs2 = await E(() => Math.round(__dbg.fighters[1].max - __dbg.fighters[1].hp));
+  check('dual x-slash', xs1 === 'skill' && xs2 === 10, [xs1, xs2]);
+  await W(500);
+  // 17) 乱れ牙：相手のまわりを回りながら8回斬って、最後にたたきつける（回っている間は無敵）
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; if (!o.alive) o.revive(); o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; me.state = 'idle'; me.gauge = 3; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 3); me.yaw = Math.PI; __dbg.setLock(o); });
+  await W(60); await p.keyboard.down('KeyK'); await W(600);
+  const bz1 = await E(() => [__dbg.player.state, __dbg.player.iT > 0]);
+  await p.keyboard.up('KeyK'); await W(250);
+  await p.screenshot({ path: SC + out + '-blitz.png' });
+  await W(1500);
+  const bz2 = await E(() => [__dbg.player.state, Math.round(__dbg.fighters[2].max - __dbg.fighters[2].hp), __dbg.fighters[2].stunDur]);
+  check('dual blitz', bz1[0] === 'special' && bz1[1] && bz2[0] === 'idle' && bz2[1] === 27 && bz2[2] > .5, [bz1, bz2]);
+  await E(() => { __dbg.setLock(null); __dbg.player.setWeapon('iron_sword'); });
   await p.screenshot({ path: SC + out + '-hud.png' });
   console.log('OK:', ok.length, '\n  ' + ok.join('\n  '));
   console.log('NG:', bad.length, '\n  ' + bad.join('\n  '));

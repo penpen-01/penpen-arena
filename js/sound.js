@@ -111,6 +111,8 @@ window.Snd = (() => {
     shotNone: (d, t) => { noise(d, t, { f: 1500, f2: 4500, q: 2, dur: .22, vol: .9, a: .02 }); return .24; },
     jump: (d, t) => { osc(d, t, { type: 'square', f: 330, f2: 700, dur: .12, vol: .17, lp: 2200 }); return .13; },
     dodge: (d, t) => { noise(d, t, { f: 2400, f2: 700, dur: .18, vol: .75, a: .01 }); return .2; },
+    step: (d, t) => { noise(d, t, { f: 3200, f2: 1400, q: 1.2, dur: .1, vol: .6, a: .005 }); return .12; },
+    mikiri: (d, t) => { noise(d, t, { type: 'highpass', f: 5000, dur: .1, vol: .45, a: .004 }); osc(d, t, { type: 'triangle', f: mtof(93), dur: .1, vol: .2 }); osc(d, t + .05, { type: 'triangle', f: mtof(100), dur: .32, vol: .18 }); return .38; },
     ko: (d, t) => { osc(d, t, { type: 'square', f: 660, f2: 110, dur: .55, vol: .14, lp: 1600 }); osc(d, t + .05, { f: 120, f2: 40, dur: .4, vol: .6 }); return .6; },
     revive: (d, t) => { arp(d, t, [79, 84, 88], .05, { type: 'triangle', dur: .2, vol: .16 }); return .32; },
     // 宝箱・道具

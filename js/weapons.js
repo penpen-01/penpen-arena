@@ -675,7 +675,7 @@ window.WeaponKit = function (L) {
       const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
-      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0 };
+      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair };
     },
     RECIPES, MAT,
   };
