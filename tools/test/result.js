@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const p=await b.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true}); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.route('https://cdnjs.cloudflare.com/**',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(THREE_JS,'utf8')}));
- await p.route('https://fonts.**',r=>r.abort());
+ await require('./font.js')(p);
  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.gs==='title',{timeout:20000});
  await p.keyboard.press('Enter'); await p.waitForTimeout(400); console.log('enter ->', await p.evaluate(()=>__dbg.gs));
  await p.tap('#h-set'); await p.waitForTimeout(200);

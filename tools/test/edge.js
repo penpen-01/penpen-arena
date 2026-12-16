@@ -12,7 +12,7 @@ const OK_LEAD = .3;   // これより小さいと NG（峰から当たって見�
   const p = await (await b.newContext({ viewport: { width: 320, height: 240 } })).newPage(); const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
-  await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await require('./font.js')(p);
   await p.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#title'); await p.waitForTimeout(300); await p.click('#h-eq'); await p.waitForTimeout(300);

@@ -10,7 +10,7 @@ const out = process.argv[2] || 'rot';
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message));
     await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
-    await p.route('https://fonts.**', r => r.abort());
+    await require('./font.js')(p);
     await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
     await p.waitForTimeout(800);
     const info = () => p.evaluate(() => ({ cls: document.documentElement.className, cw: document.getElementById('c').width, ch: document.getElementById('c').height, aspect: __dbg.camera.aspect.toFixed(2) }));

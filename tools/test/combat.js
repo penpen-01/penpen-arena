@@ -10,7 +10,7 @@ const SC = __dirname + '/out/';
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
-  await p.route('https://fonts.**', r => r.abort());
+  await require('./font.js')(p);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 20000 });
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   await p.click('#h-vs'); await p.waitForSelector('#prac'); await p.click('#prac'); await p.waitForTimeout(1200);

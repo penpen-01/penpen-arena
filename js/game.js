@@ -2485,7 +2485,7 @@ function refreshSlots() {
   if (!player) return;
   slotsEl.querySelectorAll('.slot').forEach((b, i) => {
     const s = SLOTS[i];
-    if (s.w) { if (b.dataset.w !== player.weapon) { b.dataset.w = player.weapon; b.innerHTML = `${gearIcon('weapon', player.weapon)}<span>${esc(wName(player.weapon))}</span><kbd>1</kbd>`; b.setAttribute('aria-label', '武器：' + wName(player.weapon)); } }
+    if (s.w) { if (b.dataset.w !== player.weapon) { b.dataset.w = player.weapon; b.innerHTML = `${gearIcon('weapon', player.weapon)}${slotName(wName(player.weapon))}<kbd>1</kbd>`; b.setAttribute('aria-label', '武器：' + wName(player.weapon)); } }
     else { const n = player.inv[s.item]; b.querySelector('em').textContent = mode === 'practice' ? '∞' : '×' + n; b.classList.toggle('empty', n <= 0); }
   });
 }
@@ -2840,7 +2840,12 @@ const barsHtml = v => BARS.map((n, i) => `<div class="bar2"><b>${n}</b>${[0, 1, 
 // 武器の種類ごとに、その種類で選べる属性の武器
 const variants = t => WLIST.filter(id => wType(id) === t);
 // 武器を1本ずつ並べる（そうび・ずかん）
-const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}<span${wName(id).length >= 9 ? ' class="long"' : ''}>${esc(wName(id))}</span>${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
+// 名前の文字の数（全角1・半角0.55）。枠の幅に入るように文字を小さくするのに使う（CSS の --n）
+const fitN = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? .55 : 1), 0).toFixed(2);
+const fitSpan = t => `<span style="--n:${fitN(t)}">${esc(t)}</span>`;
+// アイテム欄の武器の名前：長い名前は「バーニング／ソード」のように2行にする
+const slotName = t => { const m = t.length > 5 && t.match(/^(.+?)(ソード|ブレード|ファング)$/); return m ? `<span class="two" style="--n:${Math.max(fitN(m[1]), fitN(m[2]))}">${esc(m[1])}<br>${esc(m[2])}</span>` : fitSpan(t); };
+const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}${fitSpan(wName(id))}${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
 // 武器についているスキルと必殺技の説明（そうび・ずかん）。まだ作っていない種類には出さない
 function skillHtml(id, how) {
   const t = wType(id); if (WT[t].wip) return '';
@@ -2849,6 +2854,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: '画面の見やすさを直しました', b: '試合のアイテム欄の個数（×1・×2）を右上の赤い丸にして、名前と重ならないようにしました。左上の名前とHPのうしろに暗い帯を敷き、頭の上の名前にも黒いふちをつけて、明るい机の上でも読みやすくしました。そうびの画面では、武器の名前を枠に入る大きさに縮めて「…」で切れないようにし、ペンペンの下のボタンが重ならないようにしました（入らないときは2段）。説明に続きがあるときは、下がうすくなってスクロールできることがわかります。' },
   { d: '2026-12-16', t: '雷と風の双剣「ボルトファング」「ゲイルファング」が入りました', b: '双剣に属性の2本が増えました。ボルトファングは黒い刃に稲妻が走り、刃先が稲妻の形に折れて黄色く光る雷属性。ゲイルファングは白い羽のような刃に風のすじが光り、つばの両はしで風が渦を巻く風属性です。技はツインファングと同じで、スキル（X字斬り）を当てると、雷はときどき相手をしびれさせ（0.8秒動けない）、風は必ず大きくふっとばします（数字はすべて仮）。' },
   { d: '2026-12-16', t: '双剣の5段目を「八の字の斬り下げ」に変えました', b: '双剣「ツインファング」の連続攻撃の最後（5段目）が、峰（ぎざぎざの側）で斬っているように見えていたので作り直しました。跳びながら両手を頭の上へ振りかぶり、着地しながら両手を外の下へいきおいよく振り下ろします。うしろから見ると、剣と軌跡が「八」の字になります。威力とふっとばしは前と同じです。' },
   { d: '2026-12-16', t: '双剣「ツインファング」が使えるようになりました', b: '左右の手に1本ずつ、牙のように反った片刃の剣を持つ新しい武器です。右→左→交差→くるっと回って2回→八の字の斬り下げの5段。ためるとその場で6回の連続斬り、ジャンプ攻撃は空中で回って3回、ダッシュ攻撃は走りながら2回斬り抜けます。スキルは「X字斬り」（X字の斬撃を飛ばす）、必殺技は「乱れ牙」（相手のまわりを回りながら8回斬って、最後にたたきつける）。武器ボタンはステップで、相手の攻撃が当たる直前にステップすると「見切り」。すぐ攻撃すると相手へ走って斬り抜けます。CPUのマジョリンも双剣を使います（数字はすべて仮）。' },
@@ -3228,7 +3234,7 @@ function renderPick() {
     pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => equipSet('weapon', b.dataset.id)));
   } else {
     const L = KIND[k].list, cur = save.eq[k], it = L[cur];
-    const cells = Object.keys(L).map(id => `<button class="cell${id === cur ? ' sel' : ''}${L[id].wip ? ' wip' : ''}" data-id="${id}" aria-pressed="${id === cur}">${gearIcon(k, id)}<span>${L[id].name}</span>${L[id].wip ? '<em>準備中</em>' : ''}</button>`).join('');
+    const cells = Object.keys(L).map(id => `<button class="cell${id === cur ? ' sel' : ''}${L[id].wip ? ' wip' : ''}" data-id="${id}" aria-pressed="${id === cur}">${gearIcon(k, id)}${fitSpan(L[id].name)}${L[id].wip ? '<em>準備中</em>' : ''}</button>`).join('');
     pk.innerHTML = `<div class="ph">${KIND[k].name}の装備をえらぶ<small>${k === 'body' ? 'マント・リュック・鎧・翼など、体につける物から1つ' : '頭にかぶる物から1つ'}</small></div>
       <div class="grid">${cells}</div>
       <div class="det scroll"><div class="dl"><div class="dn">${esc(it.name)}<small>${KIND[k].name}の装備</small></div><p class="note">${esc(it.role || '何もつけない。ペンペンそのままの姿')}</p></div>
@@ -3239,7 +3245,12 @@ function renderPick() {
       equipSet(k, id);
     }));
   }
+  requestAnimationFrame(() => moreHint(pk.querySelector('.det')));
 }
+// 続きがある枠（説明など）は下をうすくして、スクロールできることがわかるようにする
+function moreHint(el) { if (el) el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 4); }
+document.addEventListener('scroll', e => { const t = e.target; if (t.classList && (t.classList.contains('det') || t.classList.contains('zinfo'))) moreHint(t); }, true);
+addEventListener('resize', () => document.querySelectorAll('.det,.zinfo').forEach(moreHint));
 
 // ----- ずかん -----
 // turn：武器だけを見せる回転台、h：画面に収める高さ、hold：ペンペンに持たせて見る
@@ -3255,7 +3266,7 @@ function renderZukan() {
   if (!items.some(o => o.id === zk.id)) zk.id = items[0].id;
   $('#z-tabs').innerHTML = [['weapon', '武器'], ['head', '頭'], ['body', '体']].map(([k, n]) => `<button class="tab${zk.tab === k ? ' sel' : ''}" role="tab" aria-selected="${zk.tab === k}" data-z="${k}">${n}</button>`).join('');
   $('#z-tabs').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zk.tab = b.dataset.z; zk.id = ''; zk.hold = false; renderZukan(); }));
-  $('#z-list').innerHTML = `<div class="ph">${{ weapon: '武器', head: '頭', body: '体' }[zk.tab]}<small>${items.length}こ</small></div><div class="grid">${items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}<span>${esc(zkName(zk.tab, o.id))}</span>${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('')}</div>`;
+  $('#z-list').innerHTML = `<div class="ph">${{ weapon: '武器', head: '頭', body: '体' }[zk.tab]}<small>${items.length}こ</small></div><div class="grid">${items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}${fitSpan(zkName(zk.tab, o.id))}${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('')}</div>`;
   $('#z-list').querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { zk.id = b.dataset.id; renderZukan(); }));
   zkInfo(); zkShow();
 }
@@ -3275,7 +3286,7 @@ function zkInfo() {
   const btns = wip ? '' : `<div class="zb">${tab === 'weapon' && wType(id) !== 'none' ? `<button class="mb blue" id="z-hold">${zk.hold ? '武器だけを見る' : 'ペンペンに持たせる'}</button>` : ''}<button class="mb gold" id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button></div>`;
   const zi = $('#z-info'), same = zi.dataset.id === tab + ':' + id, top = zi.scrollTop;
   zi.innerHTML = `<h3>${esc(zkName(tab, id))}</h3><div class="tg">${tags}</div>${btns}${body}`;
-  zi.dataset.id = tab + ':' + id; zi.scrollTop = same ? top : 0;
+  zi.dataset.id = tab + ':' + id; zi.scrollTop = same ? top : 0; requestAnimationFrame(() => moreHint(zi));
   const hb = $('#z-hold'); if (hb) hb.addEventListener('click', () => { zk.hold = !zk.hold; zkInfo(); zkShow(); });
   const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { save.eq[tab] = id; writeSave(); toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
   $('#z-wip').hidden = !wip;

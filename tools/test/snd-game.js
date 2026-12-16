@@ -8,7 +8,7 @@ const SP = __dirname + '/out';
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + e.stack)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
-  await p.route('https://fonts.**', r => r.abort());
+  await require('./font.js')(p);
   await p.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 20000 });
   // 呼ばれた効果音と BGM を記録する

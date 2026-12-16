@@ -5,7 +5,7 @@ const fs=require('fs');
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}); const ctx=await b.newContext({viewport:{width:640,height:360}});
  const errs=[];
  await ctx.route('https://cdnjs.cloudflare.com/**',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(THREE_JS,'utf8')}));
- await ctx.route('https://fonts.**',r=>r.abort());
+ await require('./font.js')(ctx);
  // 画面は撮らないので小さく描く（ソフトウェア描画は画面の大きさで重さが決まる）
  // GPU stall…：ソフトウェア描画のドライバが出す速さの注意（武器のサムネイルを作るとき）。ゲームのまちがいではないので数えない
  const mk=async(n)=>{const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(n+' PAGEERR '+e.message+'\n'+e.stack)); p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/Failed to load resource|GPU stall due to ReadPixels/.test(m.text()))errs.push(n+' CONSOLE '+m.text())}); await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.gs==='title',{timeout:20000}); await p.click('#title'); await p.waitForTimeout(300); await p.click('#h-vs'); await p.waitForSelector('#cpu'); return p;};

@@ -33,7 +33,7 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ui{position:absolute;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.tag{position:absolute;transform:translate(-50%,-100%);font:800 12px/1.2 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;text-shadow:0 1px 2px #000c;white-space:nowrap}
+.tag{position:absolute;transform:translate(-50%,-100%);font:800 12px/1.2 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000;white-space:nowrap}
 .tag .bar{width:64px;height:6px;margin:3px auto 0}
 .tag .bar i{background:linear-gradient(#ff7a6a,#d33a2c)}
 .bar{width:min(calc(var(--vw,1vw)*34),220px);height:12px;background:#0008;border-radius:6px;overflow:hidden;border:1px solid #fff7}
@@ -43,8 +43,9 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 @keyframes spin{to{rotate:360deg}}
 #hp{left:12px;top:10px;display:flex;gap:10px;align-items:center}
 #face{width:54px;height:54px;border-radius:50%;background:#fff;border:3px solid var(--gold);display:grid;place-items:center;overflow:hidden;flex:none}
-#hp b{font-size:15px;font-weight:900}
-#hpnum{font-size:12px;margin-left:6px;opacity:.9}
+#hp>div:last-child{background:linear-gradient(90deg,#0d1b36d0 60%,#0d1b3600);padding:3px 26px 5px 9px;border-radius:12px}
+#hp b{font-size:15px;font-weight:900;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000}
+#hpnum{font-size:12px;margin-left:6px;text-shadow:0 0 2px #000,0 0 2px #000}
 #st{display:flex;gap:4px;margin-top:4px;min-height:18px}
 /* スタミナ（黄）と技ゲージ（ペンペンマーク3つ＝ストック）。たまりかけのマークは下から青くたまり、たまったマークは金色。3つで光る（スキル長押しで必殺技） */
 .bar.thin{position:relative;height:6px;margin-top:3px;width:min(calc(var(--vw,1vw)*28),180px);border-radius:4px}
@@ -90,7 +91,9 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 .slot svg{width:32px;height:32px}
 .slot.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 14px #f2c23088}
 .slot.empty{opacity:.45}
-.slot em{position:absolute;right:5px;top:30px;font-style:normal;font-size:13px;font-weight:900}
+.slot em{position:absolute;right:-7px;top:-7px;min-width:22px;height:20px;line-height:16px;padding:0 4px;border-radius:10px;background:#d9342b;border:2px solid #fff;font-style:normal;font-size:12px;font-weight:900;text-align:center;text-shadow:none;box-shadow:0 1px 3px #0008}
+.slot span{white-space:nowrap;max-width:100%;overflow:hidden}
+.slot{container-type:inline-size}.slot span[style]{font-size:min(11px,calc((100cqw - 2px) / var(--n)))}.slot span.two{line-height:1.05;text-align:center}
 .slot kbd{position:absolute;left:5px;top:3px;font:700 10px "M PLUS Rounded 1c";opacity:.6}
 #ov{position:absolute;inset:0;display:grid;place-items:safe center;background:radial-gradient(#0002,#000b);z-index:5;padding:16px;overflow:auto}
 .panel{background:linear-gradient(#21457a,#17335d);color:#fff;border-radius:20px;padding:20px 26px 24px;width:min(560px,100%);text-align:center;box-shadow:0 5px 0 #0d2142,0 12px 40px #0008;border:4px solid var(--gold)}
@@ -142,7 +145,7 @@ body[data-gs=equip] #toast,body[data-gs=zukan] #toast{top:calc(var(--st) + var(-
 .help p{margin:4px 0!important;font-size:12.5px!important}
 .touch-only{display:none}
 @media (pointer:coarse){.touch-only{display:block}.kb-only{display:none!important}}
-html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);font-size:12px;font-weight:800;background:#000a;padding:3px 10px;border-radius:8px;white-space:nowrap}html.pnarrow #map{display:none}html.pnarrow #slots{bottom:auto;top:120px}html.pnarrow .slot{width:52px;height:60px}html.pnarrow .slot svg{width:26px;height:26px}html.pnarrow .slot em{top:24px}
+html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);font-size:12px;font-weight:800;background:#000a;padding:3px 10px;border-radius:8px;white-space:nowrap}html.pnarrow #map{display:none}html.pnarrow #slots{bottom:auto;top:120px}html.pnarrow .slot{width:52px;height:60px}html.pnarrow .slot svg{width:26px;height:26px}html.pnarrow .slot em{top:-6px}
 /* スマホ横画面：ヘッダーを消してゲームを全画面にし、ボタンを小さく・端の切り欠きを避ける */
 
   html.lsm #map{display:none}
@@ -166,7 +169,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   html.lsm #slots{bottom:8px;gap:4px}
   html.lsm .slot{width:48px;height:54px;font-size:9px;border-radius:10px}
   html.lsm .slot svg{width:24px;height:24px}
-  html.lsm .slot em{top:22px;font-size:11px}
+  html.lsm .slot em{top:-6px;right:-6px;min-width:19px;height:18px;line-height:14px;font-size:10.5px}
   html.lsm .slot kbd{display:none}
   html.lsm .panel{padding:12px 18px 16px}
   html.lsm .keys{margin:8px 0;font-size:12px}
@@ -289,10 +292,11 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .cell svg{width:32px;height:32px}
 .wth{width:40px;height:40px;object-fit:contain;pointer-events:none;-webkit-user-drag:none}.cell .wth{width:38px;height:38px;margin:-3px 0}.eslot i .wth{width:40px;height:40px}.slot .wth{width:34px;height:34px}html.lsm .slot .wth{width:26px;height:26px}
 .cell span{font-size:9.5px;font-weight:800;margin-top:1px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cell{container-type:inline-size}.cell span[style]{font-size:min(9.5px,calc((100cqw - 6px) / var(--n)));text-overflow:clip}
 .cell.sel{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a,0 0 12px #ffd54a99;background:#1d4a85}
 .cell.wip{opacity:.55}
 .wgrid{grid-template-columns:repeat(4,1fr)}
-.cell.wc span{padding:0 2px}.cell.wc span.long{font-size:8.3px;letter-spacing:-.02em}
+.cell.wc span{padding:0 2px}
 .cell em.el{left:2px;right:auto}.cell em.el.fire{background:#ff7a2a}.cell em.el.ice{background:#3fb6e8;color:#06304a}.cell em.el.thunder{background:#ffd21a;color:#3a2c00}.cell em.el.wind{background:#3fcf8e;color:#063a24}
 .cell em{position:absolute;right:2px;top:2px;font-style:normal;font-size:8px;font-weight:800;border-radius:4px;padding:0 3px;background:#e04b8a}
 .cell em.box{background:#c98a14}
@@ -302,7 +306,9 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .chip.sel{border-color:#fff;box-shadow:0 0 0 2px #ffd54a}
 .chip.fire.sel{background:#ff7a2a}.chip.ice.sel{background:#3fb6e8}.chip.none.sel{background:#7f8da3}
 .chip:disabled{opacity:.4}
-.det{flex:1;min-height:0;display:flex;gap:10px;background:#0f2748;border-radius:10px;padding:7px 9px;border:2px solid #4b6fa3;overflow:auto}
+.det{flex:1;min-height:0;display:flex;gap:10px;background:#0f2748;border-radius:10px;padding:7px 9px;border:2px solid #4b6fa3;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffd54a #0000}
+.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0003);mask-image:linear-gradient(#000 calc(100% - 30px),#0003)}
+.det::-webkit-scrollbar,.zinfo::-webkit-scrollbar{width:5px}.det::-webkit-scrollbar-thumb,.zinfo::-webkit-scrollbar-thumb{background:#ffd54a;border-radius:3px}
 .det .dl{flex:1;min-width:0}
 .det .dn{font-size:15px;font-weight:900;line-height:1.3}.det .dn small{display:block;font-size:10px;color:#cfe6ff;font-weight:700}
 .bar2{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;margin-top:3px}
@@ -314,9 +320,10 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .det .dt .tbd{color:#cfe6ff}
 .note{font-size:12px;line-height:1.6;color:#e6f0ff;margin:0}
 #e-area{left:206px;right:calc(min(390px,46%) + 16px);top:44px;bottom:50px}
-.ped{position:absolute;bottom:52px;margin:0;font-size:10px;color:#fff;text-shadow:0 1px 3px #000c;text-align:center;left:206px;right:calc(min(390px,46%) + 16px)}
-.eacts{position:absolute;left:206px;right:calc(min(390px,46%) + 16px);bottom:10px;display:flex;justify-content:center;gap:4px}
-.eacts button{height:32px;min-width:0;flex:0 1 50px;border-radius:9px;border:1px solid #fff6;background:#ffffff1c;font-size:11px;font-weight:900;padding:0 4px;white-space:nowrap}
+.ebot{position:absolute;left:206px;right:calc(min(390px,46%) + 16px);bottom:10px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.ped{margin:0;font-size:10px;color:#fff;text-shadow:0 1px 3px #000c;text-align:center}
+.eacts{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.eacts button{height:30px;min-width:0;flex:0 0 auto;border-radius:9px;border:1px solid #fff6;background:#ffffff1c;font-size:10.5px;font-weight:900;padding:0 6px;white-space:nowrap}
 .eacts button:active{background:#ffffff40}
 .tabs{display:flex;gap:6px;margin-left:8px}
 .tab{height:30px;border-radius:15px;border:2px solid #1b2f57;background:#fff8;color:#1d2a44;font-weight:900;font-size:13px;padding:0 14px}
@@ -397,8 +404,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
     <div class="hdr"><button class="back" data-back aria-label="ホームにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>そうび</b><span class="hint2">枠を選ぶ → 右から選ぶ → その場でペンペンに反映</span></div>
     <div class="eslots" id="e-slots"></div>
     <div class="area" id="e-area"></div>
-    <p class="ped" data-drag></p>
-    <div class="eacts" id="e-acts"></div>
+    <div class="ebot"><p class="ped" data-drag></p><div class="eacts" id="e-acts"></div></div>
     <div class="epick pan" id="e-pick"></div>
   </div>
 
