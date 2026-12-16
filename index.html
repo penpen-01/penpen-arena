@@ -26,6 +26,7 @@ html.rot{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom);--st:env
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;position:fixed;inset:0;background:#f1dfc2;color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer}
+button.tapping{filter:brightness(1.3) saturate(1.15)}
 #game{position:fixed;inset:0;background:#f1dfc2;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* スマホ・タブレットを縦に持っているとき（画面の向きを固定していても）は、ゲーム全体を90°回して横画面で表示する */
 html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);transform:rotate(90deg);transform-origin:0 0}

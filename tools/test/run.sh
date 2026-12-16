@@ -18,9 +18,9 @@ L=()
 for a in "$@"; do
   case "$a" in
     motion) L+=("combat.js cb" edge.js) ;;
-    ui) L+=("screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph") ;;
+    ui) L+=("screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" tap.js) ;;
     net) L+=(net2.js net3.js) ;;
-    all) L+=(net2.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js) ;;
+    all) L+=(net2.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js tap.js) ;;
     *) L+=("$a") ;;
   esac
 done

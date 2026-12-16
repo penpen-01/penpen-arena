@@ -2919,6 +2919,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: 'ボタンが反応しにくいのを直しました', b: 'スマホで押している間に指が少し動いたり、押している途中で画面が書きかわったりすると、ボタンが反応しないことがありました。指をはなした場所が同じボタンの上（または少しはずれただけ）なら、必ず押したことになるようにしました。押している間はボタンが明るく光ります。試合の「やめる」は、まちがえて押さないように2回押すしくみのままです。' },
   { d: '2026-12-16', t: '「肩ごし」の視点を作り直しました', b: 'ペンペンが画面の左下で大きく切れていたので、ペンペンがいつも画面の真ん中の少し左にいて、全身が見えるようにしました。少し上から見下ろすので、アイテム欄とも重なりません。ロック中は、相手がペンペンの右に見えます。' },
   { d: '2026-12-16', t: '視点を切りかえられるようにし、当たったときの手ごたえを足しました', b: '試合の視点を「ふつう」と「肩ごし」（低く近いカメラ）から選べます。右上の「視点」ボタン、せってい、PC は V キーで切りかえられます（くらべて決めるための仮のしくみです）。攻撃が当たった瞬間に少しだけ止まり（ヒットストップ）、白い星と輪の光が出ます。相手が攻撃を始めると武器の先が光るので、見てからガードや回避がしやすくなります。回避とステップの間は、うしろに残像が出ます。' },
   { d: '2026-12-16', t: '画面の見やすさを直しました', b: '試合のアイテム欄の個数（×1・×2）を右上の赤い丸にして、名前と重ならないようにしました。左上の名前とHPのうしろに暗い帯を敷き、頭の上の名前にも黒いふちをつけて、明るい机の上でも読みやすくしました。そうびの画面では、武器の名前を枠に入る大きさに縮めて「…」で切れないようにし、ペンペンの下のボタンが重ならないようにしました（入らないときは2段）。説明に続きがあるときは、下がうすくなってスクロールできることがわかります。' },
@@ -3093,6 +3094,29 @@ function openCard(k) {
 }
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
 $('#h-close').addEventListener('click', () => { if (cardK === 'join') openCard('vs'); else closeCard(); });
+// 指で押したボタンを確実に反応させる（2026-12-16 作者「ボタンが押しにくい・何回押しても反応しづらい時がある」）。
+// スマホのブラウザは、押している間に指が少しでも動いたり、ボタンが描き直されたりすると click を出さないことがある。
+// そこで、指をはなした所が押したボタンの上なら、その場で自分で click を出す（あとから来るブラウザの click は二重にならないよう捨てる）。
+// 押している間はボタンを明るくする（押せたことがわかるように）。技のボタン・アイテム欄は押した瞬間に動くので対象外
+let tapB = null, tapX = 0, tapY = 0, tapSup = -1e9;
+const tapOK = b => b && !b.disabled && !b.closest('[data-act],.slot,.btn');
+const tapOff = () => { if (tapB) tapB.classList.remove('tapping'); tapB = null; };
+document.addEventListener('pointerdown', e => {
+  tapOff(); if (e.pointerType === 'mouse') return;
+  const b = e.target.closest && e.target.closest('button'); if (!tapOK(b)) return;
+  tapB = b; tapX = e.clientX; tapY = e.clientY; b.classList.add('tapping');
+}, true);
+document.addEventListener('pointerup', e => {
+  const b = tapB; tapOff(); if (!b || e.pointerType === 'mouse' || Math.hypot(e.clientX - tapX, e.clientY - tapY) > 26) return;
+  // はなした所のボタン。押している間に描き直されていたら、同じ id か data-* の新しいボタンを押す
+  const t = document.elementFromPoint(e.clientX, e.clientY), u = t && t.closest('button');
+  const same = u && (u === b || (!b.isConnected && ((b.id && u.id === b.id) || (b.dataset.id && u.dataset.id === b.dataset.id) || (b.dataset.k && u.dataset.k === b.dataset.k))));
+  const hit = same ? u : (b.isConnected && (() => { const r = b.getBoundingClientRect(); return e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 8 && e.clientY < r.bottom + 8; })() ? b : null);
+  if (!tapOK(hit)) return;
+  tapSup = performance.now(); hit.click();
+}, true);
+document.addEventListener('pointercancel', tapOff, true);
+document.addEventListener('click', e => { if (e.isTrusted && performance.now() - tapSup < 700) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 // ボタンを押した音（技のボタン・道具・テンキー・そうびの選択は、それぞれの動きの音を鳴らすので除く）
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button');
