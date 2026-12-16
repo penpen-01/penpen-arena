@@ -12,7 +12,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
  await p.tap('#h-close'); await p.tap('#h-vs'); await p.tap('#cpu'); await p.waitForSelector('#cpugo'); await p.tap('#cpugo'); await p.waitForTimeout(600);
  console.log('player name in match', await p.evaluate(()=>__dbg.player.name));
  await p.evaluate(()=>{for (const f of __dbg.fighters) if (!f.isPlayer) f.hurt(500, __dbg.player);});
- await p.waitForTimeout(4000);
+ await p.waitForFunction(()=>__dbg.gs==='end',null,{timeout:60000}); await p.waitForTimeout(300);
  console.log('after win', await p.evaluate(()=>__dbg.gs), (await p.innerText('#panel')).replace(/\n+/g,' | ').slice(0,80));
  await p.tap('#totitle'); await p.waitForTimeout(500);
  console.log('to lobby', await p.evaluate(()=>[__dbg.gs, document.body.dataset.gs, getComputedStyle(document.querySelector('#joy')).display, document.querySelector('#home').hidden, document.querySelector('#h-wins').textContent].join(' ')));

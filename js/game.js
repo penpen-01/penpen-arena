@@ -2171,7 +2171,7 @@ class Fighter {
   hurt(dmg, src, silent, kbv, effect, cw, nf) {
     if (!this.alive || isMenu()) return false;   // 試合の外ではダメージなし
     // 復活してすぐの無敵・味方の攻撃（チーム戦）・時間切れのあと（撃破数のルールは点数を決めたあとで変えない）はダメージなし
-    if (this.spawnT > 0 || ally(this, src) || (rule.re && gs !== 'play')) return false;
+    if (this.spawnT > 0 || ally(this, src) || (!online && mode === 'cpu' && gs !== 'play')) return false;
     if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
     if (!silent && this.state === 'guard' && this.facing(kbv, src)) { this.block(dmg, src, kbv); return false; }
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
@@ -2957,6 +2957,7 @@ function cycleLock() {
   if (!best && !lockT) toast('近くにロックできる相手がいません');
   else if (best && !lockHint) { lockHint = true; toast('ロック：もう一度押すと次の相手、長押しで外す'); }
 }
+let watchF = null;   // 観戦で映している羽
 const cam = { yaw: Math.PI, pitch: .38, dist: 6.4, look: V3(0, 1.5, 15), side: 0 };
 // 試合の視点（2026-12-16 くらべるために2つ。せってい・試合の右上のボタン・V キーで切りかえる）
 // std：ふつう（少し見下ろす）。tps：肩ごし（低く近い。右の肩のうしろから、少し前の上を見る。ペンペンは画面の少し左下）
@@ -2989,7 +2990,12 @@ function updateCamera(dt) {
     cam.pitch = clamp(cam.pitch + camDY * .004, C.pmin, C.pmax);
   }
   // 対人戦で自分が倒れたら、生き残っている誰かを映す（観戦）
-  const me = player.alive || !online ? player : (fighters.find(f => f.alive) || player);
+  // 自分が倒れたら、生き残っている誰かを映す（観戦。対人戦と、CPU戦の生き残り・1対1）。倒した相手を先に
+  let me = player;
+  if (!player.alive && (online || spect)) {
+    if (!watchF || !watchF.alive) watchF = player.lastBy && player.lastBy.alive ? player.lastBy : fighters.find(f => f.alive);
+    me = watchF || player;
+  }
   const head = me.pos.clone().add(V3(0, 1.5, 0)); let want = head;
   if (lockT) {
     const d = lockT.pos.clone().sub(me.pos);
@@ -3019,7 +3025,7 @@ gauEl.innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 34 30" aria-hidden="true
 const pmEls = [...gauEl.children], pmFill = pmEls.map(e => e.querySelector('.pf')), pmLast = [-1, -1, -1];
 const mapC = $('#map'), mx = mapC.getContext('2d');
 let timeLeft = 150, stStr = '', scStr = '';
-const scoreEl = $('#score'), myScEl = $('#mysc');
+const scoreEl = $('#score'), myScEl = $('#mysc'), quitEl = $('#quit');
 function updateHud() {
   if (!player) return;
   hpFill.style.width = (player.hp / player.max * 100) + '%';
@@ -3037,6 +3043,8 @@ function updateHud() {
     + (lockT ? '<span style="background:#b91c1c">ロック中</span>' : '');
   if (s !== stStr) { stEl.innerHTML = s; stStr = s; }
   const tl = Math.max(0, Math.ceil(timeLeft));
+  if (document.body.hasAttribute('data-spect') !== spect) document.body.toggleAttribute('data-spect', spect);   // 観戦中は操作のボタンを隠す
+  const ql = spect && !online && gs === 'play' ? '結果へ' : 'やめる'; if (quitEl.textContent !== ql) quitEl.textContent = ql;   // CPU戦の観戦中は、すぐ結果へ
   if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
     // 撃破数のルール：時間と、倒れている間は復活までの秒。下の帯に点数（チーム戦はチームの合計）
@@ -3047,7 +3055,7 @@ function updateHud() {
     if (h !== scStr) { scoreEl.innerHTML = h; scStr = h; }
     const m = score(player) + '点'; if (myScEl.textContent !== m) myScEl.textContent = m;
   }
-  else topEl.textContent = `残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
+  else topEl.textContent = `${spect && !online ? '観戦中　' : ''}残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
   // スキルボタン：ストックが1つたまるまで暗く、3つで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
   sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
   sklBtn.classList.toggle('full', player.gauge >= GAUGE.special);
@@ -3205,7 +3213,7 @@ function spawnRoster(list) {
   for (const o of pops) o.el.remove(); pops.length = 0;
   fighters = list.map(o => new Fighter(o)); player = fighters.find(f => f.isPlayer) || fighters[0];
   for (const c of chests) { c.active = true; c.g.visible = scenery === 'full'; c.lid.rotation.x = 0; c.open = c.respawn = 0; }
-  setLock(null); refreshSlots(); spect = false; cer = null;
+  setLock(null); refreshSlots(); spect = false; cer = null; watchF = null;
   $('#hp b').textContent = player.name;
   for (const f of fighters) if (f.tag) f.tag.classList.toggle('ally', ally(f, player));   // チーム戦の味方は青い札
 }
@@ -3224,6 +3232,7 @@ const startOffline = () => startLocal('cpu'), startPractice = () => startLocal('
 let quitArm = 0;
 function quitMatch() {
   if (online || (gs !== 'play' && gs !== 'ending')) return;
+  if (spect && gs === 'play') { timeUp(true); return; }   // CPU戦の観戦中：「結果へ」で、残っている羽をHPで並べて終わる
   if (mode === 'practice' || quitArm > 0) { goHome(); return; }
   quitArm = 2.5; $('#quit').classList.add('arm'); toast('もう一度押すとホームに戻ります');
 }
@@ -3237,13 +3246,26 @@ function checkEnd() {
     if (alive.length <= 1) { gs = 'ending'; endT = 1.6; if (player.alive) player.place = 1; won = player.place === 1; if (alive[0]) alive[0].winT = 1; }
     return;
   }
-  if (!player.alive) { gs = 'ending'; endT = 1.6; won = false; }
-  else if (alive.length === 1) { gs = 'ending'; endT = 1.3; won = true; player.place = 1; }
-  if (gs === 'ending' && alive.length === 1) alive[0].winT = 1;
+  // CPU戦（生き残り・1対1）：自分が倒れても、最後の1羽まで観戦できる（2026-12-16 作者）。終わったら表彰（勝利画面）
+  if (!player.alive && !spect && alive.length > 1) { spect = true; setLock(null); setTimeout(() => { if (gs === 'play' && spect) toast('観戦中… 右上の「結果へ」ですぐ終われます'); }, 1600); }
+  if (alive.length <= 1) {
+    if (alive[0]) alive[0].place = 1;
+    won = player.place === 1; drawn = !alive.length;
+    startCer(alive.slice(0, 1), alive.length ? '' : 'ひきわけ…');
+  }
 }
-function timeUp() {
+// 勝利画面を始める（win：勝った羽。少しして並べる）
+function startCer(win, msg) { gs = 'ending'; endT = 3.4; cer = { t: 0, set: false, win }; setLock(null); if (msg) toast(msg); }
+function timeUp(skip) {
   if (!online && rule.re) { scoreEnd(); return; }
   const alive = fighters.filter(f => f.alive).sort((a, b) => b.hp - a.hp);
+  if (!online) {
+    // 残っている羽を、残りのHPの順に並べる
+    alive.forEach((f, i) => { f.place = i + 1; });
+    won = player.place === 1; drawn = false;
+    startCer(alive.slice(0, 1), skip ? '' : 'タイムアップ！ 残りHPで順位を決めます');
+    return;
+  }
   if (player.alive) player.place = alive.indexOf(player) + 1;
   won = player.place === 1; if (alive[0]) alive[0].winT = 1;
   gs = 'ending'; endT = .8; toast('タイムアップ！ 残りHPで順位を決めます');
@@ -3270,14 +3292,13 @@ let cer = null;
 function scoreEnd() {
   const win = scoreWinners();
   won = win.includes(player); drawn = !win.length;
-  gs = 'ending'; endT = 3.4; cer = { t: 0, set: false, win };
-  setLock(null); toast('タイムアップ！');
+  startCer(win, 'タイムアップ！');
 }
 // 勝った羽はものさしの上（前）、負けた羽はそのうしろの左右（上の順位ほど近く）
 const CER_AT = { 1: [[0, 1]], 2: [[-1.1, 1], [1.1, 1]] }, CER_LOSE = [[-2.7, -1.3], [2.7, -1.3], [-4.5, -2.4], [4.5, -2.4]];
 function placeCeremony() {
   cer.set = true; cerCam.pos.set(0, 1.95, 5.4); cerCam.look.set(0, 1.05, 1);
-  const others = ranking().filter(f => !cer.win.includes(f)), W = cer.win.length ? cer.win : [];
+  const others = (rule.re ? ranking() : fighters.slice().sort((a, b) => a.place - b.place)).filter(f => !cer.win.includes(f)), W = cer.win.length ? cer.win : [];
   const put = (f, x, z) => {
     if (!f.alive) f.revive();
     Object.assign(f, { state: 'idle', st: 0, vy: 0, spawnT: 0, iT: 0, dash: false, hs: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0 });
@@ -3304,8 +3325,8 @@ function showResult() {
   // 勝った数を数える（れんしゅうは数えない）
   if (won && (mode === 'cpu' || mode === 'online')) { save.wins[mode]++; writeSave(); }
   Snd.jingle(won ? 'win' : 'lose');
-  const panel = $('#panel'), re = !!(!online && rule.re && mode === 'cpu');
-  const res = `<div class="res ${won ? 'win' : 'lose'}">${won ? '勝利！' : re && drawn ? '引き分け' : '敗北…'}</div>`;
+  const panel = $('#panel'), side = !online && mode === 'cpu' && !!cer, re = side && !!rule.re;
+  const res = `<div class="res ${won ? 'win' : 'lose'}">${won ? '勝利！' : side && drawn ? '引き分け' : '敗北…'}</div>`;
   const btns = `<button class="go" id="again">${online ? '部屋に戻る' : 'もう一度'}</button>
     ${online ? '' : '<p class="rbtns"><button class="sub" id="torule">ルール・CPUを変える</button><button class="sub" id="totitle">ホームへ</button></p>'}`;
   if (re) {
@@ -3315,6 +3336,12 @@ function showResult() {
       : `<h2>${player.place}位 / ${fighters.length}羽（${rule.name}）</h2>`;
     panel.innerHTML = `${res}${head}<table class="rank"><tr><th></th><th></th><th>点数</th><th>倒した</th><th>倒された</th></tr>${rows}</table>
       <p class="rnote">点数＝倒した数－倒された数。同点なら与えたダメージが多いほうが上</p>${btns}`;
+  } else if (side) {
+    // 生き残り・1対1：倒れた順の順位の表（倒した数・与えたダメージ）。最後まで残った羽が左で喜んでいる
+    const rows = fighters.slice().sort((a, b) => a.place - b.place).map(f => `<tr class="${f === player ? 'me' : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td>${f.kills}</td><td>${Math.round(f.dealt)}</td></tr>`).join('');
+    panel.innerHTML = `${res}<h2>${player.place}位 / ${fighters.length}羽（${rule.name}）・${Math.round(matchLen - Math.max(0, timeLeft))}秒</h2>
+      <table class="rank"><tr><th></th><th></th><th>倒した</th><th>与えたダメージ</th></tr>${rows}</table>
+      <p class="rnote">順位は倒れた順。時間切れ・「結果へ」では、残っている羽を残りのHPで並べます</p>${btns}`;
   } else {
     panel.innerHTML = `${res}
     <h2>${player.place}位 / ${fighters.length}羽${mode === 'cpu' && !online ? `（${rule.name}）` : ''}</h2>
@@ -3322,7 +3349,7 @@ function showResult() {
     <p style="font-size:13px;color:#cfe6ff">${won ? '武器・頭・体は、ホームの「そうび」で変えられます。大剣は振りかぶりの後半に「ひるまない」性質があります。' : 'ロックオンして横移動で回り込み、相手の攻撃の隙に打ち込むのが基本です。回避中は無敵です。'}</p>
     ${btns}`;
   }
-  $('#ov').classList.toggle('side', re);   // 撃破数のルールは結果を右に出し、左に勝った羽を見せる
+  $('#ov').classList.toggle('side', side);   // CPU戦は結果を右に出し、左に勝った羽を見せる（勝利画面）
   if (online) {
     if (room && room.host) quiet(Net.update(room.path, { state: 'lobby' }));
     $('#again').addEventListener('click', backToRoom);
@@ -3442,6 +3469,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: 'CPU戦の生き残り・1対1で、観戦と表彰ができるようになりました', b: '自分が倒れても、最後の1羽が決まるまで試合を観戦できます（倒した相手を映します。右上の「結果へ」ですぐ終わることもできます）。試合が終わったら、勝った羽がものさしの上で喜ぶ表彰のあと、倒れた順の順位の表が出ます。' },
   { d: '2026-12-16', t: 'CPUと対戦でルールとCPUを選べるようになりました', b: '「CPUと対戦」を押すと、ルール（生き残り・撃破数・1対1・チーム戦）と、出てくるCPU（席ごとにランダムか8羽のどれか）を選べます。撃破数とチーム戦は、倒されても3秒で復活し、3分で点数（倒した数－倒された数）を競います。点数は画面の上と名前の横に出ます。終わったら勝った羽がものさしの上で喜びます。友だちとの対戦は今までのルールのままです。' },
   { d: '2026-12-16', t: '銃の弾・リロード・ロックの外し方・CPUを直しました', b: '銃の弾をおそく・大きく・こい色（紺のふちどり）にして、遠くからならギリギリよけられるようにしました。連続攻撃は1発ごとに少し間をあけ、弾は15発に増やしました。スライディング撃ちは、回避やダッシュのすぐあとにスティックを倒したまま攻撃でも出せます（スマホでダッシュと攻撃を同時に押さなくてよい）。リロードは、体の前で左のヒレが光る弾倉を銃に込める動きに作り直しました。ロックボタンを長押しするとロックが外れます。CPUは8羽の中から試合ごとに3羽がランダムで出ます（それぞれ武器が決まっています）。CPUが銃の弾をよける・ガードする確率は少し下げました。ブラスターのにぎりに光る弾倉の窓と金の帯、胴のうしろに金のヒレを足しました（数字はすべて仮）。' },
   { d: '2026-12-16', t: '銃「ブラスター」3本が使えるようになりました', b: '片手で持つ光線銃の新しい武器です（この日のうちに弾・リロード・スライディング撃ちの出し方を直しました。上のおしらせを見てください）。弾は本当に飛ぶので、よければ当たりません。攻撃を押すたびに1発（3発目は強い弾）で、撃ちながら歩けます（遅くなります）。近い相手には銃でなぐります。ためると相手をつらぬく大きな弾（ためきると当たった所で爆発してダウン）。ジャンプ攻撃は空中からななめ下へ2発、ダッシュ中に攻撃するとスライディングしながら2発。スキルは「散弾」（扇形に5発。近いほど多く当たる）、必殺技は「極太ビーム」（約2秒撃ちつづける）。弾は9発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。ブルーブラスター（属性なし）・フラッシュブラスター（光）・サイクロンブラスター（風）の3本です。CPUのボウケンもブラスターを使います（数字はすべて仮）。' },
@@ -3618,7 +3646,7 @@ function openCard(k) {
       <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
       <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
-      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒）。「撃破数」は倒されても3秒で復活し、3分で点数（倒した数－倒された数）がいちばん多い羽の勝ち。「1対1」はCPU 1羽と勝負。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
+      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数（倒した数－倒された数）がいちばん多い羽の勝ち。「1対1」はCPU 1羽と勝負。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
   } else if (k === 'news') {
     cb.innerHTML = `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>`;
