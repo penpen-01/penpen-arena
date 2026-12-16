@@ -21,6 +21,8 @@ const views = JSON.parse(process.argv[5] || '[["g",3.14,1.3,3.6],["f",-0.6,0.4,3
   // EDGE=1：片刃の刃の帯を赤くする（刃と峰のどちらから当たって見えるかを、うしろ（試合のカメラ）と前から見る）
   if (process.env.EDGE) await p.evaluate(() => { const P = __dbg.player.p, red = new THREE.MeshBasicMaterial({ color: 0xff2020 });
     for (const w of [P.wpn, P.off]) if (w) w.traverse(m => { if (m.userData.tag === 'edge') m.material = red; }); });
+  // SETUP='JS'：撮る前にページの中で動かす（姿勢の数字をためしに変えるとき。例 SETUP='__dbg.RL.push.lx = -.8'）
+  if (process.env.SETUP) await p.evaluate(process.env.SETUP);
   // 動きを止める：update は姿勢を作るだけにする
   await p.evaluate(() => { const f = __dbg.player; f.update = function (dt) { if (this.__fix) { this.state = this.__fix[0]; this.mv = this.__fix[1]; this.st = this.__fix[2]; this.mvLv = this.__fix[3]; this.chargeFull = true; } this.anim(dt, 0); this.sync(); }; f.yaw = f.homeYaw; });
   for (const [name, state, mv, st, lv] of frames) {
