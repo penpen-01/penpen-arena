@@ -1,6 +1,6 @@
 // ペンペン ジオラマバトルアリーナ：武器のひな形（部品キット）
 // 武器は部品（刃・つば・柄・柄頭・盾）の組み合わせで作る。部品の形・飾り・色を「レシピ」で変えると、別の武器になる
-// ペンペンマーク（お腹のチューリップ）は、片手剣はつばの真ん中、盾は真ん中、大剣は刃の根元のメダル（宝石）に入れて「ペンペンの武器」だとわかるようにする
+// ペンペンマーク（お腹のチューリップ）は、片手剣はつばの真ん中、盾は真ん中、大剣は刃の根元のメダル（宝石）、双剣は刃の根元の金の王冠に入れて「ペンペンの武器」だとわかるようにする
 // 座標：武器は z が刃の向き（手で持つところが 0 付近）、y が刃の幅の向き、x が刃の面の向き。盾は x 横・y 上・z 前
 window.WeaponKit = function (L) {
   const { THREE, toonMat, outlineM, SHARED, TULIP } = L;
@@ -553,6 +553,65 @@ window.WeaponKit = function (L) {
     return { parts: K.done(true), tipZ: zb + L * .8, len: L + zb - (pz - pr - .05), edge: -1 };
   }
 
+  // ----- 双剣のひな形（2026-12-16 新しくデザイン。片手剣・大剣の部品は使わない） -----
+  // 牙のように反った短い片刃。外のふくらんだ側が刃（光る帯）、内のへこんだ側が峰で、根元の近くにぎざぎざの切れこみと前を向くとげ。
+  // 刃の根元に金の王冠（ペンペンマーク）と宝石。柄は交差に巻いた革、峰の側に拳を守る弓（ナックルガード）ととげ、柄頭は輪（作者が Gemini でもらった絵が元）。
+  // 2本で1組（左手も同じ形を持つ）。ここでは刃を +y に描き、最後に半回転させて刃を -y に置く（大剣と同じ）
+  function dual(R) {
+    const K = Kit(), b = R.blade, zb = .09, L = b.len, cv = b.curve;
+    // 刃の中心の線（先へいくほど峰の側へ反る）と、刃・峰までの幅
+    const cy = s => -cv * s * s, wE = s => b.w * (.6 + .55 * Math.sin(Math.PI * s)) * (1 - Math.pow(s, 4)), wS = s => b.ws * (1 - .6 * s);
+    const N = 26, C = [], Sp = [];
+    for (let i = 0; i <= N; i++) { const s = i / N * .97, z = zb + s * L; C.push([cy(s) + wE(s), z]); }
+    const tip = [cy(1.02) - .006, zb + L * 1.03];
+    C.push(...quad(C[C.length - 1], [cy(.99) + wE(.97) * .5, zb + L], tip, 4));
+    // 峰の線：先から根元へ。根元の近くに V の切れこみ（notches：[s, 深さ]）
+    for (let i = N; i >= 0; i--) {
+      const s = i / N * .97, z = zb + s * L; let y = cy(s) - wS(s);
+      for (const [a, d] of b.notches) { const u = (s - a) / .06; if (u > 0 && u < 1) y += d * (u < .6 ? u / .6 : (1 - u) / .4); }
+      Sp.push([y, z]);
+    }
+    // 刃の身（平らな面）：峰の線 → 根元 → 刃の内側の線
+    K.add(b.flat, extYZ(clean([...Sp, [cy(0) - wS(0), zb - .02], [cy(0) + wE(0) - .02, zb - .02], ...C]), .03, .005), false);
+    // 刃先の帯（根元で 0 から広がる）
+    const len = [0]; for (let i = 1; i < C.length; i++) len.push(len[i - 1] + Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1]));
+    const tot = len[len.length - 1];
+    K.add(b.edgeM, edgeBand(C, C.map((p, i) => b.edge * Math.min(1, len[i] / .06, .15 + (tot - len[i]) / .07)), .015, .0025));
+    // 峰の帯（暗い金属。切れこみに沿う。刃より少し厚い）
+    K.add(R.spineM, extYZ(strip(Sp.slice(1, Sp.length - 1).reverse(), .022, .12), .036, .004));
+    // 峰の金の鋲（根元の近く。ぎざぎざより下）
+    K.add(R.mark, [.12, .21].flatMap(sv => { const k = Math.round((1 - sv / .97) * N); return [1, -1].map(sd => at(ball(.012, .6, 1, 1, 8), sd * .021, Sp[k][0] - .001, Sp[k][1])); }), false);
+    // 樋：峰に沿って細い溝の線
+    K.add(b.groove, extYZ(strip(Array.from({ length: 14 }, (_, i) => { const s = .1 + i / 13 * .62; return [cy(s) + wE(s) * .18, zb + s * L]; }), .016, .3), .044, 0), false);
+    // 峰の根元から前（刃先の向き）へ反るとげ
+    K.add(R.spikeM, hornGeo([0, cy(.05) - wS(.05) + .01, zb + .02], [0, cy(.05) - wS(.05) - .05, zb + .03], [0, cy(.05) - wS(.05) - .07, zb + .1], .016, .002, 8, 6));
+    // 刃の根元の金の王冠（ペンペンマーク）と宝石。ふちは黒い帯
+    const mh = R.markH || .115, mz = zb + .02, mc = (cy(0) + wE(0) - wS(0)) / 2 - .005;
+    K.add(M_INK, extYZ(inset(xf(MARK, mh, mh, mc, mz + mh * .2), -.007), .05, .002), false);
+    K.add(R.mark, extYZ(xf(MARK, mh, mh, mc, mz + mh * .2), .056, .006));
+    K.add(R.gem, at(ball(.03, 1.5, 1, 1.05), 0, mc, mz + mh * .12));
+    // つば：短い横棒（刃の側と峰の側へ少し出る。先は丸い玉）
+    const gd = sym(path([['M', 0, -.018], ['L', .06, -.016], ['Q', .085, -.012, .088, .0], ['Q', .085, .014, .06, .016], ['L', 0, .018]]));
+    K.add(R.guardM, at(extYZ(gd, .05, .006), 0, mc, zb - .015));
+    K.add(R.guardM, [1, -1].map(sd => at(ball(.018), 0, mc + sd * .092, zb - .015)));
+    // 柄：交差に巻いた革（2本のらせんを重ねる）と金の輪
+    const gr = .024, g1 = zb - .04, g0 = g1 - (R.gripLen || .19);
+    K.add(R.grip, [wrapGrip(g1, g0, gr, .05, 10), wrapGrip(g0, g1, gr * .98, .05, 10)]);
+    const ring = (za, zb2, r) => lathe([[0, za], [r * .94, za], [r * 1.08, (za + zb2) / 2], [r * .94, zb2], [0, zb2]], 12);
+    K.add(R.metal, [ring(g1 + .01, g1 - .012, gr * 1.4), ring(g0 + .012, g0 - .01, gr * 1.4)]);
+    // 柄頭の輪（刃と同じ面に立つ）
+    const pr = .036, pz = g0 - .05, tor = new T.TorusGeometry(pr, .0105, 8, 18); tor.rotateY(Math.PI / 2);
+    K.add(R.bowM, at(tor, 0, mc, pz));
+    K.add(R.metal, lathe([[0, g0 - .008], [gr * .9, g0 - .008], [gr * .6, g0 - .016], [0, g0 - .016]], 10));
+    // 拳を守る弓：つばのはしから外へふくらんで柄頭の輪へ。外へとげ。bowSide：-1 は峰（ぎざぎざ）の側（作者の参考の絵に合わせた）、1 は刃の側
+    const bs = R.bowSide || -1, ba = [0, mc + bs * .088, zb - .015], bc = [0, mc + bs * .19, (zb + pz) / 2 - .02], be = [0, mc + bs * .02, pz - .03];
+    K.add(R.bowM, hornGeo(ba, bc, be, .011, .0095, 12, 6));
+    const bp = t => [0, 1, 2].map(k => (1 - t) * (1 - t) * ba[k] + 2 * (1 - t) * t * bc[k] + t * t * be[k]);
+    K.add(R.spikeM, [.2, .35, .5, .65, .8].flatMap(t => { const q = bp(t), dq = bp(t + .01), ty = dq[2] - q[2], tz = -(dq[1] - q[1]), tl = Math.hypot(ty, tz) || 1, ny = -bs * ty / tl, nz2 = -bs * tz / tl;
+      return hornGeo(q, [0, q[1] + ny * .03, q[2] + nz2 * .03], [0, q[1] + ny * .058, q[2] + nz2 * .058], .011, .002, 5, 6); }));   // 弓の外向きへ
+    return { parts: K.done(true), tipZ: zb + L * .82, len: L + zb - (pz - pr), edge: -1, pair: true };
+  }
+
   // ----- レシピ（名前はすべて仮） -----
   const M = MAT;
   const RECIPES = {
@@ -599,17 +658,23 @@ window.WeaponKit = function (L) {
         block: M.silver, plate: M.glacier, gem: M.aqua, frame: M.silver,
         fin: { len: .25, wid: .045, bend: .04, ang: -40, kind: 'crystal', m: M.ice, rim: M.silver, crystals: [[.55, .1, 20], [.9, .12, -10]], crystalM: M.ice }, grip: M.wrapB, metal: M.silver, pommel: 'snow' },
     },
+    // ----- 双剣（dual のひな形）。blade：刃（len 長さ、w 刃の側の幅、ws 峰の側の幅、curve 反り、notches 峰の切れこみ [s, 深さ]、edge 帯の幅）。2本で1組（左手も同じ形） -----
+    // ツインファング：鋼の牙の刃に光る刃先、暗い峰とぎざぎざ。金の王冠と青い宝石、紺の交差巻き、暗い鉄の弓と輪に銀のとげ
+    twin_fang: {
+      dual: { blade: { len: .62, w: .1, ws: .04, curve: .12, notches: [[.3, .036], [.42, .042], [.54, .038], [.66, .028]], edge: .03, flat: M.steel, edgeM: M.edge, groove: M.groove },
+        spineM: M.dark, spikeM: M.silver, mark: M.gold, gem: M.sapphire, guardM: M.gold, grip: M.wrapB, metal: M.gold, bowM: M.dark },
+    },
   };
 
   const cache = {};
   return {
     has: id => !!RECIPES[id],
-    // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
+    // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
-      const off = c.sh ? meshes(c.sh.parts) : null;
+      const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
       return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0 };
     },
     RECIPES, MAT,
