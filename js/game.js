@@ -476,8 +476,10 @@ const SAVE_KEY = 'penpen-save';
 const save = (() => {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   if (!s || typeof s !== 'object') s = {};
-  const eq = Object.assign({ head: 'crown', body: 'cape', weapon: 'burning_sword' }, s.eq);
-  s.eq = { head: okHead(eq.head), body: okBody(eq.body), weapon: okWeapon(eq.weapon) };
+  const eq = Object.assign({ head: 'crown', body: 'cape', weapon: 'burning_sword', sub: 'none' }, s.eq);
+  // sub：サブ武器（'none' はなし。メインと同じ武器にはしない）
+  s.eq = { head: okHead(eq.head), body: okBody(eq.body), weapon: okWeapon(eq.weapon), sub: okWeapon(eq.sub) };
+  if (s.eq.sub === s.eq.weapon) s.eq.sub = 'none';
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
   s.opt = Object.assign({ bgm: 2, se: 2, cam: 'std' }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）、cam：試合の視点（CAMS）
@@ -1697,6 +1699,12 @@ G2.up = { gx: -.32, gy: .94, gz: .5, yw: 0, pt: -2.2, rl: 0, tz: .8 };
 // 両手持ちのガード：剣を左上へ斜めに立て、刃の腹（平たい面）を前に向けて受ける。刃（-y）は左下を向く
 G2.guard = { gx: -.06, gy: .7, gz: .66, yw: 0, pt: -1.57, rl: 1.57, tz: -.7 };
 // 属性の効果を出すか決める。em：null（出さない）・'roll'（その属性の確率で）・'always'（必ず）
+// サブ武器の持ち替え（2026-12-16 作者が決めた）：止まっている時だけ（地上で何もしていない時）、0.3秒。その間は技が出せず、ゆっくり歩ける（ダメージは受ける）。
+// 見た目は「ポンと出す」だけ（背中には出さない。マントなどで隠れるため）。スタミナと技ゲージは共通、銃の弾は武器ごとにおぼえる。
+// t：持ち替えの時間（ポンの見た目と合わせてある）、buf：動いている最中に押したとき、止まったら替えるまで待つ時間、walk：持ち替え中の歩く速さの倍率
+const SWAP = { t: .3, buf: .4, walk: .5 };
+// ポンの大きさ（k：0〜1）。小さい所から少し大きくなって、元の大きさにもどる
+const popScale = k => k >= 1 ? 1 : k < .6 ? .1 + 1.05 * ease(k / .6) : 1.15 - .15 * ease((k - .6) / .4);
 // チーム戦の味方か（味方の攻撃は当たらない・ねらわない）
 const ally = (a, b) => !!a && !!b && a !== b && a.team != null && a.team === b.team;
 function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) return null; return em === 'always' || Math.random() < E.p ? E.effect : null; }
@@ -1713,6 +1721,8 @@ class Fighter {
       stepK: false, mkT: 0, mkSrc: null, mkDone: false, rushLv: 0,
       // 銃：ammo 残りの弾、aimF ねらっている相手（弾を向ける先）、slideDir ダッシュ撃ちですべる向き
       ammo: 0, aimF: null, slideDir: V3(0, 0, 1), slideT: 0,
+      // サブ武器：weapons［メイン, サブ（なければ null）］、wi いま持っている方、ammoBy 武器ごとの残りの弾、swapT 持ち替え中、swBuf 持ち替えの押しおき、popAt ポンを始めた時刻
+      ammoBy: {}, wi: 0, swapT: 0, swBuf: 0, popAt: -9,
       // team：チーム戦のチーム（0 か 1。ほかのルールは null）、deaths：倒された数、spawnT：復活したあとの無敵、loseT：負けて悔しがる（表情）
       // lastBy / lastByT：最後に攻撃を当ててきた相手とその時刻（自分の爆弾などで倒れたときも、その相手の撃破にする）
       team: o.team != null ? o.team : null, deaths: 0, spawnT: 0, loseT: 0, lastBy: null, lastByT: -9,
@@ -1727,6 +1737,8 @@ class Fighter {
     // head / body：頭と体の装備。hidden：スタジオ表示（そうび・ずかん）で隠しているか
     this.head = okHead(o.head); this.body = okBody(o.body); this.hidden = false;
     this.p = buildPenguin({ head: this.head, body: this.body }); scene.add(this.p.root); this.setWeapon(o.weapon); this.sync();
+    const sub = o.sub ? okWeapon(o.sub) : 'none';
+    this.weapons = [this.weapon, sub !== 'none' && sub !== this.weapon ? sub : null];
     if (!this.isPlayer) {
       this.tag = document.createElement('div'); this.tag.className = 'tag';
       this.tag.innerHTML = '<span></span><div class="bar"><i></i></div>';
@@ -1734,12 +1746,16 @@ class Fighter {
     }
   }
   // 武器を持ちかえる。wt：武器の種類、el：属性
-  setWeapon(k) {
+  // pop：試合中の持ち替え（ポンと出す。通信で届いた持ち替えも）。quiet なら見た目なしで替える
+  setWeapon(k, quiet) {
     const p = this.p; k = okWeapon(k);
+    const pop = !quiet && !!p.wpn && !isMenu() && k !== this.weapon && gs !== 'end';
+    const same = k === this.weapon;
+    if (this.weapon && !same) this.ammoBy[this.weapon] = this.ammo;   // 銃の弾は武器ごとにおぼえておく（同じ武器を持ち直したときは満タンにする）
     if (p.wpn) { p.wpn.parent.remove(p.wpn); disposeTree(p.wpn); }
     if (p.off) { p.lhand.remove(p.off); disposeTree(p.off); p.off = null; }
     this.weapon = k; this.wt = wType(k); this.el = wElem(k); this.Wd = wStats(k);
-    p.wpn = buildWeapon(k); this.ammo = WT[this.wt].mag || 0;
+    p.wpn = buildWeapon(k); this.ammo = !same && k in this.ammoBy ? this.ammoBy[k] : WT[this.wt].mag || 0;
     setTwo(p, !!WT[this.wt].two);
     p.lf.rotation.y = 0; p.lf.children[0].rotation.z = p.flips[1].spread * p.flips[1].s;   // 左のヒレを元に戻す（双剣・銃のあと）
     if (p.two) { p.wpn.position.set(0, 0, G2.hold); p.grip.add(p.wpn); this.g2 = Object.assign({}, G2.idle); twoHands(p, this.g2); }
@@ -1750,6 +1766,18 @@ class Fighter {
     // 盾：左のヒレの先が盾の裏（取っ手）に入るように持つ
     else if (p.wpn.userData.off) { p.off = p.wpn.userData.off; shieldPose(p); p.lhand.add(p.off); }
     else if (!p.two) { p.lf.rotation.z = 0; }
+    for (const w of [p.wpn, p.off]) if (w) w.userData.s0 = w.scale.clone();
+    if (pop) {
+      this.popAt = clock; this.sqv += 1.8; sfx('equip', this, .8);
+      const c = ELEM[this.el] ? ELEM[this.el].col : 0xfff2b0, h = this.pos.clone().add(V3(0, 1, 0)).addScaledVector(this.fwd(), .4);
+      sparks(h, c, 12, 3.5); sparks(h, 0xffffff, 6, 2.5);
+    }
+  }
+  // サブ武器に持ち替える（止まっている時だけ。update の idle から）
+  doSwap() {
+    this.swBuf = 0; this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
+    this.wi = 1 - this.wi; this.swapT = SWAP.t; this.setWeapon(this.weapons[this.wi]);
+    if (this.isPlayer) refreshSlots();
   }
   // 頭と体の装備を付け替える
   setGear(head, body) {
@@ -1784,7 +1812,7 @@ class Fighter {
     // ヒットストップ（hs）：当てた・受けた瞬間に、ほんの少しだけ止まる（時間を 0.08 倍にする。ボタンは受けつける）
     if (this.hs > 0) { const r = Math.min(this.hs, dt); this.hs -= dt; dt -= r * .92; }
     this.st += dt;
-    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT']) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT', 'swapT', 'swBuf']) this[k] = Math.max(0, this[k] - dt);
     if ((this.comboT -= dt) <= 0) this.combo = 0;
     if (this.burnT > 0) { this.burnT -= dt; if ((this.burnTick -= dt) <= 0) { this.burnTick = .5; this.hurt(1.5, this.burner, true); if (!this.alive) return; } }
     // スタミナ：使ってから少し待つと回復する（ガード中はゆっくり）。技ゲージ：時間でたまる（練習モードでは早くたまる）
@@ -1799,12 +1827,19 @@ class Fighter {
     if (inp.attack) this.buf = .3;
     if (inp.skill) this.sBuf = .3;
     if (inp.special) this.spBuf = .3;
+    if (inp.swap && this.weapons[1]) this.swBuf = SWAP.buf;
     this.vel.set(0, 0, 0);
     let leap = false;
-    if (this.state === 'idle') {
+    if (this.state === 'idle' && this.swapT > 0) {
+      // 持ち替えの間：技は出せない（押した技はおぼえておき、持ち替えが終わったら出る）。ゆっくり歩ける
+      if (ml > .05) this.vel.set(mv.x * sp * SWAP.walk, 0, mv.z * sp * SWAP.walk);
+      const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);
+      if (fd) this.faceTo(fd, 10, dt);
+    } else if (this.state === 'idle') {
       if (inp.item) this.useItem(inp.item, inp.face);
       const gun = act === 'reload', mag = WT[this.wt].mag;
-      if (inp.dodge && this.dodgeCd <= 0) this.doDodge(mv, ml);
+      if (this.swBuf > 0 && this.ground && this.weapons[1]) this.doSwap();
+      else if (inp.dodge && this.dodgeCd <= 0) this.doDodge(mv, ml);
       else if (act === 'step' && inp.step && this.dodgeCd <= 0) this.doStep(mv, ml, tgtDir);
       else if (gun && inp.step && this.ammo < mag) this.doReload();   // 銃：武器ボタンでリロード
       else if (this.spBuf > 0 && this.gauge >= GAUGE.special) this.doSpecial(tgt);
@@ -2225,7 +2260,7 @@ class Fighter {
   revive() {
     const re = rule.re && mode === 'cpu';
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: STA.max,
-      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null });
+      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
     if (this.isPlayer) { if (!re) this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
@@ -2495,6 +2530,9 @@ class Fighter {
   koFace() { const p = this.p; setExpr(p, 'ko'); p.jaw.rotation.x = .3; p.stars.visible = false; p.torso.scale.set(1, 1, 1); }
   sync() {
     const r = this.p.root; r.position.copy(this.pos); r.rotation.y = this.yaw;
+    // 持ち替えのポン：新しい武器が小さい所から少し大きくなって、元の大きさにもどる
+    const pk = (clock - this.popAt) / SWAP.t;
+    if (pk >= 0 && pk < 1.5) for (const w of [this.p.wpn, this.p.off]) if (w && w.userData.s0) w.scale.copy(w.userData.s0).multiplyScalar(popScale(pk));
     r.visible = !this.hidden && !(this.alive && (this.spawnT > 0 || (this.iT > 0 && this.state !== 'dodge' && this.state !== 'special')) && Math.floor(clock * 20) % 2);
     // 回避・ステップの無敵の間は、うしろに残像を置いていく（無敵だとわかるように）
     if (r.visible && this.alive && this.state === 'dodge' && this.iT > 0 && clock - (this.ghC || 0) > .045) { this.ghC = clock; ghost(this); }
@@ -2900,7 +2938,8 @@ function refreshSlots() {
   if (!player) return;
   slotsEl.querySelectorAll('.slot').forEach((b, i) => {
     const s = SLOTS[i];
-    if (s.w) { if (b.dataset.w !== player.weapon) { b.dataset.w = player.weapon; b.innerHTML = `${gearIcon('weapon', player.weapon)}${slotName(wName(player.weapon))}<kbd>1</kbd>`; b.setAttribute('aria-label', '武器：' + wName(player.weapon)); } }
+    // 武器のマス：いま持っている武器。サブ武器があれば右上に ⇄（押すと持ち替え）
+    if (s.w) { const w2 = player.weapons && player.weapons[1], key = player.weapon + '|' + !!w2; if (b.dataset.w !== key) { b.dataset.w = key; b.innerHTML = `${gearIcon('weapon', player.weapon)}${slotName(wName(player.weapon))}${w2 ? '<em class="sw">⇄</em>' : ''}<kbd>1</kbd>`; b.setAttribute('aria-label', '武器：' + wName(player.weapon) + (w2 ? '（押すと持ち替え）' : '')); } }
     else { const n = player.inv[s.item]; b.querySelector('em').textContent = mode === 'practice' ? '∞' : '×' + n; b.classList.toggle('empty', n <= 0); }
   });
 }
@@ -2924,7 +2963,9 @@ function playerInput(dt) {
   const y = cam.yaw, move = { x: Math.sin(y) * iy - Math.cos(y) * ix, z: Math.cos(y) * iy + Math.sin(y) * ix };
   let item = null;
   SLOTS.forEach((s, i) => { if (P('Digit' + (i + 1), 'slot' + i) && s.item) item = s.item; });
-  if (P('slot0')) toast('武器はホームの「そうび」で変えられます');
+  // 武器のマス（PCは 1 キー）：サブ武器に持ち替える
+  let swap = false;
+  if (P('slot0', 'Digit1')) { if (player.weapons[1]) swap = true; else toast('サブ武器は、ホームの「そうび」で選べます'); }
   // 攻撃：短く押すとふつうの攻撃、0.25秒より長く押すとため（はなすとため攻撃）
   const a = holdKey('atk', H('KeyJ', 'btn:atk'), P('KeyJ', 'btn:atk', 'click'), dt, .25);
   // スキル：短く押すとスキル、0.45秒より長く押すと（ストックが3つなら）必殺技
@@ -2937,7 +2978,7 @@ function playerInput(dt) {
   const d = holdKey('dodge', H('ShiftLeft', 'ShiftRight', 'btn:dodge'), P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dt, .2);
   // ロック：短く押すとロック（ロック中は次の相手へ）、0.4秒長押しでロックを外す（2026-12-16 作者「遠ざからないと外せない」）
   const lk = holdKey('lock', H('KeyL', 'Tab', 'btn:lock'), P('KeyL', 'Tab', 'btn:lock'), dt, .4);
-  return { move, item, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: d.holding,
+  return { move, item, swap, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: d.holding,
     guard: H('KeyI', 'btn:wpn', 'mouse2'), step: P('KeyI', 'btn:wpn', 'mouse2'), jump: P('Space', 'btn:jump'), lock: lk.tap || (lk.long && !lockT), unlock: lk.long && !!lockT };
 }
 
@@ -3044,6 +3085,7 @@ function updateHud() {
   if (s !== stStr) { stEl.innerHTML = s; stStr = s; }
   const tl = Math.max(0, Math.ceil(timeLeft));
   if (document.body.hasAttribute('data-spect') !== spect) document.body.toggleAttribute('data-spect', spect);   // 観戦中は操作のボタンを隠す
+  const ws = slotsEl.firstChild; if (ws.classList.contains('swapping') !== player.swapT > 0) ws.classList.toggle('swapping', player.swapT > 0);   // 持ち替え中は武器のマスを光らせる
   const ql = spect && !online && gs === 'play' ? '結果へ' : 'やめる'; if (quitEl.textContent !== ql) quitEl.textContent = ql;   // CPU戦の観戦中は、すぐ結果へ
   if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
@@ -3290,6 +3332,8 @@ function nextRound() {
   for (const a of [projs, bombs]) { for (const o of a) scene.remove(o.g); a.length = 0; }
   for (const f of fighters) {
     if (!f.alive) f.revive();
+    if (f.wi) { f.wi = 0; f.setWeapon(f.weapons[0], true); }   // ラウンドの始めはメインの武器
+    f.ammoBy = {};
     Object.assign(f, { hp: f.max, sta: STA.max, gauge: GAUGE.start, ammo: WT[f.wt].mag || 0, state: 'idle', st: 0, iT: 0, spawnT: 0, winT: 0, combo: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, hs: 0, vy: 0, dash: false, rushTo: null, mkT: 0 });
     Object.assign(f.inv, f.inv0); f.kb.set(0, 0, 0); f.pos.copy(f.home); f.yaw = f.homeYaw; f.p.root.visible = true; f.p.root.rotation.x = 0; f.sync();
     if (f.cpu) { f.ai.target = null; f.ai.t = 0; }
@@ -3503,7 +3547,7 @@ function gearIcon(kind, id) {
   }
   return (kind === 'head' ? ICO.head : ICO.body)[id] || ICO.head.none;
 }
-const KIND = { head: { name: '頭', list: HEADS }, body: { name: '体', list: BODIES }, weapon: { name: '武器' } };
+const KIND = { head: { name: '頭', list: HEADS }, body: { name: '体', list: BODIES }, weapon: { name: '武器' }, sub: { name: 'サブ武器' } };
 const BARS = ['こうげき', 'はやさ', 'リーチ', 'まもり'];
 const barsHtml = v => BARS.map((n, i) => `<div class="bar2"><b>${n}</b>${[0, 1, 2, 3, 4].map(j => `<i${j < v[i] ? ' class="f"' : ''}></i>`).join('')}</div>`).join('');
 // 武器の種類ごとに、その種類で選べる属性の武器
@@ -3523,6 +3567,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: 'サブ武器を持てるようになりました', b: '「そうび」でサブ武器（2本目の武器）を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます。近い武器と遠い武器を持っていったり、気分で替えたりできます。持ち替えは止まっている時だけで、0.3秒は技を出せません。HP・スタミナ・技ゲージは共通、銃の弾は武器ごとに残ります。CPUはまだサブ武器を持ちません。' },
   { d: '2026-12-16', t: '1対1が2本先取になりました', b: 'CPUとの1対1は、先に2ラウンド勝ったほうの勝ちです（1ラウンド1分30秒。時間切れは残りHPが多いほうのラウンド）。ラウンドごとにHP・スタミナ・技ゲージ・アイテムは始めにもどります。勝ったラウンドの数は画面の上の●で見られます。' },
   { d: '2026-12-16', t: 'CPU戦の生き残り・1対1で、観戦と表彰ができるようになりました', b: '自分が倒れても、最後の1羽が決まるまで試合を観戦できます（倒した相手を映します。右上の「結果へ」ですぐ終わることもできます）。試合が終わったら、勝った羽がものさしの上で喜ぶ表彰のあと、倒れた順の順位の表が出ます。' },
   { d: '2026-12-16', t: 'CPUと対戦でルールとCPUを選べるようになりました', b: '「CPUと対戦」を押すと、ルール（生き残り・撃破数・1対1・チーム戦）と、出てくるCPU（席ごとにランダムか8羽のどれか）を選べます。撃破数とチーム戦は、倒されても3秒で復活し、3分で点数（倒した数－倒された数）を競います。点数は画面の上と名前の横に出ます。終わったら勝った羽がものさしの上で喜びます。友だちとの対戦は今までのルールのままです。' },
@@ -3692,14 +3737,15 @@ function openCard(k) {
         <div><b>J・クリック</b>攻撃（J長押しでため）</div><div><b>K</b>スキル（長押しで必殺技）</div>
         <div><b>Shift</b>回避（押したままでダッシュ）</div><div><b>Space</b>ジャンプ</div>
         <div><b>I・右クリック</b>武器ボタン（ガード・ステップ・リロード）</div><div><b>L・Tab</b>ロックオン（長押しで外す）</div>
-        <div><b>2・3</b>回復薬・爆弾</div><div><b>V</b>視点の切りかえ（ふつう・肩ごし）</div>
+        <div><b>1</b>サブ武器に持ち替え</div><div><b>2・3</b>回復薬・爆弾</div><div><b>V</b>視点の切りかえ（ふつう・肩ごし）</div>
       </div>
-      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のアイコンで回復薬・爆弾を使います。</p>
+      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のいちばん左のマス（武器）でサブ武器に持ち替え、ほかのアイコンで回復薬・爆弾を使います。</p>
       <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。ロックボタンを長押しするとロックが外れます。</p>
       <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
       <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
       <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
       <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
+      <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
       <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数（倒した数－倒された数）がいちばん多い羽の勝ち。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
@@ -3945,33 +3991,49 @@ const EQ = { slot: 'weapon', wf: 'all' };
 function goEquip() { gs = 'equip'; zkClear(); if (player) player.hidden = false; renderEquip(); syncGs(); }
 function renderEquip() {
   const e = save.eq;
-  const rows = [['head', HEADS[e.head].name, gearIcon('head', e.head)], ['body', BODIES[e.body].name, gearIcon('body', e.body)], ['weapon', wName(e.weapon), gearIcon('weapon', e.weapon)]];
+  const rows = [['head', HEADS[e.head].name, gearIcon('head', e.head)], ['body', BODIES[e.body].name, gearIcon('body', e.body)], ['weapon', wName(e.weapon), gearIcon('weapon', e.weapon)],
+    ['sub', e.sub === 'none' ? 'なし' : wName(e.sub), e.sub === 'none' ? ICO.head.none : gearIcon('weapon', e.sub)]];
+  // サブ武器の枠を選んでいる間は、サブ武器を持たせて見せる
+  const show = EQ.slot === 'sub' && e.sub !== 'none' ? e.sub : e.weapon;
+  if (player && player.weapon !== show) player.setWeapon(show, true);
   $('#e-slots').innerHTML = rows.map(([k, n, ic]) => `<button class="eslot${EQ.slot === k ? ' sel' : ''}" data-k="${k}" aria-pressed="${EQ.slot === k}"><i>${ic}</i><span><small>${KIND[k].name}</small><b class="nm" style="--n:${fitN(n)}">${esc(n)}</b></span></button>`).join('')
-    + `<button class="eslot dash" disabled><i>${ICO.head.none}</i><span><small>サブ武器</small>未定（試して決める）</span></button>`;
+    ;
   $('#e-slots').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { EQ.slot = b.dataset.k; renderEquip(); }));
   renderPick();
 }
 function equipSet(kind, id) {
-  save.eq[kind] = id; writeSave();
-  if (kind === 'weapon') player.setWeapon(id); else player.setGear(save.eq.head, save.eq.body);
+  const e = save.eq;
+  // メインにサブの武器を選んだら入れかえる。サブにメインの武器は選べない
+  if (kind === 'weapon' && id === e.sub) e.sub = e.weapon;
+  if (kind === 'sub' && id === e.weapon) return;
+  e[kind] = id; writeSave();
+  if (kind !== 'weapon' && kind !== 'sub') player.setGear(e.head, e.body);
   cheer(player); sfx('equip'); renderEquip();
 }
 function renderPick() {
   const k = EQ.slot, pk = $('#e-pick'), beta = BETA ? '<p class="tbd">ベータ版：まだ手に入れていない物も使えます</p>' : '';
-  if (k === 'weapon') {
-    // 持っている武器を1本ずつ並べる。上のボタンで種類ごとに絞り込める
-    const id = save.eq.weapon, t = wType(id), e = wElem(id);
+  if (k === 'sub' && save.eq.sub === 'none') {
+    // サブ武器なし：「なし」と武器の一覧（メインの武器は出さない）
+    const list = WLIST.filter(w => w !== 'none' && w !== save.eq.weapon && owned('weapon', w));
+    pk.innerHTML = `<div class="ph">サブ武器をえらぶ<small>試合中に武器のマス（PCは 1 キー）で持ち替え</small></div>
+      <div class="grid wgrid"><button class="cell wc sel" data-id="none" aria-pressed="true">${ICO.head.none}<span>なし</span></button>${list.map(w => weaponCell(w, false)).join('')}</div>
+      <div class="det scroll"><div class="dl"><div class="dn">サブ武器なし<small>2本目の武器</small></div></div>
+        <div class="dt"><div>2本目の武器を持って、試合中に持ち替えられます。近距離と遠距離、近距離どうしなど、好きな組み合わせで。</div><div>持ち替えは、何もしていない時に武器のマス（PCは 1 キー）を押すと0.3秒でできます（その間は技が出せません）。スタミナと技ゲージは2本で共通、銃の弾は武器ごとに残ります。</div></div></div>`;
+    pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => equipSet('sub', b.dataset.id)));
+  } else if (k === 'weapon' || k === 'sub') {
+    // 持っている武器を1本ずつ並べる。上のボタンで種類ごとに絞り込める（サブ武器は先頭に「なし」。メインの武器は出さない）
+    const sub = k === 'sub', id = save.eq[k], t = wType(id), e = wElem(id);
     const types = ['all', ...Object.keys(WT).filter(tk => !WT[tk].wip)];
     if (!types.includes(EQ.wf)) EQ.wf = 'all';
-    const list = WLIST.filter(w => owned('weapon', w) && (EQ.wf === 'all' || wType(w) === EQ.wf));
+    const list = WLIST.filter(w => owned('weapon', w) && (EQ.wf === 'all' || wType(w) === EQ.wf) && !(sub && (w === 'none' || w === save.eq.weapon)));
     const chips = types.map(tk => `<button class="chip${EQ.wf === tk ? ' sel' : ''}" data-f="${tk}" aria-pressed="${EQ.wf === tk}">${tk === 'all' ? 'すべて' : WT[tk].name}</button>`).join('');
-    pk.innerHTML = `<div class="ph">武器をえらぶ<small>ほかの種類は準備中（ずかんで見られます）</small></div>
+    pk.innerHTML = `<div class="ph">${sub ? 'サブ武器をえらぶ<small>試合中に武器のマス（PCは 1 キー）で持ち替え</small>' : '武器をえらぶ<small>ほかの種類は準備中（ずかんで見られます）</small>'}</div>
       <div class="els">${chips}</div>
-      <div class="grid wgrid">${list.map(w => weaponCell(w, w === id)).join('')}</div>
+      <div class="grid wgrid">${sub ? `<button class="cell wc" data-id="none" aria-pressed="false">${ICO.head.none}<span>なし</span></button>` : ''}${list.map(w => weaponCell(w, w === id)).join('')}</div>
       <div class="det scroll"><div class="dl"><div class="dn">${esc(wName(id))}<small>${WT[t].name}${t === 'none' ? '' : `・${ELEM[e].name}属性`}</small></div>${barsHtml(WT[t].bars)}</div>
         <div class="dt"><div>${esc(WEAPONS[id].desc)}</div><div><b>${WT[t].name}</b>：${esc(WT[t].role)}</div>${skillHtml(id, 'div')}${t === 'none' ? '' : `<div><b>${ELEM[e].name}属性</b>：${ELEM[e].note}</div>`}<div class="tbd">装備の効果：未定（名前と数字はすべて仮）</div>${beta}</div></div>`;
     pk.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { EQ.wf = b.dataset.f; renderPick(); }));
-    pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => equipSet('weapon', b.dataset.id)));
+    pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => equipSet(k, b.dataset.id)));
   } else {
     const L = KIND[k].list, cur = save.eq[k], it = L[cur];
     const cells = Object.keys(L).map(id => `<button class="cell${id === cur ? ' sel' : ''}${L[id].wip ? ' wip' : ''}" data-id="${id}" aria-pressed="${id === cur}">${gearIcon(k, id)}${fitSpan(L[id].name)}${L[id].wip ? '<em>準備中</em>' : ''}</button>`).join('');
@@ -4028,7 +4090,7 @@ function zkInfo() {
   zi.innerHTML = `<h3>${esc(zkName(tab, id))}</h3><div class="tg">${tags}</div>${btns}${body}`;
   zi.dataset.id = tab + ':' + id; zi.scrollTop = same ? top : 0; requestAnimationFrame(() => moreHint(zi));
   const hb = $('#z-hold'); if (hb) hb.addEventListener('click', () => { zk.hold = !zk.hold; zkInfo(); zkShow(); });
-  const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { save.eq[tab] = id; writeSave(); toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
+  const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { if (tab === 'weapon' && save.eq.sub === id) save.eq.sub = save.eq.weapon === 'none' ? 'none' : save.eq.weapon; save.eq[tab] = id; writeSave();   /* サブ武器と同じならサブと入れかえる */ toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
   $('#z-wip').hidden = !wip;
 }
 function zkClear() { if (zk.turn) { scene.remove(zk.turn); disposeTree(zk.turn); zk.turn = null; } }
