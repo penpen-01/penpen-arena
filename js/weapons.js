@@ -229,11 +229,12 @@ window.WeaponKit = function (L) {
   function Kit() {
     const parts = new Map();
     return {
-      add(m, geos, ol = true) { const k = JSON.stringify(m) + ol; if (!parts.has(k)) parts.set(k, { m, ol, geos: [] }); for (const g of [].concat(geos)) parts.get(k).geos.push(g); },
+      // tag：その部品の名前（今は片刃の刃の帯 'edge' だけ。監修の絵で刃を赤くするのに使う）
+      add(m, geos, ol = true, tag) { const k = JSON.stringify(m) + ol + (tag || ''); if (!parts.has(k)) parts.set(k, { m, ol, tag, geos: [] }); for (const g of [].concat(geos)) parts.get(k).geos.push(g); },
       // flip：z（刃の向き）のまわりに半回転させてから合わせる（大剣は刃の側を手の向きに合わせるのに使う）
       done(flip = false) {
         const out = [];
-        for (const { m, ol, geos } of parts.values()) {
+        for (const { m, ol, tag, geos } of parts.values()) {
           const list = geos.map(g => g.index ? g.toNonIndexed() : g);
           let n = 0; for (const g of list) n += g.attributes.position.count;
           const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), cap = new Uint8Array(n); let o = 0;
@@ -247,7 +248,7 @@ window.WeaponKit = function (L) {
           const geo = new T.BufferGeometry();
           geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
           geo.computeBoundingSphere(); if (ol) olNormals(geo, cap); SHARED.add(geo);
-          out.push({ geo, mat: mat(m), ol });
+          out.push({ geo, mat: mat(m), ol, tag });
         }
         return out;
       },
@@ -270,8 +271,8 @@ window.WeaponKit = function (L) {
   }
   function meshes(list) {
     const g = new T.Group();
-    for (const { geo, mat: m, ol } of list) {
-      const me = new T.Mesh(geo, m); me.castShadow = geo.boundingSphere.radius > .12; g.add(me);
+    for (const { geo, mat: m, ol, tag } of list) {
+      const me = new T.Mesh(geo, m); me.castShadow = geo.boundingSphere.radius > .12; g.add(me); if (tag) me.userData.tag = tag;
       if (ol) { const o = new T.Mesh(geo, outlineM); o.userData.ol = true; me.add(o); }
     }
     return g;
@@ -478,7 +479,7 @@ window.WeaponKit = function (L) {
     // 外側の輪郭は、刃先の帯・峰の金具・かぎが受け持つ
     const body = [[-S, zb], [E0 - .022, zb], [E0 - .022, zs - .05], [E0 - .004, zs - .004], ...C];
     K.add(b.flat, extYZ(clean(body), tb * 2 - .012, .006), false);
-    K.add(b.edgeM, edgeBand(C, W, tb, .003));
+    K.add(b.edgeM, edgeBand(C, W, tb, .003), true, 'edge');
     // 刃の始まりの下の「かぎ」（受け止め用の突起）：刃の線より外へ出て、ペンペンの角のように先の方へ反ってとがる。刃より厚い別の部品
     const hk = b.hook || [.1, .08], hz = zs - .085, hx = E0 - .02;
     const hook = [[hx, hz - .03], [hx + .05, hz - .03], ...quad([hx + .05, hz - .03], [hx + hk[0] * 1.05, hz - .02], [hx + hk[0] + .02, hz + hk[1]], 6),
@@ -576,7 +577,7 @@ window.WeaponKit = function (L) {
     // 刃先の帯（根元で 0 から広がる）
     const len = [0]; for (let i = 1; i < C.length; i++) len.push(len[i - 1] + Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1]));
     const tot = len[len.length - 1];
-    K.add(b.edgeM, edgeBand(C, C.map((p, i) => b.edge * Math.min(1, len[i] / .06, .15 + (tot - len[i]) / .07)), .015, .0025));
+    K.add(b.edgeM, edgeBand(C, C.map((p, i) => b.edge * Math.min(1, len[i] / .06, .15 + (tot - len[i]) / .07)), .015, .0025), true, 'edge');
     // 峰の帯（暗い金属。切れこみに沿う。刃より少し厚い）
     K.add(R.spineM, extYZ(strip(Sp.slice(1, Sp.length - 1).reverse(), .022, .12), .036, .004));
     // 峰の金の鋲（根元の近く。ぎざぎざより下）

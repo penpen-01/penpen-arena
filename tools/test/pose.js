@@ -1,4 +1,4 @@
-// 技の姿勢の確認：そうび画面のペンペンを止めて、技の途中の姿勢を撮る。argv: 武器 出力の頭 フレーム(JSON) 視点(JSON)
+// 技の姿勢の確認：そうび画面のペンペンを止めて、技の途中の姿勢を撮る。argv: 武器 出力の頭 フレーム(JSON) 視点(JSON)。EDGE=1 で刃（片刃）を赤く
 const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
 const { chromium } = require('playwright'); const fs = require('fs');
 const SP = __dirname + '/out';
@@ -18,6 +18,9 @@ const views = JSON.parse(process.argv[5] || '[["g",3.14,1.3,3.6],["f",-0.6,0.4,3
   await p.click('#h-eq'); await p.waitForTimeout(500);
   await p.addStyleTag({ content: '#equip,#toast,#labels{visibility:hidden!important}' });
   await p.evaluate(id => document.querySelector(`#e-pick [data-id=${id}]`).click(), id); await p.waitForTimeout(600);
+  // EDGE=1：片刃の刃の帯を赤くする（刃と峰のどちらから当たって見えるかを、うしろ（試合のカメラ）と前から見る）
+  if (process.env.EDGE) await p.evaluate(() => { const P = __dbg.player.p, red = new THREE.MeshBasicMaterial({ color: 0xff2020 });
+    for (const w of [P.wpn, P.off]) if (w) w.traverse(m => { if (m.userData.tag === 'edge') m.material = red; }); });
   // 動きを止める：update は姿勢を作るだけにする
   await p.evaluate(() => { const f = __dbg.player; f.update = function (dt) { if (this.__fix) { this.state = this.__fix[0]; this.mv = this.__fix[1]; this.st = this.__fix[2]; this.mvLv = this.__fix[3]; this.chargeFull = true; } this.anim(dt, 0); this.sync(); }; f.yaw = f.homeYaw; });
   for (const [name, state, mv, st, lv] of frames) {

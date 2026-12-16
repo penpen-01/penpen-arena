@@ -1145,20 +1145,25 @@ function updateFx(dt) {
 // 斬撃の軌跡：三日月形の板を一瞬だけ出す（横斬り・縦斬り・突きで形を変える）。
 // うしろのカメラからも見えるように、横斬りは少し斜めに、縦斬りは右上から左下への斜め（けさ斬り）にかたむける
 const trails = [], trailGeo = {};
-function trail(f, kind, r, arc, tilt) {
+function trail(f, kind, r, arc, tilt, sx = .25) {
   const key = kind + r.toFixed(2) + '|' + arc;
   let g = trailGeo[key];
   if (!g) {
     if (kind === 'line') { g = new THREE.PlaneGeometry(.2, r); g.rotateX(-Math.PI / 2); g.translate(0, 0, r / 2 + .2); }
     else if (kind === 'v') { g = new THREE.RingGeometry(r * .4, r, 24, 1, -.55, 2.5); g.rotateY(-Math.PI / 2); }   // 頭の上から前の下へ
+    else if (kind === 'up') {   // 外を向いた剣が前の下から頭の上へ通った帯（両はしを細く。うしろのカメラからも見える）
+      const R = r * .5, N = 20, v = [], ix = [];
+      for (let i = 0; i <= N; i++) { const u = i / N, a = .5 - u * 2.25, w = .32 * Math.pow(Math.sin(Math.PI * u), .6); v.push(-w, -R * Math.sin(a), R * Math.cos(a), w, -R * Math.sin(a), R * Math.cos(a)); if (i) ix.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i); }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix);
+    }
     else if (kind === 'wave') { g = new THREE.RingGeometry(.82, 1, 48); g.rotateX(-Math.PI / 2); }
     else { const a = Math.min(arc, 359.9) * Math.PI / 180; g = new THREE.RingGeometry(r * .45, r, 32, 1, Math.PI / 2 - a / 2, a); g.rotateX(Math.PI / 2); }
     trailGeo[key] = g; SHARED.add(g);
   }
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ELEM[f.el].col, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
-  m.position.copy(f.pos).add(V3(0, kind === 'v' ? .95 : kind === 'wave' ? .12 : .8, 0));
+  m.position.copy(f.pos).add(V3(0, kind === 'v' || kind === 'up' ? .95 : kind === 'wave' ? .12 : .8, 0));
   m.rotation.order = 'YXZ'; m.rotation.y = f.yaw; m.rotation.z = tilt || 0;
-  if (kind === 'v') m.position.add(V3(-Math.cos(f.yaw) * .25, 0, Math.sin(f.yaw) * .25));   // 縦斬りは右手の側
+  if (kind === 'v' || kind === 'up') m.position.add(V3(-Math.cos(f.yaw) * sx, 0, Math.sin(f.yaw) * sx));   // 縦斬りは右手の側（sx が - なら左手の側）
   scene.add(m);
   trails.push(kind === 'wave' ? { m, life: .4, max: .4, s0: .3, s1: r, op: .9 } : { m, life: .16, max: .16, s0: 1, s1: 1.1, op: .85 });
 }
@@ -1170,9 +1175,9 @@ function updateTrails(dt) {
   }
 }
 // 技の動きごとの軌跡：[形（v 縦・h 横・line 突き）, かたむき（+ で右上→左下）]
-// 3つ目が true なら、かたむきを逆にした軌跡ももう1本（双剣の両手の技）
+// 3つ目が true なら、かたむきを逆にした軌跡ももう1本（双剣の両手の技）。4つ目は縦の軌跡の横へのずれ（2本目は反対の側に出す）。up：両手の斬り上げの帯
 const TRAIL = { chop: ['v', .6], cutR: ['h', .3], cutL: ['h', -.3], thrust: ['line', 0], gKesa: ['v', .55], gSweep: ['h', -.12], gRise: ['v', -.45], gSlam: ['v', .15],
-  dR: ['h', .3], dL: ['h', -.3], dX: ['h', .55, true], dUp: ['v', -.3], dOut: ['h', .2, true] };
+  dR: ['h', .3], dL: ['h', -.3], dX: ['h', .55, true], dUp: ['up', 0, true, .75], dOut: ['h', .2, true] };
 // 当たりの見た目と音。kind：技の動き（cutR/cutL/chop/thrust/bash や大剣の gKesa など）。軌跡の形を決める
 function slashFx(f, range, arc, kind) {
   if (kind === 'bash') {   // 盾で押す：前に白い火花
@@ -1181,7 +1186,7 @@ function slashFx(f, range, arc, kind) {
   }
   sfx(arc >= 360 ? 'spin' : f.wt === 'great' ? 'swingBig' : f.wt === 'none' ? 'punch' : 'swing', f);
   const tr = TRAIL[kind] || ['h', 0];
-  if (f.wt !== 'none') { trail(f, tr[0], Math.max(1, range * .9), arc, tr[1]); if (tr[2]) trail(f, tr[0], Math.max(1, range * .9), arc, -tr[1]); }
+  if (f.wt !== 'none') { const sx = tr[3] || .25; trail(f, tr[0], Math.max(1, range * .9), arc, tr[1], sx); if (tr[2]) trail(f, tr[0], Math.max(1, range * .9), arc, -tr[1], tr[3] ? -sx : sx); }
   const n = arc >= 360 ? 20 : 9;
   for (let i = 0; i < n; i++) {
     const a = f.yaw + (arc >= 360 ? i / n * Math.PI * 2 : (i / (n - 1) - .5) * arc * Math.PI / 180);
@@ -1448,8 +1453,12 @@ Object.assign(ANIMS, {
   // 4段目：両手を横に広げて（剣は上へ立てる）、くるっと1回まわる（まわる間に2回当たる）。
   // 左へまわるので、右の剣は前へ、左の剣はうしろへ動く。左の剣だけ半回転ひねって、どちらも刃から当てる
   dA4: (h, d) => dk(d, [[.04, Object.assign(both({ ax: -1.45, ay: 0, az: 1.45, roll: 1.45 }), { broll: .95 - Math.PI, spin: -.35, lean: .05, dsq: -.06 })], [.34, { spin: Math.PI * 2 }], [d, { spin: Math.PI * 2 }]]),
-  // 5段目：両手を体の前で低く交差させてから、両方の剣で外の上へ斬り上げる（羽を広げるように。小さく跳ぶ）
-  dA5: (h, d, M) => dk(d, [[h - .07, Object.assign(both({ ax: -.85, ay: .4, az: -.1, roll: -1.7 }), { lean: .2, dsq: -.18 })], [h + .06, Object.assign(both({ ax: -.6, ay: 0, az: 2.4, roll: -1.7 }), { lean: -.15, dsq: .05, hop: M && M.hop || 0 })], [h + .26, { hop: 0 }]]),
+  // 5段目：両手の斬り上げ。剣を外へ向けて腰の横に下げ、体の前で頭の上まで振り上げる（刃は上。小さく跳ぶ）。
+  // 上で刃を返して（roll を半回転）、下ろすときも刃から下ろす（峰から下ろすと峰で斬ったように見える）。
+  // az は剣の向きのまわりに腕を回すので、ax・ay を変えずに az だけ動かすと、刃がいつも動く向きの先になる
+  dA5: (h, d, M) => { const U = { ax: -.5, ay: -1.35 };
+    return dk(d, [[h - .07, Object.assign(both(Object.assign({ az: .1, roll: 1.57 }, U)), { lean: .2, dsq: -.18 })], [h + .06, Object.assign(both(Object.assign({ az: -2.35, roll: 1.57 }, U)), { lean: -.15, dsq: .05, hop: M && M.hop || 0 })],
+      [h + .16, Object.assign(both(Object.assign({ az: -2.2, roll: -1.57 }, U)), { lean: -.1 })], [h + .26, { hop: 0 }], [h + .3, Object.assign(both(Object.assign({ az: -1.2, roll: -1.57 }, U)), { lean: 0, dsq: 0 })]]); },
   // ため攻撃：その場で左右6回の連続斬り、最後に両手を交差させた所から外へ斬り払う
   dCs: (h, d, M) => {
     const fr = [];
@@ -2797,6 +2806,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: '双剣の5段目を、刃から斬る形に直しました', b: '双剣「ツインファング」の連続攻撃の最後（5段目）が、峰（ぎざぎざの側）で斬っているように見えていたので直しました。剣を外に向けて腰の横に下げ、体の前で頭の上まで両手で斬り上げます。上で刃を返して、下ろすときも刃から下ろします。軌跡も左右に羽のような形で出るようにしました。' },
   { d: '2026-12-16', t: '双剣「ツインファング」が使えるようになりました', b: '左右の手に1本ずつ、牙のように反った片刃の剣を持つ新しい武器です。右→左→交差→くるっと回って2回→両手で斬り上げの5段。ためるとその場で6回の連続斬り、ジャンプ攻撃は空中で回って3回、ダッシュ攻撃は走りながら2回斬り抜けます。スキルは「X字斬り」（X字の斬撃を飛ばす）、必殺技は「乱れ牙」（相手のまわりを回りながら8回斬って、最後にたたきつける）。武器ボタンはステップで、相手の攻撃が当たる直前にステップすると「見切り」。すぐ攻撃すると相手へ走って斬り抜けます。CPUのマジョリンも双剣を使います（数字はすべて仮）。' },
   { d: '2026-12-16', t: '大剣にガードがつき、ためきりの衝撃波が当たるようになりました', b: '大剣も武器ボタンでガードできます。刃の腹を前に向けて受けるガードで、盾とちがってダメージは0になりませんが、前からの攻撃を4割だけ受けて、ひるみません（カウンターはありません）。最後までためた振り下ろしの衝撃波は、剣の届かない横の相手にも当たります。ためるときは剣を右肩にかつぐようにして、剣が頭と重ならないようにしました（数字はすべて仮）。' },
   { d: '2026-12-15', t: '大剣が両手持ちになり、技とモーションを作りました', b: '大剣は両手で持つようになりました。構えは刃を右上へ立て、うしろからでも刃の広い面が見えます。連続攻撃は、けさ斬り（右上から左下）→横なぎ（左から右）→斬り上げ（小さく跳んで浮かせる）の3段。ためると頭のうしろへ振りかぶり、渾身の振り下ろし（ためきると地面に衝撃波）。ジャンプ攻撃・ダッシュ攻撃・回転斬り・大回転も両手持ちの動きにしました。どの技も刃の側から当たります（数字はすべて仮）。' },
