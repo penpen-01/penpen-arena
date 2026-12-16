@@ -415,7 +415,7 @@ const save = (() => {
   s.eq = { head: okHead(eq.head), body: okBody(eq.body), weapon: okWeapon(eq.weapon) };
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
-  s.opt = Object.assign({ bgm: 2, se: 2 }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）
+  s.opt = Object.assign({ bgm: 2, se: 2, cam: 'std' }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）、cam：試合の視点（CAMS）
   return s;
 })();
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
@@ -1133,6 +1133,27 @@ function particle(pos, color, vel, life, size, grav, grow) {
   fx.push({ m, vel, life, max: life, size, grav: grav || 0, grow });
   if (fx.length > 240) { const o = fx.shift(); scene.remove(o.m); o.m.material.dispose(); }
 }
+// 当たった瞬間の衝撃：白い星（4つのとがり。すぐしぼむ）と、属性の色の広がる輪。どちらもカメラの方を向く板で、体の前に出す
+const IMP = (() => {
+  const sh = new THREE.Shape();
+  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? .2 : 1; sh[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  const g = { star: new THREE.ShapeGeometry(sh), ring: new THREE.RingGeometry(.78, 1, 24) }; SHARED.add(g.star); SHARED.add(g.ring); return g;
+})();
+function fxBill(geo, pos, color, life, size, grow, op = 1) {
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+  m.position.copy(pos); m.renderOrder = 6; m.scale.setScalar(size); scene.add(m);
+  fx.push({ m, vel: V3(0, 0, 0), life, max: life, size, grav: 0, grow, bill: rnd(0, 6.3) });
+}
+function impact(pos, color, big) {
+  fxBill(IMP.star, pos, 0xffffff, big ? .14 : .1, big ? 1.1 : .7, false);
+  fxBill(IMP.ring, pos, color, big ? .24 : .18, big ? 1.6 : 1.1, true);
+}
+// 回避・ステップの残像：体の形のうすい玉を、少しずつ置いていく
+function ghost(f) {
+  const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ color: 0x6fcfff, transparent: true, opacity: .55, depthWrite: false }));
+  m.position.copy(f.pos).add(V3(0, .72, 0)); m.scale.set(.6, .78, .6); scene.add(m);
+  fx.push({ m, vel: V3(0, 0, 0), life: .2, max: .2, size: 1, grav: 0, sv: V3(.6, .78, .6) });
+}
 function sparks(pos, color, n, sp) { for (let i = 0; i < n; i++) particle(pos, color, V3(rnd(-1, 1), rnd(0, 1.2), rnd(-1, 1)).multiplyScalar(sp || 5), rnd(.25, .5), rnd(.05, .1), 9); }
 function puff(pos, color, n) { for (let i = 0; i < n; i++) particle(V3(pos.x, pos.y + .1, pos.z), color, V3(rnd(-2, 2), rnd(.3, 1.2), rnd(-2, 2)), rnd(.3, .55), rnd(.12, .22), 0); }
 function updateFx(dt) {
@@ -1140,8 +1161,10 @@ function updateFx(dt) {
     const o = fx[i]; o.life -= dt;
     if (o.life <= 0) { scene.remove(o.m); o.m.material.dispose(); fx.splice(i, 1); continue; }
     o.m.position.addScaledVector(o.vel, dt); o.vel.y -= o.grav * dt;
-    const k = o.life / o.max; o.m.material.opacity = o.grow ? k * .8 : k;
-    o.m.scale.setScalar(o.grow ? o.size * (1.15 - k) : o.size * (.4 + .6 * k));
+    const k = o.life / o.max; o.m.material.opacity = o.sv ? k * .55 : o.grow ? k * .8 : k;
+    if (o.sv) o.m.scale.copy(o.sv).multiplyScalar(.85 + .15 * k);
+    else o.m.scale.setScalar(o.grow ? o.size * (1.15 - k) : o.size * (.4 + .6 * k));
+    if (o.bill !== undefined) { o.m.quaternion.copy(camera.quaternion); o.m.rotateZ(o.bill); }
   }
 }
 // 斬撃の軌跡：三日月形の板を一瞬だけ出す（横斬り・縦斬り・突きで形を変える）。
@@ -1613,6 +1636,8 @@ class Fighter {
       if (this.st > 3) p.root.visible = false;
       return;
     }
+    // ヒットストップ（hs）：当てた・受けた瞬間に、ほんの少しだけ止まる（時間を 0.08 倍にする。ボタンは受けつける）
+    if (this.hs > 0) { const r = Math.min(this.hs, dt); this.hs -= dt; dt -= r * .92; }
     this.st += dt;
     for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT']) this[k] = Math.max(0, this[k] - dt);
     if ((this.comboT -= dt) <= 0) this.combo = 0;
@@ -1779,6 +1804,13 @@ class Fighter {
   startMove(mv, lv) {
     this.snap(); this.state = 'attack'; this.st = 0; this.mv = mv; this.mvLv = lv || 1; this.hitI = 0; this.atkId++; this.sqv += 1.2;
     const a = this.inAim || this.autoAim(this.mvD().hits[0].r + 1.6, this.inMv); if (a && a.lengthSq() > 1e-4) this.yaw = Math.atan2(a.x, a.z);
+    this.tell();
+  }
+  // 予備動作の光（相手の攻撃を見てからガード・回避しやすく）：自分以外が攻撃を始めたら、武器の先がキラッと光り、体が一瞬明るくなる
+  tell() {
+    if (this.isPlayer || isMenu() || this.hidden) return;
+    this.teleT = .2; const tp = this.tipPos();
+    fxBill(IMP.star, tp, 0xffffff, .22, 1.1, false); fxBill(IMP.ring, tp, 0xff4a2a, .24, .8, true);   // 白い星と、赤い輪（「来るぞ」の合図。明るい床でも見える）
   }
   doAttack(tgt) {
     this.buf = 0;
@@ -1928,6 +1960,11 @@ class Fighter {
     else { hitSnd(this, effect); if (this.isPlayer) sfx('ouch', this); }
     if (!silent) {
       sparks(this.pos.clone().add(V3(0, .9, 0)), EFX_COL[effect] || 0xfff2b0, 10, 5);
+      // 衝撃の光（相手の側の体の前）とヒットストップ。強い当たりは大きく長く。近くで当てた側も一緒に止まる
+      const strong = (kbv && kbv.length() > 7) || dmg >= 9, sd = src && src !== this ? src.pos.clone().sub(this.pos).setY(0) : null;
+      impact(this.pos.clone().add(V3(0, .95, 0)).addScaledVector(sd && sd.lengthSq() > 1e-4 ? sd.normalize() : V3(0, 0, 0), .45), EFX_COL[effect] || 0xffe08a, strong);
+      const hs = strong ? .1 : .055; this.hs = Math.max(this.hs || 0, hs);
+      if (src && src !== this && src.alive && src.pos.distanceTo(this.pos) < 4.5) src.hs = Math.max(src.hs || 0, hs);
       if (effect === 'burn') { this.burnT = 3; this.burnTick = .5; this.burner = src; }
       if (effect === 'slow') this.slowT = 2.5;
       if (effect === 'blind') this.blind();
@@ -2027,6 +2064,7 @@ class Fighter {
       else if (s === 'special') sfx('special', this);
       else if (s === 'charge' && this.state !== 'charge') sfx('charge', this, .7);
       this.state = s; this.st = st + .05; this.didHit = false; this.hitI = 0; this.chargeFull = false;
+      if (s === 'attack') this.tell();
       this.mv = MVLIST[mc] || 'a1'; this.mvLv = lv || 1; this.snap();
     }
     this.atkId = atk;
@@ -2165,7 +2203,8 @@ class Fighter {
     const sy = 1 + this.sq + this.dsq, sx = 1 / Math.sqrt(sy); p.torso.scale.set(sx, sy, sx);
     this.face(dt);
     const glow = this.state === 'charge' && this.chargeFull && Math.floor(clock * 12) % 2 ? 0x3a2a00 : 0;
-    const tint = this.flash > 0 ? 0xff3b2f : this.mkT > STEP.mk - .25 ? 0x2a6070 : this.shockT > 0 && Math.floor(clock * 16) % 2 ? 0x4a4000 : this.burnT > 0 ? 0x4a1800 : this.slowT > 0 ? 0x0c3050 : glow;
+    if (this.teleT > 0) this.teleT -= dt;
+    const tint = this.flash > 0 ? 0xff3b2f : this.teleT > 0 ? 0x8a7a40 : this.mkT > STEP.mk - .25 ? 0x2a6070 : this.shockT > 0 && Math.floor(clock * 16) % 2 ? 0x4a4000 : this.burnT > 0 ? 0x4a1800 : this.slowT > 0 ? 0x0c3050 : glow;
     for (const mt of p.mats) mt.emissive.setHex(tint);
     // 歩くときは足を交互に上げる
     for (let i = 0; i < 2; i++) { const st = Math.max(0, Math.sin(this.phase + i * Math.PI)); p.feet[i].position.y = st * .1; p.feet[i].rotation.x = -st * .35; }
@@ -2205,6 +2244,8 @@ class Fighter {
   sync() {
     const r = this.p.root; r.position.copy(this.pos); r.rotation.y = this.yaw;
     r.visible = !this.hidden && !(this.alive && this.iT > 0 && this.state !== 'dodge' && this.state !== 'special' && Math.floor(clock * 20) % 2);
+    // 回避・ステップの無敵の間は、うしろに残像を置いていく（無敵だとわかるように）
+    if (r.visible && this.alive && this.state === 'dodge' && this.iT > 0 && clock - (this.ghC || 0) > .045) { this.ghC = clock; ghost(this); }
   }
 }
 
@@ -2419,6 +2460,7 @@ addEventListener('keydown', e => {
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { menuKey(e); return; }
   if (e.code === 'Escape' && gs === 'play' && !online) { quitMatch(); return; }
   if (gs !== 'play') return;
+  if (e.code === 'KeyV' && !e.repeat) { setCamMode(save.opt.cam === 'tps' ? 'std' : 'tps'); return; }   // 視点の切りかえ
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed.add(e.code); keys[e.code] = true;
 });
@@ -2539,33 +2581,53 @@ function cycleLock() {
   setLock(best);
   if (!best && !lockT) toast('近くにロックできる相手がいません');
 }
-const cam = { yaw: Math.PI, pitch: .38, dist: 6.4, look: V3(0, 1.5, 15) };
+const cam = { yaw: Math.PI, pitch: .38, dist: 6.4, look: V3(0, 1.5, 15), side: 0 };
+// 試合の視点（2026-12-16 くらべるために2つ。せってい・試合の右上のボタン・V キーで切りかえる）
+// std：ふつう（少し見下ろす）。tps：肩ごし（低く近い。右の肩のうしろから、少し前の上を見る。ペンペンは画面の少し左下）
+// dist 距離、pitch 上下の角度（初め）、lockP ロック中の角度、pmin/pmax 角度のはば、side 右へずらす量、up 見る点の高さ、fwd 見る点を前へ出す量、fov 画角
+// lockYaw：ロック中にカメラを相手の向きから少しまわす量（低いカメラでは相手が自分の体のうしろに隠れるので、相手を画面の右に出す）
+const CAMS = {
+  std: { name: 'ふつう', dist: 6.4, pitch: .38, lockP: .32, pmin: .05, pmax: 1.1, side: 0, up: 0, fwd: 0, fov: 55 },
+  tps: { name: '肩ごし', dist: 4.6, pitch: .08, lockP: .08, pmin: -.25, pmax: .75, side: 1.6, up: .1, fwd: 3, fov: 60, lockYaw: .32 },
+};
+const camC = () => CAMS[save.opt.cam] || CAMS.std;
+function setCamMode(k) {
+  if (!CAMS[k]) return; save.opt.cam = k; writeSave(); cam.pitch = CAMS[k].pitch; camLabel();
+  const sb = $('#camset'); if (sb) renderCamSet(sb);
+}
+function camLabel() { const b = $('#camb'); if (b) b.textContent = '視点：' + camC().name; }
 // 画角（縦方向の角度）。縦長の画面では横が狭くなるので、部屋の画面では広げる
 function setFov(f) { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }
 function updateCamera(dt) {
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { viewCamera(dt); return; }
   if (gs === 'title') { titleCamera(); return; }
   if (gs === 'room') { orbitCamera(); return; }
-  setFov(55); setFog(48, 100);
+  const C = camC();
+  setFov(C.fov); setFog(48, 100);
   if (!lockT) {
     cam.yaw -= camDX * .006 + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt;
-    cam.pitch = clamp(cam.pitch + camDY * .004, .05, 1.1);
+    cam.pitch = clamp(cam.pitch + camDY * .004, C.pmin, C.pmax);
   }
   // 対人戦で自分が倒れたら、生き残っている誰かを映す（観戦）
   const me = player.alive || !online ? player : (fighters.find(f => f.alive) || player);
   const head = me.pos.clone().add(V3(0, 1.5, 0)); let want = head;
   if (lockT) {
     const d = lockT.pos.clone().sub(me.pos);
-    cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z)) * Math.min(1, dt * 5);
-    cam.pitch += (.32 - cam.pitch) * Math.min(1, dt * 3);
-    want = head.clone().lerp(lockT.pos.clone().add(V3(0, 1, 0)), .4);
+    cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z) + (C.lockYaw || 0)) * Math.min(1, dt * 5);
+    cam.pitch += (C.lockP - cam.pitch) * Math.min(1, dt * 3);
+    want = head.clone().lerp(lockT.pos.clone().add(V3(0, 1, 0)), C.side ? .25 : .4);
   }
   cam.look.lerp(want, Math.min(1, dt * 10));
+  // 切りかえたときに急に飛ばないよう、距離と横のずれはなめらかに寄せる
+  const k = Math.min(1, dt * 6); cam.dist += (C.dist - cam.dist) * k; cam.side += (C.side - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
   const cp = Math.cos(cam.pitch), dir = V3(-Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp);
-  let dist = cam.dist; const hit = segHit(cam.look, dir, dist); if (hit < dist) dist = Math.max(1.2, hit - .35);
-  camera.position.copy(cam.look).addScaledVector(dir, dist);
+  const right = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), fw = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
+  // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる
+  const base = cam.look.clone().add(V3(0, cam.up, 0)), off = dir.clone().multiplyScalar(cam.dist).addScaledVector(right, cam.side), ol = off.length();
+  let dist = ol; const hit = segHit(base, off.clone().divideScalar(ol), ol); if (hit < dist) dist = Math.max(1.2, hit - .35);
+  camera.position.copy(base).addScaledVector(off, dist / ol);
   if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
-  camera.lookAt(cam.look);
+  camera.lookAt(base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd));
 }
 
 // ---------- HUD ----------
@@ -2690,7 +2752,7 @@ function spawnRoster(list) {
   setLock(null); refreshSlots(); spect = false;
   $('#hp b').textContent = player.name;
 }
-function beginCam() { cam.yaw = player.yaw; cam.pitch = .38; cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
+function beginCam() { const C = camC(); cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); camLabel(); }
 function startLocal(m) {
   online = false; match = null; mode = m;
   spawnRoster(m === 'practice' ? practiceRoster() : offlineRoster()); beginCam(); gs = 'play'; timeLeft = 150; quitArm = 0;
@@ -2854,6 +2916,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: '視点を切りかえられるようにし、当たったときの手ごたえを足しました', b: '試合の視点を「ふつう」と「肩ごし」（低く近いカメラ）から選べます。右上の「視点」ボタン、せってい、PC は V キーで切りかえられます（くらべて決めるための仮のしくみです）。攻撃が当たった瞬間に少しだけ止まり（ヒットストップ）、白い星と輪の光が出ます。相手が攻撃を始めると武器の先が光るので、見てからガードや回避がしやすくなります。回避とステップの間は、うしろに残像が出ます。' },
   { d: '2026-12-16', t: '画面の見やすさを直しました', b: '試合のアイテム欄の個数（×1・×2）を右上の赤い丸にして、名前と重ならないようにしました。左上の名前とHPのうしろに暗い帯を敷き、頭の上の名前にも黒いふちをつけて、明るい机の上でも読みやすくしました。そうびの画面では、武器の名前を枠に入る大きさに縮めて「…」で切れないようにし、ペンペンの下のボタンが重ならないようにしました（入らないときは2段）。説明に続きがあるときは、下がうすくなってスクロールできることがわかります。' },
   { d: '2026-12-16', t: '雷と風の双剣「ボルトファング」「ゲイルファング」が入りました', b: '双剣に属性の2本が増えました。ボルトファングは黒い刃に稲妻が走り、刃先が稲妻の形に折れて黄色く光る雷属性。ゲイルファングは白い羽のような刃に風のすじが光り、つばの両はしで風が渦を巻く風属性です。技はツインファングと同じで、スキル（X字斬り）を当てると、雷はときどき相手をしびれさせ（0.8秒動けない）、風は必ず大きくふっとばします（数字はすべて仮）。' },
   { d: '2026-12-16', t: '双剣の5段目を「八の字の斬り下げ」に変えました', b: '双剣「ツインファング」の連続攻撃の最後（5段目）が、峰（ぎざぎざの側）で斬っているように見えていたので作り直しました。跳びながら両手を頭の上へ振りかぶり、着地しながら両手を外の下へいきおいよく振り下ろします。うしろから見ると、剣と軌跡が「八」の字になります。威力とふっとばしは前と同じです。' },
@@ -2995,11 +3058,12 @@ function openCard(k) {
       <div class="tw">なまえ</div>
       <button class="mb blue" id="nm-edit"><span>${esc(myName())}<small>押すと変えられます（8文字まで）</small></span></button>
       <div id="sndset"></div>
+      <div id="camset"></div>
       <p style="font-size:12px;color:#cfe6ff">なまえ・そうび・勝った数・音の大きさは、このブラウザの中だけに保存されます。</p>
       <div class="tw">このゲームについて</div>
       <p>ベータ版（試作）です。<a href="about.html">このゲームについて</a></p>`;
     $('#nm-edit').addEventListener('click', openName);
-    renderSound($('#sndset'));
+    renderSound($('#sndset')); renderCamSet($('#camset'));
   } else if (k === 'help') {
     cb.innerHTML = `<div class="help">
       <div class="keys kb-only">
@@ -3007,13 +3071,14 @@ function openCard(k) {
         <div><b>J・クリック</b>攻撃（J長押しでため）</div><div><b>K</b>スキル（長押しで必殺技）</div>
         <div><b>Shift</b>回避（押したままでダッシュ）</div><div><b>Space</b>ジャンプ</div>
         <div><b>I・右クリック</b>武器ボタン（ガード・ステップ）</div><div><b>L・Tab</b>ロックオン</div>
-        <div><b>2・3</b>回復薬・爆弾</div>
+        <div><b>2・3</b>回復薬・爆弾</div><div><b>V</b>視点の切りかえ（ふつう・肩ごし）</div>
       </div>
       <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のアイコンで回復薬・爆弾を使います。</p>
       <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。</p>
       <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
       <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
       <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
+      <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
       <p>最大4羽のバトルロイヤル。最後の1羽になれば勝ち（2分30秒）。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
   } else if (k === 'news') {
@@ -3042,6 +3107,14 @@ function renderSound(el) {
   }));
 }
 Snd.setVol('bgm', save.opt.bgm); Snd.setVol('se', save.opt.se);
+// せってい：試合の視点
+function renderCamSet(el) {
+  if (!el) return;
+  el.innerHTML = `<div class="tw">試合の視点</div><div class="snd"><b>視点</b><div class="seg" role="group" aria-label="試合の視点">${Object.keys(CAMS).map(k => `<button data-cam="${k}" aria-pressed="${save.opt.cam === k}"${save.opt.cam === k ? ' class="on"' : ''}>${CAMS[k].name}</button>`).join('')}</div></div>
+    <p class="note">肩ごし：低く近いカメラで、前の景色を見上げる感じ。試合中も右上の「視点」ボタン（PCは V キー）で切りかえられます</p>`;
+  el.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCamMode(b.dataset.cam)));
+}
+$('#camb').addEventListener('click', () => setCamMode(save.opt.cam === 'tps' ? 'std' : 'tps')); camLabel();
 // 部屋番号のテンキー
 let codeIn = '';
 function showCode() { const v = $('#codev'); if (v) [...v.children].forEach((e, i) => { e.textContent = codeIn[i] || ''; e.classList.toggle('cur', i === codeIn.length); }); }

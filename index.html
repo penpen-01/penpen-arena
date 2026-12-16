@@ -135,10 +135,12 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 .chk input{width:20px;height:20px;vertical-align:-4px;min-height:0}
 #rot{display:none}
 /* 試合中だけ使うもの（HUD）は、タイトル・ロビー・部屋の画面では隠す */
-body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=end] #quit,body[data-online] #quit{display:none!important}
+body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=end] #quit,body[data-gs=end] #camb,body[data-online] #quit{display:none!important}
 body[data-gs=equip] #toast,body[data-gs=zukan] #toast{top:calc(var(--st) + var(--k,1) * 50px)}
 #quit{position:absolute;right:calc(10px + var(--sr));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
 #quit.arm{background:#d33a2c}
+#camb{position:absolute;right:calc(96px + var(--sr));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:900;min-height:32px;white-space:nowrap}
+body[data-online] #camb{right:calc(10px + var(--sr))}
 .help{background:#0f2748;border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.55;text-align:left}
 .help .keys{margin:0 0 6px;padding:0;background:none;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px}
 .help .keys b{display:block;min-width:0;line-height:1.3}
@@ -372,6 +374,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   <button class="btn hud" id="b-atk" data-act="atk">攻撃<small>J</small></button>
   <div class="ui hud" id="slots"></div>
   <button class="hud" id="quit">やめる</button>
+  <button class="hud" id="camb" aria-label="試合の視点を切りかえる">視点：ふつう</button>
 
   <!-- タイトル：左にロゴ、右にペンペン（#t-area の中にカメラを合わせる） -->
   <div class="scale" id="title" hidden>
