@@ -87,6 +87,8 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 #b-wpn{right:206px;bottom:96px;background:#1d4f8acc}
 #b-wpn.on{background:#3d8ae0;border-color:#d4ecff}
 #b-wpn[hidden]{display:none}
+#b-wpn.gun i{display:block;background:#0d2a4a;color:#bfe9ff;border:1px solid #8fd0ff}
+#b-wpn.gun.empty i{background:#d9342b;color:#fff;border-color:#fff}
 #slots{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
 .slot{position:relative;width:60px;height:70px;border-radius:12px;background:#000a;border:2px solid #fff6;color:#fff;font-weight:800;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;touch-action:none}
 .slot svg{width:32px;height:32px}
@@ -287,6 +289,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .eslot i{width:46px;height:46px;flex:none;border-radius:9px;background:#0f2748;border:2px solid #f2b63288;display:grid;place-items:center}
 .eslot i svg{width:36px;height:36px}
 .eslot span{font-size:13px;font-weight:900;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eslot span{flex:1;min-width:0;container-type:inline-size}.eslot .nm{display:block;font-weight:900;font-size:min(13px,calc(100cqw / var(--n)));overflow:hidden;text-overflow:ellipsis}
 .eslot small{display:block;font-size:10px;color:#ffd54a}
 .epick{position:absolute;right:10px;top:50px;bottom:10px;width:min(390px,46%);padding:8px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
 .ph{font-size:13px;font-weight:900;color:#ffd54a}.ph small{font-weight:700;color:#cfe6ff;font-size:10px;margin-left:6px}
@@ -371,7 +374,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   <button class="btn hud" id="b-jump" data-act="jump">ジャンプ<small>Space</small></button>
   <button class="btn hud" id="b-dodge" data-act="dodge">回避<small>Shift</small></button>
   <button class="btn hud" id="b-skl" data-act="skl">スキル<small>K</small><i>必殺</i></button>
-  <button class="btn hud" id="b-wpn" data-act="wpn" hidden>ガード<small>I</small></button>
+  <button class="btn hud" id="b-wpn" data-act="wpn" hidden>ガード<small>I</small><i></i></button>
   <button class="btn hud" id="b-atk" data-act="atk">攻撃<small>J</small></button>
   <div class="ui hud" id="slots"></div>
   <button class="hud" id="quit">やめる</button>

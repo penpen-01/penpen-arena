@@ -57,6 +57,14 @@ window.WeaponKit = function (L) {
     gale: { c: 0x6fefb4, glow: 1 },
     emerald: { c: 0x22c47a, sh: 0x5aa08a, gl: 1, sp: 0xe8fff4 },
     wrapG: { c: 0x1f4a3e, sh: 0xa8c0b8 },
+    // 銃（光の弾。なし＝水色）
+    plasma: { c: 0x6fd8ff, glow: 1 },
+    // 光
+    pearl: { c: 0xfbf7ec, sh: 0xc9bea4, gl: 1, sp: 0xffffff },
+    lumen: { c: 0xffe98a, glow: 1 },
+    lumenW: { c: 0xfffbe0, glow: 1 },
+    topaz: { c: 0xffb21e, sh: 0xc88a4a, gl: 1, sp: 0xfff6d8 },
+    wrapL: { c: 0x5a4220, sh: 0xc0b098 },
   };
 
   // ----- 形を作る道具 -----
@@ -650,6 +658,65 @@ window.WeaponKit = function (L) {
     return { parts: K.done(true), tipZ: zb + L * .82, len: L + zb - (pz - pr), edge: -1, pair: true };
   }
 
+  // ----- 銃（gun のひな形）：片手で持つ光線銃（ブラスター） -----
+  // 座標（ここだけ）：z が銃口の向き、y が上、x が横（厚み）。にぎり（手）が原点。build で腕の向きに銃口を合わせて回す
+  // body 胴のふち（金）、panel 胴の面、barrel 筒、ring 筒の輪、glow 光る所（弾の色）、grip にぎり、gem 横の宝石、mark 照門の王冠
+  // halo：筒のまわりの光の輪と光線（光）、fan：筒のまわりの羽根車（風）、swirl：胴の横の渦（風）、muzzle：'star' で銃口が星形
+  const GUN_S = 1.25;   // 銃の大きさ（ペンペンに持たせて大きめに。デザインシートのブラスターに合わせて）
+  function gun(R) {
+    const K = Kit(), by = .115;
+    // 胴：横から見た形 [y, z]。うしろは丸く、前は低くなって筒が出る
+    const body = path([['M', .035, -.1], ['Q', .03, -.168, .1, -.17], ['Q', .19, -.172, .2, -.09], ['L', .19, .12], ['Q', .185, .2, .14, .218], ['L', .06, .222], ['Q', .03, .22, .03, .17], ['L', .035, -.1]]);
+    K.add(R.body, extYZ(body, .1, .01));
+    K.add(R.panel, extYZ(inset(body, .024), .118, .004));
+    // にぎり：うしろへ少し傾いて、下で丸くなる（手の中を通る）
+    const grip = path([['M', .05, -.058], ['L', -.14, -.1], ['Q', -.182, -.106, -.176, -.06], ['L', -.162, -.026], ['L', .045, .034]]);
+    K.add(R.grip, extYZ(grip, .074, .008));
+    K.add(R.body, at(ball(.032, 1.25, .7, 1.4), 0, -.168, -.072));
+    // 引き金の守り（金の輪）と引き金
+    K.add(R.body, extYZ(strip(path([['M', .035, .1], ['L', -.03, .1], ['Q', -.072, .098, -.07, .05], ['L', -.06, .012]], 6), .018), .03, .003));
+    K.add(M_INK, extYZ(strip(path([['M', .036, .062], ['Q', .0, .062, -.028, .04]], 5), .016, .6), .02, .002));
+    // 筒：銀の筒に金の輪。銃口は広がって、中が光る
+    K.add(R.barrel, at(lathe([[.05, .2], [.046, .26], [.043, .44]], 14), 0, by, 0));
+    const ring = (za, zb2, r) => lathe([[r * .94, za], [r * 1.06, (za + zb2) / 2], [r * .94, zb2]], 14);
+    K.add(R.ring, [ring(.255, .285, .055), ring(.375, .405, .052)].map(g => at(g, 0, by, 0)));
+    K.add(R.glow, [at(lathe([[.047, .3], [.05, .33], [.047, .36]], 14), 0, by, 0), at(ball(.034, 1, 1, .45), 0, by, .474)]);
+    if (R.muzzle === 'star') {
+      const st = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .04 : .078; st.push([Math.cos(a) * r, by + Math.sin(a) * r]); }
+      K.add(R.ring, extXY(st, .44, .03, .004));
+    } else K.add(R.ring, at(lathe([[.042, .43], [.064, .455], [.064, .472], [.05, .48]], 14), 0, by, 0));
+    // 上の光る筒（エネルギー）と、金の留め具
+    K.add(R.glow, at(ball(.03, 1, 1, 2.9), 0, .2, .07));
+    K.add(R.ring, [ring(-.012, .012, .036), ring(.142, .166, .036)].map(g => at(g, 0, .2, 0)));
+    // 照門：うしろの上に立つ金の王冠（ペンペンマーク）。うしろ（試合のカメラ）から見える。ふちは黒い帯
+    const mh = .09, mk = xf(MARK, mh, mh, 0, .205 + mh * .32);
+    K.add(M_INK, extXY(inset(mk, -.007), -.118, .024, .002), false);
+    K.add(R.mark, extXY(mk, -.12, .03));
+    // 横の宝石（左右）
+    K.add(R.gem, [1, -1].map(sd => at(ball(.03, .42, 1, 1), sd * .062, .112, -.075)));
+    // 光：筒のまわりの光の輪と、外へのびる光線
+    if (R.halo) {
+      const h = R.halo, tor = new T.TorusGeometry(h.r, .011, 6, 24); tor.translate(0, by, .335);
+      K.add(R.ring, tor);
+      const cone = (r, hh) => { const g = new T.ConeGeometry(r, hh, 6); g.rotateX(Math.PI / 2); g.translate(0, 0, hh / 2); return g; };
+      K.add(h.m, Array.from({ length: h.n }, (_, i) => { const a = i / h.n * Math.PI * 2 + Math.PI / 2, c = Math.cos(a), s2 = Math.sin(a);
+        return place(cone(.016, i % 2 ? .045 : .075), [c * h.r, by + s2 * h.r, .335], [c, s2, 0]); }));
+    }
+    // 風：筒のまわりの羽根車（ねじれた羽根）と、外の輪
+    if (R.fan) {
+      const f = R.fan, bl = [[.044, -.014], [.098, -.024], [.104, .006], [.046, .014]];
+      K.add(f.m, Array.from({ length: f.n }, (_, i) => { const g = extXY(bl, -.007, .014, .002); g.rotateX(.55); g.rotateZ(i / f.n * Math.PI * 2); g.translate(0, by, .335); return g; }));
+      const tor = new T.TorusGeometry(.104, .012, 6, 26); tor.translate(0, by, .335); K.add(R.ring, tor);
+    }
+    // 風：胴の横に光る渦（左右に出るように、胴より少し厚く押し出す）
+    if (R.swirl) {
+      const c = R.swirl, line = [];
+      for (let i = 0; i <= 30; i++) { const t = i / 30, ph = t * 1.6 * Math.PI * 2, r = .062 * (1 - .8 * t); line.push([.112 + Math.sin(ph) * r, -.03 - Math.cos(ph) * r]); }
+      K.add(c.m, extYZ(strip(line, .016, .4), .126, .002), false);
+    }
+    return { parts: K.done(), tipZ: .5, tipY: by, len: .72, gun: true };
+  }
+
   // ----- レシピ（名前はすべて仮） -----
   const M = MAT;
   const RECIPES = {
@@ -715,7 +782,21 @@ window.WeaponKit = function (L) {
         spineM: M.mint, spikeM: M.mint, mark: M.gold, gem: M.emerald, guardM: M.silver, grip: M.wrapG, metal: M.silver, bowM: M.silver,
         curl: { m: M.mint, r: .075, turns: 1.2, w: .026 } },
     },
+    // ----- 銃（gun のひな形）。ブラスター：片手で持つ光線銃。glow が弾の色 -----
+    // ブルーブラスター：紺の胴に金のふち、銀の筒に金の輪。照門は金の王冠、横に青い宝石。光る所は水色
+    blue_blaster: {
+      gun: { body: M.gold, panel: M.navy, barrel: M.steel, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold },
+    },
+    // フラッシュブラスター：真珠色の胴に金。筒のまわりに光の輪と光線、銃口は星形。光る所は金色、黄色い宝石
+    flash_blaster: {
+      gun: { body: M.gold, panel: M.pearl, barrel: M.goldL, ring: M.gold, glow: M.lumen, grip: M.wrapL, gem: M.topaz, mark: M.gold, muzzle: 'star', halo: { m: M.lumenW, r: .075, n: 8 } },
+    },
+    // サイクロンブラスター：白い胴に銀のふち。筒のまわりに緑に光る羽根車、胴の横に風の渦。緑の宝石
+    cyclone_blaster: {
+      gun: { body: M.silver, panel: M.plume, barrel: M.silver, ring: M.silver, glow: M.gale, grip: M.wrapG, gem: M.emerald, mark: M.gold, fan: { m: M.mint, n: 6 }, swirl: { m: M.gale } },
+    },
   };
+
 
   const cache = {};
   return {
@@ -723,7 +804,13 @@ window.WeaponKit = function (L) {
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      if (c.sw.gun) {
+        // 銃：銃口（銃の z）を腕の向き（手の -y）に、銃の上（y）を手の z に合わせる。腕を前へ上げると、銃口が前・銃の上が上を向く
+        const g = new T.Group(), inner = meshes(c.sw.parts), tip = new T.Object3D(); inner.rotation.x = Math.PI / 2; inner.scale.setScalar(GUN_S); g.add(inner);
+        tip.position.set(0, c.sw.tipY, c.sw.tipZ); inner.add(tip);
+        return { g, off: null, tip, len: c.sw.len * GUN_S, shieldH: 0, edge: 0, pair: false, gun: true };
+      }
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
       return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair };

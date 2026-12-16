@@ -1,5 +1,5 @@
 // 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技・大剣のガードと衝撃波・
-// 双剣の5段・当たりの数え方・ステップ・見切り・X字斬り・乱れ牙・雷と風の双剣）を練習モードで確かめる
+// 双剣の5段・当たりの数え方・ステップ・見切り・X字斬り・乱れ牙・雷と風の双剣・銃）を練習モードで確かめる
 const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -262,6 +262,74 @@ const SC = __dirname + '/out/';
   // ふつうのX字斬りなら少しひるむだけ（0.22秒）。大きくふっとばされたときだけダウン（0.6秒）になる
   const wd = await p.evaluate(ws => { const me = __dbg.player, o = __dbg.fighters[1]; return [me.el, ws, Math.round(o.max - o.hp), o.stunDur]; }, ws);
   check('dual thunder/wind', th[0] === 'thunder' && th[1] === 'stun' && th[2] >= .8 && th[3] && wd[0] === 'wind' && wd[1] === 'skill' && wd[2] > 0 && wd[3] === .6, [th, wd]);
+  // 19) 銃：弾は9発。攻撃3回で3発撃つ（3発目は強い弾）。ふつうの弾は相手をひるませない。武器ボタンでリロード、弾が0なら攻撃で自動リロード。
+  //     近い相手は銃で殴る。ためうちは爆発してダウン。スキルは散弾、必殺技は極太ビーム。ダッシュ中の攻撃はスライディング撃ち
+  await W(300);
+  await E(() => { const o = __dbg.fighters[1]; o.__u = o.update; o.update = function (dt) { this.__u(dt, { move: { x: 0, z: 0 }, face: null }); }; });   // 的を止める
+  const gr = (z, g) => p.evaluate(([z, g]) => {
+    const me = __dbg.player, o = __dbg.fighters[1]; if (!o.alive) o.revive();
+    me.setWeapon('blue_blaster'); me.sta = 100; me.hp = me.max; me.state = 'idle'; me.iT = 0; me.pos.set(0, 0, 14); me.yaw = Math.PI; me.gauge = g;
+    o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; o.kb.set(0, 0, 0); o.stunDur = 0; o.pos.set(0, 0, 14 - z); __dbg.setLock(o);
+    for (const c of __dbg.fighters.slice(2)) c.pos.set(c === __dbg.fighters[2] ? -14 : 14, 0, 0);   // 弾の通り道からどかす
+  }, [z, g]);
+  const lost = () => E(() => Math.round(__dbg.fighters[1].max - __dbg.fighters[1].hp));
+  await gr(8, 0); await W(200);
+  await E(() => { window.__mv = []; const me = __dbg.player; window.__iv = setInterval(() => { const k = me.state + ':' + me.mv; if (window.__mv[window.__mv.length - 1] !== k) window.__mv.push(k); }, 10); });
+  // 重いときに待ち時間がずれないように、段が変わるのを見てから次を押す（押した入力は0.3秒おぼえているので、すぐ押せば次の段につながる）
+  for (const mv of ['a1', 'a2', 'a3']) { await p.keyboard.press('KeyJ'); await p.waitForFunction(m => __dbg.player.state === 'attack' && __dbg.player.mv === m, mv, { timeout: 20000, polling: 16 }); }
+  await W(150);
+  const gc = await E(() => [__dbg.player.ammo, document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn i').textContent]);
+  await W(800);
+  gc.push(await E(() => { clearInterval(window.__iv); return window.__mv; }), await lost());
+  check('gun combo a1-a3 (3 shots)', gc[3].join(',').includes('attack:a1,attack:a2,attack:a3') && gc[0] === 6 && gc[1] === 'リロード' && gc[2] === '6/9' && gc[4] === 13, gc);
+  // ふつうの弾（nf）はダメージと数え方だけ。ひるまない
+  const gn = await E(() => { const o = __dbg.fighters[1], me = __dbg.player; o.state = 'idle'; o.combo = 0; o.iT = 0; const hp0 = o.hp; o.hurt(3, me, false, new THREE.Vector3(0, 0, -1), null, .34, true); return [o.state, hp0 - o.hp, o.combo > 0]; });
+  check('gun no-flinch shot', gn[0] === 'idle' && gn[1] === 3 && gn[2], gn);
+  // リロード：武器ボタンで1秒。弾が0のときは攻撃ボタンでも自動でリロード
+  await p.keyboard.press('KeyI'); await W(60);
+  const rl1 = await E(() => [__dbg.player.state, __dbg.player.ammo, document.querySelector('#b-wpn').classList.contains('on')]);
+  await W(1200);
+  const rl2 = await E(() => [__dbg.player.state, __dbg.player.ammo]);
+  await E(() => { __dbg.player.ammo = 0; }); await W(60);
+  const rl3 = await E(() => document.querySelector('#b-wpn').classList.contains('empty'));
+  await p.keyboard.press('KeyJ'); await W(60);
+  const rl4 = await E(() => __dbg.player.state);
+  check('gun reload', rl1[0] === 'reload' && rl1[1] === 6 && rl1[2] && rl2[0] === 'idle' && rl2[1] === 9 && rl3 && rl4 === 'reload', [rl1, rl2, rl3, rl4]);
+  await W(1200);
+  // 近い相手には銃で殴る（弾を使わない）
+  await gr(1.5, 0); await W(100); await p.keyboard.press('KeyJ'); await W(60);
+  const ml = await E(() => [__dbg.player.mv, __dbg.player.ammo]);
+  await W(600);
+  ml.push(await lost());
+  check('gun melee', ml[0] === 'mel' && ml[1] === 9 && ml[2] > 0, ml);
+  // ためうち：1.2秒ためると強さ2。弾を3発使う大きな弾が爆発して、ダウンさせる
+  await gr(6, 0); await W(100);
+  await p.keyboard.down('KeyJ'); await W(1200); await p.keyboard.up('KeyJ'); await W(60);
+  const cs = await E(() => [__dbg.player.mv, __dbg.player.mvLv, __dbg.player.ammo]);
+  await W(900);
+  cs.push(await lost(), await E(() => __dbg.fighters[1].stunDur));
+  check('gun charge blast', cs[0] === 'cs' && cs[1] === 2 && cs[2] === 6 && cs[3] === 18 && cs[4] > .5, cs);
+  // スキル：散弾。近い相手に何発も当たって、うしろへ押す
+  await gr(3, 1.2); await W(100); await p.keyboard.press('KeyK'); await W(60);
+  const sg = [await E(() => __dbg.player.state)];
+  await W(800);
+  sg.push(await lost(), await E(() => __dbg.fighters[1].pos.z));
+  check('gun spread', sg[0] === 'skill' && sg[1] >= 7 && sg[2] < 10.5, sg);
+  // 必殺技：極太ビーム。少しためてから、太い光線で何回も当てて、最後にふっとばす
+  await gr(6, 3); await W(100);
+  await p.keyboard.down('KeyK'); await W(600); await p.keyboard.up('KeyK');
+  const bm = [await E(() => [__dbg.player.state, __dbg.player.SP.kind])];
+  await W(900); await p.screenshot({ path: SC + out + '-beam.png' });
+  await W(2000);
+  bm.push(await E(() => __dbg.player.state), await lost());
+  check('gun beam', bm[0][0] === 'special' && bm[0][1] === 'beam' && bm[1] === 'idle' && bm[2] === 32, bm);
+  // ダッシュ中に攻撃：スライディングしながら2発撃つ
+  await gr(8, 0); await W(100);
+  await p.keyboard.down('KeyA'); await p.keyboard.down('ShiftLeft'); await W(400); await p.keyboard.press('KeyJ'); await W(60);
+  const ra = await E(() => [__dbg.player.state, __dbg.player.mv]); await p.keyboard.up('ShiftLeft'); await p.keyboard.up('KeyA');
+  check('gun slide shot', ra[0] === 'attack' && ra[1] === 'ra', ra);
+  await W(700);
+  await E(() => { const o = __dbg.fighters[1]; o.update = o.__u; delete o.__u; });
   await E(() => { __dbg.setLock(null); __dbg.player.setWeapon('iron_sword'); });
   await p.screenshot({ path: SC + out + '-hud.png' });
   console.log('OK:', ok.length, '\n  ' + ok.join('\n  '));
