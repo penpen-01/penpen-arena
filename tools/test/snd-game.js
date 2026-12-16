@@ -33,7 +33,7 @@ const SP = __dirname + '/out';
   await p.tap('[data-back]'); await p.waitForTimeout(300);
   console.log('menu sounds:', await p.evaluate(() => __snd.join(' ')));
   await p.evaluate(() => { __snd.length = 0; });
-  await p.tap('#h-vs'); await p.waitForTimeout(200); await p.tap('#cpu'); await p.waitForTimeout(500);
+  await p.tap('#h-vs'); await p.waitForTimeout(200); await p.tap('#cpu'); await p.waitForTimeout(200); await p.tap('#cpugo'); await p.waitForTimeout(500);
   // 攻撃・スキル・ジャンプ・回避・爆弾を出す
   for (const a of ['atk', 'atk', 'skl', 'jump', 'dodge']) { await p.evaluate(k => document.querySelector(`[data-act=${k}]`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), a); await p.waitForTimeout(700); }
   await p.evaluate(() => { __dbg.player.inv.bomb = 1; }); await p.keyboard.press('Digit3'); await p.waitForTimeout(1600);

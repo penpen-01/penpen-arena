@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await require('./font.js')(p);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 20000 });
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
-  await p.click('#h-vs'); await p.waitForSelector('#cpu'); await p.click('#cpu'); await p.waitForTimeout(800);
+  await p.click('#h-vs'); await p.waitForSelector('#cpu'); await p.click('#cpu'); await p.waitForSelector('#cpugo'); await p.click('#cpugo'); await p.waitForTimeout(800);
   // プレイヤーは無敵で端に置いておき、CPU同士を戦わせる
   await p.evaluate(() => {
     const me = __dbg.player; me.hurt = () => false; me.pos.set(20, 0, 20);

@@ -481,6 +481,9 @@ const save = (() => {
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
   s.opt = Object.assign({ bgm: 2, se: 2, cam: 'std' }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）、cam：試合の視点（CAMS）
+  // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
+  const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
+  s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
   return s;
 })();
 // ?prev=武器：工房の見た目のプレビュー（そうび画面をその武器で開く。保存はしない）
@@ -1694,6 +1697,8 @@ G2.up = { gx: -.32, gy: .94, gz: .5, yw: 0, pt: -2.2, rl: 0, tz: .8 };
 // 両手持ちのガード：剣を左上へ斜めに立て、刃の腹（平たい面）を前に向けて受ける。刃（-y）は左下を向く
 G2.guard = { gx: -.06, gy: .7, gz: .66, yw: 0, pt: -1.57, rl: 1.57, tz: -.7 };
 // 属性の効果を出すか決める。em：null（出さない）・'roll'（その属性の確率で）・'always'（必ず）
+// チーム戦の味方か（味方の攻撃は当たらない・ねらわない）
+const ally = (a, b) => !!a && !!b && a !== b && a.team != null && a.team === b.team;
 function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) return null; return em === 'always' || Math.random() < E.p ? E.effect : null; }
 
 class Fighter {
@@ -1708,6 +1713,9 @@ class Fighter {
       stepK: false, mkT: 0, mkSrc: null, mkDone: false, rushLv: 0,
       // 銃：ammo 残りの弾、aimF ねらっている相手（弾を向ける先）、slideDir ダッシュ撃ちですべる向き
       ammo: 0, aimF: null, slideDir: V3(0, 0, 1), slideT: 0,
+      // team：チーム戦のチーム（0 か 1。ほかのルールは null）、deaths：倒された数、spawnT：復活したあとの無敵、loseT：負けて悔しがる（表情）
+      // lastBy / lastByT：最後に攻撃を当ててきた相手とその時刻（自分の爆弾などで倒れたときも、その相手の撃破にする）
+      team: o.team != null ? o.team : null, deaths: 0, spawnT: 0, loseT: 0, lastBy: null, lastByT: -9,
       dealt: 0, kills: 0, agg: o.agg || 1, skill: o.skill || .5, ai: { t: 0, target: null, strafe: 1, seen: -1, stuck: 0, last: V3(0, 0, 0), guardT: 0, chargeT: 0, blind: 0 } });
     // id：通信で使う名前。owned：この端末が動かしているか（false なら他の端末から届く情報で動く）
     this.id = o.id; this.owned = o.owned !== false; this.cpu = !!o.cpu; this.slot = o.slot; this.dummy = !!o.dummy;
@@ -1758,7 +1766,7 @@ class Fighter {
     if (isMenu()) return null;   // ホームなどでは、まっすぐ技を出す
     const f = pref ? V3(pref.x, 0, pref.z).normalize() : this.fwd(); let best = null, bs = 1e9;
     for (const o of fighters) {
-      if (o === this || !o.alive) continue;
+      if (o === this || !o.alive || ally(o, this)) continue;
       const d = o.pos.clone().sub(this.pos).setY(0), L = d.length(); if (L > range) continue;
       const ang = Math.acos(clamp(f.dot(d) / (L || 1), -1, 1)); if (ang > cone) continue;
       const s = L + ang * 2; if (s < bs) { bs = s; best = d; this.aimF = o; }
@@ -1776,7 +1784,7 @@ class Fighter {
     // ヒットストップ（hs）：当てた・受けた瞬間に、ほんの少しだけ止まる（時間を 0.08 倍にする。ボタンは受けつける）
     if (this.hs > 0) { const r = Math.min(this.hs, dt); this.hs -= dt; dt -= r * .92; }
     this.st += dt;
-    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT']) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT']) this[k] = Math.max(0, this[k] - dt);
     if ((this.comboT -= dt) <= 0) this.combo = 0;
     if (this.burnT > 0) { this.burnT -= dt; if ((this.burnTick -= dt) <= 0) { this.burnTick = .5; this.hurt(1.5, this.burner, true); if (!this.alive) return; } }
     // スタミナ：使ってから少し待つと回復する（ガード中はゆっくり）。技ゲージ：時間でたまる（練習モードでは早くたまる）
@@ -2060,7 +2068,7 @@ class Fighter {
     const a = this.inAim || this.autoAim(8, this.inMv); if (a) this.yaw = Math.atan2(a.x, a.z);
     if (this.SP.kind === 'blitz') {
       // 乱れ牙：ロックしていなければ、近くの相手（いなければ前の地面）のまわりを回る。回っている間は無敵
-      if (!this.rushTo && !isMenu()) { let bl = 8; for (const o of fighters) { const L = o !== this && o.alive ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 1e9; if (L < bl) { bl = L; this.rushTo = o; } } }
+      if (!this.rushTo && !isMenu()) { let bl = 8; for (const o of fighters) { const L = o !== this && o.alive && !ally(o, this) ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 1e9; if (L < bl) { bl = L; this.rushTo = o; } } }
       this.blitzC = this.pos.clone().addScaledVector(this.fwd(), 1.8); this.blitzA = undefined; this.iT = Math.max(this.iT, this.SP.fin.t - .25);
     }
     sparks(this.pos.clone().add(V3(0, 1, 0)), 0xffe27a, 18, 4);
@@ -2091,7 +2099,7 @@ class Fighter {
   beamHit(S, fin) {
     const o = this.tipPos(), f = this.fwd(), L = segHit(o, f, S.len); let n = 0;
     for (const t of fighters) {
-      if (t === this || !t.alive) continue;
+      if (t === this || !t.alive || ally(t, this)) continue;
       const v = t.pos.clone().add(V3(0, .8, 0)).sub(o), s2 = v.dot(f); if (s2 < -.3 || s2 > L + .4) continue;
       if (v.addScaledVector(f, -s2).length() > S.r + .45) continue;
       const e = fin ? rollElem(this.el, 'always') : null, kv = f.clone().multiplyScalar(fin ? (e === 'blast' ? Math.max(S.fin.kb * 2, 12) : S.fin.kb) : .8);
@@ -2105,7 +2113,7 @@ class Fighter {
     const fw = this.fwd(), c = this.pos.clone().add(V3(fw.x * 1.6, 0, fw.z * 1.6)); let n = 0;
     quakeFx(this, Q.r);
     for (const o of fighters) {
-      if (o === this || !o.alive || (this.touched || []).includes(o) || o.pos.y - this.pos.y > .5) continue;
+      if (o === this || !o.alive || ally(o, this) || (this.touched || []).includes(o) || o.pos.y - this.pos.y > .5) continue;
       const d = o.pos.clone().sub(c); d.y = 0; if (d.length() > Q.r + .45) continue;
       if (applyHit(o, Q.dmg, this, (d.lengthSq() > 1e-4 ? d : fw.clone()).setLength(Q.kb), null)) n++;
     }
@@ -2118,7 +2126,7 @@ class Fighter {
   swing(range, arc, dmg, kb, em, fx, cw) {
     const f = this.fwd(); let n = 0; this.touched = [];   // touched：届いた相手（ガードされても入る）
     for (const o of fighters) {
-      if (o === this || !o.alive) continue;
+      if (o === this || !o.alive || ally(o, this)) continue;
       const d = o.pos.clone().sub(this.pos), dy = Math.abs(d.y); d.y = 0; const L = d.length();
       if (L > range + .45 || dy > 1.4) continue;
       if (arc < 360 && L > .3 && Math.acos(clamp(f.dot(d) / L, -1, 1)) * 180 / Math.PI > arc / 2) continue;
@@ -2162,10 +2170,12 @@ class Fighter {
   // nf：ひるまない当たり（銃のふつうの弾・ビーム）。ダメージと少しのふっとばしだけ（連続で受けた数には入る）
   hurt(dmg, src, silent, kbv, effect, cw, nf) {
     if (!this.alive || isMenu()) return false;   // 試合の外ではダメージなし
+    // 復活してすぐの無敵・味方の攻撃（チーム戦）・時間切れのあと（撃破数のルールは点数を決めたあとで変えない）はダメージなし
+    if (this.spawnT > 0 || ally(this, src) || (rule.re && gs !== 'play')) return false;
     if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
     if (!silent && this.state === 'guard' && this.facing(kbv, src)) { this.block(dmg, src, kbv); return false; }
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
-    if (src && src !== this) src.dealt += dmg;
+    if (src && src !== this) { src.dealt += dmg; this.lastBy = src; this.lastByT = clock; }
     dmgText(this, dmg, silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));
     if (silent) sfx('burn', this, .7);
     else { hitSnd(this, effect); if (this.isPlayer) sfx('ouch', this); }
@@ -2200,20 +2210,25 @@ class Fighter {
   }
   die(src) {
     this.alive = false; this.state = 'dead'; this.st = 0; this.p.root.visible = true; this.koFace(); sfx('ko', this);
-    this.place = fighters.filter(f => f.alive).length + 1;
-    if (src && src !== this) src.kills++;
-    toast(src && src !== this ? `${src.name} が ${this.name} を撃破！` : `${this.name} がダウン！`);
+    this.place = fighters.filter(f => f.alive).length + 1; this.deaths++;
+    // 倒したのは、とどめを刺した相手。自分の爆弾ややけどで倒れたときは、5秒以内に最後に当ててきた相手
+    const by = src && src !== this ? src : this.lastBy && this.lastBy !== this && clock - this.lastByT < 5 ? this.lastBy : null;
+    if (by) by.kills++;
+    toast(by ? `${by.name} が ${this.name} を撃破！` : `${this.name} がダウン！`);
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xffffff, 24, 7);
     if (lockT === this) setLock(null);
-    if (online && this.owned) { sendState(this, true); netEvent({ k: 'ko', to: this.id, by: src && src !== this ? src.id : null }); }
+    if (online && this.owned) { sendState(this, true); netEvent({ k: 'ko', to: this.id, by: by ? by.id : null }); }
     checkEnd();
   }
-  // 練習モード：倒れても定位置で復活する
+  // 練習モード：倒れても定位置で復活する。撃破数のルール（rule.re）：スタートの場所で復活して、少しの間無敵。
+  // HP・スタミナは満タン、技ゲージは試合の始めと同じ量（練習は減らさない）。アイテムはそのまま
   revive() {
-    Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: 1.2, combo: 0, dodgeCd: 0, sta: STA.max, gauge: Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0 });
+    const re = rule.re && mode === 'cpu';
+    Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: STA.max,
+      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
-    if (this.isPlayer) { this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
+    if (this.isPlayer) { if (!re) this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync(); sfx('revive', this, .7);
   }
   // 他の端末のキャラが倒れたとき（撃破の表示は 'ko' イベント側で出す）
@@ -2467,6 +2482,7 @@ class Fighter {
     else if (this.flash > 0 || s === 'stun') e = 'hurt';
     else if (s === 'attack' || s === 'skill' || s === 'special' || s === 'charge' || s === 'rush' || s === 'guard') e = 'angry';
     else if (this.joyT > 0 || this.winT) e = 'happy';
+    else if (this.loseT) e = 'sad';   // 試合に負けた（撃破数のルールの勝利画面）
     else if (this.hp < this.max * .3) e = 'sad';
     if ((e === 'normal' || e === 'sad') && this.blinkT < .12) { e = 'blink'; if (this.blinkT < 0) this.blinkT = rnd(1.8, 4.5); }
     if (e === 'angry') mo = s === 'attack' ? (this.mvD().hits.some(h => t >= h.t - .04 && t < h.t + .14) ? .5 : .1) : s === 'guard' ? .05 : .4;
@@ -2479,7 +2495,7 @@ class Fighter {
   koFace() { const p = this.p; setExpr(p, 'ko'); p.jaw.rotation.x = .3; p.stars.visible = false; p.torso.scale.set(1, 1, 1); }
   sync() {
     const r = this.p.root; r.position.copy(this.pos); r.rotation.y = this.yaw;
-    r.visible = !this.hidden && !(this.alive && this.iT > 0 && this.state !== 'dodge' && this.state !== 'special' && Math.floor(clock * 20) % 2);
+    r.visible = !this.hidden && !(this.alive && (this.spawnT > 0 || (this.iT > 0 && this.state !== 'dodge' && this.state !== 'special')) && Math.floor(clock * 20) % 2);
     // 回避・ステップの無敵の間は、うしろに残像を置いていく（無敵だとわかるように）
     if (r.visible && this.alive && this.state === 'dodge' && this.iT > 0 && clock - (this.ghC || 0) > .045) { this.ghC = clock; ghost(this); }
   }
@@ -2576,7 +2592,7 @@ function gunBoom(pr) {
   particle(p, c, V3(0, 0, 0), .35, BOOM.r, 0, true); particle(p, 0xffffff, V3(0, 0, 0), .22, BOOM.r * .55, 0, true);
   sparks(p, c, 20, 7); sfx('boom', { pos: p }, .8);
   if (pr.owned) for (const o of fighters) {
-    if (o === pr.owner || !o.alive) continue;
+    if (o === pr.owner || !o.alive || ally(o, pr.owner)) continue;
     const d = o.pos.clone().add(V3(0, .6, 0)).sub(p), L = d.length(); if (L > BOOM.r + .3) continue;
     d.y = 0; applyHit(o, BOOM.dmg * (pr.owner.el === 'none' ? 1.1 : 1), pr.owner, (d.lengthSq() > 1e-4 ? d : pr.vel.clone().setY(0)).setLength(BOOM.kb), null);
   }
@@ -2590,7 +2606,7 @@ function updateProjs(dt) {
     const col = pr.col || SHOT[pr.k].col;
     if (!pr.bk || Math.random() < .5) particle(pos, pick(col), V3(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), pr.bk ? .2 : .3, pr.bk ? .07 : .12, 0);
     if (!dead) for (const o of fighters) {
-      if (o === pr.owner || !o.alive || (pr.hitSet && pr.hitSet.includes(o))) continue;
+      if (o === pr.owner || !o.alive || ally(o, pr.owner) || (pr.hitSet && pr.hitSet.includes(o))) continue;
       // この1コマで動いた線の上で、いちばん近い所で見る（速い弾が相手をすりぬけないように）
       const u = sl > 1e-8 ? clamp(((o.pos.x - p0.x) * sx + (o.pos.z - p0.z) * sz) / sl, 0, 1) : 1, qy = p0.y + (pos.y - p0.y) * u;
       if (Math.hypot(o.pos.x - p0.x - sx * u, o.pos.z - p0.z - sz * u) < (pr.r || .85) && qy > o.pos.y - .2 && qy < o.pos.y + 1.7) {
@@ -2679,7 +2695,7 @@ function explode(b) {
   particle(p, 0xfff1b0, V3(0, 0, 0), .25, R * .6, 0, true);
   sparks(p, 0xff7a1a, 26, 9); sfx('boom', { pos: p });
   if (b.owned) for (const o of fighters) {
-    if (!o.alive) continue;
+    if (!o.alive || ally(o, b.owner)) continue;
     const d = o.pos.clone().add(V3(0, .6, 0)).sub(p), L = d.length(); if (L > R) continue;
     const dmg = 24 * (1 - L / R * .45) * (o === b.owner ? .5 : 1);
     d.y = 0; applyHit(o, dmg, b.owner, (d.lengthSq() > 1e-4 ? d : V3(1, 0, 0)).setLength(10), null);
@@ -2735,7 +2751,7 @@ function aiInput(f, dt) {
     ai.t = rnd(1.5, 3); ai.strafe = Math.random() < .5 ? -1 : 1;
     let best = null, bs = 1e9;
     for (const o of fighters) {
-      if (o === f || !o.alive) continue;
+      if (o === f || !o.alive || ally(o, f)) continue;
       const crowd = fighters.filter(c => c !== f && c.alive && c.cpu && c.ai.target === o).length; // 同じ相手に群がりすぎない
       const L = o.pos.distanceTo(f.pos) * (1 + .7 * crowd);
       if (L < bs) { bs = L; best = o; }
@@ -2777,7 +2793,7 @@ function aiInput(f, dt) {
   let react = 0;
   if (th && th.t - t.st < win && L < th.r + 1.2 && ai.seen !== t.atkId) { ai.seen = t.atkId; react = 1; }
   else if (!th && f.state === 'idle') for (const pr of projs) {
-    if (!pr.bk || pr.owner === f || (pr.aiSeen && pr.aiSeen.includes(f))) continue;
+    if (!pr.bk || pr.owner === f || ally(pr.owner, f) || (pr.aiSeen && pr.aiSeen.includes(f))) continue;
     const rx = f.pos.x - pr.g.position.x, rz = f.pos.z - pr.g.position.z, vx = pr.vel.x, vz = pr.vel.z, vv = vx * vx + vz * vz; if (vv < 1) continue;
     const tt = (rx * vx + rz * vz) / vv; if (tt < 0 || tt > win) continue;   // いちばん近づくまでの時間
     if (Math.hypot(rx - vx * tt, rz - vz * tt) > pr.r + .3) continue;      // 当たらない弾は気にしない
@@ -2932,7 +2948,7 @@ function cycleLock() {
   if (player.blindT > 0) { toast('まぶしくて、まだロックできない'); return; }
   const f = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)); let best = null, bs = 1e9;
   for (const o of fighters) {
-    if (o === player || !o.alive || o === lockT) continue;
+    if (o === player || !o.alive || o === lockT || ally(o, player)) continue;
     const d = o.pos.clone().sub(player.pos).setY(0), L = d.length(); if (L > 20) continue;
     const s = Math.acos(clamp(f.dot(d) / (L || 1), -1, 1)) / Math.PI * 2 + L / 20;
     if (s < bs) { bs = s; best = o; }
@@ -2965,6 +2981,7 @@ function updateCamera(dt) {
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { viewCamera(dt); return; }
   if (gs === 'title') { titleCamera(); return; }
   if (gs === 'room') { orbitCamera(); return; }
+  if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); return; }
   const C = camC();
   setFov(C.fov); setFog(48, 100);
   if (!lockT) {
@@ -3001,7 +3018,8 @@ const PM_D = 'M' + TULIP.concat(TULIP.slice(1, -1).reverse().map(([x, y]) => [-x
 gauEl.innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 34 30" aria-hidden="true">${i ? '' : '<defs><linearGradient id="pm-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#2f7fd8"/></linearGradient><linearGradient id="pm-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".55" stop-color="#ffd54a"/><stop offset="1" stop-color="#e09a10"/></linearGradient></defs>'}<clipPath id="pmc${i}"><path d="${PM_D}"/></clipPath><g clip-path="url(#pmc${i})"><rect class="bg" width="34" height="30"/><rect class="pf" width="34" y="30" height="0"/></g><path class="ol" d="${PM_D}"/></svg>`).join('');
 const pmEls = [...gauEl.children], pmFill = pmEls.map(e => e.querySelector('.pf')), pmLast = [-1, -1, -1];
 const mapC = $('#map'), mx = mapC.getContext('2d');
-let timeLeft = 150, stStr = '';
+let timeLeft = 150, stStr = '', scStr = '';
+const scoreEl = $('#score'), myScEl = $('#mysc');
 function updateHud() {
   if (!player) return;
   hpFill.style.width = (player.hp / player.max * 100) + '%';
@@ -3020,6 +3038,15 @@ function updateHud() {
   if (s !== stStr) { stEl.innerHTML = s; stStr = s; }
   const tl = Math.max(0, Math.ceil(timeLeft));
   if (mode === 'practice') topEl.textContent = 'れんしゅう';
+  else if (!online && rule.re) {
+    // 撃破数のルール：時間と、倒れている間は復活までの秒。下の帯に点数（チーム戦はチームの合計）
+    topEl.textContent = !player.alive && gs === 'play' ? `復活まで ${Math.max(1, Math.ceil(RULE_N.revive - player.st))}… / ${mmss(tl)}` : `のこり ${mmss(tl)}`;
+    const nm = n => esc(n.length > 4 ? n.slice(0, 4) + '…' : n);
+    const h = rule.team ? `<span class="t0">みかた <b>${teamPts(player.team)}</b></span><span class="t1">てき <b>${teamPts(1 - player.team)}</b></span>`
+      : ranking().map(f => `<span${f === player ? ' class="me"' : ''}><i>${f.place}</i>${nm(f.name)}<b>${score(f)}</b></span>`).join('');
+    if (h !== scStr) { scoreEl.innerHTML = h; scStr = h; }
+    const m = score(player) + '点'; if (myScEl.textContent !== m) myScEl.textContent = m;
+  }
   else topEl.textContent = `残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
   // スキルボタン：ストックが1つたまるまで暗く、3つで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
   sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
@@ -3043,7 +3070,7 @@ function updateHud() {
   for (const c of chests) if (c.active) { mx.fillStyle = '#f2c230'; mx.fillRect(X(c.x) - 5, X(c.z) - 5, 10, 10); }
   for (const f of fighters) {
     if (!f.alive || f.isPlayer) continue;
-    mx.fillStyle = f === lockT ? '#ff2d1a' : '#d33a2c'; mx.beginPath(); mx.arc(X(f.pos.x), X(f.pos.z), 7, 0, 7); mx.fill();
+    mx.fillStyle = f === lockT ? '#ff2d1a' : ally(f, player) ? '#3a8dff' : '#d33a2c'; mx.beginPath(); mx.arc(X(f.pos.x), X(f.pos.z), 7, 0, 7); mx.fill();
   }
   mx.save(); mx.translate(X(player.pos.x), X(player.pos.z)); mx.rotate(-player.yaw);
   mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, 12); mx.lineTo(8, -8); mx.lineTo(-8, -8); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
@@ -3064,6 +3091,7 @@ function updateLabels(dt) {
     f.tag.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`;
     f.tag.style.opacity = f === lockT ? 1 : k < .8 ? .8 : 1;
     f.tag.lastChild.firstChild.style.width = (f.hp / f.max * 100) + '%';
+    if (!online && rule.re) { const t = `${esc(f.name)}<b>${score(f)}</b>`; if (f.tagS !== t) { f.tag.firstChild.innerHTML = t; f.tagS = t; } }   // 撃破数のルール：名前の横に点数
   }
   if (lockT) { const s = toScreen(lockT.pos.clone().add(V3(0, .8, 0))); lockEl.style.left = s.x + 'px'; lockEl.style.top = s.y + 'px'; lockEl.style.visibility = s.ok ? 'visible' : 'hidden'; }
   for (let i = pops.length - 1; i >= 0; i--) {
@@ -3099,6 +3127,33 @@ const CPUS = [
 GD.reg('cpus', CPUS);
 // CPUを n 羽、重ならないようにランダムに選ぶ（CPUS の番号）
 function pickCpus(n) { const a = CPUS.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
+// ---------- 試合のルール（CPU戦。2026-12-16 作者が決めた。中身は企画書「試合のルール（CPU戦）」） ----------
+// 友だちとの対戦・れんしゅうは surv（今までのルール）のまま。n：羽の数、re：倒されても復活して点数（倒した数－倒された数）を競う、
+// team：2対2（自分＋席0のCPU 対 席1・2のCPU。味方の攻撃は当たらない）、sec：試合の時間（RULE_N の名前）、seats：席の呼び名
+const RULES = {
+  surv: { name: '生き残り', tag: '1回で終わり', n: 4, sec: 'survSec', seats: ['てき1', 'てき2', 'てき3'] },
+  score: { name: '撃破数', tag: '復活あり', n: 4, re: true, sec: 'scoreSec', seats: ['てき1', 'てき2', 'てき3'] },
+  duel: { name: '1対1', tag: 'CPU 1羽', n: 2, sec: 'survSec', seats: ['あいて'] },
+  team: { name: 'チーム戦', tag: '2対2・復活あり', n: 4, re: true, team: true, sec: 'scoreSec', seats: ['みかた', 'てき1', 'てき2'] },
+};
+const RLIST = ['surv', 'score', 'duel', 'team'];
+// ルールの数字（工房で変えられる）。survSec：生き残り・1対1の時間、scoreSec：撃破数・チーム戦の時間、revive：倒されてから復活まで、safe：復活してからの無敵（秒）
+const RULE_N = { survSec: 150, scoreSec: 180, revive: 3, safe: 2 };
+GD.reg('rule', RULE_N);
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function ruleText(k) {
+  const R = RULES[k], N = RULE_N, T = mmss(N[R.sec]);
+  return k === 'surv' ? `4羽で全員が敵。1回倒されたら終わり、最後の1羽が勝ち（${T}。時間切れは残りHPで順位）`
+    : k === 'score' ? `4羽で全員が敵。倒されても${N.revive}秒でスタートの場所に復活（${N.safe}秒無敵）。点数＝倒した数－倒された数。${T}で点数がいちばん多い羽の勝ち`
+    : k === 'duel' ? `CPU 1羽と1対1。1回倒されたら終わり（${T}。時間切れは残りHPで勝ち負け）`
+    : `自分と味方のCPU 対 CPU 2羽。味方の攻撃は当たらない。倒されても${N.revive}秒で復活。${T}でチームの点数（倒した数－倒された数の合計）が多いほうの勝ち`;
+}
+const curRule = () => RULES[save.cpu.rule] ? save.cpu.rule : 'surv';
+let rule = RULES.surv, matchLen = 150;
+// 点数（倒した数－倒された数）。同点なら与えたダメージが多いほうが上（2026-12-16 Claude のおまかせ）
+const score = f => f.kills - f.deaths;
+const teamPts = t => fighters.filter(f => f.team === t).reduce((a, f) => a + score(f), 0);
+const teamDealt = t => fighters.filter(f => f.team === t).reduce((a, f) => a + f.dealt, 0);
 // 席 slot に CPUS[c] を座らせる（位置は席のもの。c が正しくなければ席の初めの CPU）
 const seatCpu = (slot, c) => Object.assign({}, ROSTER[slot], Number.isInteger(c) && CPUS[c] ? CPUS[c] : {});
 // 通信で番号として送る状態（足すときは末尾に。古い版は知らない番号を idle として扱う）
@@ -3119,6 +3174,18 @@ function myName() { let n = ''; try { n = localStorage.getItem('penpen-name') ||
 function saveName() { const el = $('#nm'); if (!el) return; try { localStorage.setItem('penpen-name', el.value.trim().slice(0, 8)); } catch (e) {} }
 // picks：席1〜3に座らせる CPUS の番号（なしなら ROSTER のまま）
 function offlineRoster(picks) { return ROSTER.map((o, i) => { const c = i && picks ? seatCpu(i, picks[i - 1]) : o; return Object.assign({}, c, i === 0 ? save.eq : {}, { id: 'p' + i, slot: i, cpu: !o.player, name: i === 0 ? myName() : c.name }); }); }
+// ルールに合わせた名簿。seats：席ごとの CPUS の番号（-1 はランダム。選んだCPUと重ならないように選ぶ）
+// 1対1：あいては向かいの席。チーム戦：みかたは自分のとなり、てき2羽は向かいの側に並ぶ
+const TEAM_AT = [[0, 15, Math.PI], [2.5, 15.5, Math.PI], [-2, -15, 0], [2, -15, 0]];
+function ruleRoster(R, seats) {
+  const n = R.n - 1, picks = seats.slice(0, n).map(c => Number.isInteger(c) && CPUS[c] ? c : -1);
+  const pool = pickCpus(CPUS.length).filter(c => !picks.includes(c));
+  for (let i = 0; i < n; i++) if (picks[i] < 0) picks[i] = pool.length ? pool.shift() : pickCpus(1)[0];
+  const list = offlineRoster(picks.concat(pickCpus(3)).slice(0, 3)).slice(0, R.n);
+  if (R === RULES.duel) Object.assign(list[1], { x: 0, z: -15, yaw: 0 });
+  if (R.team) list.forEach((o, i) => Object.assign(o, { x: TEAM_AT[i][0], z: TEAM_AT[i][1], yaw: TEAM_AT[i][2], team: i < 2 ? 0 : 1 }));
+  return list;
+}
 // ロビー：ものさしの上に4羽ならべる
 const LINE = [-4.5, -1.5, 1.5, 4.5];
 function lobbyRoster() { return offlineRoster().map((o, i) => Object.assign(o, { x: LINE[i], z: 1, yaw: 0 })); }
@@ -3138,15 +3205,18 @@ function spawnRoster(list) {
   for (const o of pops) o.el.remove(); pops.length = 0;
   fighters = list.map(o => new Fighter(o)); player = fighters.find(f => f.isPlayer) || fighters[0];
   for (const c of chests) { c.active = true; c.g.visible = scenery === 'full'; c.lid.rotation.x = 0; c.open = c.respawn = 0; }
-  setLock(null); refreshSlots(); spect = false;
+  setLock(null); refreshSlots(); spect = false; cer = null;
   $('#hp b').textContent = player.name;
+  for (const f of fighters) if (f.tag) f.tag.classList.toggle('ally', ally(f, player));   // チーム戦の味方は青い札
 }
 function beginCam() { const C = camC(); cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); camLabel(); }
 function startLocal(m) {
   online = false; match = null; mode = m; GD.use();
-  spawnRoster(m === 'practice' ? practiceRoster() : offlineRoster(pickCpus(3))); beginCam(); gs = 'play'; timeLeft = 150; quitArm = 0;
+  rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150;
+  spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); gs = 'play'; timeLeft = matchLen; quitArm = 0;
   syncGs();
-  toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう（右上の「やめる」でホームへ）' : '最後の1羽になれ！'); sfx('go');
+  toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう（右上の「やめる」でホームへ）' : rule === RULES.duel ? '1対1：相手を倒せ！'
+    : rule.team ? 'チーム戦：みかたと協力して、たくさん倒せ！' : rule.re ? '撃破数：たくさん倒して、倒されるな！' : '最後の1羽になれ！'); sfx('go');
   cv.focus?.();
 }
 const startOffline = () => startLocal('cpu'), startPractice = () => startLocal('practice');
@@ -3159,7 +3229,7 @@ function quitMatch() {
 }
 $('#quit').addEventListener('click', quitMatch);
 function checkEnd() {
-  if (gs !== 'play' || mode === 'practice') return;
+  if (gs !== 'play' || mode === 'practice' || (!online && rule.re)) return;   // 撃破数のルールは、倒されても復活するので時間まで続く
   const alive = fighters.filter(f => f.alive);
   if (online) {
     // 対人戦：自分が倒れても試合は続く（観戦）。残り1羽以下で終わり
@@ -3172,28 +3242,93 @@ function checkEnd() {
   if (gs === 'ending' && alive.length === 1) alive[0].winT = 1;
 }
 function timeUp() {
+  if (!online && rule.re) { scoreEnd(); return; }
   const alive = fighters.filter(f => f.alive).sort((a, b) => b.hp - a.hp);
   if (player.alive) player.place = alive.indexOf(player) + 1;
   won = player.place === 1; if (alive[0]) alive[0].winT = 1;
   gs = 'ending'; endT = .8; toast('タイムアップ！ 残りHPで順位を決めます');
 }
+// 撃破数のルールの順位（同点なら与えたダメージ。それも同じなら同じ順位）
+function ranking() {
+  const a = fighters.slice().sort((x, y) => score(y) - score(x) || y.dealt - x.dealt);
+  a.forEach((f, i) => { f.place = i && score(f) === score(a[i - 1]) && f.dealt === a[i - 1].dealt ? a[i - 1].place : i + 1; });
+  return a;
+}
+// 撃破数のルールの勝ち負け。win：勝った羽（チーム戦はチームの2羽。同点ならいない＝引き分け）
+function scoreWinners() {
+  const a = ranking();
+  if (rule.team) {
+    const d = teamPts(0) - teamPts(1) || teamDealt(0) - teamDealt(1);
+    return d ? fighters.filter(f => f.team === (d > 0 ? 0 : 1)) : [];
+  }
+  const top = a.filter(f => f.place === 1); return top.length === 1 ? top : [];
+}
+// 勝利画面（撃破数のルール）：タイムアップのあと、みんなを ものさしの前に並べ、勝った羽を真ん中のものさしの上に。
+// cer：{ t：タイムアップからの時間, set：並べたか, win：勝った羽 }。勝った羽は跳ねて喜び（winT）、負けた羽はしょんぼり（loseT）
+// （負けた羽が悔しがる体の動きは、モーションの作業として あとで作る）
+let cer = null;
+function scoreEnd() {
+  const win = scoreWinners();
+  won = win.includes(player); drawn = !win.length;
+  gs = 'ending'; endT = 3.4; cer = { t: 0, set: false, win };
+  setLock(null); toast('タイムアップ！');
+}
+// 勝った羽はものさしの上（前）、負けた羽はそのうしろの左右（上の順位ほど近く）
+const CER_AT = { 1: [[0, 1]], 2: [[-1.1, 1], [1.1, 1]] }, CER_LOSE = [[-2.7, -1.3], [2.7, -1.3], [-4.5, -2.4], [4.5, -2.4]];
+function placeCeremony() {
+  cer.set = true; cerCam.pos.set(0, 1.95, 5.4); cerCam.look.set(0, 1.05, 1);
+  const others = ranking().filter(f => !cer.win.includes(f)), W = cer.win.length ? cer.win : [];
+  const put = (f, x, z) => {
+    if (!f.alive) f.revive();
+    Object.assign(f, { state: 'idle', st: 0, vy: 0, spawnT: 0, iT: 0, dash: false, hs: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0 });
+    f.kb.set(0, 0, 0); f.pos.set(x, groundAt(x, z, 0), z); f.yaw = 0; f.p.root.visible = true; f.sync();
+  };
+  W.forEach((f, i) => { put(f, CER_AT[W.length][i][0], CER_AT[W.length][i][1]); f.winT = 1; });
+  // 引き分け：みんな前に並ぶだけ
+  others.forEach((f, i) => { put(f, CER_LOSE[i][0], CER_LOSE[i][1]); f.loseT = 1; });
+  for (const a of [projs, bombs]) { for (const o of a) scene.remove(o.g); a.length = 0; }
+  document.body.setAttribute('data-cer', '');   // 操作のボタンなどを隠す
+  sfx('go');
+}
+// 勝利画面のカメラ：前から勝った羽を見る。結果を出したら、勝った羽が画面の左に来るよう右へずらす（結果は右に出る）
+const cerCam = { pos: V3(0, 1.95, 5.4), look: V3(0, 1.05, 1) };
+function ceremonyCamera(dt) {
+  setFov(50); setFog(48, 100);
+  const sx = gs === 'end' ? (cer.win.length > 1 ? 2.1 : 1.8) : 0, k = Math.min(1, dt * 3);
+  cerCam.pos.lerp(V3(sx, 1.95, 5.4), k); cerCam.look.lerp(V3(sx, 1.05, 1), k);
+  camera.position.copy(cerCam.pos); camera.lookAt(cerCam.look);
+}
+let drawn = false;
 function showResult() {
   gs = 'end';
   // 勝った数を数える（れんしゅうは数えない）
   if (won && (mode === 'cpu' || mode === 'online')) { save.wins[mode]++; writeSave(); }
   Snd.jingle(won ? 'win' : 'lose');
-  const panel = $('#panel');
-  panel.innerHTML = `<div class="res ${won ? 'win' : 'lose'}">${won ? '勝利！' : '敗北…'}</div>
-    <h2>${player.place}位 / ${fighters.length}羽</h2>
-    <div class="stats"><div><b>${Math.round(player.dealt)}</b>与えたダメージ</div><div><b>${player.kills}</b>撃破数</div><div><b>${Math.round(150 - Math.max(0, timeLeft))}秒</b>試合時間</div></div>
+  const panel = $('#panel'), re = !!(!online && rule.re && mode === 'cpu');
+  const res = `<div class="res ${won ? 'win' : 'lose'}">${won ? '勝利！' : re && drawn ? '引き分け' : '敗北…'}</div>`;
+  const btns = `<button class="go" id="again">${online ? '部屋に戻る' : 'もう一度'}</button>
+    ${online ? '' : '<p class="rbtns"><button class="sub" id="torule">ルール・CPUを変える</button><button class="sub" id="totitle">ホームへ</button></p>'}`;
+  if (re) {
+    // 撃破数のルール：順位の表（点数・倒した数・倒された数）。勝った羽は右の結果の左で喜んでいる
+    const rows = ranking().map(f => `<tr class="${f === player ? 'me' : ''}${f.team != null ? ' t' + f.team : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td><b>${score(f)}</b></td><td>${f.kills}</td><td>${f.deaths}</td></tr>`).join('');
+    const head = rule.team ? `<h2 class="tsc"><span class="t0">みかた ${teamPts(player.team)}</span> − <span class="t1">てき ${teamPts(1 - player.team)}</span></h2>`
+      : `<h2>${player.place}位 / ${fighters.length}羽（${rule.name}）</h2>`;
+    panel.innerHTML = `${res}${head}<table class="rank"><tr><th></th><th></th><th>点数</th><th>倒した</th><th>倒された</th></tr>${rows}</table>
+      <p class="rnote">点数＝倒した数－倒された数。同点なら与えたダメージが多いほうが上</p>${btns}`;
+  } else {
+    panel.innerHTML = `${res}
+    <h2>${player.place}位 / ${fighters.length}羽${mode === 'cpu' && !online ? `（${rule.name}）` : ''}</h2>
+    <div class="stats"><div><b>${Math.round(player.dealt)}</b>与えたダメージ</div><div><b>${player.kills}</b>撃破数</div><div><b>${Math.round(matchLen - Math.max(0, timeLeft))}秒</b>試合時間</div></div>
     <p style="font-size:13px;color:#cfe6ff">${won ? '武器・頭・体は、ホームの「そうび」で変えられます。大剣は振りかぶりの後半に「ひるまない」性質があります。' : 'ロックオンして横移動で回り込み、相手の攻撃の隙に打ち込むのが基本です。回避中は無敵です。'}</p>
-    <button class="go" id="again">${online ? '部屋に戻る' : 'もう一度'}</button>
-    ${online ? '' : '<p><button class="sub" id="totitle">ホームへ</button></p>'}`;
+    ${btns}`;
+  }
+  $('#ov').classList.toggle('side', re);   // 撃破数のルールは結果を右に出し、左に勝った羽を見せる
   if (online) {
     if (room && room.host) quiet(Net.update(room.path, { state: 'lobby' }));
     $('#again').addEventListener('click', backToRoom);
   } else {
     $('#again').addEventListener('click', startOffline);
+    $('#torule').addEventListener('click', () => goHome(null, 'cpu'));
     $('#totitle').addEventListener('click', () => goHome());
   }
   syncGs();
@@ -3307,6 +3442,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-16', t: 'CPUと対戦でルールとCPUを選べるようになりました', b: '「CPUと対戦」を押すと、ルール（生き残り・撃破数・1対1・チーム戦）と、出てくるCPU（席ごとにランダムか8羽のどれか）を選べます。撃破数とチーム戦は、倒されても3秒で復活し、3分で点数（倒した数－倒された数）を競います。点数は画面の上と名前の横に出ます。終わったら勝った羽がものさしの上で喜びます。友だちとの対戦は今までのルールのままです。' },
   { d: '2026-12-16', t: '銃の弾・リロード・ロックの外し方・CPUを直しました', b: '銃の弾をおそく・大きく・こい色（紺のふちどり）にして、遠くからならギリギリよけられるようにしました。連続攻撃は1発ごとに少し間をあけ、弾は15発に増やしました。スライディング撃ちは、回避やダッシュのすぐあとにスティックを倒したまま攻撃でも出せます（スマホでダッシュと攻撃を同時に押さなくてよい）。リロードは、体の前で左のヒレが光る弾倉を銃に込める動きに作り直しました。ロックボタンを長押しするとロックが外れます。CPUは8羽の中から試合ごとに3羽がランダムで出ます（それぞれ武器が決まっています）。CPUが銃の弾をよける・ガードする確率は少し下げました。ブラスターのにぎりに光る弾倉の窓と金の帯、胴のうしろに金のヒレを足しました（数字はすべて仮）。' },
   { d: '2026-12-16', t: '銃「ブラスター」3本が使えるようになりました', b: '片手で持つ光線銃の新しい武器です（この日のうちに弾・リロード・スライディング撃ちの出し方を直しました。上のおしらせを見てください）。弾は本当に飛ぶので、よければ当たりません。攻撃を押すたびに1発（3発目は強い弾）で、撃ちながら歩けます（遅くなります）。近い相手には銃でなぐります。ためると相手をつらぬく大きな弾（ためきると当たった所で爆発してダウン）。ジャンプ攻撃は空中からななめ下へ2発、ダッシュ中に攻撃するとスライディングしながら2発。スキルは「散弾」（扇形に5発。近いほど多く当たる）、必殺技は「極太ビーム」（約2秒撃ちつづける）。弾は9発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。ブルーブラスター（属性なし）・フラッシュブラスター（光）・サイクロンブラスター（風）の3本です。CPUのボウケンもブラスターを使います（数字はすべて仮）。' },
   { d: '2026-12-16', t: 'ボタンが反応しにくいのを直しました', b: 'スマホで押している間に指が少し動いたり、押している途中で画面が書きかわったりすると、ボタンが反応しないことがありました。指をはなした場所が同じボタンの上（または少しはずれただけ）なら、必ず押したことになるようにしました。押している間はボタンが明るく光ります。試合の「やめる」は、まちがえて押さないように2回押すしくみのままです。' },
@@ -3385,6 +3521,9 @@ function syncGs() {
   if (gs !== 'end') Snd.bgm(isMenu() ? 'home' : gs === 'ending' ? null : 'battle');
   for (const k of SHOWN) $('#' + k).hidden = gs !== k;
   $('#ov').style.display = gs === 'room' || gs === 'end' ? 'grid' : 'none';
+  if (gs !== 'end') $('#ov').classList.remove('side');
+  if (gs !== 'ending' && gs !== 'end') document.body.removeAttribute('data-cer');
+  document.body.toggleAttribute('data-re', !!(gs !== 'end' && !isMenu() && mode === 'cpu' && rule.re));   // 撃破数のルールの試合中（点数の帯を出す）
   setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : 'full');
   // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
   const bg = studioOn ? '#17335d' : '#f1dfc2';
@@ -3402,7 +3541,7 @@ $('#title').addEventListener('click', e => { if (gs === 'title' && !e.target.clo
 function homeRoster() { return [Object.assign(offlineRoster()[0], { x: 0, z: 1, yaw: 0 })]; }
 // card：開いておくカード（部屋から出たときは「たいせん」に戻る）
 function goHome(msg, card) {
-  online = false; match = null; mode = 'cpu'; GD.use();
+  online = false; match = null; mode = 'cpu'; rule = RULES.surv; GD.use();
   spawnRoster(homeRoster()); Object.assign(lob, { a: -.42, p: .16, zoom: 1, idle: 0 });
   gs = 'home'; renderHome(); closeCard();
   if (msg || card) { openCard(card || 'vs'); setMsg(msg); }
@@ -3418,19 +3557,21 @@ function renderHome() {
 let cardK = '';
 function openCard(k) {
   cardK = k; const cb = $('#h-cb');
-  const T = { vs: 'たいせん', join: '番号で入る', solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
+  const T = { vs: 'たいせん', cpu: 'CPUと対戦', join: '番号で入る', solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
   $('#h-ct').textContent = T[k];
   if (k === 'vs') {
     cb.innerHTML = `
-      <button class="mb red big" id="cpu"><i>${ICO.vs}</i><span>CPUと対戦<small>CPU 3羽とバトルロイヤル（2分30秒）</small></span></button>
+      <button class="mb red big" id="cpu"><i>${ICO.vs}</i><span>CPUと対戦<small>ルールと出てくるCPUを選ぶ（いま：${RULES[curRule()].name}）</small></span></button>
       <button class="mb blue" id="prac"><span>れんしゅう<small>攻撃してこない相手で技を試す</small></span></button>
       <div class="tw">ともだちと対戦</div>
       <div class="row2"><button class="mb green" id="mk"><span>部屋を作る<small>番号を相手に伝える</small></span></button><button class="mb green" id="tojoin"><span>番号で入る<small>相手の部屋に入る</small></span></button></div>
       <p id="msg" role="status"></p>`;
-    $('#cpu').addEventListener('click', startOffline);
+    $('#cpu').addEventListener('click', () => openCard('cpu'));
     $('#prac').addEventListener('click', startPractice);
     $('#mk').addEventListener('click', createRoom);
     $('#tojoin').addEventListener('click', () => openCard('join'));
+  } else if (k === 'cpu') {
+    cpuOpen = -1; renderCpuCard(cb);
   } else if (k === 'join') {
     // 部屋番号は、ゲームの中のテンキーで入れる（スマホのキーボードを出さない。縦持ちで回しているときに横向きになるため）
     codeIn = '';
@@ -3477,7 +3618,7 @@ function openCard(k) {
       <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
       <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
-      <p>最大4羽のバトルロイヤル。最後の1羽になれば勝ち（2分30秒）。武器・頭・体は「そうび」で、試合の前に選びます。</p>
+      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒）。「撃破数」は倒されても3秒で復活し、3分で点数（倒した数－倒された数）がいちばん多い羽の勝ち。「1対1」はCPU 1羽と勝負。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
   } else if (k === 'news') {
     cb.innerHTML = `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>`;
@@ -3485,8 +3626,30 @@ function openCard(k) {
   $('#h-menu').hidden = true; $('#h-card').hidden = false; cb.scrollTop = 0;
   const f = cb.querySelector('button,input'); if (f && !coarse) f.focus({ preventScroll: true });
 }
+// CPU戦の前の画面：ルールを選ぶ → 席ごとに「ランダム」か8羽のどれか → はじめる。選んだものは保存して次も同じにする
+let cpuOpen = -1;   // 候補を開いている席（-1 は閉じている）
+function renderCpuCard(cb) {
+  const k = curRule(), R = RULES[k], st = save.cpu.seats, y = cb.scrollTop;
+  const cname = c => CPUS[c] ? CPUS[c].name : 'ランダム', cw = c => CPUS[c] ? wName(CPUS[c].weapon) : '毎回ちがうCPU';
+  cb.innerHTML = `<div class="tw">ルール</div>
+    <div class="rules">${RLIST.map(r => `<button class="rule${r === k ? ' on' : ''}" data-k="rule:${r}" aria-pressed="${r === k}">${RULES[r].name}<small>${RULES[r].tag}</small></button>`).join('')}</div>
+    <p class="rdesc">${esc(ruleText(k))}</p>
+    <div class="tw">出てくるCPU</div>
+    ${R.seats.map((lab, i) => `<button class="seat${cpuOpen === i ? ' open' : ''}" data-k="seat:${i}" aria-expanded="${cpuOpen === i}"><em${R.team && i === 0 ? ' class="ally"' : ''}>${lab}</em><span>${esc(cname(st[i]))}</span><small>${esc(cw(st[i]))}</small></button>`
+      + (cpuOpen === i ? `<div class="cpick">${[-1].concat(CPUS.map((_, c) => c)).map(c => `<button class="${st[i] === c ? 'on' : ''}" data-k="pick:${i}:${c}">${esc(cname(c))}<small>${esc(c < 0 ? 'おまかせ' : cw(c))}</small></button>`).join('')}</div>` : '')).join('')}
+    <div class="gobar"><button class="mb red big" id="cpugo"><i>${ICO.vs}</i><span>はじめる<small>${esc(R.name)}（${mmss(RULE_N[R.sec])}）</small></span></button></div>`;
+  cb.scrollTop = y;
+  cb.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
+    const [t, a, c] = b.dataset.k.split(':');
+    if (t === 'rule') { save.cpu.rule = a; cpuOpen = -1; }
+    else if (t === 'seat') cpuOpen = cpuOpen === +a ? -1 : +a;
+    else { save.cpu.seats[+a] = +c; cpuOpen = -1; }
+    writeSave(); renderCpuCard(cb);
+  }));
+  $('#cpugo').addEventListener('click', startOffline);
+}
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
-$('#h-close').addEventListener('click', () => { if (cardK === 'join') openCard('vs'); else closeCard(); });
+$('#h-close').addEventListener('click', () => { if (cardK === 'join' || cardK === 'cpu') openCard('vs'); else closeCard(); });
 // 指で押したボタンを確実に反応させる（2026-12-16 作者「ボタンが押しにくい・何回押しても反応しづらい時がある」）。
 // スマホのブラウザは、押している間に指が少しでも動いたり、ボタンが描き直されたりすると click を出さないことがある。
 // そこで、指をはなした所が押したボタンの上なら、その場で自分で click を出す（あとから来るブラウザの click は二重にならないよう捨てる）。
@@ -3606,7 +3769,7 @@ $('#e-acts').innerHTML = [['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジ
 $('#e-acts').querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => lobAct(b.dataset.v)));
 function menuKey(e) {
   const k = e.code;
-  if (k === 'Escape') { if (gs === 'home') { if (cardK === 'join') openCard('vs'); else closeCard(); } else backHome(); return; }
+  if (k === 'Escape') { if (gs === 'home') { if (cardK === 'join' || cardK === 'cpu') openCard('vs'); else closeCard(); } else backHome(); return; }
   if (cardK === 'join') {
     const d = /^(Digit|Numpad)(\d)$/.exec(k);
     if (d) { codeKey(d[2]); return; }
@@ -3943,7 +4106,7 @@ async function hostStart() {
 function startOnline(m) {
   const list = Object.values(m.roster || {});
   if (!list.some(r => r.id === Net.uid)) { room.msg = 'この試合には参加できませんでした'; if (gs === 'room') renderRoom(); return; }
-  unsub(matchSubs); match = m; online = true; mode = 'online';
+  unsub(matchSubs); match = m; online = true; mode = 'online'; rule = RULES.surv; matchLen = 150;   // 友だちとの対戦は今までのルール
   GD.use(m.gd || {});   // 部屋を作った人の数字にそろえる（なければコードの数字）
   spawnRoster(list.map(r => Object.assign({}, r.cpu ? seatCpu(r.slot, r.c) : ROSTER[r.slot], r.id === Net.uid ? save.eq : {}, {
     id: r.id, name: r.name, slot: r.slot, cpu: !!r.cpu, player: r.id === Net.uid,
@@ -3961,7 +4124,7 @@ function startOnline(m) {
   syncGs();
   for (const f of fighters) if (f.owned) sendState(f, true);
 }
-function beginPlay() { gs = 'play'; timeLeft = 150 - Math.max(0, (Net.now() - match.startAt) / 1000); toast('最後の1羽になれ！'); sfx('go'); cv.focus?.(); }
+function beginPlay() { gs = 'play'; rule = RULES.surv; matchLen = 150; timeLeft = 150 - Math.max(0, (Net.now() - match.startAt) / 1000); toast('最後の1羽になれ！'); sfx('go'); cv.focus?.(); }
 function backToRoom() {
   if (!room) { goHome(); return; }
   unsub(matchSubs); match = null; gs = 'room'; mode = 'cpu';
@@ -3999,6 +4162,7 @@ function netEvent(o) {
 }
 // 攻撃が当たったとき。相手が自分の端末のキャラならその場でダメージ、他の端末のキャラなら「当たった」と知らせる
 function applyHit(o, dmg, src, kbv, effect, cw, nf) {
+  if (ally(o, src)) return false;   // 味方の攻撃は当たらない（チーム戦）
   if (o.owned) return o.hurt(dmg, src, false, kbv, effect, cw, nf);
   if (!o.alive) return false;
   const ev = { k: 'hit', to: o.id, by: src ? src.id : null, d: r2(dmg), kb: kbv ? [r2(kbv.x), r2(kbv.z)] : null, e: effect || null };
@@ -4069,14 +4233,16 @@ function frame(now) {
     if (online) for (const f of fighters) if (f.owned) sendState(f);
     if (mode === 'practice') { for (const f of fighters) if (!f.alive && f.st > 2.4) f.revive(); }
     else if (gs === 'play') {
+      if (!online && rule.re) for (const f of fighters) if (!f.alive && f.st >= RULE_N.revive) f.revive();   // 撃破数のルール：倒されてから少したったら復活
       const s0 = Math.ceil(timeLeft); timeLeft -= dt;
       if (Math.ceil(timeLeft) !== s0 && s0 <= 6 && s0 > 1) sfx('tick');   // 残り5秒からカウント
       if (timeLeft <= 0) timeUp();
     }
+    if (cer && !cer.set && (cer.t += dt) > .9) placeCeremony();   // タイムアップの少しあとで、勝利画面に並べる
     if (gs === 'ending' && (endT -= dt) <= 0) showResult();
     if (quitArm > 0 && (quitArm -= dt) <= 0) $('#quit').classList.remove('arm');
   } else if (isMenu()) lobbyTick(dt);
-  else if (gs === 'end') for (const f of fighters) if (f.alive && f.winT) { f.anim(dt, 0); f.sync(); }   // 結果画面の後ろで勝者が喜び続ける
+  else if (gs === 'end') for (const f of fighters) if (f.alive && (f.winT || f.loseT)) { f.anim(dt, 0); f.sync(); }   // 結果画面の後ろで勝者が喜び続ける（負けた羽はしょんぼり）
   syncGs();
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); updateTrails(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
@@ -4086,7 +4252,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, freeze(v) { dbgFreeze = v; } };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); }
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };

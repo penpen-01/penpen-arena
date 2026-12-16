@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
  await p.tap('#h-set'); await p.waitForTimeout(200);
  await p.tap('#nm-edit'); await p.waitForTimeout(200); await p.fill('#nm','テスト'); await p.keyboard.press('KeyJ'); await p.tap('#nb-ok'); await p.waitForTimeout(300);
  console.log('name label', await p.textContent('#h-name'), '| J in input attacked?', await p.evaluate(()=>__dbg.fighters[0].state));
- await p.tap('#h-close'); await p.tap('#h-vs'); await p.tap('#cpu'); await p.waitForTimeout(600);
+ await p.tap('#h-close'); await p.tap('#h-vs'); await p.tap('#cpu'); await p.waitForSelector('#cpugo'); await p.tap('#cpugo'); await p.waitForTimeout(600);
  console.log('player name in match', await p.evaluate(()=>__dbg.player.name));
  await p.evaluate(()=>{for (const f of __dbg.fighters) if (!f.isPlayer) f.hurt(500, __dbg.player);});
  await p.waitForTimeout(4000);

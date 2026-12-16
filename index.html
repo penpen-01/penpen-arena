@@ -69,6 +69,33 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 .btn.full i{display:block}
 #st span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:#0009}
 #top{left:50%;top:10px;transform:translateX(-50%);background:#000a;border-radius:999px;padding:4px 18px;font-weight:900;font-size:16px;border:1px solid #fff5;white-space:nowrap}
+/* 撃破数のルール（CPU戦）：時間の下に点数の帯。自分は金のふち、チーム戦は みかた（青）・てき（赤）の合計。札の名前の横にも点数 */
+#score{left:50%;top:44px;transform:translateX(-50%);display:none;gap:4px;white-space:nowrap}
+body[data-re] #score{display:flex}
+#score span{background:#000b;border:1px solid #fff6;border-radius:999px;padding:1px 9px 1px 3px;font-size:12px;font-weight:800;display:flex;align-items:center;gap:4px;text-shadow:0 0 2px #000}
+#score span i{font-style:normal;background:#ffffff30;border-radius:50%;width:17px;height:17px;display:grid;place-items:center;font-size:10px}
+#score span b{color:#ffd54a;font-size:14px;margin-left:2px}
+#score span.me{border:2px solid #ffd54a}
+#score .t0,#score .t1{padding:2px 12px;font-size:13px}#score .t0{background:#1d5fb4e0}#score .t1{background:#b5302ae0}#score .t0 b,#score .t1 b{font-size:16px;color:#fff}
+#mysc{display:none;margin-left:6px;font-size:12px;font-weight:900;font-style:normal;color:#3b2500;background:#ffd54a;border-radius:8px;padding:0 6px;text-shadow:none}
+body[data-re] #mysc{display:inline}
+body[data-re] #toast{top:76px}
+.tag b{margin-left:5px;color:#ffd54a}
+.tag.ally span{color:#9fd4ff}.tag.ally .bar i{background:linear-gradient(#8fd0ff,#2e7fd3)}
+/* 撃破数のルールの結果：右に順位の表、左に勝った羽 */
+#ov.side{place-items:safe center end;background:linear-gradient(90deg,#0000 38%,#000a 60%)}
+#ov.side .panel{width:min(420px,50%);padding:12px 16px 14px}
+.rank{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}
+.rank th{font-size:11px;color:#cfe6ff;font-weight:700;padding:0 4px}
+.rank td{padding:3px 4px;border-top:1px solid #ffffff22;font-weight:800}
+.rank td:first-child{width:1.6em;color:#ffd54a;font-weight:900}
+.rank td.nm{text-align:left;max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank td b{font-size:17px;color:#ffd54a}
+.rank tr.me td{background:#ffd54a2a}
+.rank tr.t0 td.nm{color:#9fd4ff}.rank tr.t1 td.nm{color:#ffb0a8}
+.tsc{font-size:20px!important}.tsc .t0{color:#9fd4ff}.tsc .t1{color:#ffb0a8}
+.rnote{font-size:11px!important;color:#cfe6ff;margin:2px 0 8px!important}
+.rbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.rbtns .sub{font-size:14px;padding:6px 16px}
 #map{left:12px;top:78px;width:112px;height:112px;border-radius:10px;border:2px solid #fff9;box-shadow:0 2px 8px #0004}
 #toast{z-index:6;left:50%;top:50px;transform:translateX(-50%);font-weight:900;font-size:15px;background:#000a;padding:4px 14px;border-radius:8px;opacity:0;transition:opacity .25s;white-space:nowrap}
 #joy{position:absolute;left:28px;bottom:26px;width:136px;height:136px;border-radius:50%;background:#0003;border:2px solid #fff8;touch-action:none}
@@ -159,6 +186,9 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   html.lsm .bar{width:150px;height:10px}
   html.lsm #top{top:6px;font-size:14px;padding:3px 14px}
   html.lsm #toast{top:38px}
+  html.lsm #score{top:32px}html.lsm #score span{font-size:11px}html.lsm body[data-re] #toast{top:58px}
+  html.lsm .rank{font-size:12px}html.lsm .rank td{padding:1px 4px}html.lsm .rank td b{font-size:14px}
+  html.lsm #ov.side .panel{padding:8px 12px 10px}html.lsm .go{min-height:40px;padding:6px 30px;font-size:17px}html.lsm .rbtns .sub{min-height:36px}
   html.lsm #joy{left:calc(18px + var(--sl));bottom:18px;width:112px;height:112px}
   html.lsm #knob{width:50px;height:50px;margin:-25px}
   html.lsm #joy span{display:none}
@@ -272,6 +302,27 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .seg button:first-child{border-left:0}.seg button.on{background:#f2b632;color:#3b2500}
 .seg button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 .cbody .help{background:#0f2748;margin:0}
+/* CPU戦の前の画面：ルール（2×2）・説明・席ごとのCPU（押すと候補が開く）・はじめる（下に固定） */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.rule{border:2px solid #ffffff88;border-radius:11px;background:#ffffff14;min-height:42px;padding:2px 6px;font-weight:900;font-size:14px;line-height:1.15}
+.rule small{display:block;font-size:10px;font-weight:700;color:#cfe6ff}
+.rule.on{background:#f2b632;border-color:#fff;color:#3b2500}.rule.on small{color:#5a3d00}
+.rdesc{font-size:11.5px!important;line-height:1.45;color:#e6f1ff;background:#0f2748;border-radius:9px;padding:5px 8px}
+.seat{display:flex;align-items:center;gap:8px;border:2px solid #4b6fa3;border-radius:11px;background:#0f2748;min-height:40px;padding:2px 10px;text-align:left;flex:none}
+.seat.open{border-color:#ffd54a}
+.seat em{font-style:normal;font-size:11px;font-weight:800;color:#3b2500;background:#ffd54a;border-radius:6px;padding:0 6px;flex:none}
+.seat em.ally{background:#7fc2ff;color:#0d2a55}
+.seat span{flex:1;min-width:0;font-weight:900;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat small{font-size:10px;color:#cfe6ff;font-weight:700;white-space:nowrap}
+.seat::after{content:"▼";font-size:10px;color:#ffd54a}.seat.open::after{content:"▲"}
+.cpick{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:none}
+.cpick button{border:2px solid #ffffff66;border-radius:9px;background:#ffffff14;min-height:40px;padding:1px 2px;font-weight:900;font-size:12px;line-height:1.15;min-width:0;overflow:hidden}
+.cpick button small{display:block;font-size:9px;font-weight:700;color:#cfe6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpick button.on{background:#f2b632;border-color:#fff;color:#3b2500}.cpick button.on small{color:#5a3d00}
+.cbody .gobar .mb{width:100%}
+/* 勝利画面（撃破数のルール）：操作のボタン・アイテム欄・地図は隠す */
+body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] #score,body[data-cer] #joy,body[data-cer] .btn,body[data-cer] #slots,body[data-cer] #map,body[data-cer] #camb,body[data-cer] #quit,body[data-cer] #lock{display:none!important}
+.cbody .gobar{position:sticky;bottom:-10px;margin:2px -10px -10px;padding:6px 10px 10px;background:linear-gradient(#17335d00,#17335d 30%)}
 .news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .news li{background:#0f2748;border:2px solid #4b6fa3;border-radius:10px;padding:6px 10px}
 .news time{display:block;font-size:11px;font-weight:800;color:#ffd54a}
@@ -363,10 +414,11 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 
   <div class="ui hud" id="hp">
     <div id="face"><svg viewBox="0 0 60 60" width="50" height="50" aria-hidden="true"><ellipse cx="30" cy="36" rx="24" ry="24" fill="#fafbff" stroke="#333" stroke-width="1.5"/><path d="M19 26 L13 6 L24 23Z M41 26 L47 6 L36 23Z" fill="#f3c32a" stroke="#a87b00" stroke-width="1"/><circle cx="22" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="38" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="21" cy="29" r="1.4" fill="#fff"/><circle cx="37" cy="29" r="1.4" fill="#fff"/><path d="M25 35 L35 35 L30 41Z" fill="#f0a91e"/><ellipse cx="15" cy="38" rx="4" ry="2" fill="#ffb3b3"/><ellipse cx="45" cy="38" rx="4" ry="2" fill="#ffb3b3"/></svg></div>
-    <div><b>ペンピン</b><span id="hpnum">100 / 100</span><div class="bar"><i id="hpfill"></i></div>
+    <div><b>ペンピン</b><em id="mysc"></em><span id="hpnum">100 / 100</span><div class="bar"><i id="hpfill"></i></div>
       <div class="bar thin" id="sta" title="スタミナ"><i id="stafill"></i></div><div id="gau" title="技ゲージ（ストック）" aria-label="技ゲージ"></div><div id="st"></div></div>
   </div>
   <div class="ui hud" id="top">残り 4人 / 2:30</div>
+  <div class="ui hud" id="score"></div>
   <canvas class="ui hud" id="map" width="224" height="224"></canvas>
   <div class="ui" id="toast"></div>
   <div class="ui hud" id="rot">横画面がおすすめ</div>

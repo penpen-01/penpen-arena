@@ -25,7 +25,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const a = await p.evaluate(() => [window.__clk, !document.querySelector('#h-card').hidden]);
   check('tap once', a[0] === 1 && a[1], a);
   await p.tap('#h-close'); await p.waitForTimeout(300);
-  await slide('#h-vs', 10); await slide('#cpu', 8);
+  await slide('#h-vs', 10); await slide('#cpu', 8); await p.waitForTimeout(300); await slide('#cpugo', 8);
   await p.waitForFunction(() => document.body.dataset.gs === 'play', null, { timeout: 20000 }).catch(() => {});
   check('slide menu', await p.evaluate(() => document.body.dataset.gs) === 'play', await p.evaluate(() => document.body.dataset.gs));
   const c0 = await p.evaluate(() => document.querySelector('#camb').textContent);

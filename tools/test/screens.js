@@ -98,7 +98,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
       await click('#quit'); await p.waitForTimeout(600);
       console.log('after quit', await p.evaluate(() => __dbg.gs));
       await click('#h-vs'); await p.waitForTimeout(200);
-      await click('#cpu'); await p.waitForTimeout(1000);
+      await click('#cpu'); await p.waitForTimeout(300); await shot('cpu-card'); await click('#cpugo'); await p.waitForTimeout(1000);
       await p.evaluate(() => { for (const f of __dbg.fighters) if (!f.isPlayer) f.hurt(500, __dbg.player); });
       await p.waitForTimeout(4000);
       console.log('result', await p.evaluate(() => __dbg.gs + ' wins ' + JSON.stringify(__dbg.save.wins)));

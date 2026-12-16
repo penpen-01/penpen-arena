@@ -22,7 +22,7 @@ const out = process.argv[2] || 'rot';
     await p.click('#h-eq'); await p.waitForTimeout(900); await p.screenshot({ path: `${D}${out}-${tag}-equip.png` });
     await p.click('#equip [data-back]'); await p.waitForTimeout(300);
     await p.click('#h-vs'); await p.waitForTimeout(200);
-    await p.click('#cpu'); await p.waitForFunction(() => __dbg.gs === 'play', { timeout: 15000 }); await p.waitForTimeout(800);
+    await p.click('#cpu'); await p.waitForSelector('#cpugo'); await p.click('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play', { timeout: 15000 }); await p.waitForTimeout(800);
     // スティックを「ゲーム画面の右」へ倒す（回しているときは、画面上では下向き）
     const jb = await p.locator('#joy').boundingBox(); const cx = jb.x + jb.width / 2, cy = jb.y + jb.height / 2;
     const rot = await p.evaluate(() => document.documentElement.classList.contains('rot'));
