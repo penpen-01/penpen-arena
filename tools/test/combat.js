@@ -1,4 +1,4 @@
-// 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技）を練習モードで確かめる
+// 共通の仕組み（スタミナ・技ゲージのストック・連続攻撃・ため・ガード・必殺技・ダッシュ攻撃・属性・武器についている技・大剣のガードと衝撃波）を練習モードで確かめる
 const THREE_JS = __dirname + '/.cache/three.min.js';   // run.sh が cdnjs から1回だけ取ってくる
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -164,6 +164,31 @@ const SC = __dirname + '/out/';
   const ds = await E(() => [__dbg.player.dash, Math.round(__dbg.player.sta)]);
   await p.keyboard.up('ShiftLeft'); await p.keyboard.up('KeyW');
   check('dash', ds[0] === true && ds[1] < 75, ds);
+  // 11) 大剣のガード：前からの攻撃はダメージを減らして受ける（4割）。ひるまない。ガード中の攻撃はカウンターではなくふつうの攻撃
+  await E(() => { const me = __dbg.player; me.setWeapon('heavy_blade'); me.sta = 100; me.hp = me.max; me.state = 'idle'; me.iT = 0; me.pos.set(0, 0, 14); me.yaw = Math.PI; });
+  await p.keyboard.down('KeyI'); await W(200);
+  const gg = await E(() => {
+    const me = __dbg.player, o = __dbg.fighters[1], f = me.fwd(), hp0 = me.hp, st0 = me.sta;
+    o.pos.set(me.pos.x + f.x * 2, me.pos.y, me.pos.z + f.z * 2);
+    const r = __dbg.applyHit(me, 20, o, new THREE.Vector3(-f.x * 3, 0, -f.z * 3), null);
+    return [me.state, Math.round((hp0 - me.hp) * 10) / 10, me.sta < st0, r];
+  });
+  await p.keyboard.press('KeyJ'); await W(40);
+  const ga = await E(() => [__dbg.player.state, __dbg.player.mv]);
+  check('great guard', gg[0] === 'guard' && gg[1] === 8 && gg[2] && gg[3] === false && ga[0] === 'attack' && ga[1] === 'a1', [gg, ga]);
+  await p.keyboard.up('KeyI'); await W(1200);
+  // 12) 大剣のためきり：地面の衝撃波が、剣の届かない横の相手にも当たる（剣が当たった相手には重ねて当たらない）。ためきりでなければ出ない
+  const qk = await E(() => {
+    const me = __dbg.player, a = __dbg.fighters[1], b = __dbg.fighters[2], r = [];
+    for (const lv of [2, 1]) {
+      for (const o of [a, b]) { o.alive = true; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.vy = 0; o.kb.set(0, 0, 0); }
+      me.state = 'idle'; me.pos.set(0, 0, 14); me.yaw = Math.PI; a.pos.set(0, 0, 12); b.pos.set(2.2, 0, 13.4);
+      me.mv = 'cs'; me.mvLv = lv; me.moveHit(me.mvD('cs'), me.mvD('cs').hits[0]);
+      r.push([Math.round(a.max - a.hp), Math.round(b.max - b.hp)]);
+    }
+    return r;
+  });
+  check('great quake', qk[0][0] === 40 && qk[0][1] === 12 && qk[1][1] === 0, qk);
   await p.screenshot({ path: SC + out + '-hud.png' });
   console.log('OK:', ok.length, '\n  ' + ok.join('\n  '));
   console.log('NG:', bad.length, '\n  ' + bad.join('\n  '));
