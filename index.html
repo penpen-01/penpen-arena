@@ -34,6 +34,17 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ui{position:absolute;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* スナイパーのスコープ：まるい窓の外を暗く、十字と、のぞいた長さの輪（--k 0〜1。ためきりで金色）。--s は窓の大きさ（ゲームの画面の短いほうから JS で決める） */
+#scope{position:absolute;inset:0;pointer-events:none;display:none;--s:300px;--k:0;background:radial-gradient(circle at 50% 50%,#0000 calc(var(--s) * .5 - 2px),#060c1ad9 calc(var(--s) * .5 + 1px))}
+body[data-scope] #scope{display:block}
+#scope svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);overflow:visible}
+#scope .rim{fill:none;stroke:#0b1426;stroke-width:5}
+#scope .ch{fill:none;stroke:#ff3b2f;stroke-width:1.2;filter:drop-shadow(0 0 1px #000)}
+#scope .dot{fill:#ff3b2f}
+#scope .chg{fill:none;stroke:#6fd8ff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:calc(var(--k) * 100) 100;transform:rotate(-90deg);opacity:.9}
+#scope.full .chg{stroke:#ffd54a;animation:scf .25s ease-in-out infinite alternate}
+@keyframes scf{to{opacity:.45}}
+body[data-scope] #lock{border-color:#ff4d3d66;box-shadow:none}
 .oarr{position:absolute;display:none;width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:26px solid #ff8a00;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 4px #000)}
 .oarr.hot{border-left-color:#ff3b2f;animation:oarr .3s ease-in-out infinite alternate}
 @keyframes oarr{to{filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 8px #ff3b2f)}}
@@ -417,6 +428,7 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 <div id="game">
   <canvas id="c" aria-label="ゲーム画面"></canvas>
   <div id="labels"><div id="lock"></div></div>
+  <div class="hud" id="scope" aria-hidden="true"><svg viewBox="-100 -100 200 200"><circle class="rim" r="99"/><path class="ch" d="M-99 0H-12M12 0H99M0 -99V-12M0 12V99M-40 4V-4M40 4V-4M4 40H-4M4 -40H-4"/><circle class="dot" r="1.8"/><circle class="chg" r="91" pathLength="100"/></svg></div>
 
   <div class="ui hud" id="hp">
     <div id="face"><svg viewBox="0 0 60 60" width="50" height="50" aria-hidden="true"><ellipse cx="30" cy="36" rx="24" ry="24" fill="#fafbff" stroke="#333" stroke-width="1.5"/><path d="M19 26 L13 6 L24 23Z M41 26 L47 6 L36 23Z" fill="#f3c32a" stroke="#a87b00" stroke-width="1"/><circle cx="22" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="38" cy="30" r="4.5" fill="#f3c32a" stroke="#a87b00"/><circle cx="21" cy="29" r="1.4" fill="#fff"/><circle cx="37" cy="29" r="1.4" fill="#fff"/><path d="M25 35 L35 35 L30 41Z" fill="#f0a91e"/><ellipse cx="15" cy="38" rx="4" ry="2" fill="#ffb3b3"/><ellipse cx="45" cy="38" rx="4" ry="2" fill="#ffb3b3"/></svg></div>

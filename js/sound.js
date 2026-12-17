@@ -118,6 +118,13 @@ window.Snd = (() => {
     reload: (d, t) => { noise(d, t, { type: 'highpass', f: 3000, dur: .03, vol: .45 }); osc(d, t + .01, { type: 'square', f: 520, dur: .03, vol: .1, lp: 2500 }); noise(d, t + .32, { type: 'highpass', f: 2500, dur: .04, vol: .4 }); return .4; },
     reloaded: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(88), dur: .09, vol: .18 }); osc(d, t + .05, { type: 'triangle', f: mtof(95), dur: .16, vol: .16 }); return .22; },
     empty: (d, t) => { noise(d, t, { type: 'highpass', f: 4000, dur: .025, vol: .35 }); return .04; },
+    // スナイパー：ふつうの1発（パン）・スコープ撃ち（ズドン。ためるほど重い音は同じ音で）・ボルト（カシャ→カチン）・罠を置く（カチッ）・罠の電気（バチバチ）・つらぬきの一撃（ドゴォン）
+    snipe: (d, t) => { noise(d, t, { type: 'lowpass', f: 5000, f2: 600, dur: .18, vol: 1, a: .002 }); osc(d, t, { type: 'square', f: 900, f2: 120, dur: .14, vol: .16, lp: 3500 }); osc(d, t, { f: 180, f2: 60, dur: .2, vol: .55 }); return .22; },
+    snipeS: (d, t) => { noise(d, t, { type: 'lowpass', f: 7000, f2: 400, dur: .35, vol: 1, a: .002 }); osc(d, t, { type: 'sawtooth', f: 1400, f2: 90, dur: .3, vol: .16, lp: 4000 }); osc(d, t, { f: 140, f2: 38, dur: .42, vol: .85 }); noise(d, t + .08, { type: 'highpass', f: 3000, f2: 1200, dur: .5, vol: .18, a: .05 }); return .55; },
+    bolt: (d, t) => { noise(d, t, { type: 'highpass', f: 2600, dur: .04, vol: .5 }); osc(d, t, { type: 'square', f: 420, dur: .03, vol: .1, lp: 2000 }); noise(d, t + .2, { type: 'highpass', f: 3600, dur: .035, vol: .55 }); osc(d, t + .2, { type: 'triangle', f: 1600, dur: .05, vol: .14 }); return .26; },
+    trap: (d, t) => { osc(d, t, { type: 'square', f: 300, f2: 180, dur: .05, vol: .12, lp: 1800 }); osc(d, t + .06, { type: 'triangle', f: mtof(91), dur: .08, vol: .14 }); osc(d, t + .12, { type: 'triangle', f: mtof(96), dur: .1, vol: .12 }); return .24; },
+    zap: (d, t) => { for (let i = 0; i < 6; i++) noise(d, t + i * .045, { type: 'highpass', f: 2500 + i * 300, dur: .035, vol: .55 }); osc(d, t, { type: 'sawtooth', f: 90, f2: 70, dur: .3, vol: .2, lp: 1200 }); return .32; },
+    pierce: (d, t) => { noise(d, t, { type: 'lowpass', f: 6000, f2: 150, dur: .9, vol: 1, a: .003 }); osc(d, t, { f: 110, f2: 28, dur: .8, vol: 1 }); osc(d, t, { type: 'sawtooth', f: 1800, f2: 160, dur: .45, vol: .18, lp: 4200 }); noise(d, t + .1, { type: 'highpass', f: 2500, f2: 900, dur: .8, vol: .25, a: .08 }); return .9; },
     jump: (d, t) => { osc(d, t, { type: 'square', f: 330, f2: 700, dur: .12, vol: .17, lp: 2200 }); return .13; },
     dodge: (d, t) => { noise(d, t, { f: 2400, f2: 700, dur: .18, vol: .75, a: .01 }); return .2; },
     step: (d, t) => { noise(d, t, { f: 3200, f2: 1400, q: 1.2, dur: .1, vol: .6, a: .005 }); return .12; },

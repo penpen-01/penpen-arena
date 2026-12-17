@@ -59,6 +59,7 @@ window.WeaponKit = function (L) {
     wrapG: { c: 0x1f4a3e, sh: 0xa8c0b8 },
     // 銃（光の弾。なし＝水色）
     plasma: { c: 0x6fd8ff, glow: 1 },
+    scopeN: { c: 0x1f2f52, sh: 0xa0acd0, gl: .8, sp: 0xdfe8ff },   // スナイパーのスコープの筒（こい紺）
     // 光
     pearl: { c: 0xfbf7ec, sh: 0xc9bea4, gl: 1, sp: 0xffffff },
     lumen: { c: 0xffe98a, glow: 1 },
@@ -729,6 +730,70 @@ window.WeaponKit = function (L) {
     return { parts: K.done(), tipZ: .5, tipY: by, len: .72, gun: true };
   }
 
+  // ----- スナイパー（snipe のひな形）：両手で持つ長い銃（ライフル） -----
+  // 座標（ここだけ）：z が銃口の向き、y が上、x が横（-x が右。ペンペンの右手の側）。右手でにぎる所の上（機関部の下のはし）が原点。両手持ちの柄（grip）にそのまま置く
+  // ヒレが短いので、台じり（うしろ）は短く、左手は機関部のすぐ前（右手から 0.24）をにぎる。弾は左の横の口から込める（左手が届きやすい）
+  // body ふち・金具（金）、panel 胴と台じりの面（紺）、barrel 筒（銀）、ring 輪、glow 光る所（弾の色）、grip にぎり、gem 宝石、mark ペンペンマーク、scope スコープの筒、lens レンズ
+  // 動く部品：bolt 右の横のボルト（撃つたびに引いて弾を込める）、clip 左手で込める光る弾の束（リロードの間だけ見せる）
+  const SNP_S = 1;
+  function snipe(R) {
+    const K = Kit(), KB = Kit(), by = .03, sy = .158;   // by：筒の高さ、sy：スコープの高さ
+    // 機関部：横から見た形 [y, z]
+    const recv = path([['M', -.035, -.1], ['L', .06, -.1], ['Q', .084, -.1, .084, -.078], ['L', .084, .24], ['Q', .084, .272, .058, .276], ['L', -.016, .276], ['Q', -.04, .274, -.04, .25], ['L', -.035, -.1]]);
+    K.add(R.body, extYZ(recv, .104, .008));
+    K.add(R.panel, extYZ(inset(recv, .02), .12, .004));
+    // 台じり：うしろへ短く、下へ太くなる。うしろのはしは金の板（ヒレが短いので、構えたときに体にささらない長さ）
+    const stock = path([['M', .072, -.096], ['L', .068, -.172], ['Q', .066, -.186, .05, -.188], ['L', -.118, -.192], ['Q', -.15, -.19, -.146, -.162], ['Q', -.1, -.122, -.032, -.1]]);
+    K.add(R.panel, extYZ(stock, .09, .01));
+    K.add(R.body, extYZ(path([['M', .08, -.184], ['L', -.152, -.19], ['Q', -.168, -.192, -.166, -.206], ['L', .072, -.206], ['Q', .088, -.206, .086, -.192]]), .1, .006));
+    K.add(R.ring, extYZ(strip([[.06, -.112], [.057, -.17]], .016), .096, .003));   // 台じりの上の金の帯
+    // ペンペンマーク：台じりの横（金。両側に見える）
+    const mh = .08, mk = MARK.map(([x, y]) => [y * mh - .03, x * mh - .142]);
+    K.add(M_INK, extYZ(inset(mk, -.006), .098, .002), false);
+    K.add(R.mark, extYZ(mk, .104, .003));
+    // にぎり：うしろへ傾いて下へ（右手の中を通る）
+    K.add(R.grip, extYZ(path([['M', -.03, -.062], ['L', -.168, -.104], ['Q', -.19, -.108, -.188, -.082], ['L', -.176, -.036], ['L', -.03, .028]]), .072, .008));
+    K.add(R.body, at(ball(.03, 1.25, .6, 1.4), 0, -.18, -.09));   // にぎりの底の金
+    // 引き金の守り（金の輪）と引き金
+    K.add(R.body, extYZ(strip(path([['M', -.036, .1], ['L', -.088, .1], ['Q', -.112, .096, -.108, .062], ['L', -.092, .03]], 6), .016), .03, .003));
+    K.add(M_INK, extYZ(strip(path([['M', -.036, .064], ['Q', -.06, .062, -.078, .046]], 5), .014, .6), .02, .002));
+    // 先台（筒の下）：左手でにぎる所。前のはしは金
+    const fore = path([['M', -.036, .2], ['L', -.058, .23], ['L', -.06, .5], ['Q', -.06, .53, -.034, .534], ['L', .028, .534], ['L', .028, .2]]);
+    K.add(R.panel, extYZ(fore, .084, .008));
+    K.add(R.ring, extYZ(strip([[-.056, .505], [.024, .505]], .026), .092, .003));
+    K.add(M_INK, [.3, .36, .42].map(z => extYZ(strip([[-.052, z], [-.02, z]], .012), .09, 0)), false);   // すべり止めの溝
+    // 筒：銀の長い筒に金の輪。先は金の制退器（横に黒い穴）、中が光る
+    K.add(R.barrel, at(lathe([[.036, .27], [.033, .42], [.03, .98]], 14), 0, by, 0));
+    const ring = (za, zb, r) => lathe([[r * .94, za], [r * 1.06, (za + zb) / 2], [r * .94, zb]], 14);
+    K.add(R.ring, [ring(.6, .63, .04), ring(.8, .83, .038)].map(g => at(g, 0, by, 0)));
+    K.add(R.body, at(lathe([[.034, .96], [.05, .975], [.05, 1.075], [.042, 1.085]], 14), 0, by, 0));
+    K.add(M_INK, [1.0, 1.04].map(z => at(new T.BoxGeometry(.106, .022, .02), 0, by, z)), false);
+    K.add(R.glow, at(ball(.026, 1, 1, .45), 0, by, 1.08));
+    // スコープ：太い筒の前後がふくらむ。前のレンズは光る（ねらわれた相手からきらっと見える）。金の台で機関部にのせる
+    K.add(R.scope, at(lathe([[.04, -.13], [.05, -.12], [.05, -.085], [.036, -.06], [.036, .26], [.06, .32], [.062, .39], [.054, .4]], 16), 0, sy, 0));
+    K.add(R.lens, at(ball(.052, 1, 1, .3), 0, sy, .398));
+    K.add(M_INK, at(ball(.042, 1, 1, .2), 0, sy, -.13), false);
+    K.add(R.ring, [ring(-.105, -.09, .052), ring(.3, .315, .062), ring(.005, .045, .041), ring(.18, .22, .041)].map(g => at(g, 0, sy, 0)));
+    K.add(R.body, [.025, .2].map(z => at(new T.BoxGeometry(.04, .07, .03), 0, .1, z)));
+    K.add(R.body, lathe([[.018, sy + .03], [.022, sy + .058], [.018, sy + .064]], 10).rotateX(-Math.PI / 2).translate(0, 0, .1));   // 上のつまみ（lathe の z を上へ）
+    // 横の宝石（左右）と金のふち、左の横の光る弾の口
+    K.add(R.gem, [1, -1].map(sd => at(ball(.026, .42, 1, 1), sd * .061, .022, .18)));
+    K.add(R.ring, [1, -1].map(sd => { const g = new T.TorusGeometry(.031, .006, 5, 16); g.rotateY(Math.PI / 2); g.translate(sd * .06, .022, .18); return g; }));
+    K.add(M_INK, at(new T.BoxGeometry(.012, .046, .12), .056, .03, .05), false);
+    K.add(R.glow, at(new T.BoxGeometry(.012, .03, .1), .06, .03, .05));
+    // ボルト：右の横の取っ手（金の玉）。撃つたびに引いて戻す
+    const ba = [-.03, .064, -.04], bb = [-.08, .066, -.05], bc = [-.1, .04, -.06];
+    KB.add(R.body, hornGeo(ba, bb, bc, .012, .011, 6, 6));
+    KB.add(R.body, at(ball(.024), bc[0], bc[1], bc[2]));
+    KB.add(R.barrel, at(new T.CylinderGeometry(.018, .018, .1, 10).rotateX(Math.PI / 2), -.03, .062, -.05));
+    // 弾の束（リロードで左手に持つ）：光る弾が5つならぶ
+    const KC = Kit();
+    KC.add(R.body, at(new T.BoxGeometry(.03, .022, .14), 0, -.02, 0));
+    KC.add(R.glow, [-.05, -.025, 0, .025, .05].map(z => at(lathe([[.009, -.03], [.011, 0], [.006, .03], [.001, .036]], 8).rotateX(-Math.PI / 2), 0, .01, z)));
+    // 手の位置（grip の座標）：右手はにぎりの真ん中、左手は先台の根元の下
+    return { parts: K.done(), bolt: KB.done(), clip: KC.done(), tipZ: 1.085, tipY: by, len: 1.31, snipe: true, hands: [[0, -.1, -.052], [0, -.064, .235]], boltK: bc, port: [.11, .03, .06] };
+  }
+
   // ----- レシピ（名前はすべて仮） -----
   const M = MAT;
   const RECIPES = {
@@ -807,6 +872,11 @@ window.WeaponKit = function (L) {
     cyclone_blaster: {
       gun: { body: M.silver, panel: M.plume, barrel: M.silver, ring: M.silver, glow: M.gale, grip: M.wrapG, gem: M.emerald, mark: M.gold, fan: { m: M.mint, n: 6 }, swirl: { m: M.gale } },
     },
+    // ----- スナイパー（snipe のひな形）。両手で持つ長い銃。glow が弾の色、lens がスコープのレンズ -----
+    // ブルースナイパー：紺の機関部と台じりに金のふち、銀の長い筒に金の輪と金の制退器。こい紺のスコープに水色に光るレンズ。台じりの横に金のペンペンマーク、横に青い宝石
+    blue_sniper: {
+      snipe: { body: M.gold, panel: M.navy, barrel: M.steel, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold, scope: M.scopeN, lens: M.plasma },
+    },
   };
 
 
@@ -816,7 +886,13 @@ window.WeaponKit = function (L) {
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      if (c.sw.snipe) {
+        // スナイパー：両手持ちの柄（grip）にそのまま置く（z が銃口）。ボルトと弾の束は別に動かす
+        const g = new T.Group(), body = meshes(c.sw.parts), bolt = meshes(c.sw.bolt), clip = meshes(c.sw.clip), tip = new T.Object3D(); g.add(body, bolt); g.scale.setScalar(SNP_S);
+        tip.position.set(0, c.sw.tipY, c.sw.tipZ); g.add(tip); clip.scale.setScalar(SNP_S);
+        return { g, off: null, tip, len: c.sw.len * SNP_S, shieldH: 0, edge: 0, pair: false, snipe: true, bolt, clip, hands: c.sw.hands.map(h => h.map(v => v * SNP_S)), boltK: c.sw.boltK.map(v => v * SNP_S), port: c.sw.port.map(v => v * SNP_S) };
+      }
       if (c.sw.gun) {
         // 銃：銃口（銃の z）を腕の向き（手の -y）に、銃の上（y）を手の z に合わせる。腕を前へ上げると、銃口が前・銃の上が上を向く
         const g = new T.Group(), inner = meshes(c.sw.parts), tip = new T.Object3D(); inner.rotation.x = Math.PI / 2; inner.scale.setScalar(GUN_S); g.add(inner);
