@@ -263,7 +263,7 @@ const WT = {
   // スナイパー：両手で持つ長い銃（two）。scope：ためるとスコープをのぞいて自分でねらう（ロックは効かない）。chargeT：ためきりまでの秒。spd：歩く速さの倍率
   // 1発ごとにボルトで弾を込める（MOVES の bolt）。弾は飛ばない「スコープ撃ち」と、ばらける「スコープなし」の弾（BUL の s）
   snipe: { name: 'スナイパー', dmg: 9, range: 22, arc: 20, startup: .05, active: .05, recovery: .3, kb: 3, lunge: 0, bars: [4, 1, 5, 1], act: 'reload', skill: 'trap', sp: 'pierce', mag: 5, rl: 1.6, aim: 22, cone: .35, ranged: true, two: true, scope: true, chargeT: 1.5, spd: .92,
-    role: '両手で持つ長い銃。押すたびに1発撃って、ボルトを引いて弾を込める（約0.8秒）。スコープなしの弾はばらけて威力も低い（近くの相手にも撃てる）。長押しでスコープをのぞき、自分でねらいを合わせて撃つ（ロックは効かない。長くのぞくほど強く、ねらいもぶれにくい。のぞいている間は動けず、相手には赤い線が見える）。ダッシュ中の攻撃はうしろへ跳びながら1発。弾は5発で、武器ボタンでリロード' },
+    role: '両手で持つ長い銃。押すたびに1発撃って、ボルトを引いて弾を込める（約0.8秒）。スコープなしの弾はばらけて威力も低い（近くの相手にも撃てる）。長押しでスコープをのぞき、攻撃の指をはなさずにすべらせて自分でねらい、はなすと撃つ（ロックは効かない。長くのぞくほど強く、ねらいもぶれにくい。のぞいている間は動けず、相手には赤い線が見える）。ダッシュ中の攻撃はうしろへ跳びながら1発。弾は5発で、武器ボタンでリロード' },
   rocket: { name: 'ロケットランチャー', wip: true, box: true, role: '爆発・範囲。宝箱でしか手に入らない（弾数つき）' },
 };
 // 属性：スキル攻撃で当てたとき、p の確率で効果が出る（必殺技は必ず出る。ふつうの攻撃では出ない）。
@@ -301,9 +301,10 @@ const SPECIALS = {
   blitz: { name: '乱れ牙', kind: 'blitz', dur: 2, hits: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ t: .36 + i * .13, r: 2.1, arc: 120, dmg: 2, kb: .5, cw: .25, hand: i % 2 ? 'L' : 'R' })),
     fin: { t: 1.66, r: 3.2, dmg: 11, kb: 11, hand: 'B' }, use: [5], note: '相手のまわりを高速で回りながら8回斬り、最後に跳んで両手でたたきつける。回っている間は無敵' },
   // 極太ビーム（銃）：t0 までためて、太い光線を tick ごとに n 回当てる（最後の1回は強い）。光線はゆっくり（turn）相手のほうへ回る。撃っている間はひるまない
-  beam: { name: '極太ビーム', kind: 'beam', dur: 2.7, t0: .55, tick: .15, n: 12, len: 16, r: .85, dmg: 2.2, cw: .12, fin: { dmg: 8, kb: 11 }, turn: 1.1, use: [11], note: '銃口から太い光線を約2秒撃ちつづける。光線はゆっくり相手を追う。撃っている間はひるまない' },
+  beam: { name: '極太ビーム', kind: 'beam', dur: 2.7, t0: .55, tick: .15, n: 12, len: 16, r: .55, dmg: 2.2, cw: .12, fin: { dmg: 8, kb: 11 }, turn: .45, use: [11], note: '銃口から太い光線を約2秒撃ちつづける。光線はゆっくり相手を追う（横へ走ればぬけられる）。撃っている間はひるまない' },   // 2026-12-17 作者「追尾が強すぎて確定で当たる」→ 太さ .85→.55・向く速さ 1.1→.45
   // つらぬきの一撃（スナイパー）：t0 まで長い光の線でねらい（ゆっくり相手を追う。turn）、壁も相手もつらぬく特大の1発。撃つまでひるまない
-  pierce: { name: 'つらぬきの一撃', kind: 'pierce', dur: 2.2, t0: 1.3, len: 45, r: .8, dmg: 34, kb: 14, turn: .9, use: [24], note: '長い光の線でねらってから、壁も相手もつらぬく特大の1発を撃つ。ねらっている間は相手をゆっくり追う（よけられる）。撃つまでひるまない' },
+  // fix：撃つ前の fix 秒は線が止まって速く点滅する（「撃つぞ」の合図。この間に線の外へ出ればよけられる。2026-12-17 作者「追尾が強すぎて確定で当たる」→ 太さ .8→.3・追う速さ .9→.55・fix を足した）
+  pierce: { name: 'つらぬきの一撃', kind: 'pierce', dur: 2.2, t0: 1.3, fix: .45, len: 45, r: .3, dmg: 34, kb: 14, turn: .55, use: [24], note: '長い光の線でねらってから、壁も相手もつらぬく特大の1発を撃つ。ねらっている間は相手をゆっくり追い、撃つ少し前に線が止まって点滅する（その間に線の外へ出ればよけられる）。撃つまでひるまない' },
   cyclone: { name: '大回転', kind: 'cyclone', dur: 1.35, hits: [{ t: .3, r: 4.2, dmg: 15, kb: 7 }, { t: .8, r: 4.2, dmg: 18, kb: 12 }], use: [3.5], note: '大剣を両手で横に構え、大きく2回まわる（刃の側から当たる）' },
 };
 // 武器：1本ずつ名前がある。type：種類（動き・性能）、elem：属性、start：最初から持っている、desc：説明。名前と説明は仮
@@ -401,10 +402,10 @@ const MOVES = {
   // spr：スコープなしの弾のばらけ（ラジアン）、kick：空中で撃つと上へはねる速さ、jump：技の始めに跳ぶ速さ
   // snipe：スコープ撃ち（ため）。弾は飛ばず、ねらった線の上の最初の相手に当たる（壁で止まる）。dmg〜dmgF・kb〜kbF を、のぞいた長さ（WT の chargeT でためきり）で決める
   snipe: {
-    a1: { dur: .95, hits: [{ t: .05, r: 22, shot: 's', dmg: 9, kb: 3.5, cw: .6, spr: .075 }], go: [[.05, .16, -2.5]], walk: .5, bolt: [.34, .72], anim: 'sHip' },
+    a1: { dur: .95, hits: [{ t: .05, r: 22, shot: 's', dmg: 6, kb: 3, cw: .6, spr: .16 }], go: [[.05, .16, -2.5]], walk: .5, bolt: [.34, .72], anim: 'sHip' },
     cs: { dur: .95, hits: [{ t: .02, r: 34, snipe: true, dmg: 12, dmgF: 30, kb: 4, kbF: 10 }], go: [[.02, .16, -3]], bolt: [.36, .74], anim: 'sScope' },
-    ja: { dur: .62, hits: [{ t: .07, r: 18, shot: 's', dmg: 8, kb: 3, cw: .6, down: .55, spr: .035, kick: 4.5 }], go: [[.07, .3, -4.5]], anim: 'sJa' },
-    ra: { dur: .8, hits: [{ t: .16, r: 22, shot: 's', dmg: 9, kb: 3.5, cw: .6, spr: .035 }], go: [[0, .34, -10]], jump: 5.5, bolt: [.46, .74], anim: 'sBack' },
+    ja: { dur: .62, hits: [{ t: .07, r: 18, shot: 's', dmg: 5, kb: 3, cw: .6, down: .55, spr: .14, kick: 4.5 }], go: [[.07, .3, -4.5]], anim: 'sJa' },
+    ra: { dur: .8, hits: [{ t: .16, r: 22, shot: 's', dmg: 6, kb: 3, cw: .6, spr: .13 }], go: [[0, .34, -10]], jump: 5.5, bolt: [.46, .74], anim: 'sBack' },
   },
 };
 const moveOf = (wt, mv) => (MOVES[wt] || MOVES.none)[mv] || (MOVES[wt] || MOVES.none).a1;
@@ -2015,12 +2016,13 @@ class Fighter {
         if (t >= S.dur) this.state = 'idle';
       } else if (S.kind === 'pierce') {
         // つらぬきの一撃：t0 まで長い光の線でねらう（ロックの相手か、前にいた相手をゆっくり追う。いなければスティックの向きへ）。撃つと反動でうしろへ下がる
-        if (t < S.t0) {
+        if (t < S.t0 - S.fix) {
           const T = tgt || (this.aimF && this.aimF.alive ? this.aimF : null), r = S.turn * dt;
           if (T) { const d = T.pos.clone().add(V3(0, .8, 0)).sub(this.eyePos()); this.aimY += clamp(angDiff(this.aimY, Math.atan2(d.x, d.z)), -r, r); this.aimP += clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)) - this.aimP, -r, r); }
           else if (ml > .1) this.aimY += clamp(angDiff(this.aimY, Math.atan2(mv.x, mv.z)), -r, r);
           this.aimP = clamp(this.aimP, SCOPE.pmin, SCOPE.pmax); this.yaw = this.aimY;
-        } else if (this.hitI < 1) { this.hitI = 1; this.pierceShot(S); pierceFx(this, S); }
+        } else if (t < S.t0) { if (!this.fixSnd) { this.fixSnd = true; sfx('chargeFull', this); } }   // 線が止まった（撃つぞ）
+        else if (this.hitI < 1) { this.hitI = 1; this.fixSnd = false; this.pierceShot(S); pierceFx(this, S); }
         if (t >= S.t0 && t < S.t0 + .35) this.vel.copy(this.fwd()).multiplyScalar(-6 * (1 - (t - S.t0) / .35));
         if (t >= S.dur) this.state = 'idle';
       } else if (S.kind === 'cyclone') {
@@ -2211,7 +2213,7 @@ class Fighter {
     this.spBuf = this.sBuf = 0; if (!isMenu()) this.gauge = Math.max(0, this.gauge - GAUGE.special);
     this.snap(); this.state = 'special'; this.st = 0; this.hitI = 0; this.atkId++; this.rushTo = tgt; sfx('special', this);
     const a = this.inAim || this.autoAim(this.SP.kind === 'pierce' ? 30 : 8, this.inMv, this.SP.kind === 'pierce' ? .7 : 1.9); if (a) this.yaw = Math.atan2(a.x, a.z);
-    if (this.SP.kind === 'pierce') { this.aimY = this.yaw; this.aimP = 0; if (tgt) this.aimF = tgt; }   // つらぬきの一撃：ねらいは前から。相手をゆっくり追う
+    if (this.SP.kind === 'pierce') { this.aimY = this.yaw; this.aimP = 0; this.fixSnd = false; if (tgt) this.aimF = tgt; }   // つらぬきの一撃：ねらいは前から。相手をゆっくり追う
     if (this.SP.kind === 'blitz') {
       // 乱れ牙：ロックしていなければ、近くの相手（いなければ前の地面）のまわりを回る。回っている間は無敵
       if (!this.rushTo && !isMenu()) { let bl = 8; for (const o of fighters) { const L = o !== this && o.alive && !ally(o, this) ? Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) : 1e9; if (L < bl) { bl = L; this.rushTo = o; } } }
@@ -2847,7 +2849,7 @@ const gunCol = el => el === 'none' ? 0x1f86ff : el === 'light' ? 0xff9a00 : el =
 // 弾：spd 速さ（m/秒）、life 飛ぶ時間（届く距離＝spd×life）、r 当たりの大きさ（相手の中心からの距離）、s 見た目の大きさ、len うしろの尾の長さ
 // （2026-12-16 作者「弾が思ったより速くて軽い。遠くの剣の相手がギリギリよけられるくらいに」：速さを26→15、見た目を大きく、ふちどりをつけた）
 const BUL = { n: { spd: 15, life: .95, r: .6, s: .15, len: 3 }, h: { spd: 15, life: 1, r: .7, s: .21, len: 3 }, c: { spd: 12, life: 1.25, r: .95, s: .28, len: 2.2, pierce: true }, p: { spd: 18, life: .36, r: .75, s: .11, len: 2 },
-  s: { spd: 42, life: .55, r: .5, s: .085, len: 8 } };   // s：スナイパーのスコープなしの弾（速くて細い。よけにくいかわりにばらける）
+  s: { spd: 28, life: .55, r: .45, s: .085, len: 6 } };   // s：スナイパーのスコープなしの弾（細い。ばらける。2026-12-17 作者「スコープなしが速くて正確で強い」→ 42→28m/秒・届くのは約15m）
 const BOOM = { r: 2.4, dmg: 16, kb: 10 };
 GD.reg('shot', SHOT); GD.reg('xshot', XSHOT); GD.reg('bul', BUL); GD.reg('boom', BOOM);
 const BULLET_REACT = .6;   // CPUが飛んでくる弾に反応する確率の倍率（剣の攻撃を1として。2026-12-16 作者「正確にガードや見切りをされて、ふつうの弾が当たらない」）
@@ -2992,8 +2994,8 @@ function scopeFx(f) {
   f.laserHit = pc ? (R.all[0] ? R.all[0][0] : null) : R.hit;
   const a = f.tipPos(), b = o.addScaledVector(d, R.L);
   f.p.root.updateMatrixWorld(); const la = f.p.root.worldToLocal(a.clone()), lb = f.p.root.worldToLocal(b.clone()), ld = lb.clone().sub(la), L = ld.length();
-  const blink = (k >= 1 || pc) && Math.floor(clock * 10) % 2, w = pc ? .05 + .03 * k : .014;
-  for (const [m, r, op] of [[line, w, (pc ? .45 : .22 + .4 * k) * (blink ? .5 : 1)], [core, w * .35, pc ? .8 : .5 + .4 * k]]) {
+  const fx = pc && f.st >= S.t0 - S.fix, blink = ((k >= 1 && !pc) || fx) && Math.floor(clock * (fx ? 24 : 10)) % 2, w = pc ? (fx ? .1 : .04) : .014;   // fx：つらぬきの一撃の線が止まった（撃つぞ）。太く速く点滅
+  for (const [m, r, op] of [[line, w, (pc ? (fx ? .75 : .4) : .22 + .4 * k) * (blink ? .5 : 1)], [core, w * .35, pc ? .8 : .5 + .4 * k]]) {
     m.position.copy(la); m.quaternion.setFromUnitVectors(V3(0, 0, 1), ld.clone().divideScalar(L || 1)); m.scale.set(r, r, Math.max(.01, L)); m.material.opacity = op;
     m.material.color.setHex(m === line ? (pc ? 0xffb020 : 0xff2a2a) : (pc ? 0xfff4c0 : 0xffd0c8));
   }
@@ -3322,8 +3324,16 @@ const ptEnd = e => pts.delete(e.pointerId);
 cv.addEventListener('pointerup', ptEnd); cv.addEventListener('pointercancel', ptEnd);
 const VIEW = () => gs === 'home' || gs === 'equip' || gs === 'zukan';
 cv.addEventListener('wheel', e => { if (!VIEW()) return; e.preventDefault(); lob.zoom = clamp(lob.zoom * Math.exp(e.deltaY * .0012), .45, 1.8); }, { passive: false });
+// 攻撃ボタンを押したまま指を動かした量（aimDX/aimDY）：スナイパーのスコープは、攻撃の指をはなさずに画面のどこへでもすべらせてねらい、はなすと撃つ（2026-12-17 作者）
+let aimPid = null, aimLX = 0, aimLY = 0, aimDX = 0, aimDY = 0;
 document.querySelectorAll('[data-act]').forEach(b => {
   const k = 'btn:' + b.dataset.act, up = () => held.delete(k);
+  if (b.dataset.act === 'atk') {
+    b.addEventListener('pointerdown', e => { aimPid = e.pointerId; const q = gpt(e); aimLX = q.x; aimLY = q.y; });
+    b.addEventListener('pointermove', e => { if (e.pointerId !== aimPid) return; const q = gpt(e); aimDX += q.x - aimLX; aimDY += q.y - aimLY; aimLX = q.x; aimLY = q.y; });
+    const aimEnd = e => { if (e.pointerId === aimPid) aimPid = null; };
+    b.addEventListener('pointerup', aimEnd); b.addEventListener('pointercancel', aimEnd); b.addEventListener('lostpointercapture', aimEnd);
+  }
   b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add(k); held.add(k); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
@@ -3386,8 +3396,8 @@ function playerInput(dt) {
   const d = holdKey('dodge', H('ShiftLeft', 'ShiftRight', 'btn:dodge'), P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dt, .2);
   // ロック：短く押すとロック（ロック中は次の相手へ）、0.4秒長押しでロックを外す（2026-12-16 作者「遠ざからないと外せない」）
   const lk = holdKey('lock', H('KeyL', 'Tab', 'btn:lock'), P('KeyL', 'Tab', 'btn:lock'), dt, .4);
-  // stick：スティックそのまま（右が +x、上が +y）、drag：画面をなぞった量。スナイパーのスコープでねらいを動かすのに使う
-  return { move, stick: { x: ix, y: iy }, drag: [camDX, camDY], item, swap, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: d.holding,
+  // stick：スティックそのまま（右が +x、上が +y）、drag：画面をなぞった量と、攻撃ボタンを押したまま指を動かした量。スナイパーのスコープでねらいを動かすのに使う
+  return { move, stick: { x: ix, y: iy }, drag: [camDX + aimDX, camDY + aimDY], item, swap, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: d.holding,
     guard: H('KeyI', 'btn:wpn', 'mouse2'), step: P('KeyI', 'btn:wpn', 'mouse2'), jump: P('Space', 'btn:jump'), lock: lk.tap || (lk.long && !lockT), unlock: lk.long && !!lockT };
 }
 
@@ -4169,6 +4179,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-17', t: 'スナイパーのねらい方と強さ、銃とスナイパーの必殺技を直しました', b: 'スナイパーのスコープは、攻撃ボタンを押したまま指を画面のどこへでもすべらせてねらい、指をはなすと撃つようにしました。スコープなしの弾（ふつう・ジャンプ・ダッシュ）は、弾をおそく（届くのは約15m）、ばらけを大きく、威力を低くしました（ちゃんとねらうならスコープ）。必殺技「つらぬきの一撃」は、線が細くなり、相手を追うのをおそくして、撃つ少し前に線が止まって点滅するようにしました（その間に線の外へ出ればよけられます）。銃の「極太ビーム」も、光線を細くして、向きを変える速さをおそくしました（横へ走ればぬけられます）。' },
   { d: '2026-12-17', t: '新しい武器「スナイパー」をためしに入れました', b: '両手で持つ長い銃「ブルースナイパー」（無属性・最初から持っている）。攻撃を押すたびに1発撃って、ボルトを引いて弾を込めます。スコープなしの弾はばらけて威力も低めですが、近くの相手にも撃てます。攻撃の長押しでスコープをのぞき、自分でねらいを合わせて、はなすと撃ちます（ロックは効きません。のぞいている間は動けず、長くのぞくほど強く・ぶれにくくなります。スマホはスティックか画面をなぞって、PCは WASD かマウスのドラッグでねらいます）。のぞいている間は相手から赤い線が見えます。空中で撃つと下へ撃って少しはね、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」。弾は5発で、武器ボタンでリロードします。強さや出し方は、試してもらってから直します。' },
   { d: '2026-12-17', t: '勝利画面で、勝った羽が決めポーズ、負けた羽が悔しがるようになりました', b: 'CPU戦の勝利画面（表彰）では、みんな武器をしまって、勝った羽は「バンザイ」「はばたき」「くるっと決め」、負けた羽は「じだんだ」「がっくり」「地面をたたく」のどれかをします（試合ごとにランダム）。表彰の時間も少し長くしました。' },
   { d: '2026-12-17', t: '撃破数にアシストができました・画面の外の敵がわかるようになりました', b: '撃破数とチーム戦の点数を、とどめ2点・アシスト1点（倒れる前の8秒以内に10ダメージ以上与えていた）・倒される－1点にしました。横取りされても、削った分の点が入ります。近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。CPUは、ほかの羽と戦っている相手を後回しにして、2羽ずつに分かれて戦いやすくなりました。' },
@@ -4350,7 +4361,7 @@ function openCard(k) {
       <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
       <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
       <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
-      <p>スナイパーは両手で持つ長い銃。押すたびに1発撃ってボルトを引きます（約0.8秒は次を撃てません）。スコープなしの弾はばらけて弱め。攻撃の長押しでスコープをのぞき、スティック（PCは WASD・マウスのドラッグ）で自分でねらって、はなすと撃ちます。ロックは効かず、のぞいている間は動けません。長くのぞくほど強く、ねらいもぶれにくくなります（1.5秒でためきり）。のぞいている間は相手から赤い線が見えます。回避でやめ、武器ボタンでやめてリロード。空中では下へ撃ち、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」。弾は5発です。</p>
+      <p>スナイパーは両手で持つ長い銃。押すたびに1発撃ってボルトを引きます（約0.8秒は次を撃てません）。スコープなしの弾はばらけて弱め。攻撃の長押しでスコープをのぞき、<b>攻撃ボタンを押したまま指を画面のどこへでもすべらせて</b>ねらい、指をはなすと撃ちます（スティックでも動かせます。PCは J を押したまま WASD かマウスのドラッグ）。ロックは効かず、のぞいている間は動けません。長くのぞくほど強く、ねらいもぶれにくくなります（1.5秒でためきり）。のぞいている間は相手から赤い線が見えます。回避でやめ、武器ボタンでやめてリロード。空中では下へ撃ち、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」（撃つ少し前に金色の線が止まって点滅します。その間に線の外へ出ればよけられます）。弾は5発です。</p>
       <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
       <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
@@ -5007,7 +5018,7 @@ function frame(now) {
   syncGs();
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); updateTrails(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
-  pressed.clear(); camDX = camDY = 0;
+  pressed.clear(); camDX = camDY = 0; aimDX = aimDY = 0;
   renderer.render(scene, camera);
 }
 

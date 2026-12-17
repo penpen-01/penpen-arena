@@ -56,7 +56,7 @@ const SC = __dirname + '/out/';
     const m = ys.reduce((a, b) => a + b, 0) / ys.length, sd = Math.sqrt(ys.reduce((a, b) => a + (b - m) ** 2, 0) / ys.length);
     me.ammo = 5; return { n: ys.length, sd };
   });
-  check('hip shots spread', spr.n === 20 && spr.sd > .02 && spr.sd < .08, spr);
+  check('hip shots spread', spr.n === 20 && spr.sd > .05 && spr.sd < .13, spr);   // ばらけ ±0.16 rad（2026-12-17 作者「スコープなしが正確すぎる」で広げた）
   await W(800);
   // 4) スコープ：長押しでのぞく。カメラが目の位置へ、画角がせまくなり、自分の体は隠れ、スコープの絵が出る。動けない
   await E(() => { const me = __dbg.player; me.pos.set(0, 0, 10); me.yaw = Math.PI; me.hp = me.max; const a = __dbg.fighters[1]; a.pos.set(0, 0, -2); a.hp = a.max; });
@@ -151,6 +151,32 @@ const SC = __dirname + '/out/';
   check('pierce aims with a long line', sp1.st === 'special' && sp1.kind === 'pierce' && sp1.laser, sp1);
   check('pierce hits everyone on the line', sp2[0] >= 30 && sp2[1] >= 30, sp2);
   await W(800);
+  await W(900);
+  // 11b) つらぬきの一撃は、撃つ少し前に線が止まる（fix）。止まってから線の外へ出ればよけられる（2026-12-17 作者「確定で当たる」）
+  await E(() => {
+    const me = __dbg.player, [, a, b2, c] = __dbg.fighters; me.gauge = 3; me.pos.set(0, 0, 8); me.yaw = Math.PI; me.state = 'idle';
+    a.pos.set(0, 0, 2); a.hp = a.max; a.state = 'idle'; a.iT = 0; b2.pos.set(22, 0, 22); c.pos.set(-22, 0, 22); window.__hp = a.hp;
+  });
+  await p.keyboard.down('KeyK'); await W(520); await p.keyboard.up('KeyK');
+  await p.waitForFunction(() => { const me = __dbg.player, S = me.SP; return me.state === 'special' && me.st >= S.t0 - S.fix + .08; }, null, { timeout: 30000, polling: 16 });
+  const fx0 = await E(() => { const me = __dbg.player; __dbg.fighters[1].pos.set(1.7, 0, 2); return me.aimY; });   // 線が止まってから横へ1.7m出た
+  await p.waitForFunction(() => __dbg.player.state !== 'special' || __dbg.player.hitI >= 1, null, { timeout: 30000, polling: 16 });
+  const fx1 = await E(() => ({ aimY: __dbg.player.aimY, dmg: window.__hp - __dbg.fighters[1].hp }));
+  check('pierce line stops before firing and can be dodged', Math.abs(fx1.aimY - fx0) < .005 && fx1.dmg === 0, [fx0, fx1]);
+  await W(1200);
+  // 11c) 銃の極太ビームは、ゆっくりしか向きを変えない（1秒に0.45 rad。横へ走ればぬけられる）
+  await E(() => { const me = __dbg.player, a = __dbg.fighters[1]; me.setWeapon('blue_blaster'); me.gauge = 3; me.pos.set(0, 0, 8); me.yaw = Math.PI; me.state = 'idle'; a.pos.set(0, 0, 0); a.hp = a.max; a.state = 'idle'; __dbg.setLock(a); });   // ロック中は相手を追う
+  await W(200);
+  await p.keyboard.down('KeyK'); await W(520); await p.keyboard.up('KeyK');
+  await p.waitForFunction(() => { const me = __dbg.player; return me.state === 'special' && me.st >= me.SP.t0 + .1; }, null, { timeout: 30000, polling: 16 });
+  const by0 = await E(() => { __dbg.fighters[1].pos.set(8, 0, 0); return [__dbg.player.yaw, __dbg.clock]; });
+  await W(400);
+  const by1 = await E(() => [__dbg.player.yaw, __dbg.clock]);
+  const bturn = Math.abs(Math.atan2(Math.sin(by1[0] - by0[0]), Math.cos(by1[0] - by0[0]))), brate = bturn / (by1[1] - by0[1]);
+  check('blaster beam turns slowly', bturn > .03 && brate < .6, { bturn, brate });
+  await p.waitForFunction(() => __dbg.player.state !== 'special', null, { timeout: 30000, polling: 30 });
+  await E(() => { __dbg.setLock(null); __dbg.player.setWeapon('blue_sniper'); });
+  await W(300);
   // 12) CPUのスナイパー：スコープでねらうと、ねらいの線が相手に向く（相手の画面で見える）
   const cpu = await E(() => {
     const me = __dbg.player, c = __dbg.fighters[2]; me.pos.set(0, 0, 8); me.hp = me.max; me.state = 'idle';
@@ -167,6 +193,17 @@ const SC = __dirname + '/out/';
   const cseq = await E(() => window.__cs.join(','));
   check('cpu sniper scopes and its line points at the target', cl.st === 'charge' && cl.vis && cl.hit, [cl, cseq]);
   check('cpu scoped shot hits', cdm >= 25, cdm);
+  // 13) スマホ：攻撃ボタンを押したまま、指をすべらせてねらう（画面のどこでも）。はなすと撃つ
+  await E(() => { const c = __dbg.fighters[2]; c.cpu = false; c.state = 'idle'; c.pos.set(-22, 0, 22); const me = __dbg.player, a = __dbg.fighters[1]; me.hp = me.max; me.state = 'idle'; me.ammo = 5; me.pos.set(0, 0, 10); me.yaw = Math.PI; a.pos.set(0, 0, -2); __dbg.setLock(null); });
+  await W(300);
+  const ptr = (type, dx) => E(([type, dx]) => { const b = document.querySelector('#b-atk'), r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2, bubbles: true, cancelable: true })); }, [type, dx]);
+  await ptr('pointerdown', 0); await W(600);
+  const ta0 = await E(() => { const me = __dbg.player; return { st: me.state, aimY: me.aimY, x: me.pos.x }; });
+  for (let i = 1; i <= 6; i++) { await ptr('pointermove', -40 * i); await W(40); }   // 左へ240px（画面のどこへ出てもよい）
+  const ta1 = await E(() => { const me = __dbg.player; return { st: me.state, aimY: me.aimY, x: me.pos.x }; });
+  await ptr('pointerup', -240); await W(150);
+  const ta2 = await E(() => { const me = __dbg.player; return { st: me.state, mv: me.mv }; });
+  check('touch: drag with the attack finger aims, release fires', ta0.st === 'charge' && ta1.st === 'charge' && ta1.aimY - ta0.aimY > .1 && Math.abs(ta1.x - ta0.x) < .05 && ta2.st === 'attack' && ta2.mv === 'cs', [ta0, ta1, ta2]);
   // おわり
   if (errs.length) bad.push('ERRORS: ' + errs.slice(0, 5).join(' | '));
   console.log('OK: ' + ok.length); for (const o of ok) console.log('  ok ' + o);
