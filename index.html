@@ -57,6 +57,7 @@ body[data-scope] #lock{border-color:#ff4d3d66;box-shadow:none}
 #lock{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:3px dashed #ff4d3d;border-radius:50%;box-shadow:0 0 12px #ff4d3d99;display:none;animation:spin 3s linear infinite}
 @keyframes spin{to{rotate:360deg}}
 #hp{left:12px;top:10px;display:flex;gap:10px;align-items:center}
+#hp #face{display:none}   /* 試合中の左上の顔はなし（2026-12-17 作者。ホームの名前の札が中身をつかうので消さない） */
 #face{width:54px;height:54px;border-radius:50%;background:#fff;border:3px solid var(--gold);display:grid;place-items:center;overflow:hidden;flex:none}
 #hp>div:last-child{background:linear-gradient(90deg,#0d1b36d0 60%,#0d1b3600);padding:3px 26px 5px 9px;border-radius:12px}
 #hp b{font-size:15px;font-weight:900;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000}
