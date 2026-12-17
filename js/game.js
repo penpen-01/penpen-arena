@@ -2434,6 +2434,7 @@ class Fighter {
     return P;
   }
   anim(dt, spd) {
+    if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
     const p = this.p, m = p.model, t = this.st;
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
     if (this.winT && this.state === 'idle') { const h = Math.abs(Math.sin(clock * 7)); m.position.y = h * .28; if (h < .15 && this.hopT !== Math.floor(clock * 7 / Math.PI)) { this.hopT = Math.floor(clock * 7 / Math.PI); this.sqv -= 1.6; } }   // 勝ったら跳ねて喜ぶ
@@ -2513,12 +2514,54 @@ class Fighter {
     if (this.burnT > 0 && Math.random() < dt * 14) particle(this.pos.clone().add(V3(rnd(-.4, .4), rnd(.3, 1.2), rnd(-.4, .4))), pick([0xff7a1a, 0xffc14a]), V3(0, 1.6, 0), .4, .07, 0);
     if (this.shockT > 0 && Math.random() < dt * 20) particle(this.pos.clone().add(V3(rnd(-.5, .5), rnd(.3, 1.5), rnd(-.5, .5))), 0xfff27a, V3(rnd(-2, 2), rnd(-1, 2), rnd(-2, 2)), .15, .06, 0);
   }
+  // 勝利画面：武器と盾をしまう（見えなくする）。演出は全部の武器で同じ（武器が増えても作りなおさない。2026-12-17 作者）。
+  // 両手持ち（大剣）のヒレの付け根と、左のヒレの開きを元にもどして右とそろえる（演出のヒレは左右の鏡うつしで動かす）
+  stow() {
+    const p = this.p;
+    for (const w of [p.wpn, p.off, p.cell, p.barrier]) if (w) w.visible = false;
+    setTwo(p, false);
+    p.lf.children[0].rotation.z = p.flips[0].spread;
+  }
+  // 勝利画面の演出。cerA：{ k：CER の名前, t：始まってからの時間（負の間は待つ）, sd：まん中の向き（左にいれば 1）, nofx：できごと（光・砂煙）を出さない }
+  cerAnim(dt) {
+    const p = this.p, m = p.model, A = this.cerA, t0 = A.t, t = (A.t += dt), D = CER[A.k];
+    const P = Object.assign({}, CER_N, t > 0 ? D.pose(t, A) : null);
+    if (P.bx === undefined) Object.assign(P, { bx: P.ax, by: P.ay, bz: P.az });   // 左のヒレを書いていなければ右の鏡うつし
+    if (D.fx && t > 0 && !A.nofx) D.fx(this, Math.max(0, t0), t);
+    // ヒレ：右（arm）は az を外へ開く向きに直す。左（lf）は鏡うつし（双剣と同じ）。fl：ヒレを少し伸ばす（gl：左だけ別に）
+    p.arm.rotation.set(P.ax, P.ay, P.az * p.ws); p.lf.rotation.set(P.bx, -P.by, P.bz);
+    p.flips[0].pivot.scale.set(1, P.fl, 1); p.flips[1].pivot.scale.set(1, P.gl === undefined ? P.fl : P.gl, 1);
+    // 伸び縮み：ばね（着地でつぶれる）＋かがみ
+    this.sqv += (-this.sq * 260 - this.sqv * 16) * dt; this.sq = clamp(this.sq + this.sqv * dt, -.3, .3);
+    this.dsq += (P.dsq - this.dsq) * Math.min(1, dt * 20);
+    const sy = 1 + this.sq + this.dsq, sx = 1 / Math.sqrt(sy); p.torso.scale.set(sx, sy, sx);
+    // 体を前へ倒す（lean）：足は地面に残して、体が地面にめりこまない分だけ持ち上げる
+    const c = Math.cos(P.lean), s = Math.sin(P.lean), lift = Math.max(0, -(PEN_LIFT + bodyLow(c, s, sx, sy)));
+    p.torso.rotation.x = P.lean; p.torso.position.y = PEN_LIFT + lift;
+    m.position.y = P.hop + Math.abs(Math.sin(P.tilt)) * .3; m.rotation.set(0, P.spin, P.tilt);   // 横にかたむけても、足が地面に沈まないように
+    // 足：ふだんは地面。fa（0〜1）で体についていく（うつぶせ）。f0・f1：右足・左足を上げる
+    for (let i = 0; i < 2; i++) {
+      const ft = p.feet[i], up = i ? P.f1 : P.f0, k = P.fa, ly = -PEN_LIFT, lz = .12;
+      const y = PEN_LIFT + lift + ly * sy * c - lz * sx * s, z = ly * sy * s + lz * sx * c;
+      ft.rotation.x = P.lean * k + up * (k ? 2 : -2.5);   // 上げた足はつま先を上へ（うつぶせでは、足の裏を上へけり上げる）
+      ft.position.set(.26 * (i ? 1 : -1) * (1 + (sx - 1) * k), Math.max(y * k + up, -footLow(i, ft.rotation.x)), .12 + (z - .12) * k);   // つま先が地面に沈まないように
+    }
+    if (p.cape) p.cape.rotation.x = .15 + P.cape + Math.sin(clock * 6 + this.yaw) * .05;
+    // どよーん（がっくり）：頭の上の青い縦線
+    if (P.gloom > .01 && !p.gloom) { p.gloom = new THREE.Sprite(new THREE.SpriteMaterial({ map: gloomTex(), transparent: true, depthWrite: false })); p.gloom.position.set(0, 1.78, -.02); p.gloom.scale.set(.62, .5, 1); p.torso.add(p.gloom); }
+    if (p.gloom) { p.gloom.visible = P.gloom > .01; p.gloom.material.opacity = P.gloom; }
+    this.cerE = P.e; this.cerMo = P.mo;
+    this.face(dt);
+    for (const mt of p.mats) mt.emissive.setHex(0);
+    beamFx(this);
+  }
   // 表情と口：状態から決める（他の端末のキャラも、届いた状態から同じ規則で動く）
   face(dt) {
     const p = this.p, t = this.st, s = this.state;
     this.blinkT -= dt; this.joyT = Math.max(0, this.joyT - dt); this.exprT = Math.max(0, this.exprT - dt);
     let e = 'normal', mo = 0;
-    if (this.exprT > 0) e = this.exprF;
+    if (this.cerA) e = this.cerE;   // 勝利画面の演出が決める
+    else if (this.exprT > 0) e = this.exprF;
     else if (s === 'stun' && this.stunDur >= .5) e = 'dizzy';
     else if (this.flash > 0 || s === 'stun') e = 'hurt';
     else if (s === 'attack' || s === 'skill' || s === 'special' || s === 'charge' || s === 'rush' || s === 'guard') e = 'angry';
@@ -2526,7 +2569,8 @@ class Fighter {
     else if (this.loseT) e = 'sad';   // 試合に負けた（撃破数のルールの勝利画面）
     else if (this.hp < this.max * .3) e = 'sad';
     if ((e === 'normal' || e === 'sad') && this.blinkT < .12) { e = 'blink'; if (this.blinkT < 0) this.blinkT = rnd(1.8, 4.5); }
-    if (e === 'angry') mo = s === 'attack' ? (this.mvD().hits.some(h => t >= h.t - .04 && t < h.t + .14) ? .5 : .1) : s === 'guard' ? .05 : .4;
+    if (this.cerA) mo = this.cerMo;
+    else if (e === 'angry') mo = s === 'attack' ? (this.mvD().hits.some(h => t >= h.t - .04 && t < h.t + .14) ? .5 : .1) : s === 'guard' ? .05 : .4;
     else mo = { hurt: .45, happy: .32, dizzy: .2, ko: .3 }[e] || 0;
     setExpr(p, e);
     p.jaw.rotation.x += (mo - p.jaw.rotation.x) * Math.min(1, dt * 18);
@@ -3378,7 +3422,7 @@ function nextRound() {
   toast(`ラウンド${round}　はじめ！`); sfx('go');
 }
 // 勝利画面を始める（win：勝った羽。少しして並べる）
-function startCer(win, msg) { gs = 'ending'; endT = 3.4; cer = { t: 0, set: false, win }; setLock(null); if (msg) toast(msg); }
+function startCer(win, msg) { gs = 'ending'; endT = 4; cer = { t: 0, set: false, win }; setLock(null); if (msg) toast(msg); }
 function timeUp(skip) {
   if (!online && rule.re) { scoreEnd(); return; }
   if (!online && rule.bo) {   // 1対1：時間切れは残りHP（の割合）が多いほうのラウンド。同じなら引き分けのラウンド
@@ -3414,8 +3458,7 @@ function scoreWinners() {
   const top = a.filter(f => f.place === 1); return top.length === 1 ? top : [];
 }
 // 勝利画面（撃破数のルール）：タイムアップのあと、みんなを ものさしの前に並べ、勝った羽を真ん中のものさしの上に。
-// cer：{ t：タイムアップからの時間, set：並べたか, win：勝った羽 }。勝った羽は跳ねて喜び（winT）、負けた羽はしょんぼり（loseT）
-// （負けた羽が悔しがる体の動きは、モーションの作業として あとで作る）
+// cer：{ t：タイムアップからの時間, set：並べたか, win：勝った羽 }。勝った羽（winT）・負けた羽（loseT）は武器をしまって演出（CER）
 let cer = null;
 function scoreEnd() {
   const win = scoreWinners();
@@ -3432,9 +3475,10 @@ function placeCeremony() {
     Object.assign(f, { state: 'idle', st: 0, vy: 0, spawnT: 0, iT: 0, dash: false, hs: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0 });
     f.kb.set(0, 0, 0); f.pos.set(x, groundAt(x, z, 0), z); f.yaw = 0; f.p.root.visible = true; f.sync();
   };
-  W.forEach((f, i) => { put(f, CER_AT[W.length][i][0], CER_AT[W.length][i][1]); f.winT = 1; });
-  // 引き分け：みんな前に並ぶだけ
-  others.forEach((f, i) => { put(f, CER_LOSE[i][0], CER_LOSE[i][1]); f.loseT = 1; });
+  // 武器をしまって、演出を始める（cerPick。チーム戦の2羽は少し内側を向き合い、0.1秒ずらす）。引き分けは みんな負けの演出
+  const K = cerPick();
+  W.forEach((f, i) => { put(f, CER_AT[W.length][i][0], CER_AT[W.length][i][1]); f.winT = 1; f.stow(); f.cerA = { k: K.w, t: -.1 * i }; if (W.length > 1) f.yaw = i ? -.25 : .25; });
+  others.forEach((f, i) => { put(f, CER_LOSE[i][0], CER_LOSE[i][1]); f.loseT = 1; f.stow(); f.cerA = { k: K.l[i % K.l.length], t: -rnd(0, .25), sd: CER_LOSE[i][0] < 0 ? 1 : -1 }; });
   for (const a of [projs, bombs]) { for (const o of a) scene.remove(o.g); a.length = 0; }
   document.body.setAttribute('data-cer', '');   // 操作のボタンなどを隠す
   sfx('go');
@@ -3446,6 +3490,151 @@ function ceremonyCamera(dt) {
   const sx = gs === 'end' ? (cer.win.length > 1 ? 2.1 : 1.8) : 0, k = Math.min(1, dt * 3);
   cerCam.pos.lerp(V3(sx, 1.95, 5.4), k); cerCam.look.lerp(V3(sx, 1.05, 1), k);
   camera.position.copy(cerCam.pos); camera.lookAt(cerCam.look);
+}
+// ---------- 勝利画面の演出（2026-12-17 作者と決めた） ----------
+// 武器はしまって（stow）、両方のヒレと体で動く。全部の武器で同じ。勝った羽・負けた羽ごとにランダムに選ぶ（負けた羽どうしはなるべく別のもの）。
+// pose(t, A)：始まってからの時間 t の姿勢（A は cerA）。ax/ay/az 右のヒレ（前後・水平・外へ開く。0 でたらす）、bx/by/bz 左（書かなければ右の鏡うつし）、fl ヒレの長さ（倍）、
+// spin 体のひねり（+ で左を向く）、tilt 体の横のかたむき、lean 体を前へ倒す（足は地面に残る）、hop 浮き、dsq かがみ（- でつぶれる）、
+// f0/f1 右足・左足を上げる、fa 足を体につける（うつぶせ）、gl 左のヒレの長さ（書かなければ fl と同じ）、cape マントのゆれ、gloom どよーんの線（0〜1）、e 表情、mo 口の開き
+// fx(f, a, b)：時間 a〜b の間に起きるできごと（光・砂煙・音）
+const CER_KINDS = { win: ['banzai', 'flap', 'pose'], lose: ['stomp', 'slump', 'pound'] };
+const CER_N = { ax: 0, ay: 0, az: 0, fl: 1, spin: 0, tilt: 0, lean: 0, hop: 0, dsq: 0, f0: 0, f1: 0, fa: 0, cape: 0, gloom: 0, e: 'happy', mo: .3 };
+const kv = (K, t) => keyAt(K, t, 0);
+const arc = (t, a, b, h) => t > a && t < b ? 4 * h * (t - a) * (b - t) / ((b - a) * (b - a)) : 0;   // a〜b に高さ h の山（跳ぶ）
+const cyc = (t, L) => t - Math.floor(t / L) * L;   // くり返しの中の時間
+const past = (a, b, L, x) => Math.floor((b - x) / L) > Math.floor((a - x) / L);   // a〜b の間に、L ごとにくり返す時刻 x を通ったか
+const handAt = (f, i) => f.p.flips[i].hand.getWorldPosition(V3(0, 0, 0));
+const footAt = (f, i) => f.p.feet[i].getWorldPosition(V3(0, 0, 0));
+const kira = (f, pos, n) => { fxBill(IMP.star, pos, 0xfff2b0, .35, .55, false); sparks(pos, 0xffe27a, n, 3); sparks(pos, 0xffffff, n >> 1, 2.2); };
+const CER = {
+  // バンザイ：2回跳ねて、着地で両方のヒレを V の字に上げて胸をはる。あとは2秒ごとに小さく跳ねる
+  banzai: {
+    pose(t) {
+      if (t < 1.1) return {
+        hop: arc(t, .14, .5, .5) + arc(t, .6, .96, .5),
+        dsq: kv([[0, 0], [.1, -.16], [.16, .06], [.46, .04], [.53, -.16], [.6, .06], [.92, .04], [1, -.18], [1.1, 0]], t),
+        az: kv([[0, 0], [.1, .05], [.3, 2.15], [.5, 1.95], [.56, 1.6], [.76, 2.15]], t), ax: kv([[0, 0], [.1, .35], [.3, -.15]], t),
+        lean: kv([[.95, 0], [1.1, -.12]], t), mo: .38 };
+      const u = cyc(t - 1.1, 2);
+      return { hop: arc(u, 1.3, 1.62, .18), dsq: kv([[1.2, 0], [1.28, -.1], [1.34, .05], [1.58, .03], [1.66, -.1], [1.8, 0]], u),
+        az: 2.15 + kv([[1.2, 0], [1.3, -.25], [1.46, .12], [1.62, 0]], u), ax: -.15, lean: -.12, mo: .38 };
+    },
+    fx(f, a, b) {
+      for (const x of [.14, .6]) if (a < x && b >= x) sfx('jump', f, .5);
+      for (const x of [.5, .96]) if (a < x && b >= x) puff(f.pos, 0xe8d2ad, 3);
+      if (a < 1 && b >= 1) { kira(f, f.pos.clone().add(V3(0, 1.85, 0)), 12); sfx('equip', f, .7); }
+    },
+  },
+  // はばたき：両方のヒレをパタパタ羽ばたいて少し浮く（飛ぼうとする）→ 着地して胸をはる。あとはときどき小さく羽ばたく
+  flap: {
+    pose(t) {
+      if (t < 1.5) {
+        const w = Math.sin(t * Math.PI * 10), a = kv([[0, 0], [.1, 1], [1.1, 1], [1.25, 0]], t);   // 1秒に5回はばたく
+        return { az: kv([[0, 0], [.1, 1], [1.15, 1], [1.3, .8]], t) + .75 * w * a, ax: kv([[0, 0], [.1, -.15], [1.15, -.15], [1.3, .35]], t),
+          hop: kv([[0, 0], [.15, 0], [.7, .4], [1.05, .45], [1.25, 0]], t) + .03 * w * a,
+          dsq: kv([[0, 0], [.12, .06], [1.2, .06], [1.28, -.18], [1.5, 0]], t), lean: kv([[0, 0], [.3, .08], [1.15, .08], [1.4, -.14]], t),
+          cape: .4 * a, f0: .05 * a, f1: .05 * a, mo: .35 };
+      }
+      const u = cyc(t - 1.5, 2.4), a = kv([[0, 0], [.08, 1], [.4, 1], [.5, 0]], u);
+      return { az: .8 + .5 * Math.sin(u * Math.PI * 10) * a, ax: .35, hop: arc(u, .05, .45, .1), lean: -.14, cape: .2 * a, mo: .35 };
+    },
+    fx(f, a, b) {
+      if (b < 1.2 && past(a, b, .2, .05)) for (let i = 0; i < 2; i++) particle(handAt(f, i), 0xffffff, V3(rnd(-.6, .6), rnd(-.2, .3), rnd(-.6, .6)), rnd(.7, 1), rnd(.04, .06), .8);   // 羽が散る
+      if (a < .1 && b >= .1) sfx('jump', f, .5);
+      if (a < 1.25 && b >= 1.25) puff(f.pos, 0xe8d2ad, 4);
+      if (a < 1.35 && b >= 1.35) { kira(f, f.pos.clone().add(V3(0, 1.85, 0)), 12); sfx('equip', f, .7); }
+    },
+  },
+  // くるっと決め：その場で1回転 → 右のヒレで画面のこちらの ななめ上をビシッと指す（左のヒレはうしろへのばす）。
+  // まっすぐこちらを指すと、ヒレが手前に縮んで短く見えるので、ななめ上にする
+  pose: {
+    pose(t) {
+      const hold = { spin: Math.PI * 2 + .42, ax: -2.1, ay: -.55, az: .3, bx: .75, by: 0, bz: 1.05, tilt: -.06, lean: -.06, mo: .3 };
+      if (t < .8) return {
+        spin: kv([[0, 0], [.14, -.25], [.62, hold.spin]], t), hop: arc(t, .16, .6, .3),
+        dsq: kv([[0, 0], [.12, -.16], [.2, .06], [.56, .03], [.64, -.14], [.8, 0]], t),
+        az: kv([[0, 0], [.14, .05], [.3, 1.3], [.56, 1.3], [.68, hold.az]], t), bz: kv([[0, 0], [.14, .05], [.3, 1.3], [.56, 1.3], [.68, hold.bz]], t),
+        ax: kv([[.56, 0], [.68, hold.ax]], t), bx: kv([[.56, 0], [.68, hold.bx]], t), ay: kv([[.56, 0], [.68, hold.ay]], t), by: 0,
+        tilt: kv([[.56, 0], [.68, hold.tilt]], t), lean: kv([[.56, 0], [.68, hold.lean]], t), mo: .3 };
+      const u = cyc(t - .8, 2.6);
+      return Object.assign({}, hold, { ax: hold.ax + kv([[1.6, 0], [1.7, -.22], [1.9, 0]], u), hop: arc(u, 1.6, 1.85, .06) });
+    },
+    fx(f, a, b) {
+      if (a < .16 && b >= .16) sfx('jump', f, .5);
+      if (a < .7 && b >= .7) { kira(f, handAt(f, 0), 10); sfx('equip', f, .7); }
+    },
+  },
+  // じだんだ：足を交互にドンドン（着くたびに体がつぶれる）、ヒレを下に突っぱってぶるぶる。顔は怒りとしょんぼりを交互に
+  stomp: {
+    pose(t) {
+      const u = cyc(t, .44), r = u < .22 ? Math.sin(u / .22 * Math.PI) : 0, l = u >= .22 ? Math.sin((u - .22) / .22 * Math.PI) : 0, sh = Math.sin(t * 44) * .07;
+      const ang = cyc(t, 1.8) < 1.25;
+      return { f0: r * .2, f1: l * .2, tilt: (r - l) * .11, hop: (r + l) * .025, dsq: -.04, lean: .1,
+        ax: -.12 + sh, az: .42 + sh * .5, bx: -.12 - sh, by: 0, bz: .42 - sh * .5, e: ang ? 'angry' : 'sad', mo: ang ? .45 : .05 };
+    },
+    fx(f, a, b) { for (const [x, i] of [[.22, 0], [.44, 1]]) if (past(a, b, .44, x)) { f.sqv -= .9; puff(footAt(f, i), 0xe8d2ad, 2); } },
+  },
+  // がっくり：前に大きく倒れて低くつぶれ、ヒレがだらん。ときどきため息。頭の上に青い縦線（どよーん）
+  slump: {
+    pose(t) {
+      const d = kv([[0, 0], [.5, 1]], t), u = t > .6 ? cyc(t - .6, 2.8) : 9, sg = kv([[0, 0], [.35, 1], [.9, 0]], u);   // sg：ため息（すって、はく）
+      const lean = .58 * d - .14 * sg;
+      return { lean, dsq: -.18 * d + .08 * sg, ax: -lean - .08, az: .06, tilt: .04 * Math.sin(t * 1.3), gloom: kv([[.3, 0], [1, 1]], t), e: 'sad', mo: .12 * sg };
+    },
+    fx(f, a, b) {
+      if (b > .6 && past(a - .6, b - .6, 2.8, .45)) {   // ため息の白い息
+        const o = f.p.jaw.getWorldPosition(V3(0, 0, 0)), fw = f.fwd();
+        for (let i = 0; i < 3; i++) particle(o.clone().addScaledVector(fw, .1), 0xffffff, fw.clone().multiplyScalar(rnd(.4, .7)).add(V3(rnd(-.15, .15), -.15, rnd(-.15, .15))), .8, .07, -.2, true);
+      }
+    },
+  },
+  // 地面をたたく：うつぶせに倒れて、ヒレで地面を交互にドンドンたたき、足もバタバタ（ヒレが短く、立ったままでは地面にとどかないため）。
+  // 倒れながら横（頭をまん中）へ向く（前から見ると頭のてっぺんしか見えず、何をしているか分からないため）
+  pound: {
+    pose(t, A) {
+      const d = kv([[0, 0], [.12, -.12], [.45, 1]], t), u = cyc(t, .36), r = Math.sin(u / .36 * Math.PI * 2), go = kv([[.35, 0], [.5, 1]], t);
+      // R 上げる（上の外）・H たたく（下。ヒレを 1.2倍に伸ばすと地面にとどく）。右と左を交互に
+      const R = { ax: 1.2, az: .5, fl: 1 }, H = { ax: -1.4, az: .25, fl: 1.2 }, at = (k, x) => R[x] + (H[x] - R[x]) * k;
+      const kr = .5 + .5 * r, kl = .5 - .5 * r, g = (k, x) => at(k, x) * go + (x === 'az' ? .3 : x === 'fl' ? 1 : 0) * (1 - go);
+      return { spin: 1.25 * Math.max(0, d) * (A.sd || 1), lean: 1.42 * d, dsq: -.1 * d, fa: Math.max(0, d), cape: -.25 * Math.max(0, d),   // マントは背中にねかせる ax: g(kr, 'ax'), az: g(kr, 'az'), fl: g(kr, 'fl'), bx: g(kl, 'ax'), by: 0, bz: g(kl, 'az'), gl: g(kl, 'fl'),
+        f0: .12 * go * Math.max(0, -r), f1: .12 * go * Math.max(0, r), e: 'hurt', mo: .4 };
+    },
+    fx(f, a, b) {
+      if (a < .45 && b >= .45) puff(f.pos.clone().addScaledVector(f.fwd(), .7), 0xe8d2ad, 5);
+      if (b > .5) for (const [x, i] of [[.09, 0], [.27, 1]]) if (past(a, b, .36, x)) { f.sqv -= .4; puff(handAt(f, i), 0xe8d2ad, 2); }
+    },
+  },
+};
+// 体（ペンギンの形）を前へ c=cos・s=sin だけ倒したときの、いちばん低い所（体の座標の原点から）。体のまん中の線の点だけで見る
+let BLOW = null;
+function bodyLow(c, s, sx, sy) {
+  if (!BLOW) { const a = penguinGeos().body.attributes.position; BLOW = []; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < .02) BLOW.push(a.getY(i), a.getZ(i)); }
+  let lo = 0; for (let i = 0; i < BLOW.length; i += 2) { const v = BLOW[i] * sy * c - BLOW[i + 1] * sx * s; if (v < lo) lo = v; }
+  return lo;
+}
+// 足を前へ a だけ回したときの、足のいちばん低い所（足の置き場所から）。足は外へ 0.5 ひらいている（i：0 右・1 左）
+const FLOW = [];
+function footLow(i, a) {
+  if (!FLOW[i]) { const g = penguinGeos().foot.attributes.position, w = .5 * (i ? 1 : -1); FLOW[i] = []; for (let j = 0; j < g.count; j++) FLOW[i].push(g.getY(j), g.getZ(j) * Math.cos(w) - g.getX(j) * Math.sin(w)); }
+  const c = Math.cos(a), s = Math.sin(a), L = FLOW[i]; let lo = 0;
+  for (let j = 0; j < L.length; j += 2) { const v = L[j] * c - L[j + 1] * s; if (v < lo) lo = v; }
+  return lo;
+}
+// どよーんの線（青い縦線。カメラの方を向く板）
+let GLOOM = null;
+function gloomTex() {
+  if (GLOOM) return GLOOM;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 52; const x = c.getContext('2d');
+  x.strokeStyle = '#4a63d8'; x.lineCap = 'round'; x.lineWidth = 4;
+  [[10, 30], [22, 44], [34, 36], [46, 46], [56, 26]].forEach(([px, h]) => { x.beginPath(); x.moveTo(px, 4); x.lineTo(px, h); x.stroke(); });
+  GLOOM = new THREE.CanvasTexture(c); return GLOOM;
+}
+// 演出を選ぶ：勝った羽はみんな同じもの（前の試合と同じものは続けない）、負けた羽はなるべく別のもの
+let cerLast = '';
+function cerPick() {
+  const w = pick(CER_KINDS.win.filter(k => k !== cerLast)), l = CER_KINDS.lose.slice();
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; }
+  cerLast = w; return { w, l };
 }
 let drawn = false;
 function showResult() {
@@ -3603,6 +3792,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-17', t: '勝利画面で、勝った羽が決めポーズ、負けた羽が悔しがるようになりました', b: 'CPU戦の勝利画面（表彰）では、みんな武器をしまって、勝った羽は「バンザイ」「はばたき」「くるっと決め」、負けた羽は「じだんだ」「がっくり」「地面をたたく」のどれかをします（試合ごとにランダム）。表彰の時間も少し長くしました。' },
   { d: '2026-12-17', t: '撃破数にアシストができました・画面の外の敵がわかるようになりました', b: '撃破数とチーム戦の点数を、とどめ2点・アシスト1点（倒れる前の8秒以内に10ダメージ以上与えていた）・倒される－1点にしました。横取りされても、削った分の点が入ります。近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。CPUは、ほかの羽と戦っている相手を後回しにして、2羽ずつに分かれて戦いやすくなりました。' },
   { d: '2026-12-16', t: 'サブ武器を持てるようになりました', b: '「そうび」でサブ武器（2本目の武器）を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます。近い武器と遠い武器を持っていったり、気分で替えたりできます。持ち替えは止まっている時だけで、0.3秒は技を出せません。HP・スタミナ・技ゲージは共通、銃の弾は武器ごとに残ります。CPUはまだサブ武器を持ちません。' },
   { d: '2026-12-16', t: '1対1が2本先取になりました', b: 'CPUとの1対1は、先に2ラウンド勝ったほうの勝ちです（1ラウンド1分30秒。時間切れは残りHPが多いほうのラウンド）。ラウンドごとにHP・スタミナ・技ゲージ・アイテムは始めにもどります。勝ったラウンドの数は画面の上の●で見られます。' },
@@ -4435,7 +4625,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); }
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };

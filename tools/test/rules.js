@@ -64,6 +64,9 @@ const SP = __dirname + '/out';
   await wait(.6);
   r = await ev(() => __dbg.fighters.map(f => [f.winT, f.loseT, f.alive, f.pos.x.toFixed(1), f.pos.z.toFixed(1)].join('/')));
   ok(r[0].startsWith('1/0/true/-1.1/1.0') && r[1].startsWith('1/0/true/1.1/1.0') && r[2].startsWith('0/1/true') && r[3].startsWith('0/1/true'), '勝利画面：勝ったチームはものさしの上・負けはしょんぼり ' + r);
+  r = await ev(() => __dbg.fighters.map(f => [f.cerA && f.cerA.k, f.p.wpn.visible, f.yaw.toFixed(2)]));
+  ok(r[0][0] === r[1][0] && ['banzai', 'flap', 'pose'].includes(r[0][0]) && r[0][2] === '0.25' && r[1][2] === '-0.25' && r[2][0] !== r[3][0] && r.every(o => !o[1]),
+    '勝利画面の演出：勝ったチームは同じ演出で内側を向く・負けた2羽は別の演出・武器はしまう ' + JSON.stringify(r));
   await shot('ceremony');
   await p.waitForFunction(() => __dbg.gs === 'end', null, { timeout: 60000 }); await p.waitForTimeout(800);
   r = await ev(() => [document.querySelector('.res').textContent, document.querySelectorAll('.rank tr').length, document.querySelector('#ov').classList.contains('side'), __dbg.save.wins.cpu, document.querySelector('.tsc').textContent]);

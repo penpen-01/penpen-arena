@@ -24,10 +24,15 @@ const views = JSON.parse(process.argv[5] || '[["g",3.14,1.3,3.6],["f",-0.6,0.4,3
   // SETUP='JS'：撮る前にページの中で動かす（姿勢の数字をためしに変えるとき。例 SETUP='__dbg.RL.push.lx = -.8'）
   if (process.env.SETUP) await p.evaluate(process.env.SETUP);
   // 動きを止める：update は姿勢を作るだけにする
-  await p.evaluate(() => { const f = __dbg.player; f.update = function (dt) { if (this.__fix) { this.state = this.__fix[0]; this.mv = this.__fix[1]; this.st = this.__fix[2]; this.mvLv = this.__fix[3]; this.chargeFull = true; } this.anim(dt, 0); this.sync(); }; f.yaw = f.homeYaw; });
+  // コマの状態が 'cer' なら勝利画面の演出（技の名前のところに演出の名前、時間はそのまま。武器はしまう）。FX=1 で光・砂煙も出す
+  await p.evaluate(fx => { const f = __dbg.player; f.update = function (dt) {
+    if (this.__fix && this.__fix[0] === 'cer') this.cerA = { k: this.__fix[1], t: this.__fix[2] - dt, nofx: !fx };
+    else if (this.__fix) { this.state = this.__fix[0]; this.mv = this.__fix[1]; this.st = this.__fix[2]; this.mvLv = this.__fix[3]; this.chargeFull = true; }
+    this.anim(dt, 0); this.sync(); }; f.yaw = f.homeYaw; }, !!process.env.FX);
   for (const [name, state, mv, st, lv] of frames) {
     await p.evaluate(([state, mv, st, lv]) => {
       const f = __dbg.player; f.__fix = null; f.state = 'idle'; f.st = 0;
+      if (state === 'cer') { if (!f.cerA) f.stow(); f.__fix = [state, mv, st, lv]; for (let i = 0; i < 40; i++) f.update(.05); return; }
       for (let i = 0; i < 30; i++) f.anim(.05, 0);   // いったん元の姿勢に戻す
       f.snap(); f.__fix = [state, mv, st, lv];
       for (let i = 0; i < 40; i++) f.anim(.05, 0);
