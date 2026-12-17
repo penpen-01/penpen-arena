@@ -4188,7 +4188,7 @@ function busy(b) { document.querySelectorAll('#panel button,#h-cb button').forEa
 const dragHint = coarse ? 'なぞって回す・2本指で拡大' : 'ドラッグで回す・ホイールで拡大';
 document.querySelectorAll('[data-drag]').forEach(e => { e.textContent = dragHint; });
 document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ICO[e.dataset.ico]; });
-$('#h-face').innerHTML = $('#face').innerHTML;
+$('#h-face').innerHTML = '<img src="icons/face-128.png" alt="" width="42" height="42">';   // ホームの名前の札の顔：3Dのペンペンを撮った絵（2026-12-17 作者。アプリのアイコンも同じ撮り方）
 $('#t-tap').textContent = (coarse ? 'タップ' : 'クリック') + 'してスタート';
 
 // スタジオ表示（そうび・ずかん）：机の舞台を隠して、紺の背景と光る台の上にペンペンを置く
