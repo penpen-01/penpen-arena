@@ -1725,7 +1725,7 @@ class Fighter {
       ammoBy: {}, wi: 0, swapT: 0, swBuf: 0, popAt: -9,
       // team：チーム戦のチーム（0 か 1。ほかのルールは null）、deaths：倒された数、spawnT：復活したあとの無敵、loseT：負けて悔しがる（表情）
       // lastBy / lastByT：最後に攻撃を当ててきた相手とその時刻（自分の爆弾などで倒れたときも、その相手の撃破にする）
-      team: o.team != null ? o.team : null, deaths: 0, spawnT: 0, loseT: 0, lastBy: null, lastByT: -9,
+      team: o.team != null ? o.team : null, deaths: 0, assists: 0, hits: [], spawnT: 0, loseT: 0, lastBy: null, lastByT: -9,
       dealt: 0, kills: 0, agg: o.agg || 1, skill: o.skill || .5, ai: { t: 0, target: null, strafe: 1, seen: -1, stuck: 0, last: V3(0, 0, 0), guardT: 0, chargeT: 0, blind: 0 } });
     // id：通信で使う名前。owned：この端末が動かしているか（false なら他の端末から届く情報で動く）
     this.id = o.id; this.owned = o.owned !== false; this.cpu = !!o.cpu; this.slot = o.slot; this.dummy = !!o.dummy;
@@ -2210,7 +2210,7 @@ class Fighter {
     if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
     if (!silent && this.state === 'guard' && this.facing(kbv, src)) { this.block(dmg, src, kbv); return false; }
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
-    if (src && src !== this) { src.dealt += dmg; this.lastBy = src; this.lastByT = clock; }
+    if (src && src !== this) { src.dealt += dmg; this.lastBy = src; this.lastByT = clock; this.hits.push([src, clock, dmg]); if (this.hits.length > 40) this.hits.shift(); }   // hits：アシストを決めるための、受けた攻撃の記録
     dmgText(this, dmg, silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));
     if (silent) sfx('burn', this, .7);
     else { hitSnd(this, effect); if (this.isPlayer) sfx('ouch', this); }
@@ -2249,7 +2249,13 @@ class Fighter {
     // 倒したのは、とどめを刺した相手。自分の爆弾ややけどで倒れたときは、5秒以内に最後に当ててきた相手
     const by = src && src !== this ? src : this.lastBy && this.lastBy !== this && clock - this.lastByT < 5 ? this.lastBy : null;
     if (by) by.kills++;
-    toast(by ? `${by.name} が ${this.name} を撃破！` : `${this.name} がダウン！`);
+    // アシスト：とどめの羽のほかに、倒れる前の8秒以内に10ダメージ以上与えていた羽（ダメージは合計）
+    const as = new Map();
+    for (const [c, t, d] of this.hits) if (c !== by && c !== this && clock - t < RULE_N.assistSec) as.set(c, (as.get(c) || 0) + d);
+    const ass = [...as].filter(([c, d]) => d >= RULE_N.assistDmg).map(([c]) => c);
+    for (const c of ass) c.assists++;
+    this.hits = [];
+    toast(by ? `${by.name} が ${this.name} を撃破！${ass.length ? `（アシスト：${ass.map(c => c.name).join('・')}）` : ''}` : `${this.name} がダウン！`);
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xffffff, 24, 7);
     if (lockT === this) setLock(null);
     if (online && this.owned) { sendState(this, true); netEvent({ k: 'ko', to: this.id, by: by ? by.id : null }); }
@@ -2260,7 +2266,7 @@ class Fighter {
   revive() {
     const re = rule.re && mode === 'cpu';
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: STA.max,
-      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null });
+      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [] });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
     if (this.isPlayer) { if (!re) this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
@@ -2780,6 +2786,12 @@ function updateChests(dt) {
 
 // ---------- CPU ----------
 const still = { move: { x: 0, z: 0 } };
+// c が o と戦っているか（CPU はねらっている相手、自分はロックか、3秒以内に当てた・当てられた相手。近くにいるときだけ）
+function fighting(c, o) {
+  if (c.pos.distanceTo(o.pos) > 9) return false;
+  if (c.cpu) return c.ai.target === o;
+  return lockT === o && c.isPlayer || (o.lastBy === c && clock - o.lastByT < 3) || (c.lastBy === o && clock - c.lastByT < 3);
+}
 function aiInput(f, dt) {
   const ai = f.ai, inp = { move: { x: 0, z: 0 }, face: null };
   ai.t -= dt;
@@ -2787,11 +2799,12 @@ function aiInput(f, dt) {
   if (ai.blind > 0) { ai.blind -= dt; inp.move = { x: Math.sin(clock * 2 + f.slot), z: Math.cos(clock * 1.7 + f.slot) }; return inp; }
   if (ai.t <= 0 || !ai.target || !ai.target.alive) {
     ai.t = rnd(1.5, 3); ai.strafe = Math.random() < .5 ? -1 : 1;
+    // ねらう相手：近い相手。ただし、ほかの羽と戦っている相手は後回しにする（2羽ずつに分かれて戦い、横取りと混戦を減らす）。いまの相手は少し選びやすい
     let best = null, bs = 1e9;
     for (const o of fighters) {
       if (o === f || !o.alive || ally(o, f)) continue;
-      const crowd = fighters.filter(c => c !== f && c.alive && c.cpu && c.ai.target === o).length; // 同じ相手に群がりすぎない
-      const L = o.pos.distanceTo(f.pos) * (1 + .7 * crowd);
+      const busy = fighters.filter(c => c !== f && c !== o && c.alive && !ally(c, o) && fighting(c, o)).length;
+      const L = o.pos.distanceTo(f.pos) * (1 + 1.2 * busy) * (o === ai.target ? .75 : 1);
       if (L < bs) { bs = L; best = o; }
     }
     ai.target = best;
@@ -3133,6 +3146,28 @@ function updateHud() {
   mx.save(); mx.translate(X(player.pos.x), X(player.pos.z)); mx.rotate(-player.yaw);
   mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, 12); mx.lineTo(8, -8); mx.lineTo(-8, -8); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
 }
+// 画面の外の敵の矢印：近く（12m以内）にいるのに画面に映っていない敵の向きを、画面のまん中のまわりに出す。攻撃してくる途中なら赤
+const arrEls = [0, 1, 2].map(() => { const e = document.createElement('i'); e.className = 'oarr'; labels.appendChild(e); return e; }), _cv = new THREE.Vector3();
+function offArrows() {
+  const on = gs === 'play' && player && player.alive && !isMenu();
+  const L = on ? fighters.filter(f => f !== player && f.alive && !ally(f, player) && f.pos.distanceTo(player.pos) < 12)
+    .map(f => ({ f, d: f.pos.distanceTo(player.pos) })).sort((a, b) => a.d - b.d) : [];
+  let n = 0;
+  for (const { f, d } of L) {
+    if (n >= arrEls.length) break;
+    _cv.copy(f.pos).setY(f.pos.y + .8).applyMatrix4(camera.matrixWorldInverse);
+    const s = toScreen(f.pos.clone().add(V3(0, .8, 0))), M = 30;
+    if (_cv.z < 0 && s.x > M && s.x < GW - M && s.y > M && s.y < GH - M) continue;   // 映っている
+    let dx = _cv.x, dy = -_cv.y; if (_cv.z > 0) dy += Math.abs(_cv.z) * .6;   // うしろにいる敵は下向き
+    const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const t = 1 / Math.hypot(dx / (GW * .34), dy / (GH * .3));   // 画面のまん中のまわりの楕円（下のアイテム欄・右のボタンに重ならない）
+    const e = arrEls[n++], hot = f.state === 'attack' || f.state === 'rush' || f.state === 'charge' || f.state === 'skill' || f.state === 'special';
+    e.style.display = 'block'; e.style.left = (GW / 2 + dx * t) + 'px'; e.style.top = (GH / 2 + dy * t) + 'px';
+    e.style.transform = `translate(-50%,-50%) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+    e.style.opacity = clamp(1.5 - d / 12, .8, 1).toFixed(2); e.classList.toggle('hot', hot);
+  }
+  for (; n < arrEls.length; n++) arrEls[n].style.display = 'none';
+}
 function updateLabels(dt) {
   // 名前札：遠い相手は小さく、ロック中の相手は必ず表示。近い相手を優先して、重なった札は上へずらす
   const placed = [];
@@ -3151,6 +3186,7 @@ function updateLabels(dt) {
     f.tag.lastChild.firstChild.style.width = (f.hp / f.max * 100) + '%';
     if (!online && rule.re) { const t = `${esc(f.name)}<b>${score(f)}</b>`; if (f.tagS !== t) { f.tag.firstChild.innerHTML = t; f.tagS = t; } }   // 撃破数のルール：名前の横に点数
   }
+  offArrows();
   if (lockT) { const s = toScreen(lockT.pos.clone().add(V3(0, .8, 0))); lockEl.style.left = s.x + 'px'; lockEl.style.top = s.y + 'px'; lockEl.style.visibility = s.ok ? 'visible' : 'hidden'; }
   for (let i = pops.length - 1; i >= 0; i--) {
     const o = pops[i]; o.t += dt; o.pos.y += dt * 1.3;
@@ -3186,7 +3222,7 @@ GD.reg('cpus', CPUS);
 // CPUを n 羽、重ならないようにランダムに選ぶ（CPUS の番号）
 function pickCpus(n) { const a = CPUS.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
 // ---------- 試合のルール（CPU戦。2026-12-16 作者が決めた。中身は企画書「試合のルール（CPU戦）」） ----------
-// 友だちとの対戦・れんしゅうは surv（今までのルール）のまま。n：羽の数、re：倒されても復活して点数（倒した数－倒された数）を競う、
+// 友だちとの対戦・れんしゅうは surv（今までのルール）のまま。n：羽の数、re：倒されても復活して点数（とどめ・アシスト－倒された）を競う、
 // team：2対2（自分＋席0のCPU 対 席1・2のCPU。味方の攻撃は当たらない）、sec：試合の時間（RULE_N の名前）、seats：席の呼び名
 const RULES = {
   surv: { name: '生き残り', tag: '1回で終わり', n: 4, sec: 'survSec', seats: ['てき1', 'てき2', 'てき3'] },
@@ -3197,20 +3233,20 @@ const RULES = {
 const RLIST = ['surv', 'score', 'duel', 'team'];
 // ルールの数字（工房で変えられる）。survSec：生き残り・1対1の時間、scoreSec：撃破数・チーム戦の時間、revive：倒されてから復活まで、safe：復活してからの無敵（秒）
 // duelWins：1対1で勝ちになるラウンドの数（2本先取）、roundSec：1対1の1ラウンドの時間
-const RULE_N = { survSec: 150, scoreSec: 180, revive: 3, safe: 2, duelWins: 2, roundSec: 90 };
+const RULE_N = { survSec: 150, scoreSec: 180, revive: 3, safe: 2, duelWins: 2, roundSec: 90, killPt: 2, assistPt: 1, deathPt: 1, assistSec: 8, assistDmg: 10 };
 GD.reg('rule', RULE_N);
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function ruleText(k) {
   const R = RULES[k], N = RULE_N, T = mmss(N[R.sec]);
   return k === 'surv' ? `4羽で全員が敵。1回倒されたら終わり、最後の1羽が勝ち（${T}。時間切れは残りHPで順位）`
-    : k === 'score' ? `4羽で全員が敵。倒されても${N.revive}秒でスタートの場所に復活（${N.safe}秒無敵）。点数＝倒した数－倒された数。${T}で点数がいちばん多い羽の勝ち`
+    : k === 'score' ? `4羽で全員が敵。倒されても${N.revive}秒でスタートの場所に復活（${N.safe}秒無敵）。点数＝とどめ${N.killPt}点・アシスト${N.assistPt}点・倒される－${N.deathPt}点。${T}で点数がいちばん多い羽の勝ち`
     : k === 'duel' ? `CPU 1羽と1対1の${N.duelWins}本先取。相手を倒すとラウンドの勝ち（1ラウンド${T}。時間切れは残りHPが多いほう）。ラウンドごとにHP・スタミナ・技ゲージ・アイテムは始めにもどる`
-    : `自分と味方のCPU 対 CPU 2羽。味方の攻撃は当たらない。倒されても${N.revive}秒で復活。${T}でチームの点数（倒した数－倒された数の合計）が多いほうの勝ち`;
+    : `自分と味方のCPU 対 CPU 2羽。味方の攻撃は当たらない。倒されても${N.revive}秒で復活。${T}でチームの点数（とどめ・アシスト・倒されたの点の合計）が多いほうの勝ち`;
 }
 const curRule = () => RULES[save.cpu.rule] ? save.cpu.rule : 'surv';
 let rule = RULES.surv, matchLen = 150;
-// 点数（倒した数－倒された数）。同点なら与えたダメージが多いほうが上（2026-12-16 Claude のおまかせ）
-const score = f => f.kills - f.deaths;
+// 点数（とどめ2点＋アシスト1点－倒された1点。2026-12-17 作者と決めた）。同点なら与えたダメージが多いほうが上（2026-12-16 Claude のおまかせ）
+const score = f => f.kills * RULE_N.killPt + f.assists * RULE_N.assistPt - f.deaths * RULE_N.deathPt;   // とどめ2点・アシスト1点・倒される－1点（工房で変えられる）
 const teamPts = t => fighters.filter(f => f.team === t).reduce((a, f) => a + score(f), 0);
 const teamDealt = t => fighters.filter(f => f.team === t).reduce((a, f) => a + f.dealt, 0);
 // 席 slot に CPUS[c] を座らせる（位置は席のもの。c が正しくなければ席の初めの CPU）
@@ -3423,11 +3459,11 @@ function showResult() {
     ${online ? '' : '<p class="rbtns"><button class="sub" id="torule">ルール・CPUを変える</button><button class="sub" id="totitle">ホームへ</button></p>'}`;
   if (re) {
     // 撃破数のルール：順位の表（点数・倒した数・倒された数）。勝った羽は右の結果の左で喜んでいる
-    const rows = ranking().map(f => `<tr class="${f === player ? 'me' : ''}${f.team != null ? ' t' + f.team : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td><b>${score(f)}</b></td><td>${f.kills}</td><td>${f.deaths}</td></tr>`).join('');
+    const rows = ranking().map(f => `<tr class="${f === player ? 'me' : ''}${f.team != null ? ' t' + f.team : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td><b>${score(f)}</b></td><td>${f.kills}</td><td>${f.assists}</td><td>${f.deaths}</td></tr>`).join('');
     const head = rule.team ? `<h2 class="tsc"><span class="t0">みかた ${teamPts(player.team)}</span> − <span class="t1">てき ${teamPts(1 - player.team)}</span></h2>`
       : `<h2>${player.place}位 / ${fighters.length}羽（${rule.name}）</h2>`;
-    panel.innerHTML = `${res}${head}<table class="rank"><tr><th></th><th></th><th>点数</th><th>倒した</th><th>倒された</th></tr>${rows}</table>
-      <p class="rnote">点数＝倒した数－倒された数。同点なら与えたダメージが多いほうが上</p>${btns}`;
+    panel.innerHTML = `${res}${head}<table class="rank"><tr><th></th><th></th><th>点数</th><th>撃破</th><th>アシスト</th><th>倒された</th></tr>${rows}</table>
+      <p class="rnote">点数＝撃破${RULE_N.killPt}点・アシスト${RULE_N.assistPt}点・倒される－${RULE_N.deathPt}点。同点なら与えたダメージが多いほうが上</p>${btns}`;
   } else if (side && rule.bo) {
     // 1対1（2本先取）：勝ったラウンドの数と与えたダメージ（全部のラウンドの合計）
     const rows = fighters.slice().sort((a, b) => a.place - b.place || b.rw - a.rw).map(f => `<tr class="${f === player ? 'me' : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td><b>${f.rw}</b></td><td>${Math.round(f.dealt)}</td></tr>`).join('');
@@ -3567,6 +3603,7 @@ function skillHtml(id, how) {
 }
 // おしらせ（新しいものを上に）
 const NEWS = [
+  { d: '2026-12-17', t: '撃破数にアシストができました・画面の外の敵がわかるようになりました', b: '撃破数とチーム戦の点数を、とどめ2点・アシスト1点（倒れる前の8秒以内に10ダメージ以上与えていた）・倒される－1点にしました。横取りされても、削った分の点が入ります。近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。CPUは、ほかの羽と戦っている相手を後回しにして、2羽ずつに分かれて戦いやすくなりました。' },
   { d: '2026-12-16', t: 'サブ武器を持てるようになりました', b: '「そうび」でサブ武器（2本目の武器）を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます。近い武器と遠い武器を持っていったり、気分で替えたりできます。持ち替えは止まっている時だけで、0.3秒は技を出せません。HP・スタミナ・技ゲージは共通、銃の弾は武器ごとに残ります。CPUはまだサブ武器を持ちません。' },
   { d: '2026-12-16', t: '1対1が2本先取になりました', b: 'CPUとの1対1は、先に2ラウンド勝ったほうの勝ちです（1ラウンド1分30秒。時間切れは残りHPが多いほうのラウンド）。ラウンドごとにHP・スタミナ・技ゲージ・アイテムは始めにもどります。勝ったラウンドの数は画面の上の●で見られます。' },
   { d: '2026-12-16', t: 'CPU戦の生き残り・1対1で、観戦と表彰ができるようになりました', b: '自分が倒れても、最後の1羽が決まるまで試合を観戦できます（倒した相手を映します。右上の「結果へ」ですぐ終わることもできます）。試合が終わったら、勝った羽がものさしの上で喜ぶ表彰のあと、倒れた順の順位の表が出ます。' },
@@ -3746,8 +3783,9 @@ function openCard(k) {
       <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
       <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
       <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
+      <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
-      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数（倒した数－倒された数）がいちばん多い羽の勝ち。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
+      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数がいちばん多い羽の勝ち。点数は、とどめを刺すと2点、倒れる前の8秒以内に10ダメージ以上与えていたらアシストで1点、倒されると－1点です（横取りされても、削った分のアシストが入ります）。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
       <p>ホームのペンペンはさわると反応します。</p></div>`;
   } else if (k === 'news') {
     cb.innerHTML = `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>`;

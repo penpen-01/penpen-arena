@@ -34,6 +34,9 @@ html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ui{position:absolute;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.oarr{position:absolute;display:none;width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:26px solid #ff8a00;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 4px #000)}
+.oarr.hot{border-left-color:#ff3b2f;animation:oarr .3s ease-in-out infinite alternate}
+@keyframes oarr{to{filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 8px #ff3b2f)}}
 .tag{position:absolute;transform:translate(-50%,-100%);font:800 12px/1.2 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000;white-space:nowrap}
 .tag .bar{width:64px;height:6px;margin:3px auto 0}
 .tag .bar i{background:linear-gradient(#ff7a6a,#d33a2c)}

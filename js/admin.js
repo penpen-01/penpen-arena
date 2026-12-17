@@ -38,7 +38,7 @@ const FL = {
   dur: '長さ（秒）', v: '速さ', win: '見切りの時間（秒）', cd: '次に出せるまで（秒）', mk: '見切りのあと反撃できる時間（秒）', far: '反撃で斬り抜けに行ける距離',
   start: '試合の始め', time: '1秒でたまる', hit: '当てた1体ごと', hurt: '受けたとき', block: 'ガードで止めたとき',
   agg: '攻めっけ', skill: 'うまさ', use: 'CPUが使う距離',
-  survSec: '生き残りの時間（秒）', duelWins: '1対1で勝ちになるラウンドの数', roundSec: '1対1の1ラウンドの時間（秒）', scoreSec: '撃破数・チーム戦の時間（秒）', revive: '倒されてから復活まで（秒）', safe: '復活してからの無敵（秒）',
+  survSec: '生き残りの時間（秒）', duelWins: '1対1で勝ちになるラウンドの数', roundSec: '1対1の1ラウンドの時間（秒）', scoreSec: '撃破数・チーム戦の時間（秒）', revive: '倒されてから復活まで（秒）', safe: '復活してからの無敵（秒）', killPt: '撃破（とどめ）の点', assistPt: 'アシストの点', deathPt: '倒されたときに引く点', assistSec: 'アシストになる時間（倒れる前の秒）', assistDmg: 'アシストになるダメージ（合計）',
 };
 // 動きと合わせてある数字（時刻・長さ）は、工房では変えない（変えるとモーションとずれる）
 const SKIP = new Set(['t', 't0', 'tick', 'dur', 'hop', 'go', 'open', 'armor', 'slide', 'down', 'hand', 'fx', 'kind', 'form', 'snd', 'shot', 'nf', 'pierce', 'next', 'anim', 'shield', 'col']);

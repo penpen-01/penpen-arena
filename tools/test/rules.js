@@ -14,7 +14,7 @@ const SP = __dirname + '/out';
   // ゲームの時計で t 秒待つ
   const wait = async t => { const c0 = await ev(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock > c, c0 + t, { timeout: 120000 }); };
   // 確実に倒す（CPUがよけたり、ガードしたりしないように）
-  const kill = (i, by) => ev(([i, by]) => { const F = __dbg.fighters, o = F[i]; Object.assign(o, { iT: 0, spawnT: 0, state: 'idle' }); o.hurt(500, F[by]); }, [i, by]);
+  const kill = (i, by) => ev(([i, by]) => { const F = __dbg.fighters, o = F[i]; Object.assign(o, { iT: 0, spawnT: 0, state: 'idle', hits: [] }); o.hurt(500, F[by]); }, [i, by]);
   const shot = n => p.screenshot({ path: `${SP}/rules-${n}.png` });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.tap('#title'); await p.waitForTimeout(300);
@@ -46,7 +46,7 @@ const SP = __dirname + '/out';
   await ev(() => { const f = __dbg.fighters[2], o = f.revive.bind(f); f.revive = () => { o(); window.__rv = [f.alive, f.hp, f.spawnT > 0, Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < .01, f.gauge === __dbg.GAUGE.start, f.hurt(30, __dbg.fighters[0])]; f.revive = o; }; });
   await kill(2, 0);
   r = await ev(() => { const F = __dbg.fighters; return [F[0].kills, F[2].deaths, __dbg.gs, document.querySelector('#score').textContent]; });
-  ok(r[0] === 1 && r[1] === 1 && r[2] === 'play' && /みかた 1.*てき -1/.test(r[3]), '倒しても試合は続く・チームの点数 ' + r);
+  ok(r[0] === 1 && r[1] === 1 && r[2] === 'play' && /みかた 2.*てき -1/.test(r[3]), '倒しても試合は続く・チームの点数（とどめ2点・倒される－1点） ' + r);
   await wait(3.3);
   r = await ev(() => window.__rv || []);
   ok(r.join() === 'true,100,true,true,true,false', '3秒で復活（スタートの場所・HP満タン・ゲージは始めの量・無敵） ' + r);
@@ -97,11 +97,34 @@ const SP = __dirname + '/out';
   await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');
   r = await ev(() => [__dbg.fighters.length, __dbg.fighters.every(f => f.team === null), __dbg.fighters[1].name]);
   ok(r[0] === 4 && r[1] && r[2] === 'ゴウケン', '撃破数：4羽・チームなし・席1は選んだCPU ' + r);
+  // CPUのねらい：自分と戦っている（ロック・ねらわれている）相手は後回しにして、空いている相手をねらう
+  r = await ev(() => new Promise(res => {
+    const F = __dbg.fighters, P = F[0];
+    const at = [[0, 0], [0, 2], [3, 0], [6, 0]]; F.forEach((f, i) => { f.pos.set(at[i][0], 0, at[i][1]); f.vel.set(0, 0, 0); });
+    F[1].ai.target = P; F[1].ai.t = 99; __dbg.setLock(F[1]); F[2].ai.t = 0; F[3].ai.t = 0; F[2].ai.target = F[3].ai.target = null;
+    const c0 = __dbg.clock; const w = () => __dbg.clock > c0 + .03 ? res([F[2].ai.target && F[2].ai.target.name, F[3].ai.target && F[3].ai.target.name, F[3].name, F[2].name]) : requestAnimationFrame(w); w();
+  }));
+  ok(r[0] === r[2] && r[1] === r[3], 'CPUは戦っている相手を後回しにして、空いている相手どうしで戦う ' + r);
+  // 画面の外の敵の矢印：カメラのうしろにいると下のふちに出る、映っていれば出ない
+  const arrow = (side) => ev(s => new Promise(res => {
+    const F = __dbg.fighters, P = F[0], cam = __dbg.camera, rt = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize(), fw = new THREE.Vector3(); cam.getWorldDirection(fw); fw.setY(0).normalize();
+    F.slice(1).forEach((f, i) => f.pos.set(30 + i * 3, 0, 30));
+    if (s) F[2].pos.copy(P.pos).addScaledVector(fw, -10.5); else F[2].pos.copy(P.pos).addScaledVector(fw, 4); F[2].state = 'idle';
+    const c0 = __dbg.clock; const w = () => { if (__dbg.clock < c0 + .03) return requestAnimationFrame(w); const a = [...document.querySelectorAll('.oarr')].filter(e => getComputedStyle(e).display !== 'none'); res([a.length, a.length ? parseFloat(a[0].style.top) > innerHeight / 2 : null, +cam.position.distanceTo(P.pos).toFixed(1), +F[2].pos.distanceTo(P.pos).toFixed(1), F[2].alive]); }; w();
+  }), side);
+  r = [await arrow(true)]; await shot('arrow'); r.push(await arrow(false));
+  ok(r[0][0] === 1 && r[0][1] === true && r[1][0] === 0, '画面の外の敵の矢印（カメラのうしろなら下・映っていればなし） ' + JSON.stringify(r));
+  await ev(() => { __dbg.setLock(null); __dbg.fighters.forEach(f => f.pos.copy(f.home)); });
   await kill(1, 2); await kill(3, 2);
   await p.waitForTimeout(300);
   r = await ev(() => [document.querySelector('#score').textContent, document.querySelector('#mysc').textContent, getComputedStyle(document.querySelector('#mysc')).display]);
-  ok(/^1.*2/.test(r[0]) && r[1] === '0点' && r[2] !== 'none', '点数の帯（1位が先頭）・名前の横の自分の点数 ' + r);
+  ok(/^1.*4/.test(r[0]) && r[1] === '0点' && r[2] !== 'none', '点数の帯（1位が先頭）・名前の横の自分の点数 ' + r);
   await shot('play-score');
+  // アシスト：倒れる前の8秒以内に10ダメージ以上（合計）与えていたら1点。足りなければなし
+  r = await ev(() => { const F = __dbg.fighters, o = F[2]; Object.assign(o, { iT: 0, spawnT: 0, state: 'idle', hits: [] }); const a1 = F[1].assists, a3 = F[3].assists, s0 = __dbg.score(F[0]);
+    o.hurt(6, F[1]); o.iT = 0; o.state = 'idle'; o.hurt(6, F[1]); o.iT = 0; o.state = 'idle'; o.hurt(5, F[3]); o.iT = 0; o.state = 'idle'; o.hurt(500, F[0]);
+    return [F[1].assists - a1, F[3].assists - a3, __dbg.score(F[0]) - s0, document.querySelector('#toast') ? document.querySelector('#toast').textContent : '']; });
+  ok(r[0] === 1 && r[1] === 0 && r[2] === 2, 'アシスト（12ダメージは1点・5ダメージはなし）・とどめは2点 ' + r);
   await ev(() => __dbg.setTime(.3));
   await p.waitForFunction(() => __dbg.gs === 'end', null, { timeout: 60000 }); await p.waitForTimeout(800);
   r = await ev(() => [document.querySelector('.res').textContent, __dbg.fighters[2].winT, __dbg.player.loseT, __dbg.fighters[2].pos.x.toFixed(1), document.querySelector('.rank tr:nth-child(2) .nm').textContent === __dbg.fighters[2].name]);
