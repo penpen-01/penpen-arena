@@ -26,6 +26,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   // 1 build の中で入れる：最大HP・スタミナが満タンで始まる。爆弾と回復薬を持たせる
   await ev(() => PenGame.solo.start({ spawn: { x: 0, z: 0 }, items: { potion: 3, bomb: 3 }, build(G) { G.power.set({ hp: 50, sta: 25 }); } }));
   await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');
+  await p.waitForFunction(() => /150 \/ 150/.test(document.querySelector('#hpnum').textContent), null, { timeout: 5000 }).catch(() => {});   // 表示は次のコマで書きかわる（遅い環境で先に読まないように）
   let r = await ev(() => { const P = PenGame.player; return { max: P.max, hp: P.hp, sm: P.staMax, sta: P.sta, hud: document.querySelector('#hpnum').textContent }; });
   ok(r.max === 150 && r.hp === 150 && r.sm === 125 && r.sta === 125 && r.hud.includes('150 / 150'), 'build で入れた最大HP +50・スタミナ +25 が満タンで始まる ' + JSON.stringify(r));
 
