@@ -162,14 +162,15 @@ const out = __dirname + '/out/';
     });
     await ev(() => {
       const e = PenGame.enemy.list[0], p = PenGame.player.pos;
-      e.pos.set(p.x + 1.7, p.y, p.z); e.yaw = -Math.PI / 2;
+      // ペンペンの剣が手前に写りこまないよう、背後から来る兵を槍の側から撮る。
+      e.pos.set(p.x - 1.85, p.y, p.z); e.yaw = Math.PI / 2;
       __dbg.freeze(false);
     });
     await p.waitForFunction(() => {
       if (__tells.length < 1 || __dbg.clock - __tells[0] < .13) return false;
       __dbg.freeze(true); return true;
     });
-    const photo = await ev(() => __panel(3, .84, '突きのよこく'));
+    const photo = await ev(() => __panel(3, -1, '突きのよこく'));
     fs.writeFileSync(out + 'solo-danboru.png', Buffer.from(photo.split(',')[1], 'base64'));
     const cancel = await ev(() => {
       const G = PenGame, e = G.enemy.list[0], hp = G.player.hp;
