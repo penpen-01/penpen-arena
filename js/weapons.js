@@ -60,6 +60,7 @@ window.WeaponKit = function (L) {
     // 銃（光の弾。なし＝水色）
     plasma: { c: 0x6fd8ff, glow: 1 },
     scopeN: { c: 0x1f2f52, sh: 0xa0acd0, gl: .8, sp: 0xdfe8ff },   // スナイパーのスコープの筒（こい紺）
+    bore: { c: 0x262c3e, sh: 0xa8b0cc, gl: .4 },                   // ロケットランチャーの噴射口の中（暗い）
     // 光
     pearl: { c: 0xfbf7ec, sh: 0xc9bea4, gl: 1, sp: 0xffffff },
     lumen: { c: 0xffe98a, glow: 1 },
@@ -794,6 +795,90 @@ window.WeaponKit = function (L) {
     return { parts: K.done(), bolt: KB.done(), clip: KC.done(), tipZ: 1.085, tipY: by, len: 1.31, snipe: true, hands: [[0, -.1, -.052], [0, -.064, .235]], boltK: bc, port: [.11, .03, .06] };
   }
 
+  // ----- ロケットランチャー（rocket のひな形）：右の肩にかつぐ太い筒（宝箱の武器。弾は3発） -----
+  // 座標（ここだけ）：z が筒の口の向き、y が上、x が横（-x が右＝外の側、+x が左＝頭の側）。右手でにぎる所の上（にぎりと筒の間）が原点。両手持ちの柄（grip）にそのまま置く
+  // ヒレが短いので、左手の持ち手は筒の左下（頭の側）へ腕で出す（筒の真下だと、右の肩の筒まで左のヒレが届かない）
+  // 試合のカメラはうしろから見るので、うしろ（噴射口の羽根と光る芯・上の残りの弾のランプ）をいちばん作りこむ
+  // body 金具（金）、panel 筒の面（紺）、metal 噴射口とロケットの胴、inner 噴射口の中、ring 輪、glow 光る所、grip にぎり、gem 宝石、mark ペンペンマーク、pad 肩当て、lens 照準のレンズ、nose ロケットの先、fin ロケットの羽
+  // 動く部品：shell 筒に入っているロケット（先が口から見える。撃つと消え、次が込められると出る。飛ぶ弾にも同じ形を使う）、lamps 残りの弾のランプ3つ（撃つたびに1つ消える）
+  const RKT_S = 1;
+  function rocket(R) {
+    const K = Kit(), ty = .14, r = .1, Y = g => at(g, 0, ty, 0);   // ty：筒の中心の高さ、r：筒の太さ（半径）
+    const ring = (za, zb, rr) => lathe([[rr * .94, za], [rr * 1.06, (za + zb) / 2], [rr * .94, zb]], 20);
+    const cone = (rr, hh, n = 6) => { const g = new T.ConeGeometry(rr, hh, n); g.rotateX(Math.PI / 2); g.translate(0, 0, hh / 2); return g; };
+    const rbox = (y0, y1, z0, z1, c) => path([['M', y0 + c, z0], ['L', y1 - c, z0], ['Q', y1, z0, y1, z0 + c], ['L', y1, z1 - c], ['Q', y1, z1, y1 - c, z1], ['L', y0 + c, z1], ['Q', y0, z1, y0, z1 - c], ['L', y0, z0 + c], ['Q', y0, z0, y0 + c, z0]], 4);
+    // 筒：紺の太い筒（まん中が少しふくらむ）に金の帯
+    K.add(R.panel, Y(lathe([[r, -.45], [r * 1.025, -.1], [r * 1.025, .2], [r, .45]], 20)));
+    K.add(R.ring, [ring(-.45, -.39, .106), ring(.23, .27, .107), ring(.4, .45, .106)].map(Y));
+    K.add(R.body, at(new T.BoxGeometry(.034, .02, .42), 0, ty + r + .006, .02));   // 上の金の背骨
+    // 筒の口：金のラッパ。ふちに王冠のとげ6本（先に玉）。中は暗く、ロケットの先がのぞく
+    K.add(R.body, Y(lathe([[.1, .44], [.104, .5], [.122, .565], [.132, .6], [.12, .604], [.09, .53]], 20)));
+    K.add(M_INK, Y(new T.CircleGeometry(.092, 20).translate(0, 0, .53)), false);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), d = [c * .3, s * .3, 1], e = .07 / Math.hypot(...d), p = [c * .126, ty + s * .126, .595];
+      K.add(R.body, [place(cone(.024, .07), p, d), at(ball(.014, 1, 1, 1, 8), p[0] + d[0] * e, p[1] + d[1] * e, p[2] + d[2] * e)]);
+    }
+    // うしろの噴射口：銀のラッパ（金のふち。中は暗い）。中に金の羽根（X の形）と、光る芯と輪
+    // 内側（暗い）は面を筒の中心へ向けるので、ろくろの向きをそのまま使う（lathe は下から上へ並べかえるため使わない）
+    const inner = (prof, seg = 20) => new T.LatheGeometry(prof.map(([a, h]) => V2(a, h)), seg).rotateX(Math.PI / 2);
+    K.add(R.metal, Y(lathe([[.156, -.602], [.152, -.585], [.116, -.5], [.1, -.44]], 20)));
+    K.add(R.inner, Y(inner([[.07, -.47], [.142, -.592], [.156, -.602]])));
+    K.add(R.ring, Y(new T.TorusGeometry(.152, .011, 6, 24).translate(0, 0, -.598)));
+    K.add(M_INK, Y(new T.CircleGeometry(.072, 20).rotateY(Math.PI).translate(0, 0, -.47)), false);
+    K.add(R.glow, [Y(ball(.05, 1, 1, .4).translate(0, 0, -.48)), Y(new T.TorusGeometry(.083, .009, 5, 22).translate(0, 0, -.505))]);
+    K.add(R.body, [Math.PI / 4, -Math.PI / 4].map(q => Y(extYZ([[-.06, -.53], [.06, -.53], [.12, -.578], [-.12, -.578]], .01, .002).rotateZ(q))));
+    K.add(R.body, Y(ball(.022, 1, 1, .8).translate(0, 0, -.555)));
+    // 上のうしろ：残りの弾のランプ台（金。上の面をうしろ上へ向けて、試合のカメラから3つのランプが見える）
+    const pTop = [.262, -.38], pFr = [.3, -.22], th = Math.atan2(pFr[0] - pTop[0], pFr[1] - pTop[1]);
+    K.add(R.body, extYZ([[.225, -.385], pTop, pFr, [.225, -.2]], .14, .006));
+    const onTop = (z, up) => { const k = (z - pTop[1]) / (pFr[1] - pTop[1]); return [pTop[0] + (pFr[0] - pTop[0]) * k + Math.cos(th) * up, z - Math.sin(th) * up]; };
+    const [ly, lz] = onTop(-.3, .004), LX = [-.042, 0, .042];
+    K.add(M_INK, at(new T.BoxGeometry(.124, .006, .12).rotateX(-th), 0, ly - .002, lz), false);
+    K.add(M_INK, LX.map(x => at(ball(.025, 1, .3, 1).rotateX(-th), x, ly, lz)), false);
+    const KL = LX.map(x => { const k = Kit(); k.add(R.glow, at(ball(.018, 1, .62, 1).rotateX(-th), x, ly + .002, lz)); return k; });
+    // 前の上：照準（金の輪と台。中に光るレンズ）
+    K.add(R.body, at(new T.BoxGeometry(.046, .056, .05), 0, .268, .32));
+    const circ = (rr, n = 20) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * rr, Math.sin(a) * rr]; });
+    K.add(R.body, extXY(circ(.052).map(([x, y]) => [x, y + .345]), .312, .016, .004, [circ(.036).map(([x, y]) => [x, y + .345]).reverse()]));
+    K.add(R.lens, at(ball(.037, 1, 1, .16), 0, .345, .32));
+    // 横の箱（左右。金のわくに紺の板）：ペンペンマーク（金）と青い宝石
+    const bx = rbox(ty - .06, ty + .06, -.02, .2, .022);
+    K.add(R.body, extYZ(bx, .226, .006));
+    K.add(R.panel, extYZ(inset(bx, .016), .234, .003));
+    const mh = .072, mk = MARK.map(([x, y]) => [y * mh + ty, x * mh + .058]);
+    K.add(M_INK, extYZ(inset(mk, -.006), .238, .002), false);
+    K.add(R.mark, extYZ(mk, .244, .003));
+    K.add(R.gem, [1, -1].map(sd => at(ball(.022, .42, 1, 1), sd * .121, ty, .152)));
+    K.add(R.ring, [1, -1].map(sd => new T.TorusGeometry(.027, .006, 5, 16).rotateY(Math.PI / 2).translate(sd * .12, ty, .152)));
+    // 下のうしろ：肩当て（革。筒の下半分をつつむ）。ぬい目は暗い線
+    K.add(R.pad, Y(new T.CylinderGeometry(.119, .119, .26, 18, 1, false, -Math.PI * .62, Math.PI * 1.24).rotateX(Math.PI / 2).translate(0, 0, -.2)));
+    K.add(M_INK, [-.27, -.13].map(z => Y(new T.CylinderGeometry(.1205, .1205, .008, 18, 1, true, -Math.PI * .6, Math.PI * 1.2).rotateX(Math.PI / 2).translate(0, 0, z))), false);
+    // 右手のにぎり（うしろへ傾いて下へ）と金の台、引き金の守りと引き金
+    K.add(R.grip, extYZ(path([['M', .06, -.075], ['L', -.14, -.115], ['Q', -.165, -.12, -.163, -.092], ['L', -.152, -.045], ['L', .06, .015]]), .072, .008));
+    K.add(R.body, [at(ball(.03, 1.25, .6, 1.4), 0, -.157, -.1), at(new T.BoxGeometry(.085, .05, .16), 0, .045, -.03)]);
+    K.add(R.ring, extYZ(strip([[.012, -.082], [.012, .012]], .018), .08, .003));   // にぎりの上の金の帯
+    K.add(R.body, extYZ(strip(path([['M', .04, .11], ['L', -.035, .11], ['Q', -.065, .106, -.062, .066], ['L', -.046, .02]], 6), .018), .03, .003));
+    K.add(M_INK, extYZ(strip(path([['M', .03, .072], ['Q', .0, .07, -.028, .05]], 5), .016, .6), .02, .002), false);
+    // 左手の持ち手：筒の左下から金の腕で頭の側へ出す（つけ根に青い宝石）。前の面にすべり止めの溝
+    // 長さ fx：筒を右の肩（卵形の体の坂）に乗せると、筒は体の中心から 0.5 外。左のヒレ（付け根は体の前の左）が 1.4倍までの伸びで届くのが 0.26
+    const fx = .26, fz = .3;
+    K.add(R.body, at(new T.BoxGeometry(fx + .02, .044, .062), fx / 2, .062, fz));
+    K.add(R.body, at(new T.BoxGeometry(.05, .056, .074), fx, .066, fz));   // 腕の先の金具（持ち手のつけ根）
+    K.add(R.gem, at(ball(.024, 1, 1, .42), .085, .062, fz + .034));
+    K.add(R.ring, new T.TorusGeometry(.029, .006, 5, 16).translate(.085, .062, fz + .032));
+    K.add(R.grip, at(extYZ(path([['M', .07, -.032], ['L', -.1, -.042], ['Q', -.125, -.042, -.125, -.018], ['L', -.122, .028], ['Q', -.12, .048, -.1, .048], ['L', .07, .042]]), .062, .008), fx, 0, fz));
+    K.add(R.body, at(ball(.03, .95, .5, 1.25), fx, -.128, fz + .003));
+    K.add(M_INK, [-.02, -.05, -.08].map(y => at(new T.BoxGeometry(.064, .011, .012), fx, y, fz + .046)), false);
+    // ロケット（筒の y の高さに置く。先が筒の口から出る）：赤い先に金の帯、銀の胴、紺の羽、うしろに光
+    const KS = Kit();
+    KS.add(R.nose, lathe([[.064, .53], [.062, .58], [.05, .64], [.03, .686], [.006, .712]], 16));
+    KS.add(R.body, [lathe([[.062, .515], [.069, .53], [.062, .546]], 16), at(ball(.011, 1, 1, 1, 8), 0, 0, .71)]);
+    KS.add(R.metal, lathe([[.05, .29], [.058, .31], [.058, .52]], 14));
+    KS.add(R.fin, [0, 1, 2, 3].map(i => extYZ([[.05, .3], [.092, .29], [.092, .33], [.05, .4]], .012, .002).rotateZ(i * Math.PI / 2 + Math.PI / 4)));
+    KS.add(R.glow, at(ball(.034, 1, 1, .5), 0, 0, .288));
+    return { parts: K.done(), shell: KS.done(), lamps: KL.map(k => k.done()), ty, tipZ: .712, tipY: ty, len: 1.31, rocket: true, hands: [[0, -.06, -.06], [fx, -.03, fz + .005]] };
+  }
+
   // ----- レシピ（名前はすべて仮） -----
   const M = MAT;
   const RECIPES = {
@@ -877,6 +962,11 @@ window.WeaponKit = function (L) {
     blue_sniper: {
       snipe: { body: M.gold, panel: M.navy, barrel: M.steel, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold, scope: M.scopeN, lens: M.plasma },
     },
+    // ----- ロケットランチャー（rocket のひな形）。右の肩にかつぐ太い筒。宝箱の武器（1本だけ・属性なし） -----
+    // クラウンバズーカ：紺の筒に金の帯と金の背骨、口は王冠のとげのある金のラッパ、うしろは銀の噴射口に金の羽根と水色の光。横の箱に金のペンペンマークと青い宝石、上に残りの弾のランプ3つ。ロケットの先は赤
+    crown_bazooka: {
+      rocket: { body: M.gold, panel: M.navy, metal: M.gunmetal, inner: M.bore, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold, pad: M.leather, lens: M.plasma, nose: M.ruby, fin: M.navy },
+    },
   };
 
 
@@ -886,7 +976,13 @@ window.WeaponKit = function (L) {
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : R.rocket ? rocket(R.rocket) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      if (c.sw.rocket) {
+        // ロケットランチャー：両手持ちの柄（grip）にそのまま置く（z が筒の口）。筒の中のロケット（shell）と残りの弾のランプ（lamps）は、弾の数で見せる・隠す
+        const g = new T.Group(), body = meshes(c.sw.parts), shell = meshes(c.sw.shell), lamps = c.sw.lamps.map(meshes), tip = new T.Object3D();
+        shell.position.y = c.sw.ty; g.add(body, shell, ...lamps); g.scale.setScalar(RKT_S); tip.position.set(0, c.sw.tipY, c.sw.tipZ); g.add(tip);
+        return { g, off: null, tip, len: c.sw.len * RKT_S, shieldH: 0, edge: 0, pair: false, rocket: true, shell, lamps, hands: c.sw.hands.map(h => h.map(v => v * RKT_S)) };
+      }
       if (c.sw.snipe) {
         // スナイパー：両手持ちの柄（grip）にそのまま置く（z が銃口）。ボルトと弾の束は別に動かす
         const g = new T.Group(), body = meshes(c.sw.parts), bolt = meshes(c.sw.bolt), clip = meshes(c.sw.clip), tip = new T.Object3D(); g.add(body, bolt); g.scale.setScalar(SNP_S);
