@@ -135,6 +135,8 @@ window.Snd = (() => {
     chest: (d, t) => { arp(d, t, [79, 83, 86, 91], .05, { type: 'triangle', dur: .3, vol: .22 }); return .5; },
     potion: (d, t) => { arp(d, t, [72, 76, 79, 84, 88], .055, { dur: .25, vol: .24 }); return .55; },
     throw: (d, t) => { noise(d, t, { f: 700, f2: 1800, dur: .2, vol: .8, a: .03 }); return .2; },
+    // ロケランを撃つ（ドン→シュー）
+    rocket: (d, t) => { noise(d, t, { type: 'lowpass', f: 1600, f2: 350, dur: .22, vol: .9, a: .004 }); osc(d, t, { f: 130, f2: 48, dur: .24, vol: .75 }); noise(d, t + .04, { f: 900, f2: 2600, q: .7, dur: .55, vol: .45, a: .06 }); return .6; },
     boom: (d, t) => { noise(d, t, { type: 'lowpass', f: 2200, f2: 120, dur: .8, vol: 1, a: .005 }); osc(d, t, { f: 110, f2: 35, dur: .6, vol: .9 }); return .85; },
     // 試合の合図
     tick: (d, t) => { osc(d, t, { type: 'square', f: 880, dur: .09, vol: .18, lp: 3000 }); return .1; },

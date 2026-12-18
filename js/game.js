@@ -264,7 +264,10 @@ const WT = {
   // 1発ごとにボルトで弾を込める（MOVES の bolt）。弾は飛ばない「スコープ撃ち」と、ばらける「スコープなし」の弾（BUL の s）
   snipe: { name: 'スナイパー', dmg: 9, range: 22, arc: 20, startup: .05, active: .05, recovery: .3, kb: 3, lunge: 0, bars: [4, 1, 5, 1], act: 'reload', skill: 'trap', sp: 'pierce', mag: 5, rl: 1.6, aim: 22, cone: .35, ranged: true, two: true, scope: true, chargeT: 1.5, spd: .92,
     role: '両手で持つ長い銃。押すたびに1発撃って、ボルトを引いて弾を込める（約0.8秒）。スコープなしの弾はばらけて威力も低い（近くの相手にも撃てる）。長押しでスコープをのぞき、攻撃の指をはなさずにすべらせて自分でねらい、はなすと撃つ（ロックは効かない。長くのぞくほど強く、ねらいもぶれにくい。のぞいている間は動けず、相手には赤い線が見える）。ダッシュ中の攻撃はうしろへ跳びながら1発。弾は5発で、武器ボタンでリロード' },
-  rocket: { name: 'ロケットランチャー', wip: true, box: true, role: '爆発・範囲。宝箱でしか手に入らない（弾数つき）' },
+  // ロケットランチャー（宝箱武器。2026-12-17 作者と決めた）：両手で右の肩にかつぐ（two）。box：宝箱でしか手に入らない（そうびでは選べない）。
+  // mag：弾の数（リロードなし。撃ちきったら元の武器へもどって消える）。noSk：ため・スキル・必殺技がない（ボタンを暗くする）。ロケットと爆風の数字は RKT
+  rocket: { name: 'ロケットランチャー', dmg: 28, range: 19, arc: 20, startup: .14, active: .05, recovery: .8, kb: 12, lunge: 0, bars: [5, 1, 4, 1], box: true, mag: 3, aim: 19, cone: .45, ranged: true, two: true, noSk: true, spd: .8,
+    role: '宝箱からまれに出る、右の肩にかつぐ太い筒。アイテム欄の4つ目のマスで持ち替えて、押すたびにロケットを1発（弾は3発・リロードなし。撃ちきると元の武器にもどって消える）。ロケットはおそめに飛び、当たるか地面・壁で爆発して、まわりをダウンさせる（近くで撃つと自分も巻きこまれる）。空中では ななめ下へ撃つ。持っている間は歩くのがおそく、ガード・ため・スキル・必殺技はない' },
 };
 // 属性：スキル攻撃で当てたとき、p の確率で効果が出る（必殺技は必ず出る。ふつうの攻撃では出ない）。
 // 「なし」は効果がないかわりに少しだけ威力が高い（属性つきの上位互換にならないように）。雷・風・光・闇は、まだその属性の武器がない
@@ -324,9 +327,11 @@ const WEAPONS = {
   flash_blaster: { name: 'フラッシュブラスター', type: 'gun', elem: 'light', desc: '真珠色の光線銃。筒のまわりに光の輪、銃口は星の形。金色の光の弾を撃つ' },
   blue_sniper: { name: 'ブルースナイパー', type: 'snipe', elem: 'none', start: true, desc: '紺と金の長い銃。銀の長い筒に金の制退器、こい紺のスコープに水色に光るレンズ。台じりの横に金のペンペンマーク。最初から持っている（ためしに作った1本）' },
   cyclone_blaster: { name: 'サイクロンブラスター', type: 'gun', elem: 'wind', desc: '白と銀の光線銃。筒のまわりで羽根車が回り、横に風の渦が光る。緑の光の弾を撃つ' },
+  // 宝箱でしか手に入らない武器（box）：そうびでは選べない。試合中に宝箱から出て、アイテム欄の4つ目のマスで持ち替える
+  crown_bazooka: { name: 'クラウンバズーカ', type: 'rocket', elem: 'none', box: true, desc: '紺と金の太い筒。筒の口は金の王冠、うしろの噴き出し口に金の羽根。横の箱にペンペンマーク、上の3つのランプが残りの弾。宝箱からまれに出る' },
 };
 // 通信で番号として送る順（あとから足すときは末尾に足す）
-const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade', 'twin_fang', 'bolt_fang', 'gale_fang', 'blue_blaster', 'flash_blaster', 'cyclone_blaster', 'blue_sniper'];
+const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade', 'twin_fang', 'bolt_fang', 'gale_fang', 'blue_blaster', 'flash_blaster', 'cyclone_blaster', 'blue_sniper', 'crown_bazooka'];
 // 前の版で保存した武器の名前 → 新しい名前
 const OLD_W = { sword: 'iron_sword', sword_fire: 'burning_sword', sword_ice: 'frost_sword', great: 'heavy_blade', great_fire: 'volcano_blade', great_ice: 'blizzard_blade' };
 // まだ作っていない種類（ずかん用）は、種類の名前そのものを id にしている
@@ -406,6 +411,12 @@ const MOVES = {
     cs: { dur: .95, hits: [{ t: .02, r: 34, snipe: true, dmg: 12, dmgF: 30, kb: 4, kbF: 10 }], go: [[.02, .16, -3]], bolt: [.36, .74], anim: 'sScope' },
     ja: { dur: .62, hits: [{ t: .07, r: 18, shot: 's', dmg: 5, kb: 3, cw: .6, down: .55, spr: .14, kick: 4.5 }], go: [[.07, .3, -4.5]], anim: 'sJa' },
     ra: { dur: .8, hits: [{ t: .16, r: 22, shot: 's', dmg: 6, kb: 3, cw: .6, spr: .13 }], go: [[0, .34, -10]], jump: 5.5, bolt: [.46, .74], anim: 'sBack' },
+  },
+  // ロケットランチャー：押すたびに1発（rkt：ロケットを撃つ。威力と爆風は RKT）。撃つと反動でうしろへ下がる。次まで約1秒。
+  // ダッシュ中の攻撃もふつうの1発（a1）。空中では ななめ下へ（down）撃って、反動で少し上へはねる（kick）
+  rocket: {
+    a1: { dur: 1, hits: [{ t: .14, rkt: 1 }], go: [[.14, .34, -5]], anim: 'rShot' },
+    ja: { dur: .8, hits: [{ t: .1, rkt: 1, down: .55, kick: 3 }], go: [[.1, .3, -4]], anim: 'rJa' },
   },
 };
 const moveOf = (wt, mv) => (MOVES[wt] || MOVES.none)[mv] || (MOVES[wt] || MOVES.none).a1;
@@ -517,7 +528,7 @@ const SWM = {};
 function buildWeapon(id) {
   // ひな形ができた武器は js/weapons.js の部品キットで作る（off：左手の盾）
   if (WK && WK.has(id)) {
-    const r = WK.build(id); Object.assign(r.g.userData, { tip: r.tip, len: r.len, off: r.off, shieldH: r.shieldH, edge: r.edge, pair: r.pair, gun: !!r.gun, snipe: !!r.snipe, bolt: r.bolt, clip: r.clip, hands: r.hands, boltK: r.boltK, port: r.port });
+    const r = WK.build(id); Object.assign(r.g.userData, { tip: r.tip, len: r.len, off: r.off, shieldH: r.shieldH, edge: r.edge, pair: r.pair, gun: !!r.gun, snipe: !!r.snipe, bolt: r.bolt, clip: r.clip, hands: r.hands, boltK: r.boltK, port: r.port, rocket: !!r.rocket, shell: r.shell, lamps: r.lamps });
     return r.g;
   }
   if (!SWM.grip) {
@@ -1779,6 +1790,32 @@ Object.assign(ANIMS, {
   }),
 });
 // リロードの形：rifle 銃（弾の口を上へ向ける）、hip 弾の束を取る左手の位置（体の座標。左の腰）、take 取る・ins 押しこむ（リロードの時間の割合。弾の束はこの間だけ見せる）
+// ---------- ロケットランチャー（右の肩にかつぐ両手持ち） ----------
+// 大剣・スナイパーと同じしくみ（G2 の値で筒を置き、両方のヒレが持ち手をつかむ）。筒は z が口で、pt + で下へ向く。
+// かつぎ方（2026-12-18 作者と決めた）：筒はほっぺの横（体の中心から 0.57 外。これより内は卵形の体にめりこむ）、まっすぐ前。
+// 右のヒレは下のにぎり、左のヒレはくちばしの前を横切って、筒の前の左下の持ち手をにぎる（作者「手が横になってる感じがロケランっぽくていい」）
+const RK = {
+  idle: Object.assign({}, G2.idle, { gx: -.57, gy: .94, gz: .2, yw: 0, pt: 0, rl: 0, tz: 0 }),
+  air: .5,     // 空中で撃つとき、筒を下へ向ける角度（MOVES の down と合わせてある）
+  load: .5,    // 撃ってから、次のロケットが筒の口に見えるまで（秒）
+};
+// 撃つ：h の瞬間に筒がはね上がってうしろへ下がり、体が右の肩からうしろへひねられる（重い反動）。A：構え（RK の形）、k：反動の大きさ
+const rkShot = (h, d, A, k) => {
+  const a = Math.max(.03, h - .04);
+  return {
+    gx: [[0, null], [a, A.gx]], gy: [[0, null], [a, A.gy], [h + .05, A.gy + .03 * k], [h + .4, A.gy]],
+    gz: [[0, null], [a, A.gz], [h + .04, A.gz - .1 * k], [h + .45, A.gz]],
+    yw: [[0, null], [a, A.yw]], pt: [[0, null], [a, A.pt], [h + .04, A.pt - .17 * k], [h + .5, A.pt]], rl: [[0, null], [a, 0]], tz: [[0, null], [a, 0]],
+    spin: [[0, null], [a, 0], [h + .05, -.1 * k], [h + .5, 0]], lean: [[0, null], [a, A.lean || 0], [h + .05, (A.lean || 0) - .12 * k], [h + .5, 0]],
+    dsq: [[0, null], [a, -.04], [h + .06, .04], [h + .3, -.03], [d, 0]],
+  };
+};
+Object.assign(ANIMS, {
+  // ふつうの1発：かついだまま撃ち、反動でうしろへ下がる
+  rShot: (h, d) => rkShot(h, d, RK.idle, 1),
+  // 空中の1発：筒を ななめ下へ向けて撃つ（反動で少し上へはねる）
+  rJa: (h, d) => rkShot(h, d, Object.assign({}, RK.idle, { pt: RK.air, lean: .12 }), .8),
+});
 const SN_RL = { rifle: { gx: -.14, gy: .62, gz: .58, yw: .75, pt: .1, rl: .55 }, hip: [.5, .42, .2], take: .26, ins: .56, spin: -.6 };   // spin：体を右へ向けて、うしろからも手元が見えるように
 // スコープ（スナイパーのため。2026-12-17 作者「ロックを外すか緩くして、ちゃんとねらわないと当たらないように」）：
 // のぞいている間はロックの相手を追わず、スティックと画面のなぞりで自分でねらう。のぞきはじめはねらいがぶれ、長くのぞくほど落ち着く
@@ -1802,7 +1839,7 @@ function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) retu
 class Fighter {
   constructor(o) {
     Object.assign(this, { name: o.name, isPlayer: !!o.player, hp: 100, max: 100, alive: true, pos: V3(o.x, 0, o.z), vy: 0, yaw: o.yaw || 0, ground: true,
-      state: 'idle', st: 0, stunDur: 0, kb: V3(0, 0, 0), vel: V3(0, 0, 0), slowT: 0, burnT: 0, burnTick: 0, inv: { potion: o.potion, bomb: o.bomb }, inv0: { potion: o.potion, bomb: o.bomb }, rw: 0,
+      state: 'idle', st: 0, stunDur: 0, kb: V3(0, 0, 0), vel: V3(0, 0, 0), slowT: 0, burnT: 0, burnTick: 0, inv: { potion: o.potion, bomb: o.bomb, rocket: o.rocket || 0 }, inv0: { potion: o.potion, bomb: o.bomb, rocket: o.rocket || 0 }, rw: 0,
       dodgeCd: 0, iT: 0, combo: 0, comboT: 0, flash: 0, phase: 0, didHit: false, dodgeDir: V3(0, 0, 1), place: 0, atkId: 0,
       // sta：スタミナ、gauge：技ゲージ。mv：いまの技、mvLv：技の強さ（ため・カウンター）、hitI：技の何回目の当たりまで出したか
       sta: STA.max, staT: 0, staFail: 0, gauge: GAUGE.start, gFail: 0, mv: 'a1', mvLv: 1, hitI: 0, buf: 0, sBuf: 0, spBuf: 0,
@@ -1813,6 +1850,8 @@ class Fighter {
       ammo: 0, aimF: null, slideDir: V3(0, 0, 1), slideT: 0,
       // サブ武器：weapons［メイン, サブ（なければ null）］、wi いま持っている方、ammoBy 武器ごとの残りの弾、swapT 持ち替え中、swBuf 持ち替えの押しおき、popAt ポンを始めた時刻
       ammoBy: {}, wi: 0, swapT: 0, swBuf: 0, popAt: -9,
+      // ロケットランチャー（宝箱武器）：inv.rocket 残りの弾（0 なら持っていない）、rkBuf アイテム欄の4つ目のマスの押しおき（持ち替えはサブ武器と同じ）
+      rkBuf: 0,
       // team：チーム戦のチーム（0 か 1。ほかのルールは null）、deaths：倒された数、spawnT：復活したあとの無敵、loseT：負けて悔しがる（表情）
       // lastBy / lastByT：最後に攻撃を当ててきた相手とその時刻（自分の爆弾などで倒れたときも、その相手の撃破にする）
       team: o.team != null ? o.team : null, deaths: 0, assists: 0, hits: [], spawnT: 0, loseT: 0, lastBy: null, lastByT: -9,
@@ -1846,14 +1885,16 @@ class Fighter {
     if (p.off) { p.lhand.remove(p.off); disposeTree(p.off); p.off = null; }
     this.weapon = k; this.wt = wType(k); this.el = wElem(k); this.Wd = wStats(k);
     p.wpn = buildWeapon(k); this.ammo = !same && k in this.ammoBy ? this.ammoBy[k] : WT[this.wt].mag || 0;
+    if (this.wt === 'rocket' && this.owned && !isMenu()) this.ammo = this.inv.rocket;   // ロケランの弾は持ち物（inv.rocket）。ほかの端末の羽は撃った知らせ（rk）で数える
     // 左のヒレを元に戻す（双剣・銃のあと）。両手持ちの setTwo より先にする（あとにすると、両手持ちの左のヒレが開いたままになり、柄から 0.26 ずれる）
     p.lf.rotation.y = 0; p.lf.children[0].rotation.z = p.flips[1].spread * p.flips[1].s;
     setTwo(p, !!WT[this.wt].two);
     if (p.clip) { p.clip.parent.remove(p.clip); p.clip = null; }
     if (p.two) {
       // 両手持ち：大剣は柄の上に剣の根元、スナイパーは柄の原点に銃（にぎりの上）。スナイパーの弾の束は左手に持たせておく（リロードの間だけ見せる）
-      const sn = !!p.wpn.userData.snipe; p.wpn.position.set(0, 0, sn ? 0 : G2.hold); p.grip.add(p.wpn); this.g2 = Object.assign({}, sn ? SN.idle : G2.idle); twoHands(p, this.g2);
-      if (sn) { p.clip = p.wpn.userData.clip; p.clip.visible = false; p.clip.position.set(0, -.03, .02); p.clip.rotation.set(.3, 0, 0); p.lhand.add(p.clip); }
+      // ロケットランチャーもスナイパーと同じく柄の原点（右手のにぎりの上）に置く
+      const rk = !!p.wpn.userData.rocket, sn = !!p.wpn.userData.snipe || rk; p.wpn.position.set(0, 0, sn ? 0 : G2.hold); p.grip.add(p.wpn); this.g2 = Object.assign({}, rk ? RK.idle : sn ? SN.idle : G2.idle); twoHands(p, this.g2);
+      if (sn && !rk) { p.clip = p.wpn.userData.clip; p.clip.visible = false; p.clip.position.set(0, -.03, .02); p.clip.rotation.set(.3, 0, 0); p.lhand.add(p.clip); }
     }
     else { p.wpn.position.set(0, 0, p.wpn.userData.gun ? 0 : .05); p.wpn.rotation.z = p.handRoll; p.hand.add(p.wpn); }
     // 双剣：左手にもう1本（右手の鏡うつしに持つ。左のヒレの開きも右とそろえる）
@@ -1872,8 +1913,23 @@ class Fighter {
   // サブ武器に持ち替える（止まっている時だけ。update の idle から）
   doSwap() {
     this.swBuf = 0; this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
-    this.wi = 1 - this.wi; this.swapT = SWAP.t; this.setWeapon(this.weapons[this.wi]);
+    if (this.wt !== 'rocket') this.wi = 1 - this.wi;   // ロケランを持っているときは、いまの武器（メインかサブ）へもどるだけ
+    this.swapT = SWAP.t; this.setWeapon(this.weapons[this.wi]);
     if (this.isPlayer) refreshSlots();
+  }
+  // ロケランに持ち替える／元の武器へもどす（アイテム欄の4つ目のマス。サブ武器と同じく、止まっている時だけ・0.3秒・ポン）。弾は残る
+  doRocket() {
+    this.rkBuf = this.swBuf = 0; this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
+    this.swapT = SWAP.t; this.setWeapon(this.wt === 'rocket' ? this.weapons[this.wi] : RKT_ID);
+    if (this.isPlayer) refreshSlots();
+  }
+  // ロケランを撃ちきった：元の武器へもどり、ロケランは消える（練習では何度でも使える）
+  rocketEmpty() {
+    this.inv.rocket = mode === 'practice' && this.isPlayer ? WT.rocket.mag : 0; delete this.ammoBy[RKT_ID];
+    const q = this.pos.clone().add(V3(0, 1.1, 0)).addScaledVector(this.fwd(), .2);
+    puff(q, 0xd8d2c8, 6); sparks(q, 0xffd54a, 8, 3);
+    this.swapT = SWAP.t; this.setWeapon(this.weapons[this.wi]);
+    if (this.isPlayer) { toast('ロケットランチャーを撃ちきった'); refreshSlots(); }
   }
   // 頭と体の装備を付け替える
   setGear(head, body) {
@@ -1908,7 +1964,7 @@ class Fighter {
     // ヒットストップ（hs）：当てた・受けた瞬間に、ほんの少しだけ止まる（時間を 0.08 倍にする。ボタンは受けつける）
     if (this.hs > 0) { const r = Math.min(this.hs, dt); this.hs -= dt; dt -= r * .92; }
     this.st += dt;
-    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT', 'swapT', 'swBuf']) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT', 'swapT', 'swBuf', 'rkBuf']) this[k] = Math.max(0, this[k] - dt);
     if ((this.comboT -= dt) <= 0) this.combo = 0;
     if (this.burnT > 0) { this.burnT -= dt; if ((this.burnTick -= dt) <= 0) { this.burnTick = .5; this.hurt(1.5, this.burner, true); if (!this.alive) return; } }
     // スタミナ：使ってから少し待つと回復する（ガード中はゆっくり）。技ゲージ：時間でたまる（練習モードでは早くたまる）
@@ -1923,7 +1979,8 @@ class Fighter {
     if (inp.attack) this.buf = .3;
     if (inp.skill) this.sBuf = .3;
     if (inp.special) this.spBuf = .3;
-    if (inp.swap && this.weapons[1]) this.swBuf = SWAP.buf;
+    if (inp.swap && (this.weapons[1] || this.wt === 'rocket')) this.swBuf = SWAP.buf;
+    if (inp.item === 'rocket') { inp.item = null; if (this.inv.rocket > 0 || this.wt === 'rocket') this.rkBuf = SWAP.buf; }   // ロケラン：アイテムではなく持ち替え
     this.vel.set(0, 0, 0);
     let leap = false;
     if (this.state === 'idle' && this.swapT > 0) {
@@ -1934,15 +1991,17 @@ class Fighter {
     } else if (this.state === 'idle') {
       if (inp.item) this.useItem(inp.item, inp.face);
       const gun = act === 'reload', mag = WT[this.wt].mag;
-      if (this.swBuf > 0 && this.ground && this.weapons[1]) this.doSwap();
+      if (this.wt === 'rocket' && this.ammo <= 0 && !isMenu()) this.rocketEmpty();   // 撃ちきった（撃ったあとの動きが終わってから）
+      else if (this.rkBuf > 0 && this.ground && (this.inv.rocket > 0 || this.wt === 'rocket')) this.doRocket();
+      else if (this.swBuf > 0 && this.ground && (this.weapons[1] || this.wt === 'rocket')) this.doSwap();
       else if (inp.dodge && this.dodgeCd <= 0) this.doDodge(mv, ml);
       else if (act === 'step' && inp.step && this.dodgeCd <= 0) this.doStep(mv, ml, tgtDir);
       else if (gun && inp.step && this.ammo < mag) this.doReload();   // 銃：武器ボタンでリロード
-      else if (this.spBuf > 0 && this.gauge >= GAUGE.special) this.doSpecial(tgt);
-      else if (this.sBuf > 0) this.doSkill();
+      else if (this.spBuf > 0 && this.gauge >= GAUGE.special && !WT[this.wt].noSk) this.doSpecial(tgt);
+      else if (this.sBuf > 0 && !WT[this.wt].noSk) this.doSkill();
       else if (this.buf > 0) this.doAttack(tgt);
       else if (gun && this.ammo <= 0 && !isMenu()) this.doReload();   // 弾が空になったら自動でリロード
-      else if (inp.charge && this.ground) { this.state = 'charge'; this.st = 0; this.chargeFull = false; this.atkId++; sfx('charge', this, .7); if (WT[this.wt].scope) this.scopeStart(tgt); }
+      else if (inp.charge && this.ground && !WT[this.wt].noSk) { this.state = 'charge'; this.st = 0; this.chargeFull = false; this.atkId++; sfx('charge', this, .7); if (WT[this.wt].scope) this.scopeStart(tgt); }
       else if (act === 'guard' && inp.guard) { this.state = 'guard'; this.st = 0; }
       else {
         // ダッシュ：回避を押したままにすると速く走る（スタミナを使う）
@@ -2122,7 +2181,7 @@ class Fighter {
     if (h0.snipe) { this.tell(); return; }   // スコープ撃ち：自分で合わせたねらい（aimY・aimP）のまま。ロックの相手へは向けない
     // 銃の弾：ロック中はその相手、していなければ前のせまい角度の中の相手へ向ける
     // スナイパーのダッシュ撃ち（jump）：ロックしていなくても、いちばん近い相手へふり向いて撃ち、その相手から離れる向きへ跳ぶ（どの向きでも）
-    const a = this.inAim ? (this.aimF = this.faceF, this.inAim) : M.jump ? this.autoAim(W.aim, null, Math.PI) : W.ranged && h0.shot ? this.autoAim(W.aim, this.inMv, W.cone) : this.autoAim(h0.r + 1.6, this.inMv);
+    const a = this.inAim ? (this.aimF = this.faceF, this.inAim) : M.jump ? this.autoAim(W.aim, null, Math.PI) : W.ranged && (h0.shot || h0.rkt) ? this.autoAim(W.aim, this.inMv, W.cone) : this.autoAim(h0.r + 1.6, this.inMv);
     if (a && a.lengthSq() > 1e-4) this.yaw = Math.atan2(a.x, a.z);
     this.tell();
   }
@@ -2134,6 +2193,7 @@ class Fighter {
   }
   doAttack(tgt) {
     this.buf = 0;
+    if (this.wt === 'rocket') { this.rocketAttack(); return; }
     if (WT[this.wt].ranged) { this.gunAttack(tgt); return; }
     // 見切りのあとの攻撃：よけた相手へ走りよって斬り抜ける（スタミナを使わない。威力1.5倍）
     if (this.mkT > 0) {
@@ -2170,6 +2230,11 @@ class Fighter {
       const m = this.inMv; this.slideT = 0; this.slideDir.copy(m ? V3(m.x, 0, m.z).normalize() : this.fwd()); this.startMove('ra'); sfx(W.scope ? 'jump' : 'dash', this, .6); return;
     }
     this.startMove('a1');
+  }
+  // ロケットランチャー：押すたびに1発（空中では ななめ下へ）。ダッシュ中もふつうの1発。弾がなければ何もしない（動きが終わると元の武器へもどる）
+  rocketAttack() {
+    if (this.ammo <= 0 && !isMenu()) { sfx('empty', this); return; }
+    this.startMove(this.ground ? 'a1' : 'ja');
   }
   // リロード（銃の武器ボタン。弾が空になったときは自動）
   doReload() {
@@ -2225,6 +2290,7 @@ class Fighter {
   // 技の当たり。属性の効果はふつうの攻撃では出さない
   moveHit(M, h) {
     if (h.snipe) { this.snipeShot(M, h); return; }
+    if (h.rkt) { this.fireRocket(h); return; }
     if (h.shot) { this.fire(M, h); return; }
     const k = this.mvLv === 2 && M.full ? M.full : 1, just = this.mvLv === 3 ? 1.5 : 1;
     const bonus = this.el === 'none' && this.wt !== 'none' ? 1.1 : 1;   // 「なし」属性は少し強い
@@ -2247,6 +2313,18 @@ class Fighter {
     const b = { dmg: h.dmg * bonus * (this.mvLv === 3 ? 1.5 : 1), kb: h.kb, cw: h.cw, nf: h.nf, lv: this.mvLv };
     spawnBullet(this, h.shot, o, d.normalize(), b);
     if (online && this.owned) netEvent({ k: 'bul', f: this.id, t: h.shot, lv: this.mvLv, p: [o.x, o.y, o.z].map(r2), v: [d.x, d.y, d.z].map(r2) });
+  }
+  // ロケットを撃つ（moveHit から）。弾を1つ使う。ねらう相手（aimF）がいれば体へ、いなければ前（空中は down で ななめ下へ）
+  fireRocket(h) {
+    if (!isMenu()) { if (this.ammo <= 0) { sfx('empty', this); return; } this.ammo--; this.inv.rocket = this.ammo; if (this.isPlayer) refreshSlots(); }
+    const o = this.tipPos(), f = this.fwd(), T = this.aimF && this.aimF.alive ? this.aimF : null;
+    let d = null;
+    if (T) { d = T.pos.clone().add(V3(0, .7, 0)).sub(o); if (d.clone().setY(0).normalize().dot(f) < .6) d = null; }
+    if (!d) d = V3(f.x, h.down ? -h.down : 0, f.z);
+    d.normalize(); if (!h.down) d.y = clamp(d.y, -.3, .3);
+    if (h.kick) { this.vy = Math.max(this.vy, h.kick); this.ground = false; }   // 空中で撃った反動で、少し上へはねる
+    spawnRocket(this, o, d.normalize());
+    if (online && this.owned) netEvent({ k: 'rk', f: this.id, n: this.ammo, p: [o.x, o.y, o.z].map(r2), v: [d.x, d.y, d.z].map(r2) });
   }
   // ---------- スナイパー：スコープ ----------
   // のぞきはじめ：ねらいは今向いている向き（ロック中はその相手のほう。ロックの相手は追わない）。上下はロックの相手の体の高さ（いなければ水平）
@@ -2456,6 +2534,9 @@ class Fighter {
   // HP・スタミナは満タン、技ゲージは試合の始めと同じ量（練習は減らさない）。アイテムはそのまま
   revive() {
     const re = rule.re && mode === 'cpu';
+    // ロケランは倒れたらなくなる（持ったまま倒れたら元の武器で復活。練習では何度でも）
+    if (this.wt === 'rocket') this.setWeapon(this.weapons[this.wi], true);
+    this.inv.rocket = mode === 'practice' && this.isPlayer ? WT.rocket.mag : 0; delete this.ammoBy[RKT_ID];
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: STA.max,
       gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [] });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
@@ -2491,7 +2572,7 @@ class Fighter {
       this.vel.set(n.vx, 0, n.vz);
     }
     // 技の見た目（斬撃エフェクト）だけ出す。ダメージは攻撃した側の端末が判定する
-    if (this.state === 'attack') { const M = this.mvD(); if (M.bolt) boltFx(this, M); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; if (h.shot || h.snipe) continue; slashFx(this, h.r, h.arc, h.shield ? 'bash' : h.fx || M.anim); if (M.quake && this.mvLv === 2) quakeFx(this, M.quake.r); } }   // 銃の弾は 'bul' で届く
+    if (this.state === 'attack') { const M = this.mvD(); if (M.bolt) boltFx(this, M); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; if (h.shot || h.snipe || h.rkt) continue; slashFx(this, h.r, h.arc, h.shield ? 'bash' : h.fx || M.anim); if (M.quake && this.mvLv === 2) quakeFx(this, M.quake.r); } }   // 銃の弾は 'bul'、ロケットは 'rk' で届く
     // スキル・必殺技は武器から決まるので、届いた武器の番号だけで同じ見た目が出せる
     const K = this.SK, S = this.SP;
     if (this.state === 'skill' && K.kind !== 'shot' && K.kind !== 'spread' && K.kind !== 'trap' && !this.didHit && this.st >= K.t) { this.didHit = true; slashFx(this, K.r, K.arc); }   // 罠は 'trp' で届く
@@ -2604,6 +2685,7 @@ class Fighter {
   // 両手持ち（大剣）の姿勢。剣の位置と向き（G2 の値）と、体のひねり・前かがみ・かがみ・浮き
   pose2(t) {
     if (this.wt === 'snipe') return this.poseS(t);
+    if (this.wt === 'rocket') return this.poseR(t);
     const P = Object.assign({ spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, keyed: false, spinD: false }, G2.idle), s = this.state;
     const keys = K => { P.keyed = true; const p0 = this.pose0 || {}; for (const c in K) P[c] = keyAt(K[c], t, p0[c] !== undefined ? p0[c] : P[c]); };
     // 回る技：剣を右へ水平にのばし、刃を前（回る向き）に向ける
@@ -2646,6 +2728,15 @@ class Fighter {
     else if (this.dash) P.lean = .22;
     return P;
   }
+  // ロケットランチャーの姿勢（両手持ちの G2 の値）。かついだまま撃つだけ（ため・スキル・必殺技・ガードはない）
+  poseR(t) {
+    const P = Object.assign({ spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, keyed: false, spinD: false }, RK.idle), s = this.state;
+    if (s === 'attack') { const M = this.mvD(), K = M._k || (M._k = ANIMS[M.anim](M.hits[0].t, M.dur, M)), p0 = this.pose0 || {}; P.keyed = true; for (const c in K) P[c] = keyAt(K[c], t, p0[c] !== undefined ? p0[c] : P[c]); }
+    else if (s === 'dodge') { P.dsq = -.2; P.lean = .4; }
+    else if (s === 'stun') P.lean = -.4;
+    else if (this.dash) P.lean = .22;
+    return P;
+  }
   anim(dt, spd) {
     if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
     const p = this.p, m = p.model, t = this.st;
@@ -2662,6 +2753,13 @@ class Fighter {
       twoHands(p, G);
       const U = p.wpn.userData;
       if (U.bolt) U.bolt.position.z = -G.bo * SN_BOLT;   // ボルトを引く
+      if (U.rocket) {
+        // 筒の口のロケット：撃ってから RK.load 秒は見せない（次のロケットがポンと出る）。撃ちきったら見せない。上のランプは残りの弾の数だけ光る
+        const M = this.state === 'attack' ? this.mvD() : null, h = M ? M.hits[0].t : 0, n = isMenu() ? WT.rocket.mag : this.ammo;
+        const gone = M && this.st >= h && this.st < h + RK.load;
+        U.shell.visible = n > 0 && !gone; U.shell.scale.setScalar(M && this.st >= h + RK.load ? popScale(clamp((this.st - h - RK.load) / .25, 0, 1)) : 1);
+        U.lamps.forEach((l, i) => { l.visible = i < n; });
+      }
       if (p.clip) {
         // リロードの弾の束：左手に、取ってから押しこむまでだけ出す（押しこんだ瞬間に銃が光る）
         const rl = WT.snipe.rl, on = this.state === 'reload' && this.st > rl * SN_RL.take && this.st < rl * SN_RL.ins && !this.hidden;
@@ -2852,7 +2950,12 @@ const gunCol = el => el === 'none' ? 0x1f86ff : el === 'light' ? 0xff9a00 : el =
 const BUL = { n: { spd: 15, life: .95, r: .6, s: .15, len: 3 }, h: { spd: 15, life: 1, r: .7, s: .21, len: 3 }, c: { spd: 12, life: 1.25, r: .95, s: .28, len: 2.2, pierce: true }, p: { spd: 18, life: .36, r: .75, s: .11, len: 2 },
   s: { spd: 28, life: .55, r: .45, s: .085, len: 6 } };   // s：スナイパーのスコープなしの弾（細い。ばらける。2026-12-17 作者「スコープなしが速くて正確で強い」→ 42→28m/秒・届くのは約15m）
 const BOOM = { r: 2.4, dmg: 16, kb: 10 };
-GD.reg('shot', SHOT); GD.reg('xshot', XSHOT); GD.reg('bul', BUL); GD.reg('boom', BOOM);
+// ロケット（ロケットランチャーの弾と爆風）：spd 速さ、life 飛ぶ時間（届くのは spd×life。飛びきっても爆発する）、hitR 相手に当たる大きさ、
+// dmg 爆風のまん中の威力、edge 爆風のはしの威力の割合、boomR 爆風の半径、kb ふっとばし（7より大きいのでダウン）、self 自分が受ける割合（自分の爆風は自分にも当たる。爆弾と同じ半分）、
+// chest 宝箱からロケランが出る確率（持っている間は出ない）
+const RKT = { spd: 13, life: 1.5, hitR: .6, dmg: 28, edge: .5, boomR: 2.5, kb: 12, self: .5, chest: .15 };
+const RKT_ID = 'crown_bazooka', RKT_BIG = 1.7;   // RKT_BIG：飛ぶロケットの見た目の大きさ（筒の中のロケットの何倍か）   // 宝箱から出るロケットランチャー（いまは1本）
+GD.reg('shot', SHOT); GD.reg('xshot', XSHOT); GD.reg('bul', BUL); GD.reg('boom', BOOM); GD.reg('rkt', RKT);
 const BULLET_REACT = .6;   // CPUが飛んでくる弾に反応する確率の倍率（剣の攻撃を1として。2026-12-16 作者「正確にガードや見切りをされて、ふつうの弾が当たらない」）
 const SLIDE_WIN = .45;   // ダッシュ・回避をやめてから、スライディング撃ちが出せる時間（秒）
 const BG = {};   // 弾の形と材質（使い回す）
@@ -2908,20 +3011,48 @@ function gunBoom(pr) {
   }
   if (player && player.pos.distanceTo(p) < 12) shake(.25);
 }
+// ロケット：筒の中のロケットと同じ形が、おそめに飛ぶ（よけられる）。うしろから火と煙。当たりは撃った本人の端末だけ（ほかの端末は見た目だけ）
+function spawnRocket(f, o, dir) {
+  // 飛ぶロケットは、筒の中より大きく見せる（RKT_BIG 倍。試合のカメラから見えて、よけられるように）。うしろの火は白いしんと だいだいの外側
+  const [fm, fo] = bulMats(0xff8a1a), g = new THREE.Group(), sh = WK && WK.shell ? WK.shell(RKT_ID) : null, fl = new THREE.Mesh(BG.geo, fo), fc = new THREE.Mesh(BG.geo, BG.core), fb = new THREE.Mesh(BG.geo, fm);
+  if (sh) { sh.scale.multiplyScalar(RKT_BIG); sh.position.z = -.62 * sh.scale.z; g.add(sh); }   // 筒の中のロケットは z .29〜.71（銃の座標）。まん中が飛ぶ所に来るように
+  const tz = -.36 * RKT_BIG; fl.scale.set(.2, .2, .42); fl.position.z = tz - .2; fb.scale.set(.13, .13, .24); fb.position.z = tz - .1; fc.scale.set(.07, .07, .12); fc.position.z = tz - .04; g.add(fl, fb, fc);
+  g.position.copy(o); g.quaternion.setFromUnitVectors(V3(0, 0, 1), dir); scene.add(g);
+  projs.push({ g, vel: dir.clone().multiplyScalar(RKT.spd), owner: f, owned: f.owned, life: RKT.life, k: 'bul', bk: 'r', rk: true, el: 'none', r: RKT.hitR, col: [0xff8a2a, 0xffd54a], shared: true, hitSet: [], fl });
+  fxBill(IMP.star, o, 0xffb43a, .14, 1.3, false); puff(o, 0xe0dad0, 4);   // 筒の口の光と煙
+  sfx('rocket', f); if (f === player) shake(.12);
+}
+// ロケットの爆発：まわり（RKT.boomR）をダウンさせる。自分の爆風は自分にも当たる（RKT.self の割合）。チームの味方には当たらない
+function rocketBoom(pr) {
+  const p = pr.g.position.clone(), R = RKT.boomR;
+  particle(p, 0xff7a1a, V3(0, 0, 0), .4, R, 0, true); particle(p, 0xfff1b0, V3(0, 0, 0), .26, R * .6, 0, true);
+  sparks(p, 0xff8a2a, 26, 9); puff(p, 0xb8b0a4, 10); sfx('boom', { pos: p });
+  if (pr.owned) for (const o of fighters) {
+    if (!o.alive || ally(o, pr.owner)) continue;
+    const d = o.pos.clone().add(V3(0, .6, 0)).sub(p), L = d.length(); if (L > R + .3) continue;
+    const dmg = RKT.dmg * (1 - (1 - RKT.edge) * clamp(L / R, 0, 1)) * (o === pr.owner ? RKT.self : 1);
+    d.y = 0; applyHit(o, dmg, pr.owner, (d.lengthSq() > 1e-4 ? d : pr.vel.clone().setY(0)).setLength(RKT.kb), null);
+  }
+  if (player && player.pos.distanceTo(p) < 14) shake(.32);
+}
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
     const pr = projs[i]; pr.life -= dt; const p0 = pr.g.position.clone(); pr.g.position.addScaledVector(pr.vel, dt);
     const pos = pr.g.position; let dead = pr.life <= 0 || insideSolid(pos) || pos.y < groundAt(pos.x, pos.z, pos.y) + .05;
     const sx = pos.x - p0.x, sz = pos.z - p0.z, sl = sx * sx + sz * sz;
     const col = pr.col || SHOT[pr.k].col;
-    if (!pr.bk || Math.random() < .5) particle(pos, pick(col), V3(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), pr.bk ? .2 : .3, pr.bk ? .07 : .12, 0);
+    if (pr.rk) {
+      // ロケット：うしろから火（ちらつく）と白い煙
+      pr.fl.scale.z = .42 + Math.random() * .3; const tail = pos.clone().addScaledVector(pr.vel, -.06);
+      particle(tail, 0xf2eee6, V3(rnd(-.3, .3), rnd(.2, .7), rnd(-.3, .3)), .7, .24, 0); particle(tail, pick(col), V3(0, 0, 0), .18, .14, 0);
+    } else if (!pr.bk || Math.random() < .5) particle(pos, pick(col), V3(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), pr.bk ? .2 : .3, pr.bk ? .07 : .12, 0);
     if (!dead) for (const o of fighters) {
       if (o === pr.owner || !o.alive || ally(o, pr.owner) || (pr.hitSet && pr.hitSet.includes(o))) continue;
       // この1コマで動いた線の上で、いちばん近い所で見る（速い弾が相手をすりぬけないように）
       const u = sl > 1e-8 ? clamp(((o.pos.x - p0.x) * sx + (o.pos.z - p0.z) * sz) / sl, 0, 1) : 1, qy = p0.y + (pos.y - p0.y) * u;
       if (Math.hypot(o.pos.x - p0.x - sx * u, o.pos.z - p0.z - sz * u) < (pr.r || .85) && qy > o.pos.y - .2 && qy < o.pos.y + 1.7) {
         if (!pr.pierce) pos.lerpVectors(p0, pos.clone(), u);   // 当たった所に置く（火花・爆発の位置）
-        if (pr.boom) { dead = true; break; }   // ためきりの弾：当たった所で爆発（下で）
+        if (pr.boom || pr.rk) { dead = true; break; }   // ためきりの弾・ロケット：当たった所で爆発（下で）
         // ダメージは撃った本人の端末だけが判定する（他の端末では見た目だけ）
         // 属性の効果はスキルなので確率で出る（散弾は1回分で決めた効果を、相手ごとに最初の1発で出す。銃のふつうの弾では出ない）
         if (pr.owned) {
@@ -2934,7 +3065,7 @@ function updateProjs(dt) {
       }
     }
     if (dead) {
-      if (pr.boom) gunBoom(pr); else sparks(pos, col[0], pr.bk ? 5 : 10, pr.bk ? 3 : 4);
+      if (pr.rk) rocketBoom(pr); else if (pr.boom) gunBoom(pr); else sparks(pos, col[0], pr.bk ? 5 : 10, pr.bk ? 3 : 4);
       scene.remove(pr.g); if (!pr.shared) pr.g.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); projs.splice(i, 1);
     }
   }
@@ -3159,10 +3290,13 @@ function updateChests(dt) {
       if (Math.random() < dt * 4) particle(V3(c.x + rnd(-.6, .6), rnd(.4, 1.2), c.z + rnd(-.5, .5)), 0xffe27a, V3(0, .8, 0), .6, .06, 0);
       for (const f of fighters) {
         if (!f.alive || !f.owned || Math.hypot(f.pos.x - c.x, f.pos.z - c.z) > 1.25 || f.pos.y > 1.2) continue;
-        const k = Math.random() < .5 ? 'potion' : 'bomb'; f.inv[k]++;
+        // まれにロケットランチャー（持っている間は出ない）。ほかは回復薬か爆弾
+        const rk = f.inv.rocket <= 0 && f.wt !== 'rocket' && Math.random() < RKT.chest, k = rk ? 'rocket' : Math.random() < .5 ? 'potion' : 'bomb';
+        if (rk) f.inv.rocket = WT.rocket.mag; else f.inv[k]++;
         openChest(c);
         if (online) netEvent({ k: 'chest', i: chests.indexOf(c) });
-        if (f.isPlayer) { toast(`宝箱から ${k === 'potion' ? '回復薬' : '爆弾'} を手に入れた！`); refreshSlots(); }
+        if (f.isPlayer) { toast(rk ? `宝箱から ${wName(RKT_ID)} を手に入れた！（4つ目のマスで持ち替え）` : `宝箱から ${k === 'potion' ? '回復薬' : '爆弾'} を手に入れた！`); refreshSlots(); }
+        else if (rk && !online) toast(`${f.name} が ${wName(RKT_ID)} を手に入れた！`);
         break;
       }
     } else if (c.open > 0) {
@@ -3201,7 +3335,7 @@ function aiInput(f, dt) {
   }
   const t = ai.target; if (!t) return inp;
   inp.face = t;
-  const d = t.pos.clone().sub(f.pos); d.y = 0; const L = d.length(), n = d.clone().divideScalar(L || 1), R = f.mvD('a1').hits[0].r;
+  const d = t.pos.clone().sub(f.pos); d.y = 0; const L = d.length(), n = d.clone().divideScalar(L || 1), R = f.mvD('a1').hits[0].r || 12;   // ロケランは届く距離がない（12 は仮。下で別に動かす）
   let mx = 0, mz = 0;
   if (L > R + .2) { mx = n.x; mz = n.z; } else if (L < R * .55) { mx = -n.x * .6; mz = -n.z * .6; }
   const sx = -n.z * ai.strafe, sz = n.x * ai.strafe, sw = L < R + 3 ? .55 : .2;
@@ -3218,20 +3352,33 @@ function aiInput(f, dt) {
     if (f.blockT > 0 && L < R + .6 && Math.random() < dt * 6 * f.skill) inp.attack = true;
     return inp;
   }
-  const gunW = WT[f.wt].ranged, snW = WT[f.wt].scope;
+  const gunW = WT[f.wt].ranged, snW = WT[f.wt].scope, rkW = f.wt === 'rocket';
   if (L > (snW ? 24 : gunW ? 14 : 9) && f.sta > 50) inp.dash = true;   // 遠いときはダッシュで近づく（スナイパーは遠くから撃つので、うんと遠いときだけ）
-  if (gunW) {
+  if (gunW && !rkW) {
     // 銃：弾が空か、少なくて相手が遠いうちにリロード。近づかれたら走ってはなれ、走りながら撃つ（ダッシュ撃ち）
     if (f.state === 'idle' && f.ammo < WT[f.wt].mag && (f.ammo <= 0 || (f.ammo <= 3 && L > 8)) && Math.random() < dt * 3) inp.step = true;
     if (L < 4.5 && L > WT[f.wt].near && f.sta > 40) { inp.move = { x: -n.x * .7 + sx * .7, z: -n.z * .7 + sz * .7 }; inp.dash = true; if (f.dash && Math.random() < dt * 1.5) inp.attack = true; }
   }
-  if (snW && f.state === 'idle' && f.ammo > 0 && L > 6 && L < 30 && Math.random() < dt * .9 * f.agg) { inp.charge = true; ai.chargeT = rnd(.7, 1.9); }   // スナイパー：遠い相手はスコープでねらう
+  if (rkW) {
+    // ロケラン：爆風に巻きこまれない距離（爆風の半径＋少し）をとって撃つ。近づかれたら下がり、とても近ければ元の武器へもどす
+    const safe = RKT.boomR + 1.2;
+    if (L < safe) { inp.move = { x: -n.x * .8 + sx * .5, z: -n.z * .8 + sz * .5 }; if (L < 2.3 && f.state === 'idle' && Math.random() < dt * 2) inp.swap = true; }
+    else if (L > 13) inp.move = { x: n.x, z: n.z };
+    else inp.move = { x: sx * .6, z: sz * .6 };
+    if (f.state === 'idle' && L > safe && L < 15 && Math.random() < dt * 1.4 * f.agg) inp.attack = true;
+  }
+  else if (snW && f.state === 'idle' && f.ammo > 0 && L > 6 && L < 30 && Math.random() < dt * .9 * f.agg) { inp.charge = true; ai.chargeT = rnd(.7, 1.9); }   // スナイパー：遠い相手はスコープでねらう
   else if (L < R + .35 && Math.random() < dt * 1.8 * f.agg * (gunW ? (snW ? .8 : 2) : 1)) {
     if (Math.random() < .15 && !snW) { inp.charge = true; ai.chargeT = rnd(.3, 1.1); } else inp.attack = true;
   } else if (L > R + 1.5 && L < 8 && f.sta > 40 && Math.random() < dt * .6 * f.agg) inp.attack = true;   // ロックオン中のダッシュ攻撃
+  // 宝箱でロケランを拾ったら：相手が爆風より遠く、届く所にいるときは近づかずに持ち替える（近いときは、いまの武器で戦う）
+  if (!rkW && f.inv.rocket > 0 && L > RKT.boomR + 1.5 && L < 14) {
+    inp.move = { x: sx * .5, z: sz * .5 }; inp.dash = false;
+    if (f.state === 'idle' && Math.random() < dt * 3) inp.item = 'rocket';
+  }
   // 相手が攻撃を振りかぶったら：盾があればガード、双剣は当たる直前にステップ（見切り）、ほかは回避（うでの良さで確率が変わる）
   // 銃の弾は撃った瞬間ではなく、飛んできた弾が当たりそうになったら反応する（確率は剣より低め。BULLET_REACT）
-  const th0 = t.state === 'attack' ? t.mvD().hits[t.hitI] : null, th = th0 && !th0.shot ? th0 : null, act = WT[f.wt].act, win = act === 'step' ? STEP.win * .8 : .3;
+  const th0 = t.state === 'attack' ? t.mvD().hits[t.hitI] : null, th = th0 && !th0.shot && !th0.rkt ? th0 : null, act = WT[f.wt].act, win = act === 'step' ? STEP.win * .8 : .3;
   let react = 0;
   if (th && th.t - t.st < win && L < th.r + 1.2 && ai.seen !== t.atkId) { ai.seen = t.atkId; react = 1; }
   else if (!th && f.state === 'idle') for (const pr of projs) {
@@ -3345,21 +3492,31 @@ cv.addEventListener('contextmenu', e => { if (gs === 'play') e.preventDefault();
 
 // ---------- slots ----------
 // 下のスロット：持っている武器（1本）と道具。武器は試合の前に「そうび」で選ぶ
-const SLOTS = [{ w: true }, { item: 'potion', name: '回復薬' }, { item: 'bomb', name: '爆弾' }];
+// 4つ目：ロケットランチャー（宝箱から出たときだけ出る。押すと持ち替え、もう一度押すと元の武器へ。右上は残りの弾）
+const SLOTS = [{ w: true }, { item: 'potion', name: '回復薬' }, { item: 'bomb', name: '爆弾' }, { item: 'rocket', name: 'ロケラン', box: true }];
 const ICONS = {
   potion: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v3l-1 1v3l4 5v5a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-5l4-5V6L9 5z" fill="#d9f5de" stroke="#0005" stroke-width=".6"/><path d="M6.4 14.5h11.2v4a3 3 0 0 1-3 3H9.4a3 3 0 0 1-3-3z" fill="#3fcf5a"/></svg>',
   bomb: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#26282d" stroke="#000" stroke-width=".6"/><circle cx="8.5" cy="11.5" r="1.8" fill="#fff6"/><path d="M15 8 q2 -4 5 -4" stroke="#8a6a45" stroke-width="1.6" fill="none"/><circle cx="20" cy="4" r="1.8" fill="#ffb43a"/></svg>',
 };
 const slotsEl = $('#slots');
-slotsEl.innerHTML = SLOTS.map((s, i) => `<button class="slot${s.w ? ' wslot on' : ''}" data-slot="${i}" aria-label="${s.w ? '武器' : s.name}">${s.w ? '' : ICONS[s.item]}<span>${s.w ? '' : s.name}</span><em></em><kbd>${i + 1}</kbd></button>`).join('');
+slotsEl.innerHTML = SLOTS.map((s, i) => `<button class="slot${s.w ? ' wslot on' : ''}${s.box ? ' bslot' : ''}" data-slot="${i}" aria-label="${s.w ? '武器' : s.name}"${s.box ? ' hidden' : ''}>${s.w ? '' : ICONS[s.item] || ''}<span>${s.w ? '' : s.name}</span><em></em><kbd>${i + 1}</kbd></button>`).join('');
 slotsEl.querySelectorAll('.slot').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add('slot' + b.dataset.slot); }));
 function refreshSlots() {
   if (!player) return;
   slotsEl.querySelectorAll('.slot').forEach((b, i) => {
     const s = SLOTS[i];
     // 武器のマス：いま持っている武器。サブ武器があれば右上に ⇄（押すと持ち替え）
-    if (s.w) { const w2 = player.weapons && player.weapons[1], key = player.weapon + '|' + !!w2; if (b.dataset.w !== key) { b.dataset.w = key; b.innerHTML = `${gearIcon('weapon', player.weapon)}${slotName(wName(player.weapon))}${w2 ? '<em class="sw">⇄</em>' : ''}<kbd>1</kbd>`; b.setAttribute('aria-label', '武器：' + wName(player.weapon) + (w2 ? '（押すと持ち替え）' : '')); } }
-    else { const n = player.inv[s.item]; b.querySelector('em').textContent = mode === 'practice' ? '∞' : '×' + n; b.classList.toggle('empty', n <= 0); }
+    // ロケランを持っている間は、もどる先の武器を出して、光らせない（押すと、その武器へもどる）
+    const rk = player.wt === 'rocket';
+    if (s.w) {
+      const cw = rk ? player.weapons[player.wi] : player.weapon, w2 = player.weapons && player.weapons[1], key = cw + '|' + !!w2; b.classList.toggle('on', !rk);
+      if (b.dataset.w !== key) { b.dataset.w = key; b.innerHTML = `${gearIcon('weapon', cw)}${slotName(wName(cw))}${w2 ? '<em class="sw">⇄</em>' : ''}<kbd>1</kbd>`; b.setAttribute('aria-label', '武器：' + wName(cw) + (w2 ? '（押すと持ち替え）' : '')); }
+    } else if (s.box) {
+      // ロケラン：持っていないときは出さない。右上は残りの弾の数
+      const n = player.inv.rocket; b.hidden = n <= 0 && !rk; b.classList.toggle('on', rk);
+      if (!b.dataset.w) { b.dataset.w = '1'; b.innerHTML = `${gearIcon('weapon', RKT_ID)}${fitSpan(s.name)}<em></em><kbd>4</kbd>`; b.setAttribute('aria-label', wName(RKT_ID) + '（押すと持ち替え）'); }
+      b.querySelector('em').textContent = n + '発';
+    } else { const n = player.inv[s.item]; b.querySelector('em').textContent = mode === 'practice' ? '∞' : '×' + n; b.classList.toggle('empty', n <= 0); }
   });
 }
 // 押している長さを数える。tap：短く押してはなした、long：長押しになった瞬間、holding：長押しの最中、rel：長押しをはなした
@@ -3384,7 +3541,7 @@ function playerInput(dt) {
   SLOTS.forEach((s, i) => { if (P('Digit' + (i + 1), 'slot' + i) && s.item) item = s.item; });
   // 武器のマス（PCは 1 キー）：サブ武器に持ち替える
   let swap = false;
-  if (P('slot0', 'Digit1')) { if (player.weapons[1]) swap = true; else toast('サブ武器は、ホームの「そうび」で選べます'); }
+  if (P('slot0', 'Digit1')) { if (player.weapons[1] || player.wt === 'rocket') swap = true; else toast('サブ武器は、ホームの「そうび」で選べます'); }
   // 攻撃：短く押すとふつうの攻撃、0.25秒より長く押すとため（はなすとため攻撃）
   const a = holdKey('atk', H('KeyJ', 'btn:atk'), P('KeyJ', 'btn:atk', 'click'), dt, .25);
   // スキル：短く押すとスキル、0.45秒より長く押すと（ストックが3つなら）必殺技
@@ -3527,7 +3684,10 @@ function updateHud() {
   if (s !== stStr) { stEl.innerHTML = s; stStr = s; }
   const tl = Math.max(0, Math.ceil(timeLeft));
   if (document.body.hasAttribute('data-spect') !== spect) document.body.toggleAttribute('data-spect', spect);   // 観戦中は操作のボタンを隠す
-  const ws = slotsEl.firstChild; if (ws.classList.contains('swapping') !== player.swapT > 0) ws.classList.toggle('swapping', player.swapT > 0);   // 持ち替え中は武器のマスを光らせる
+  // 持ち替え中は、持ち替えた先のマス（武器かロケラン）を光らせる
+  const ws = slotsEl.firstChild, bs = slotsEl.lastChild, swp = player.swapT > 0, rkw = player.wt === 'rocket';
+  if (ws.classList.contains('swapping') !== (swp && !rkw)) ws.classList.toggle('swapping', swp && !rkw);
+  if (bs.classList.contains('swapping') !== (swp && rkw)) bs.classList.toggle('swapping', swp && rkw);
   const ql = spect && !online && gs === 'play' ? '結果へ' : 'やめる'; if (quitEl.textContent !== ql) quitEl.textContent = ql;   // CPU戦の観戦中は、すぐ結果へ
   if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
@@ -3551,6 +3711,7 @@ function updateHud() {
   // スキルボタン：ストックが1つたまるまで暗く、3つで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
   sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
   sklBtn.classList.toggle('full', player.gauge >= GAUGE.special);
+  const nsk = !!WT[player.wt].noSk; if (sklBtn.classList.contains('off') !== nsk) sklBtn.classList.toggle('off', nsk);   // ロケランを持っている間：スキル・必殺技はない
   const act = WT[player.wt].act;
   if (wpnBtn.hidden !== !act) wpnBtn.hidden = !act;
   // 武器ボタンの名前は武器の技で変わる（盾・大剣：ガード、双剣：ステップ、銃：リロード）。見切りのあと反撃できる間も光らせる
@@ -3719,7 +3880,7 @@ function titleRoster() { return offlineRoster().map((o, i) => Object.assign(o, {
 // 練習モード：自分の前に、攻撃してこない練習相手を3羽
 const DUMMY_AT = [[0, 15], [-3.2, 10.8], [0, 10], [3.2, 10.8]];
 function practiceRoster() {
-  return offlineRoster().map((o, i) => Object.assign(o, { x: DUMMY_AT[i][0], z: DUMMY_AT[i][1], yaw: i ? 0 : Math.PI, dummy: i > 0, potion: i ? 0 : 99, bomb: i ? 0 : 99 }));
+  return offlineRoster().map((o, i) => Object.assign(o, { x: DUMMY_AT[i][0], z: DUMMY_AT[i][1], yaw: i ? 0 : Math.PI, dummy: i > 0, potion: i ? 0 : 99, bomb: i ? 0 : 99, rocket: i ? 0 : WT.rocket.mag }));   // 練習ではロケランも最初から
 }
 
 function spawnRoster(list) {
@@ -3798,7 +3959,7 @@ function nextRound() {
   for (const a of [projs, bombs]) { for (const o of a) scene.remove(o.g); a.length = 0; }
   for (const f of fighters) {
     if (!f.alive) f.revive();
-    if (f.wi) { f.wi = 0; f.setWeapon(f.weapons[0], true); }   // ラウンドの始めはメインの武器
+    if (f.wi || f.wt === 'rocket') { f.wi = 0; f.setWeapon(f.weapons[0], true); }   // ラウンドの始めはメインの武器（ロケランもなくなる）
     f.ammoBy = {};
     Object.assign(f, { hp: f.max, sta: STA.max, gauge: GAUGE.start, ammo: WT[f.wt].mag || 0, state: 'idle', st: 0, iT: 0, spawnT: 0, winT: 0, combo: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, hs: 0, vy: 0, dash: false, rushTo: null, mkT: 0 });
     Object.assign(f.inv, f.inv0); f.kb.set(0, 0, 0); f.pos.copy(f.home); f.yaw = f.homeYaw; f.p.root.visible = true; f.p.root.rotation.x = 0; f.sync();
@@ -4128,12 +4289,12 @@ function weaponThumb(id) {
     w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.updateMatrixWorld(true);
     // 真ん中が絵の中心に来るように。長い武器（大剣）は小さくして絵からはみ出さないように
     if (w.userData.gun) { hold.rotation.y = Math.PI / 2; hold.updateMatrixWorld(true); }   // 銃：銃口を右へ、上を上に
-    if (w.userData.snipe) { w.rotation.set(0, Math.PI / 2, 0); hold.rotation.y = 0; hold.updateMatrixWorld(true); }   // スナイパー：銃口を右へ、上を上に（右の横〔ボルトの側〕が見える）
+    if (w.userData.snipe || w.userData.rocket) { w.rotation.set(0, Math.PI / 2, 0); hold.rotation.y = 0; hold.updateMatrixWorld(true); }   // ロケランも同じ（右の横〔にぎりとマークの側〕）   // スナイパー：銃口を右へ、上を上に（右の横〔ボルトの側〕が見える）
     const bb = new THREE.Box3().setFromObject(hold), sz = bb.getSize(V3(0, 0, 0)), cn = bb.getCenter(V3(0, 0, 0));
     hold.position.y = -cn.y; diag.scale.setScalar(Math.min(1, 1.42 / sz.y));
     if (w.userData.gun) { hold.position.x = -cn.x; diag.scale.setScalar(Math.min(1.9, 1.3 / sz.x)); }
-    if (w.userData.snipe) { hold.position.x = -cn.x; diag.scale.setScalar(1.45 / sz.x); }
-    diag.add(hold); diag.rotation.z = w.userData.gun ? .12 : w.userData.snipe ? .42 : -Math.PI / 4; sc.add(diag);
+    if (w.userData.snipe || w.userData.rocket) { hold.position.x = -cn.x; diag.scale.setScalar(1.45 / sz.x); }
+    diag.add(hold); diag.rotation.z = w.userData.gun ? .12 : w.userData.snipe ? .42 : w.userData.rocket ? .22 : -Math.PI / 4; sc.add(diag);
     if (off && w.userData.pair) {
       // 双剣：2本目を逆のななめにして、X に交差させる（裏の面を見せる）
       const h2 = new THREE.Group(), d2 = new THREE.Group();
@@ -4171,10 +4332,11 @@ const fitN = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? .55 : 1),
 const fitSpan = t => `<span style="--n:${fitN(t)}">${esc(t)}</span>`;
 // アイテム欄の武器の名前：長い名前は「バーニング／ソード」のように2行にする
 const slotName = t => { const m = t.length > 5 && t.match(/^(.+?)(ソード|ブレード|ファング|ブラスター)$/); return m ? `<span class="two" style="--n:${Math.max(fitN(m[1]), fitN(m[2]))}">${esc(m[1])}<br>${esc(m[2])}</span>` : fitSpan(t); };
-const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}${fitSpan(wName(id))}${wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
+const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}${fitSpan(wName(id))}${WEAPONS[id] && WEAPONS[id].box ? '<em class="box">宝箱</em>' : wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
 // 武器についているスキルと必殺技の説明（そうび・ずかん）。まだ作っていない種類には出さない
 function skillHtml(id, how) {
   const t = wType(id); if (WT[t].wip) return '';
+  if (WT[t].noSk) return how === 'dl' ? '<dt>スキル・必殺技</dt><dd>なし（使いたいときは元の武器へもどす）</dd>' : '<div><b>スキル・必殺技</b>：なし（使いたいときは元の武器へもどす）</div>';
   const W = wStats(id), a = [['スキル', W.sk], ['必殺技', W.sp]];
   return a.map(([k, v]) => how === 'dl' ? `<dt>${k}</dt><dd>${esc(v.name)}：${esc(v.note)}</dd>` : `<div><b>${k}「${esc(v.name)}」</b>：${esc(v.note)}</div>`).join('');
 }
@@ -4322,9 +4484,9 @@ function openCard(k) {
         <div><b>J・クリック</b>攻撃（J長押しでため）</div><div><b>K</b>スキル（長押しで必殺技）</div>
         <div><b>Shift</b>回避（押したままでダッシュ）</div><div><b>Space</b>ジャンプ</div>
         <div><b>I・右クリック</b>武器ボタン（ガード・ステップ・リロード）</div><div><b>L・Tab</b>ロックオン（長押しで外す）</div>
-        <div><b>1</b>サブ武器に持ち替え</div><div><b>2・3</b>回復薬・爆弾</div><div><b>V</b>視点の切りかえ（ふつう・肩ごし）</div>
+        <div><b>1</b>サブ武器に持ち替え</div><div><b>2・3</b>回復薬・爆弾</div><div><b>4</b>ロケランに持ち替え（宝箱から出たとき）</div><div><b>V</b>視点の切りかえ（ふつう・肩ごし）</div>
       </div>
-      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のいちばん左のマス（武器）でサブ武器に持ち替え、ほかのアイコンで回復薬・爆弾を使います。</p>
+      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のいちばん左のマス（武器）でサブ武器に持ち替え、ほかのアイコンで回復薬・爆弾を使います。宝箱からロケットランチャーが出たら、4つ目のマスで持ち替えます。</p>
       <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。ロックボタンを長押しするとロックが外れます。</p>
       <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
       <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
@@ -4332,6 +4494,7 @@ function openCard(k) {
       <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
       <p>スナイパーは両手で持つ長い銃。押すたびに1発撃ってボルトを引きます（約0.8秒は次を撃てません）。スコープなしの弾はばらけて弱め。攻撃の長押しでスコープをのぞき、<b>攻撃ボタンを押したまま指を画面のどこへでもすべらせて</b>ねらい、指をはなすと撃ちます（スティックでも動かせます。PCは J を押したまま WASD かマウスのドラッグ）。ロックは効かず、のぞいている間は動けません。長くのぞくほど強く、ねらいもぶれにくくなります（1.5秒でためきり）。のぞいている間は相手から赤い線が見えます。回避でやめ、武器ボタンでやめてリロード。空中では下へ撃ち、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」（撃つ少し前に金色の線が止まって点滅します。その間に線の外へ出ればよけられます）。弾は5発です。</p>
       <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
+      <p>ロケットランチャー（クラウンバズーカ）は宝箱からまれに出る武器です（そうびでは選べません）。出たら下に4つ目のマス（PCは 4 キー）が出て、押すと持ち替え（サブ武器と同じく止まっている時だけ・0.3秒）、もう一度押すか武器のマスで元の武器にもどります（弾は残ります）。押すたびにロケットを1発（次まで約1秒）。ロケットはおそめに飛び、当たるか地面・壁で爆発して、まわりをダウンさせます。<b>近くで撃つと自分も爆風を受けます</b>（半分のダメージ）。空中では ななめ下へ撃ちます。弾は3発でリロードはなく、撃ちきると元の武器にもどって消えます。倒れたときもなくなります。持っている間は歩くのがおそく、ガード・ため・スキル・必殺技はありません。CPUも宝箱から拾って使います。</p>
       <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
       <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数がいちばん多い羽の勝ち。点数は、とどめを刺すと2点、倒れる前の8秒以内に10ダメージ以上与えていたらアシストで1点、倒されると－1点です（横取りされても、削った分のアシストが入ります）。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
@@ -4601,7 +4764,7 @@ function renderPick() {
   const k = EQ.slot, pk = $('#e-pick'), beta = BETA ? '<p class="tbd">ベータ版：まだ手に入れていない物も使えます</p>' : '';
   if (k === 'sub' && save.eq.sub === 'none') {
     // サブ武器なし：「なし」と武器の一覧（メインの武器は出さない）
-    const list = WLIST.filter(w => w !== 'none' && w !== save.eq.weapon && owned('weapon', w));
+    const list = WLIST.filter(w => w !== 'none' && w !== save.eq.weapon && !WEAPONS[w].box && owned('weapon', w));
     pk.innerHTML = `<div class="ph">サブ武器をえらぶ<small>試合中に武器のマス（PCは 1 キー）で持ち替え</small></div>
       <div class="grid wgrid"><button class="cell wc sel" data-id="none" aria-pressed="true">${ICO.head.none}<span>なし</span></button>${list.map(w => weaponCell(w, false)).join('')}</div>
       <div class="det scroll"><div class="dl"><div class="dn">サブ武器なし<small>2本目の武器</small></div></div>
@@ -4610,9 +4773,9 @@ function renderPick() {
   } else if (k === 'weapon' || k === 'sub') {
     // 持っている武器を1本ずつ並べる。上のボタンで種類ごとに絞り込める（サブ武器は先頭に「なし」。メインの武器は出さない）
     const sub = k === 'sub', id = save.eq[k], t = wType(id), e = wElem(id);
-    const types = ['all', ...Object.keys(WT).filter(tk => !WT[tk].wip)];
+    const types = ['all', ...Object.keys(WT).filter(tk => !WT[tk].wip && !WT[tk].box)];   // 宝箱の武器（box）は、そうびでは選べない
     if (!types.includes(EQ.wf)) EQ.wf = 'all';
-    const list = WLIST.filter(w => owned('weapon', w) && (EQ.wf === 'all' || wType(w) === EQ.wf) && !(sub && (w === 'none' || w === save.eq.weapon)));
+    const list = WLIST.filter(w => owned('weapon', w) && !WEAPONS[w].box && (EQ.wf === 'all' || wType(w) === EQ.wf) && !(sub && (w === 'none' || w === save.eq.weapon)));
     const chips = types.map(tk => `<button class="chip${EQ.wf === tk ? ' sel' : ''}" data-f="${tk}" aria-pressed="${EQ.wf === tk}">${tk === 'all' ? 'すべて' : WT[tk].name}</button>`).join('');
     pk.innerHTML = `<div class="ph">${sub ? 'サブ武器をえらぶ<small>試合中に武器のマス（PCは 1 キー）で持ち替え</small>' : '武器をえらぶ<small>ほかの種類は準備中（ずかんで見られます）</small>'}</div>
       <div class="els">${chips}</div>
@@ -4661,18 +4824,18 @@ function renderZukan() {
 }
 function zkInfo() {
   const tab = zk.tab, id = zk.id, wip = tab === 'weapon' ? !!(WT[id] && WT[id].wip) : !!KIND[tab].list[id].wip;
-  const box = tab === 'weapon' && WT[id] && WT[id].box;
+  const box = tab === 'weapon' && (WT[id] ? WT[id].box : WEAPONS[id] && WEAPONS[id].box);   // 宝箱でしか手に入らない（そうびできない）
   const get = box ? '宝箱でしか手に入らない' : wip ? '未定' : tab === 'weapon' && WEAPONS[id].start ? '最初から持っている' : '「ひとりで」で手に入る（準備中）';
   let body = '';
   if (tab === 'weapon' && !wip) {
     const t = wType(id), e = wElem(id);
-    body = `<dl><dt>説明</dt><dd>${esc(WEAPONS[id].desc)}</dd><dt>種類</dt><dd>${WT[t].name}：${esc(WT[t].role)}</dd>${skillHtml(id, 'dl')}${t === 'none' ? '' : `<dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd>`}<dt>入手</dt><dd>${get}${BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
+    body = `<dl><dt>説明</dt><dd>${esc(WEAPONS[id].desc)}</dd><dt>種類</dt><dd>${WT[t].name}：${esc(WT[t].role)}</dd>${skillHtml(id, 'dl')}${t === 'none' ? '' : `<dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd>`}<dt>入手</dt><dd>${get}${box ? '<br><small>試合中に宝箱から出たときだけ使えます（アイテム欄の4つ目のマス）</small>' : BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
   } else {
     const it = tab === 'weapon' ? WT[id] : KIND[tab].list[id];
     body = `<dl><dt>とくちょう</dt><dd>${esc(it.role || '')}</dd><dt>入手</dt><dd>${get}</dd><dt>効果</dt><dd>未定</dd></dl>`;
   }
-  const tags = wip ? `<span class="wip">準備中</span>${box ? '<span class="box">宝箱</span>' : ''}` : `<span class="ok">使える</span>${tab === 'weapon' ? `<span>${WT[wType(id)].name}</span>` : `<span>${KIND[tab].name}</span>`}`;
-  const btns = wip ? '' : `<div class="zb">${tab === 'weapon' && wType(id) !== 'none' ? `<button class="mb blue" id="z-hold">${zk.hold ? '武器だけを見る' : 'ペンペンに持たせる'}</button>` : ''}<button class="mb gold" id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button></div>`;
+  const tags = wip ? `<span class="wip">準備中</span>${box ? '<span class="box">宝箱</span>' : ''}` : `${box ? '<span class="box">宝箱</span>' : '<span class="ok">使える</span>'}${tab === 'weapon' ? `<span>${WT[wType(id)].name}</span>` : `<span>${KIND[tab].name}</span>`}`;
+  const btns = wip ? '' : `<div class="zb">${tab === 'weapon' && wType(id) !== 'none' ? `<button class="mb blue" id="z-hold">${zk.hold ? '武器だけを見る' : 'ペンペンに持たせる'}</button>` : ''}${box ? '' : `<button class="mb gold" id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button>`}</div>`;
   const zi = $('#z-info'), same = zi.dataset.id === tab + ':' + id, top = zi.scrollTop;
   zi.innerHTML = `<h3>${esc(zkName(tab, id))}</h3><div class="tg">${tags}</div>${btns}${body}`;
   zi.dataset.id = tab + ':' + id; zi.scrollTop = same ? top : 0; requestAnimationFrame(() => moreHint(zi));
@@ -4699,6 +4862,7 @@ function zkShow() {
     w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.scale.setScalar(s); hold.position.y = .25 * s;
     tilt.add(hold); tilt.rotation.z = .22; turn.add(tilt); turn.position.set(f.home.x, f.home.y + .15, f.home.z);
     if (w.userData.gun) { hold.rotation.y = Math.PI / 2; hold.scale.setScalar(s * 1.5); hold.position.set(-.35, .85, 0); tilt.rotation.z = .1; }   // 銃：横にねかせて、銃口を右へ
+    if (w.userData.rocket) { w.rotation.x = 0; hold.rotation.y = Math.PI / 2; hold.position.set(0, .95, 0); tilt.rotation.z = .12; }   // ロケラン：横にねかせて、筒の口を右へ
     if (off && w.userData.pair) {
       // 双剣：2本を逆にかたむけて、刃の中ほどで交差させる
       const h2 = new THREE.Group(), t2 = new THREE.Group(), a = .35, dx = L * .5 * Math.tan(a);
@@ -4926,6 +5090,12 @@ function onEvent(e) {
     const o = V3(+P[0] || 0, +P[1] || 0, +P[2] || 0), d = V3(+D[0] || 0, +D[1] || 0, +D[2] || 0); if (d.lengthSq() < 1e-4) return; d.normalize();
     if (e.k === 'sg') { if (f.SK.kind === 'spread') spreadShots(f, o, d, f.SK, { e: null, hit: [] }); } else spawnBullet(f, e.t, o, d, { lv: +e.lv || 1 });
   }
+  else if (e.k === 'rk') {
+    // ロケット：見た目だけ出す（爆風の当たりは撃った本人の端末が決めて 'hit' で届く）。n：残りの弾（筒のランプ）
+    const P = e.p, D = e.v; if (!f || f.owned || !Array.isArray(P) || !Array.isArray(D)) return;
+    const o = V3(+P[0] || 0, +P[1] || 0, +P[2] || 0), d = V3(+D[0] || 0, +D[1] || 0, +D[2] || 0); if (d.lengthSq() < 1e-4) return; d.normalize();
+    f.ammo = clamp(Math.round(+e.n || 0), 0, WT.rocket.mag || 3); spawnRocket(f, o, d);
+  }
   else if (e.k === 'mk') { if (f && !f.owned && f.alive) mikiriFx(f); }
   else if (e.k === 'snp') {
     // スナイパーのスコープ撃ち：線の見た目だけ（当たりは撃った本人の端末が決めて 'hit' で届く）
@@ -4993,7 +5163,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, get chests() { return chests; } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); }
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };

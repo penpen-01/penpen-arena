@@ -24,8 +24,8 @@ const TABS = [
   ['bullets', '弾'], ['system', 'スタミナ・ゲージ'], ['look', '色'], ['cpus', 'CPU'], ['news', 'おしらせ'], ['publish', '公開'],
 ];
 // どのタブがどの表を見ているか（変えた数のバッジ用）
-const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom'], system: ['sta', 'step', 'gauge', 'rule', 'scope'], cpus: ['cpus'] };
-const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ' };
+const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom', 'rkt'], system: ['sta', 'step', 'gauge', 'rule', 'scope'], cpus: ['cpus'] };
+const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', rkt: 'ロケット', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ' };
 const MV_NAME = { a1: '連続1段目', a2: '連続2段目', a3: '連続3段目', a4: '連続4段目', a5: '連続5段目', cs: 'ため攻撃', ctr: 'カウンター', ra: 'ダッシュ攻撃', ja: 'ジャンプ攻撃', mel: 'なぐる（近い相手）' };
 const BUL_NAME = { n: 'ふつうの弾', h: '3発目の強い弾', c: 'ためうちの弾', p: '散弾の1発', s: 'スナイパーの弾（スコープなし）' };
 // 数字の名前（最後のキー）
@@ -39,12 +39,13 @@ const FL = {
   start: '試合の始め', time: '1秒でたまる', hit: '当てた1体ごと', hurt: '受けたとき', block: 'ガードで止めたとき',
   agg: '攻めっけ', skill: 'うまさ', use: 'CPUが使う距離',
   spr: 'ねらいのばらけ（ラジアン）', kick: '空中で撃った反動（上へ）', jump: '跳ぶ速さ', dmgF: 'ためきりの威力', kbF: 'ためきりのふっとばし', chargeT: 'ためきりまで（秒）', arm: '動き出すまで（秒）',
+  hitR: '相手に当たる大きさ', edge: '爆風のはしの威力の割合', boomR: '爆風の半径', self: '自分が受ける割合', chest: '宝箱から出る確率（0〜1）',
   eye: '目の高さ', fwd: '目を前へ出す量', sway: 'ねらいのぶれ（のぞきはじめ・ためきり。ラジアン）', fov: '画角（のぞきはじめ・ためきり）', stick: 'スティックの効き方（大きいほど少し倒したときにゆっくり）',
   drag: '画面をなぞったときの速さ', sticky: '相手に重なっているときの速さの倍率', pmin: '下へ向ける角度のはば', pmax: '上へ向ける角度のはば',
   survSec: '生き残りの時間（秒）', duelWins: '1対1で勝ちになるラウンドの数', roundSec: '1対1の1ラウンドの時間（秒）', scoreSec: '撃破数・チーム戦の時間（秒）', revive: '倒されてから復活まで（秒）', safe: '復活してからの無敵（秒）', killPt: '撃破（とどめ）の点', assistPt: 'アシストの点', deathPt: '倒されたときに引く点', assistSec: 'アシストになる時間（倒れる前の秒）', assistDmg: 'アシストになるダメージ（合計）',
 };
 // 動きと合わせてある数字（時刻・長さ）は、工房では変えない（変えるとモーションとずれる）
-const SKIP = new Set(['t', 't0', 'tick', 'dur', 'hop', 'go', 'open', 'armor', 'slide', 'down', 'hand', 'fx', 'kind', 'form', 'snd', 'shot', 'nf', 'pierce', 'next', 'anim', 'shield', 'col', 'bolt', 'snipe']);
+const SKIP = new Set(['t', 't0', 'tick', 'dur', 'hop', 'go', 'open', 'armor', 'slide', 'down', 'hand', 'fx', 'kind', 'form', 'snd', 'shot', 'nf', 'pierce', 'next', 'anim', 'shield', 'col', 'bolt', 'snipe', 'rkt']);
 // 色の部品の名前
 const LK = {
   flat: '刃の面', edge: '刃先', edgeM: '刃先', groove: '溝', m: '色', inlay: '刃の溝', arm: 'つばの腕', accent: '飾り', accent2: '飾り2', mark: 'マーク', mark2: 'マークの内側', gem: '宝石', grip: 'にぎり', metal: '金具',
@@ -186,7 +187,8 @@ R.bullets = () => `<p class="hint">飛んでいく物の数字。弾の威力は
   + `<div class="card"><h3>飛ぶ斬撃（片手剣のスキル）</h3>${Object.keys(BASE.shot).map(e => `<h4>${esc(curVal(['elem', e, 'name']))}</h4><div class="grid">${fld(['shot', e, 'dmg'], FL.dmg)}${fld(['shot', e, 'spd'], FL.spd)}</div>`).join('')}</div>`
   + `<div class="card"><h3>X字の斬撃（双剣のスキル）</h3>${numGrid(leaves(['xshot']))}</div>`
   + `<div class="card"><h3>銃の弾</h3>${Object.keys(BASE.bul).map(k => `<h4>${esc(BUL_NAME[k] || k)}</h4>${numGrid(leaves(['bul', k]))}`).join('')}</div>`
-  + `<div class="card"><h3>ためうちの爆発（ためきったとき）</h3>${numGrid(leaves(['boom']))}</div>`;
+  + `<div class="card"><h3>ためうちの爆発（ためきったとき）</h3>${numGrid(leaves(['boom']))}</div>`
+  + `<div class="card"><h3>ロケット（ロケットランチャー）</h3><p class="hint">威力は爆風のまん中の値（はしへ行くほど弱くなる）。自分の爆風は自分にも当たります。弾の数は「種類」タブのロケットランチャーの「弾の数」。</p>${numGrid(leaves(['rkt']))}</div>`;
 R.system = () => `<p class="hint">みんなに共通のしくみ。</p>`
   + `<div class="card"><h3>スタミナ</h3>${numGrid(leaves(['sta']))}</div>`
   + `<div class="card"><h3>技ゲージ</h3><p class="hint">1本＝1。スキルは1本、必殺技は3本使います（ストックの数は画面と合わせてあるので変えません）。</p>${numGrid(leaves(['gauge']).filter(([p]) => !['stock', 'skill', 'special'].includes(p[1])))}</div>`
@@ -194,7 +196,7 @@ R.system = () => `<p class="hint">みんなに共通のしくみ。</p>`
   + `<div class="card"><h3>スコープ（スナイパーのため）</h3><p class="hint">のぞいている間は自分でねらいます。ぶれと画角は「のぞきはじめ」と「ためきり」の2つ。</p>${numGrid(leaves(['scope']))}</div>`
   + `<div class="card"><h3>ステップ（双剣の武器ボタン）</h3>${numGrid(leaves(['step']).concat([[['step', 'dur'], ['dur']]]))}</div>`;
 R.cpus = () => {
-  const ws = PP.WLIST.filter(id => BASE.weapons[id]).map(id => [id, wName(id)]);
+  const ws = PP.WLIST.filter(id => BASE.weapons[id] && !BASE.weapons[id].box).map(id => [id, wName(id)]);   // 宝箱の武器はCPUに持たせない（宝箱から拾って使う）
   const hs = Object.keys(PP.HEADS).filter(k => !PP.HEADS[k].wip).map(k => [k, PP.HEADS[k].name]), bs = Object.keys(PP.BODIES).filter(k => !PP.BODIES[k].wip).map(k => [k, PP.BODIES[k].name]);
   return `<p class="hint">CPUの8羽。試合ごとにここから3羽がランダムに出ます。攻めっけ・うまさは 1 前後（大きいほど攻める・うまい）。CPUを増やすのはコードで行います。</p>`
     + BASE.cpus.map((c, i) => `<div class="card"><h3>${esc(curVal(['cpus', String(i), 'name']))}<small>${i + 1}羽目</small></h3><div class="grid">

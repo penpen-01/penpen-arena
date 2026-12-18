@@ -32,6 +32,10 @@ const fs=require('fs');
  // ホストが爆弾
  await h.bringToFront(); await h.keyboard.press('KeyL'); await h.keyboard.press('Digit3'); await h.waitForTimeout(1500);
  console.log('after H bomb: H',await hud(h),' G',await hud(g));
+ // ホストがロケラン（宝箱の武器）：4つ目のマスで持ち替えて撃つ。ゲストの画面でも持ち替え（ポン）・ロケットが飛ぶ・残りの弾（ランプ）が届くか
+ await g.evaluate(()=>{window.__rkSeen=0; const f=()=>{ if(__dbg.projs.some(x=>x.rk)) __rkSeen++; requestAnimationFrame(f);}; f();});
+ await h.evaluate(()=>{__dbg.player.inv.rocket=3;}); await h.keyboard.press('Digit4'); await h.waitForTimeout(1200); await h.keyboard.press('KeyJ'); await h.waitForTimeout(1800);
+ console.log('after H rocket: H',await h.evaluate(()=>__dbg.player.weapon+' ammo '+__dbg.player.ammo),' G sees',await g.evaluate(()=>{const o=__dbg.fighters.find(f=>!f.isPlayer); return o.weapon+' ammo '+o.ammo+' lamps '+(o.p.wpn.userData.lamps||[]).filter(l=>l.visible).length+' rocket '+(__rkSeen>0);}),' / H',await hud(h),' G',await hud(g));
  // 試合中にゲストが閉じる
  await g.goto('about:blank'); await h.waitForTimeout(1500);
  console.log('after G left: H',await hud(h)); console.log(await h.evaluate(()=>{const r=firebase.database().ref('rooms');return r.once('value').then(s=>JSON.stringify(s.val()).slice(0,600));}));

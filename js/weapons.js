@@ -1001,6 +1001,11 @@ window.WeaponKit = function (L) {
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
       return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair };
     },
+    // ロケットランチャーの筒の中のロケットと同じ形（飛ぶロケットに使う。形と材質は武器と使い回すので、こわさない）。z がロケットの先
+    shell(id) {
+      const R = RECIPES[id]; if (!R || !R.rocket) return null;
+      const c = cache[id] || (cache[id] = { sw: rocket(R.rocket), sh: null }), g = meshes(c.sw.shell); g.scale.setScalar(RKT_S); return g;
+    },
     RECIPES, MAT,
   };
 };
