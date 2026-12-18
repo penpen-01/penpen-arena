@@ -15,7 +15,7 @@ const SP = __dirname + '/out';
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#title'); await p.waitForTimeout(300);
-  ok(await ev(() => PenGame.v === 2 && typeof PenGame.enemy.add === 'function'), '窓口が v2（enemy がある）');
+  ok(await ev(() => PenGame.v >= 2 && typeof PenGame.enemy.add === 'function'), '窓口が v2 から（enemy がある）');
   ok(await ev(() => PenGame.enemy.add({ x: 0, z: 0 }) === null && PenGame.enemy.list.length === 0), '1人用の回の外では敵を出せない');
 
   // ためしの部屋：床と、壁（z 12）、浮いた床（低い隙間。x 10）、のる箱（x -8）

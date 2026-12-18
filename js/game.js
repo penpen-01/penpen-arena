@@ -2257,10 +2257,10 @@ class Fighter {
       this.heldT = 0;
     }
     // スタミナ：使ってから少し待つと回復する（ガード中はゆっくり）。技ゲージ：時間でたまる（練習モードでは早くたまる）
-    if (this.staT <= 0) this.sta = Math.min(STA.max, this.sta + dt * STA.regen * (this.state === 'guard' ? .35 : 1));
+    if (this.staT <= 0) this.sta = Math.min(this.staMax, this.sta + dt * STA.regen * (this.pw ? 1 + this.pw.staRegen : 1) * (this.state === 'guard' ? .35 : 1));   // pw：強さの倍率（1人用の自分だけ）
     this.addG(dt * GAUGE.time * (mode === 'practice' && this.isPlayer ? 4 : 1));
-    if (isMenu()) { this.sta = STA.max; this.gauge = GAUGE.stock; }   // ホームなどでは使い放題
-    const sp = 6.4 * (this.slowT > 0 ? .55 : 1) * (WT[this.wt].spd || 1), mv = inp.move, ml = Math.hypot(mv.x, mv.z);
+    if (isMenu()) { this.sta = this.staMax; this.gauge = GAUGE.stock; }   // ホームなどでは使い放題
+    const sp = 6.4 * (this.slowT > 0 ? .55 : 1) * (WT[this.wt].spd || 1) * (this.pw ? 1 + this.pw.speed : 1), mv = inp.move, ml = Math.hypot(mv.x, mv.z);
     const tgt = inp.face && inp.face.alive ? inp.face : null, tgtDir = tgt ? tgt.pos.clone().sub(this.pos).setY(0) : null;
     const act = WT[this.wt].act;
     this.inMv = ml > .1 ? mv : null; this.inAim = tgtDir; this.faceF = tgt;
@@ -2550,7 +2550,8 @@ class Fighter {
   get SK() { return this.Wd.sk; }
   get SP() { return this.Wd.sp; }
   // 技ゲージをためる（ストック3つまで。試合の外ではためない）
-  addG(v) { if (!isMenu()) this.gauge = Math.min(GAUGE.stock, this.gauge + v); }
+  addG(v) { if (!isMenu()) this.gauge = Math.min(GAUGE.stock, this.gauge + v * (this.pw ? 1 + this.pw.gauge : 1)); }
+  get staMax() { return STA.max + (this.pw ? this.pw.sta : 0); }   // スタミナの最大（強さの倍率で変わる）
   get stocks() { return Math.floor(this.gauge + 1e-6); }
   useSta(n) { if (isMenu()) return true; if (this.sta < n) { this.staFail = .4; return false; } this.sta -= n; this.staT = STA.delay; return true; }
   // 技を始める。lv：1 ふつう、2 ためきり、3 ジャストカウンター（ガードした直後のカウンター）
@@ -2893,6 +2894,7 @@ class Fighter {
     if (!this.alive || isMenu()) return false;   // 試合の外ではダメージなし
     // 復活してすぐの無敵・味方の攻撃（チーム戦）・時間切れのあと（撃破数のルールは点数を決めたあとで変えない）はダメージなし
     if (this.spawnT > 0 || ally(this, src) || (!online && mode === 'cpu' && gs !== 'play')) return false;
+    if (this.pw) dmg *= 1 - this.pw.guard;   // 強さの倍率：受けるダメージを減らす（やけど・ガードで受ける分も）
     if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
     if (!silent && this.state === 'guard' && this.facing(kbv, src) && !(x && x.ub)) { this.block(dmg, src, kbv, x); return false; }
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
@@ -2960,7 +2962,7 @@ class Fighter {
     // ロケランは倒れたらなくなる（持ったまま倒れたら元の武器で復活。練習では何度でも）
     if (this.wt === 'rocket') this.setWeapon(this.weapons[this.wi], true);
     this.inv.rocket = mode === 'practice' && this.isPlayer ? WT.rocket.mag : 0; delete this.ammoBy[RKT_ID];
-    Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: STA.max,
+    Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: this.staMax,
       gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [],
       crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldT: 0, gc: null });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
@@ -3054,8 +3056,9 @@ class Fighter {
     if (this.inv[k] <= 0) return;
     if (k === 'potion') {
       if (this.hp >= this.max) { if (this.isPlayer) toast('HPは満タンです'); return; }
-      this.inv.potion--; this.hp = Math.min(this.max, this.hp + 35); this.burnT = 0; this.joyT = .9; sfx('potion', this);
-      dmgText(this, '+35', '#7dff6a');
+      const hv = 35 * (this.pw ? 1 + this.pw.potion : 1);   // 強さの倍率：回復薬の回復量
+      this.inv.potion--; this.hp = Math.min(this.max, this.hp + hv); this.burnT = 0; this.joyT = .9; sfx('potion', this);
+      dmgText(this, '+' + Math.round(hv), '#7dff6a');
       for (let i = 0; i < 14; i++) particle(this.pos.clone().add(V3(rnd(-.6, .6), rnd(.2, 1.4), rnd(-.6, .6))), 0x7dff6a, V3(0, rnd(1, 2.5), 0), rnd(.5, .9), .08, 0);
     } else { this.inv.bomb--; throwBomb(this, face); }
     if (mode === 'practice' && this.isPlayer) this.inv[k] = 99;   // 練習では使い放題
@@ -3368,7 +3371,7 @@ function shoot(f, h) {
     const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95 }), glow = new THREE.MeshBasicMaterial({ color: gc, transparent: true, opacity: .5, depthWrite: false });
     for (const a of [-1, 1]) for (const [mt, k] of [[glow, 1.25], [core, 1]]) { const m = new THREE.Mesh(geo, mt); m.rotation.z = a * Math.PI / 4; m.scale.set(1, k, k); if (k > 1) m.position.z = -.05; g.add(m); }
     g.rotation.y = f.yaw; g.position.copy(f.pos).add(V3(0, .95, 0)).addScaledVector(dir, .9); scene.add(g);
-    projs.push({ g, vel: dir.multiplyScalar(XSHOT.spd), owner: f, owned: f.owned, life: XSHOT.life, k: 'none', el: f.el, dmg: XSHOT.dmg, r: XSHOT.r, col: [gc, 0xffffff] });
+    projs.push({ g, vel: dir.multiplyScalar(XSHOT.spd), owner: f, owned: f.owned, life: XSHOT.life, k: 'none', el: f.el, dmg: XSHOT.dmg, r: XSHOT.r, col: [gc, 0xffffff], pk: powTag(f) });
     sfx('shotNone', f);
     if (online && f.owned) netEvent({ k: 'shot', f: f.id });
     return;
@@ -3380,7 +3383,7 @@ function shoot(f, h) {
   if (k === 'ice') mesh.rotation.x = Math.PI / 2;
   if (k === 'none') mesh.rotation.set(-Math.PI / 2, 0, 0);
   g.add(mesh); g.rotation.y = f.yaw; g.position.copy(f.pos).add(V3(0, .85, 0)).addScaledVector(dir, .9); scene.add(g);
-  projs.push({ g, vel: dir.multiplyScalar(SHOT[k].spd), owner: f, owned: f.owned, life: .9, k, el: f.el });
+  projs.push({ g, vel: dir.multiplyScalar(SHOT[k].spd), owner: f, owned: f.owned, life: .9, k, el: f.el, pk: powTag(f) });
   sfx(k === 'fire' ? 'shotFire' : k === 'ice' ? 'shotIce' : 'shotNone', f);
   if (online && f.owned) netEvent({ k: 'shot', f: f.id });
 }
@@ -3398,7 +3401,7 @@ function rocketPunch(f, h = 'L') {
   g.quaternion.setFromAxisAngle(V3(0, 1, 0), f.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -Math.PI / 2)).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), L ? -Math.PI / 2 : Math.PI / 2));
   g.scale.setScalar(1.2); g.position.copy(o); scene.add(g);
   src.visible = false; f.rpN = f.rpN || { L: 0, R: 0 }; f.rpN[h]++;
-  projs.push({ g, vel: dir.multiplyScalar(RP.spd), owner: f, owned: f.owned, life: 3, fist: true, h, t: 0, back: false, el: f.el, shared: true });
+  projs.push({ g, vel: dir.multiplyScalar(RP.spd), owner: f, owned: f.owned, life: 3, fist: true, h, t: 0, back: false, el: f.el, shared: true, pk: powTag(f) });
   sfx('dash', f, .8); sparks(o, 0xffb040, 8, 3);
   if (online && f.owned) netEvent({ k: 'shot', f: f.id, h });
 }
@@ -3421,7 +3424,7 @@ function updateFist(pr, dt) {
         // 引きよせ：相手から撃った羽への向きに、near の距離までの分だけ（kb は 1/7 の距離を進む）
         const d = V3(f.pos.x - hit.pos.x, 0, f.pos.z - hit.pos.z), L = d.length() - xr(hit), e = rollElem(pr.el, 'roll'), bonus = pr.el === 'none' ? 1.1 : 1;
         const kv = L > .01 ? d.setLength(Math.max(0, L - RP.near) * 7) : V3(0, 0, 0);
-        if (applyHit(hit, RP.dmg * bonus, f, kv, e, .6, false, { stg: RP.stg, pull: 1 })) { f.addG(GAUGE.hit * (WT[f.wt].gk || 1)); if (e === 'drain') f.heal(RP.dmg * .5); }
+        if (applyHit(hit, RP.dmg * bonus, f, kv, e, .6, false, { stg: RP.stg, pull: 1 }, pr.pk)) { f.addG(GAUGE.hit * (WT[f.wt].gk || 1)); if (e === 'drain') f.heal(RP.dmg * .5); }
       }
     } else if (pr.t >= RP.out || insideSolid(pos)) pr.back = true;
     return false;
@@ -3479,7 +3482,7 @@ function spawnBullet(f, k, o, dir, b, grp) {
   tail.scale.set(s * .72, s * .72, s * B.len); tail.position.z = -s * B.len * .75; g.add(ink, body, core, tail);
   g.position.copy(o); g.quaternion.setFromUnitVectors(V3(0, 0, 1), dir); scene.add(g);
   projs.push({ g, vel: dir.clone().multiplyScalar(B.spd), owner: f, owned: f.owned, life: B.life, k: 'bul', bk: k, el: f.el, r: B.r * big, col: [col, 0xffffff], shared: true,
-    dmg: b.dmg || 3, kb: b.kb || 1, cw: b.cw, nf: b.nf, pierce: B.pierce, boom: k === 'c' && b.lv === 2, hitSet: [], grp, em: grp ? 'grp' : null });
+    dmg: b.dmg || 3, kb: b.kb || 1, cw: b.cw, nf: b.nf, pierce: B.pierce, boom: k === 'c' && b.lv === 2, hitSet: [], grp, em: grp ? 'grp' : null, pk: powTag(f) });
   fxBill(IMP.star, o, col, .08, k === 'n' || k === 'p' ? .45 : .8, false);   // 銃口の光
   if (!grp) sfx(k === 'c' ? 'gunC' : k === 'h' ? 'gunH' : k === 's' ? 'snipe' : 'gun', f);
 }
@@ -3506,7 +3509,7 @@ function gunBoom(pr) {
   if (pr.owned) for (const o of hitList()) {
     if (o === pr.owner || !o.alive || ally(o, pr.owner)) continue;
     const d = coreOf(o, p).sub(p), L = d.length() - xr(o); if (L > BOOM.r + .3) continue;
-    d.y = 0; applyHit(o, BOOM.dmg * (pr.owner.el === 'none' ? 1.1 : 1), pr.owner, (d.lengthSq() > 1e-4 ? d : pr.vel.clone().setY(0)).setLength(BOOM.kb), null);
+    d.y = 0; applyHit(o, BOOM.dmg * (pr.owner.el === 'none' ? 1.1 : 1), pr.owner, (d.lengthSq() > 1e-4 ? d : pr.vel.clone().setY(0)).setLength(BOOM.kb), null, 1, false, null, pr.pk);
   }
   if (player && player.pos.distanceTo(p) < 12) shake(.25);
 }
@@ -3517,7 +3520,7 @@ function spawnRocket(f, o, dir) {
   if (sh) { sh.scale.multiplyScalar(RKT_BIG); sh.position.z = -.62 * sh.scale.z; g.add(sh); }   // 筒の中のロケットは z .29〜.71（銃の座標）。まん中が飛ぶ所に来るように
   const tz = -.36 * RKT_BIG; fl.scale.set(.2, .2, .42); fl.position.z = tz - .2; fb.scale.set(.13, .13, .24); fb.position.z = tz - .1; fc.scale.set(.07, .07, .12); fc.position.z = tz - .04; g.add(fl, fb, fc);
   g.position.copy(o); g.quaternion.setFromUnitVectors(V3(0, 0, 1), dir); scene.add(g);
-  projs.push({ g, vel: dir.clone().multiplyScalar(RKT.spd), owner: f, owned: f.owned, life: RKT.life, k: 'bul', bk: 'r', rk: true, el: 'none', r: RKT.hitR, col: [0xff8a2a, 0xffd54a], shared: true, hitSet: [], fl });
+  projs.push({ g, vel: dir.clone().multiplyScalar(RKT.spd), owner: f, owned: f.owned, life: RKT.life, k: 'bul', bk: 'r', rk: true, el: 'none', r: RKT.hitR, col: [0xff8a2a, 0xffd54a], shared: true, hitSet: [], fl, pk: powTag(f) });
   fxBill(IMP.star, o, 0xffb43a, .14, 1.3, false); puff(o, 0xe0dad0, 4);   // 筒の口の光と煙
   sfx('rocket', f); if (f === player) shake(.12);
 }
@@ -3530,7 +3533,7 @@ function rocketBoom(pr) {
     if (!o.alive || ally(o, pr.owner)) continue;
     const d = coreOf(o, p).sub(p), L = Math.max(0, d.length() - xr(o)); if (L > R + .3) continue;
     const dmg = RKT.dmg * (1 - (1 - RKT.edge) * clamp(L / R, 0, 1)) * (o === pr.owner ? RKT.self : 1);
-    d.y = 0; applyHit(o, dmg, pr.owner, (d.lengthSq() > 1e-4 ? d : pr.vel.clone().setY(0)).setLength(RKT.kb), null);
+    d.y = 0; applyHit(o, dmg, pr.owner, (d.lengthSq() > 1e-4 ? d : pr.vel.clone().setY(0)).setLength(RKT.kb), null, 1, false, null, pr.pk);
   }
   if (player && player.pos.distanceTo(p) < 14) shake(.32);
 }
@@ -3559,7 +3562,7 @@ function updateProjs(dt) {
         if (pr.owned) {
           const e = pr.grp ? (pr.grp.hit.includes(o) ? null : (pr.grp.hit.push(o), pr.grp.e)) : pr.bk ? null : rollElem(pr.el, 'roll'), dmg = pr.dmg || SHOT[pr.k].dmg;
           const kv = pr.vel.clone().setY(0).setLength(e === 'blast' ? Math.max((pr.kb || 3) * 2, 12) : pr.bk ? pr.kb : 3);
-          if (applyHit(o, dmg, pr.owner, kv, e, pr.cw, pr.nf) && e === 'drain') pr.owner.heal(dmg * .5);
+          if (applyHit(o, dmg, pr.owner, kv, e, pr.cw, pr.nf, null, pr.pk) && e === 'drain') pr.owner.heal(dmg * .5);
         }
         if (pr.pierce) { pr.hitSet.push(o); continue; }
         dead = true; break;
@@ -3658,7 +3661,7 @@ function trapMesh() {
 function placeTrap(f, pos, K) {
   removeTrap(f.id, false);
   const g = trapMesh(); g.position.copy(pos); scene.add(g);
-  traps.push({ f, id: f.id, g, pos: pos.clone(), vy: 0, life: K.life, arm: K.arm, K, owned: f.owned });
+  traps.push({ f, id: f.id, g, pos: pos.clone(), vy: 0, life: K.life, arm: K.arm, K, owned: f.owned, pk: powTag(f) });
 }
 // スキルの時刻に、左手の先から罠を落とす（少し前に）
 function dropTrap(f) {
@@ -3691,7 +3694,7 @@ function updateTraps(dt) {
     const hit = hitList().filter(o => o !== T.f && o.alive && !ally(o, T.f) && Math.hypot(o.pos.x - T.pos.x, o.pos.z - T.pos.z) < T.K.r + xr(o) && Math.abs(o.pos.y - T.pos.y) < 1.2);
     if (!hit.length) continue;
     const bonus = T.f.el === 'none' ? 1.1 : 1;
-    for (const o of hit) { const d = o.pos.clone().sub(T.pos).setY(0); applyHit(o, T.K.dmg * bonus, T.f, (d.lengthSq() > 1e-4 ? d : V3(0, 0, 1)).setLength(T.K.kb), 'shock', 1); }
+    for (const o of hit) { const d = o.pos.clone().sub(T.pos).setY(0); applyHit(o, T.K.dmg * bonus, T.f, (d.lengthSq() > 1e-4 ? d : V3(0, 0, 1)).setLength(T.K.kb), 'shock', 1, false, null, T.pk); }
     T.f.addG(GAUGE.hit * hit.length);
     if (online) netEvent({ k: 'trx', f: T.id });
     removeTrap(T.id, true);
@@ -3739,7 +3742,7 @@ function spawnBomb(from, vel, f) {
   add(new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), M(0x222428, { roughness: .35, metalness: .3 })), 0, 0, 0, g);
   add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .2, 6), M(0x8a6a45)), 0, .36, 0, g);
   g.position.copy(from); scene.add(g); sfx('throw', f);
-  bombs.push({ g, vel, owner: f, owned: f.owned, landed: false, fuse: .75 });
+  bombs.push({ g, vel, owner: f, owned: f.owned, landed: false, fuse: .75, pk: powTag(f, true) });
 }
 function updateBombs(dt) {
   for (let i = bombs.length - 1; i >= 0; i--) {
@@ -3764,7 +3767,7 @@ function explode(b) {
     if (!o.alive || ally(o, b.owner)) continue;
     const d = coreOf(o, p).sub(p), L = Math.max(0, d.length() - xr(o)); if (L > R) continue;
     const dmg = 24 * (1 - L / R * .45) * (o === b.owner ? .5 : 1);
-    d.y = 0; applyHit(o, dmg, b.owner, (d.lengthSq() > 1e-4 ? d : V3(1, 0, 0)).setLength(10), null);
+    d.y = 0; applyHit(o, dmg, b.owner, (d.lengthSq() > 1e-4 ? d : V3(1, 0, 0)).setLength(10), null, 1, false, null, b.pk);
   }
   if (player && player.pos.distanceTo(p) < 12) shake(.3);
 }
@@ -4176,7 +4179,7 @@ function updateHud() {
   hpFill.style.background = player.hp < 30 ? 'linear-gradient(#ff8a6a,#d33a2c)' : '';
   hpNum.textContent = `${Math.ceil(player.hp)} / ${player.max}`;
   // スタミナと技ゲージ。足りなくて使えなかったときは赤く光る
-  staFill.style.width = (player.sta / STA.max * 100) + '%'; staEl.classList.toggle('fail', player.staFail > 0);
+  staFill.style.width = (player.sta / player.staMax * 100) + '%'; staEl.classList.toggle('fail', player.staFail > 0);
   for (let i = 0; i < 3; i++) {
     const v = Math.round(clamp(player.gauge - i, 0, 1) * 40) / 40;   // このマークのたまり具合（0〜1）
     if (v !== pmLast[i]) { pmLast[i] = v; pmFill[i].setAttribute('y', 29 - v * 28); pmFill[i].setAttribute('height', v ? v * 28 + 1 : 0); pmEls[i].classList.toggle('on', v >= 1); }
@@ -4374,7 +4377,7 @@ let online = false, room = null, match = null, spect = false, countN = 0;
 let mode = 'cpu';
 // 1人用：mod（js/solo.js が登録したもの）・run（いま遊んでいる回）・root（1人用の世界の形を入れる箱）・arena（しまっておく試合の舞台の当たり）
 // sky/fog 空の色と霧・top 上の帯の文字・map ミニマップに映す広さ（まん中から端まで m）・downAt 自分が倒れた時刻・why 終わった訳
-const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null };
+const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null };   // pw・pwRaw：強さの倍率（powSet）
 const subs = [], matchSubs = [];
 const unsub = a => { while (a.length) a.pop()(); };
 const byId = id => fighters.find(f => f.id === id);
@@ -5599,8 +5602,11 @@ function netEvent(o) {
   try { quiet(Net.push(`${room.path}/ev`, o)); } catch (e) { console.warn(e); }
 }
 // 攻撃が当たったとき。相手が自分の端末のキャラならその場でダメージ、他の端末のキャラなら「当たった」と知らせる
-function applyHit(o, dmg, src, kbv, effect, cw, nf, x) {
+// pk：弾・罠・爆弾の攻撃の種類（powTag。出した時に決めておく）。なければ当てた羽のいまの技から決める
+function applyHit(o, dmg, src, kbv, effect, cw, nf, x, pk) {
   if (ally(o, src)) return false;   // 味方の攻撃は当たらない（チーム戦）
+  // 強さの倍率（1人用の自分だけ。自分の爆風が自分に当たるときは増やさない）。引きよせ（ロケットパンチ）の距離は変えない
+  if (src && src.pw && src !== o) { dmg *= powMul(src, pk); if (kbv && !(x && x.pull) && src.pw.knock) kbv = kbv.clone().multiplyScalar(1 + src.pw.knock); }
   if (o.owned) return o.hurt(dmg, src, false, kbv, effect, cw, nf, x || null);
   if (!o.alive) return false;
   const ev = { k: 'hit', to: o.id, by: src ? src.id : null, d: r2(dmg), kb: kbv ? [r2(kbv.x), r2(kbv.z)] : null, e: effect || null };
@@ -6024,10 +6030,12 @@ function soloStart(run) {
   online = false; match = null; mode = 'solo'; rule = RULES.surv; GD.use();
   Object.assign(SOLO, { run, top: '', downAt: null, why: '', sky: run.sky != null ? run.sky : SKY, fog: run.fog || [48, 100], map: run.map || 18 });
   SOLO.arena = [colliders.slice(), ladders.slice()]; setCols([], []); foeClear();
+  SOLO.pw = powZero(); SOLO.pwRaw = powZero();   // 強さの倍率は回ごとに入れる（build の中か回の途中）
   SOLO.root = new THREE.Group(); SOLO.root.name = 'solo'; scene.add(SOLO.root);
   if (run.build && !soloCall(() => run.build(PenGame))) { soloTeardown(); goHome('1人用の世界を作れませんでした', 'solo'); return false; }
   const sp = run.spawn || {}, it = run.items || {};
   spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
+  powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
   beginCam(); gs = 'play'; timeLeft = Infinity; quitArm = 0; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   return true;
@@ -6037,6 +6045,7 @@ function soloEnd(why, msg) { if (!SOLO.run) return; SOLO.why = why || 'end'; goH
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
 function soloTeardown() {
   const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null;
+  SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   foeClear();
   if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
@@ -6045,6 +6054,55 @@ function soloTeardown() {
   Object.assign(SOLO, { top: '', downAt: null, why: '' });
   sun.position.set(16, 30, 10); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
   scene.fog.color.set(SKY);
+}
+// 強さの倍率（2026-12-18。クーラーボックスの効果。企画書「1人用モードとGPTの分担」・docs/solo.md「6. 強さの倍率」）
+// 1人用の回の中の自分だけに効く（対戦・CPU・敵には効かない）。solo.js が G.power.set/add で「足す量」を入れる（いくつも入れると足し算）。
+// 名前：[いちばん下, いちばん上, 中身]。割合は 0.1 で +10%（hp・sta は数）。範囲は Claude が決めた仮の数字（強くなりすぎてこわれないように）
+const POW = {
+  hp: [-50, 200, '最大HP（+数。ペンペンは 100）'],
+  guard: [-.5, .6, '受けるダメージを減らす（0.1 で -10%）'],
+  atk: [-.5, 2, '全部の攻撃の威力'],
+  melee: [-.5, 2, '近い武器（素手・片手剣・大剣・双剣・グローブ）の威力'],
+  ranged: [-.5, 2, '遠い武器（銃・スナイパー・ロケラン）の威力'],
+  skill: [-.5, 2, 'スキルの威力'],
+  special: [-.5, 2, '必殺技の威力'],
+  knock: [-.5, 1, 'ふっとばす強さ'],
+  speed: [-.5, .5, '歩く・走る速さ'],
+  sta: [-50, 100, 'スタミナの最大（+数。ペンペンは 100）'],
+  staRegen: [-.5, 1, 'スタミナの戻る速さ'],
+  gauge: [-.5, 1, '技ゲージのたまる速さ'],
+  potion: [-.5, 1, '回復薬の回復量'],
+};
+const POW_DMG = [.25, 3];   // 威力の倍率（1 + atk + melee か ranged + skill か special）の下と上
+const PEN_HP = 100;         // ペンペンの最大HP（Fighter の hp・max と同じ）
+const powZero = () => { const o = {}; for (const k in POW) o[k] = 0; return o; };
+// 入れた量（raw：足し算のまま）と、効く量（pw：範囲で丸めたあと）
+function powSet(o, add) {
+  if (!o || typeof o !== 'object') { console.error('[solo.js] 強さの倍率は { atk: .2 } のような形で入れます'); return null; }
+  const raw = add ? SOLO.pwRaw : powZero();
+  for (const k in o) {
+    if (!Object.prototype.hasOwnProperty.call(POW, k)) { console.error(`[solo.js] 強さの倍率に「${k}」はありません（使える名前：${Object.keys(POW).join('・')}）`); continue; }
+    const v = o[k]; if (typeof v !== 'number' || !isFinite(v)) { console.error(`[solo.js] 強さの倍率「${k}」は数で入れます`); continue; }
+    raw[k] += v;
+  }
+  SOLO.pwRaw = raw; SOLO.pw = {};
+  for (const k in POW) SOLO.pw[k] = clamp(raw[k], POW[k][0], POW[k][1]);
+  powApply(); return Object.assign({}, SOLO.pw);
+}
+// 自分のペンペンに当てる（回の途中で変わったら、最大HP・スタミナがふえた分は今の量にも足す。へったら最大までにする）
+function powApply() {
+  const P = player; if (!P || !SOLO.run) return;
+  const s0 = P.staMax; P.pw = SOLO.pw;
+  const mx = PEN_HP + P.pw.hp, d = mx - P.max; P.max = mx;
+  if (P.alive) P.hp = clamp(P.hp + Math.max(0, d), 0, mx);
+  P.sta = clamp(P.sta + Math.max(0, P.staMax - s0), 0, P.staMax);
+}
+// 攻撃の種類（弾・罠・爆弾は出した時に決めて持っておく）。s：1 スキル・2 必殺技、r：遠い武器、i：アイテム（爆弾。全部の攻撃の威力だけ効く）
+const powTag = (f, item) => f && f.pw ? { s: f.state === 'skill' ? 1 : f.state === 'special' ? 2 : 0, r: !!WT[f.wt].ranged, i: !!item } : null;
+function powMul(f, t) {
+  const P = f.pw; t = t || powTag(f);
+  const m = 1 + P.atk + (t.i ? 0 : t.r ? P.ranged : P.melee) + (t.s === 1 ? P.skill : t.s === 2 ? P.special : 0);
+  return clamp(m, POW_DMG[0], POW_DMG[1]);
 }
 // 大きいマップでも影が出るように、日の光（影をつくる広さ ±30m）を自分について動かす
 function soloSun() {
@@ -6080,7 +6138,7 @@ function colView(on) {
   }
 }
 const PenGame = {
-  v: 2,
+  v: 3,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -6105,6 +6163,15 @@ const PenGame = {
     get running() { return !!SOLO.run; }, get root() { return SOLO.root; },
     get top() { return SOLO.top; }, set top(t) { SOLO.top = String(t || ''); },   // 上の帯の文字
   },
+  // 強さの倍率（1人用の回の中の自分だけ。クーラーボックスの効果。v3）：set(o) 入れかえ・add(o) 足す・clear() 0 に・get() いま効いている量・KEYS 名前と範囲（POW）・DMG 威力の倍率の範囲
+  // o は「足す量」：{ atk: .2, hp: 45, speed: .08 }（割合は 0.1 で +10%。hp・sta は数）。回が終わると 0 にもどる
+  power: {
+    set: soloOnly(o => powSet(o, false), '強さの倍率を変えられません'), add: soloOnly(o => powSet(o, true), '強さの倍率を変えられません'),
+    clear: soloOnly(() => powSet({}, false), '強さの倍率を変えられません'), get: () => Object.assign(powZero(), SOLO.pw),
+    KEYS: JSON.parse(JSON.stringify(POW)), DMG: POW_DMG.slice(),
+  },
+  // 自分の HP を n 回復する（最大HPまで。紫の数字が出る。倒れているときは何もしない）。回復した量を返す（v3）
+  heal: soloOnly(n => { const P = player, h0 = P.hp; if (typeof n === 'number' && isFinite(n) && n > 0) P.heal(n); return P.hp - h0; }, '回復できません'),
   // 1人用の保存（クーラーボックスの広さなど）：data は保存に入る（ふつうの JSON にできる物だけ）。write で書きこむ
   save: { get data() { if (!save.solo || typeof save.solo !== 'object') save.solo = {}; return save.solo; }, write: writeSave },
   get player() { return player; }, get fighters() { return fighters; }, get gs() { return gs; }, get mode() { return mode; }, get clock() { return clock; },
@@ -6161,8 +6228,8 @@ function frame(now) {
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock,
-  // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
-  step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateTraps(1 / 60); } } };
+  // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
+  step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };
