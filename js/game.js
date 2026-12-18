@@ -73,39 +73,146 @@ function canvasTex(w, h, draw, rep) {
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   t.anisotropy = 4; return t;
 }
-const colliders = [];
-function addCol(cx, cz, w, d, h) { colliders.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h }); }
-function groundAt(x, z, y) {
-  let g = 0;
-  for (const c of colliders) if (c.h <= y + 0.4 && c.h > g && x > c.x0 - 0.15 && x < c.x1 + 0.15 && z > c.z0 - 0.15 && z < c.z1 + 0.15) g = c.h;
-  return g;
-}
-function pushOut(p, r, y) {
-  for (const c of colliders) {
-    if (c.h <= y + 0.4) continue;
-    const nx = clamp(p.x, c.x0, c.x1), nz = clamp(p.z, c.z0, c.z1);
-    const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
-    if (d2 >= r * r) continue;
-    if (d2 > 1e-6) { const d = Math.sqrt(d2); p.x = nx + dx / d * r; p.z = nz + dz / d * r; }
-    else {
-      const l = p.x - c.x0, rr = c.x1 - p.x, b = p.z - c.z0, t = c.z1 - p.z, m = Math.min(l, rr, b, t);
-      if (m === l) p.x = c.x0 - r; else if (m === rr) p.x = c.x1 + r; else if (m === b) p.z = c.z0 - r; else p.z = c.z1 + r;
-    }
+// ---------- 当たり（地形） ----------
+// 当たりは「回した四角の床の上に立つ形」。今の舞台の箱に加えて、1人用のために形を足した（2026-12-18。企画書「6. モード」）
+//   k：0 箱（下の面 ba が 0 より上なら宙に浮いた床。下をくぐれる）・1 坂（上の面が奥行きにそって上がる。thick があれば板で、下をくぐれる）
+//   cx,cz 中心・hw,hd 半分の幅（よこ）と奥行き・c,s 向き（yaw の cos・sin。奥行きの +側 が yaw の向き）
+//   上の面：奥行きの -側 で ta、+側 で tb。下の面：ba → bb。x0..x1,z0..z1：まわりの四角（区画分けとミニマップ）。h：いちばん高い所
+//   しるし：ledge（よじ登れる縁）・bounce（跳ね台。跳ねる速さ）・slide（お腹で滑る坂）
+// はしご（ladders）は体がとおりぬけるので、ふつうの当たりとは別に持つ
+// 区画分け：大きいマップでも重くならないように、COL_CELL ごとのマスに当たりを入れておき、近くのマスだけ調べる
+const colliders = [], ladders = [];
+const COL_CELL = 4, colGrid = new Map(), NB = [];
+let colQ = 0;
+const cellKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
+function colGridAdd(c) {
+  for (let i = Math.floor(c.x0 / COL_CELL); i <= Math.floor(c.x1 / COL_CELL); i++) for (let j = Math.floor(c.z0 / COL_CELL); j <= Math.floor(c.z1 / COL_CELL); j++) {
+    const k = cellKey(i, j); let a = colGrid.get(k); if (!a) colGrid.set(k, a = []); a.push(c);
   }
 }
-function insideSolid(p) { for (const c of colliders) if (p.y < c.h && p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1) return true; return false; }
-function segHit(o, d, max) {
-  let best = max;
-  const O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
-  for (const c of colliders) {
-    if (c.h < 1) continue;
-    const lo = [c.x0 - 0.1, -1, c.z0 - 0.1], hi = [c.x1 + 0.1, c.h + 0.1, c.z1 + 0.1];
-    let t0 = 0, t1 = best, ok = true;
-    for (let i = 0; i < 3; i++) {
-      if (Math.abs(D[i]) < 1e-6) { if (O[i] < lo[i] || O[i] > hi[i]) { ok = false; break; } }
-      else { let a = (lo[i] - O[i]) / D[i], b = (hi[i] - O[i]) / D[i]; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) { ok = false; break; } }
+// 当たりを足す。o：{ x, z, w, d, yaw, h（上の面）, y0（下の面）, h1（坂の奥の高さ）, thick（坂の板の厚み）, ledge, bounce, slide }
+function makeCol(o, k) {
+  const y = o.yaw || 0, c = Math.cos(y), s = Math.sin(y), hw = o.w / 2, hd = o.d / 2;
+  const ta = o.h, tb = k === 1 ? o.h1 : o.h, ba = k === 1 && o.thick ? ta - o.thick : o.y0 || 0, bb = k === 1 && o.thick ? tb - o.thick : o.y0 || 0;
+  const ex = Math.abs(hw * c) + Math.abs(hd * s), ez = Math.abs(hw * s) + Math.abs(hd * c);
+  return { k, cx: o.x, cz: o.z, hw, hd, c, s, yaw: y, ta, tb, ba, bb, flat: ta === tb && ba === bb, h: Math.max(ta, tb), lo: Math.min(ba, bb),
+    x0: o.x - ex, x1: o.x + ex, z0: o.z - ez, z1: o.z + ez, ledge: !!o.ledge, bounce: o.bounce || 0, slide: !!o.slide, q: 0 };
+}
+function addShape(o, k) { const c = makeCol(o, k); colliders.push(c); colGridAdd(c); return c; }
+function addCol(cx, cz, w, d, h) { return addShape({ x: cx, z: cz, w, d, h }, 0); }
+function addLadder(o) { const c = makeCol(Object.assign({ d: .2 }, o), 2); ladders.push(c); return c; }
+function removeCol(c) {
+  if (c.k === 2) { const i = ladders.indexOf(c); if (i >= 0) ladders.splice(i, 1); return; }
+  const i = colliders.indexOf(c); if (i < 0) return; colliders.splice(i, 1);
+  for (let i = Math.floor(c.x0 / COL_CELL); i <= Math.floor(c.x1 / COL_CELL); i++) for (let j = Math.floor(c.z0 / COL_CELL); j <= Math.floor(c.z1 / COL_CELL); j++) {
+    const a = colGrid.get(cellKey(i, j)), n = a ? a.indexOf(c) : -1; if (n >= 0) a.splice(n, 1);
+  }
+}
+// 当たりを入れかえる（1人用の世界と試合の舞台）
+function setCols(list, lads) { colliders.length = 0; ladders.length = 0; colGrid.clear(); for (const c of list) { colliders.push(c); colGridAdd(c); } if (lads) ladders.push(...lads); }
+// 四角（x0..x1, z0..z1）にかかるマスの当たり。同じ当たりは1回だけ。返す配列は使い回すので、すぐに使う
+function colNear(x0, z0, x1, z1) {
+  NB.length = 0; const q = ++colQ;
+  for (let i = Math.floor(x0 / COL_CELL); i <= Math.floor(x1 / COL_CELL); i++) for (let j = Math.floor(z0 / COL_CELL); j <= Math.floor(z1 / COL_CELL); j++) {
+    const a = colGrid.get(cellKey(i, j)); if (a) for (const c of a) if (c.q !== q) { c.q = q; NB.push(c); }
+  }
+  return NB;
+}
+// 当たりの中の座標（lx よこ・lz 奥行き）と、その所の上の面・下の面
+let LX = 0, LZ = 0;
+function toLocal(c, x, z) { const dx = x - c.cx, dz = z - c.cz; LX = dx * c.c - dz * c.s; LZ = dx * c.s + dz * c.c; }
+const colK = (c, lz) => clamp((lz + c.hd) / (2 * c.hd), 0, 1);
+const topAt = (c, lz) => c.flat ? c.ta : c.ta + (c.tb - c.ta) * colK(c, lz);
+const botAt = (c, lz) => c.flat ? c.ba : c.ba + (c.bb - c.ba) * colK(c, lz);
+// 足もとの高さ：y から 0.4 までは登れる。gHit は立っている当たり（なければ null。跳ね台・滑る坂を見る）
+let gHit = null;
+function groundAt(x, z, y) {
+  let g = 0; gHit = null;
+  for (const c of colNear(x - .15, z - .15, x + .15, z + .15)) {
+    toLocal(c, x, z); if (Math.abs(LX) > c.hw + .15 || Math.abs(LZ) > c.hd + .15) continue;
+    const t = topAt(c, LZ); if (t <= y + .4 && t > g) { g = t; gHit = c; }
+  }
+  return g;
+}
+// 頭の上：足もと（y）より 0.4 上にある下の面のうち、いちばん低いもの。なければ Infinity
+function ceilAt(x, z, y) {
+  let m = Infinity;
+  for (const c of colNear(x, z, x, z)) {
+    if (c.lo <= y + .4 && c.flat) continue;
+    toLocal(c, x, z); if (Math.abs(LX) > c.hw || Math.abs(LZ) > c.hd) continue;
+    const b = botAt(c, LZ); if (b > y + .4 && b < m) m = b;
+  }
+  return m;
+}
+// 体（足もと y・高さ hh・半径 r）を当たりの外へ押し出す。押した当たりと外向きの向きを pushC・pushNx/pushNz に残す（よじ登り）
+// 上の面が y+0.4 より高く、下の面が y+hh より低い所だけが壁（坂は、その条件の奥行きの範囲だけ）
+const CRAWL_H = .8, BODY_H = 1.6;   // ほふくの高さ・立っている高さ（角の先まで）
+let pushC = null, pushNx = 0, pushNz = 0;
+function pushOut(p, r, y, hh) {
+  hh = hh || CRAWL_H; pushC = null;
+  for (const c of colNear(p.x - r, p.z - r, p.x + r, p.z + r)) {
+    let lo = -c.hd, hi = c.hd;
+    if (c.flat) { if (c.ta <= y + .4 || c.ba >= y + hh) continue; }
+    else {
+      // 上の面・下の面は奥行きの1次式なので、壁になる所は奥行きの1つの範囲になる
+      const cut = (a, b, v, above) => {   // a（-側）→ b（+側）の高さが v より上（above）／下の所だけ残す
+        if (a === b) { if (above ? a <= v : a >= v) lo = hi; return; }
+        const t = -c.hd + (v - a) / (b - a) * 2 * c.hd;
+        if ((b > a) === above) lo = Math.max(lo, t); else hi = Math.min(hi, t);
+      };
+      cut(c.ta, c.tb, y + .4, true); cut(c.ba, c.bb, y + hh, false);
+      if (lo >= hi) continue;
     }
-    if (ok && t0 > 0 && t0 < best) best = t0;
+    toLocal(c, p.x, p.z); let lx = LX, lz = LZ;
+    const nx = clamp(lx, -c.hw, c.hw), nz = clamp(lz, lo, hi);
+    let ex = lx - nx, ez = lz - nz; const d2 = ex * ex + ez * ez;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-6) { const d = Math.sqrt(d2); ex /= d; ez /= d; lx = nx + ex * r; lz = nz + ez * r; }
+    else {
+      const L = lx + c.hw, R = c.hw - lx, B = lz - lo, T = hi - lz, m = Math.min(L, R, B, T);
+      if (m === L) { lx = -c.hw - r; ex = -1; ez = 0; } else if (m === R) { lx = c.hw + r; ex = 1; ez = 0; } else if (m === B) { lz = lo - r; ex = 0; ez = -1; } else { lz = hi + r; ex = 0; ez = 1; }
+    }
+    p.x = c.cx + lx * c.c + lz * c.s; p.z = c.cz - lx * c.s + lz * c.c;
+    pushC = c; pushNx = ex * c.c + ez * c.s; pushNz = -ex * c.s + ez * c.c;
+  }
+}
+function insideSolid(p) {
+  for (const c of colNear(p.x, p.z, p.x, p.z)) {
+    if (p.y >= c.h || p.y < c.lo) continue;
+    toLocal(c, p.x, p.z); if (Math.abs(LX) < c.hw && Math.abs(LZ) < c.hd && p.y < topAt(c, LZ) && p.y >= botAt(c, LZ)) return true;
+  }
+  return false;
+}
+// 線（o から向き d へ max まで）が最初に当たりにぶつかる長さ（カメラ・光線）。高さ1より低い当たりは見ない
+// 区画は線の通るマスを順にたどる。形は6つの面（よこ2・奥行き2・上・下）の内側として調べる
+function rayCol(c, O, D, best) {
+  const dx = O.x - c.cx, dz = O.z - c.cz, ox = dx * c.c - dz * c.s, oz = dx * c.s + dz * c.c, vx = D.x * c.c - D.z * c.s, vz = D.x * c.s + D.z * c.c;
+  const hw = c.hw + .1, hd = c.hd + .1, k = (c.tb - c.ta) / (2 * c.hd), kb = (c.bb - c.ba) / (2 * c.hd);
+  const bot = c.ba === 0 && c.bb === 0 ? -1 : c.ba + kb * c.hd - .1;
+  // 面：n・p <= e（p は よこ・高さ・奥行き）
+  const P = [[1, 0, 0, hw], [-1, 0, 0, hw], [0, 0, 1, hd], [0, 0, -1, hd], [0, 1, -k, c.ta + k * c.hd + .1], [0, -1, kb, -bot]];
+  let t0 = 0, t1 = best;
+  for (const [a, b, e, f] of P) {
+    const den = a * vx + b * D.y + e * vz, num = f - (a * ox + b * O.y + e * oz);
+    if (Math.abs(den) < 1e-9) { if (num < 0) return best; continue; }
+    const t = num / den;
+    if (den < 0) { if (t > t0) t0 = t; } else if (t < t1) t1 = t;
+    if (t0 > t1) return best;
+  }
+  return t0 > 0 && t0 < best ? t0 : best;
+}
+function segHit(o, d, max) {
+  let best = max; const q = ++colQ;
+  let i = Math.floor(o.x / COL_CELL), j = Math.floor(o.z / COL_CELL);
+  const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1, ax = Math.abs(d.x), az = Math.abs(d.z);
+  const tdx = ax > 1e-9 ? COL_CELL / ax : Infinity, tdz = az > 1e-9 ? COL_CELL / az : Infinity;
+  let tx = ax > 1e-9 ? (d.x > 0 ? (i + 1) * COL_CELL - o.x : o.x - i * COL_CELL) / ax : Infinity;
+  let tz = az > 1e-9 ? (d.z > 0 ? (j + 1) * COL_CELL - o.z : o.z - j * COL_CELL) / az : Infinity;
+  for (let n = 0; n < 4096; n++) {
+    const a = colGrid.get(cellKey(i, j));
+    if (a) for (const c of a) if (c.q !== q) { c.q = q; if (c.h >= 1) best = rayCol(c, o, d, best); }
+    const tn = Math.min(tx, tz); if (tn > best) break;
+    if (tx < tz) { i += si; tx += tdx; } else { j += sj; tz += tdz; }
   }
   return best;
 }
@@ -1981,6 +2088,11 @@ const popScale = k => k >= 1 ? 1 : k < .6 ? .1 + 1.05 * ease(k / .6) : 1.15 - .1
 const ally = (a, b) => !!a && !!b && a !== b && a.team != null && a.team === b.team;
 function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) return null; return em === 'always' || Math.random() < E.p ? E.effect : null; }
 
+// 地形の動き（1人用。2026-12-18。当たりの形は Claude のおまかせ。モーションはまだ：作者に1つ見せてから作る）
+// crawl ほふくの速さ（倍）・reach よじ登れる縁の高さ（足もとから）・over よじ登って縁から入る長さ・climb よじ登りの秒
+// ladder はしごを登る速さ・ladFar はしごの前のどこまでで登り始めるか・ladTop 上の床まであとどれだけで上へ乗るか
+// slide0 滑り始めの速さ・slideA 坂を下る力（重さの何倍）・slideMax いちばん速い・slideSteer よこへ曲がる速さ・slideOut 坂を出てからも滑る秒
+const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFar: .9, ladTop: 1, slide0: 3, slideA: .9, slideMax: 14, slideSteer: 4, slideOut: .45 };
 class Fighter {
   constructor(o) {
     Object.assign(this, { name: o.name, isPlayer: !!o.player, hp: 100, max: 100, alive: true, pos: V3(o.x, 0, o.z), vy: 0, yaw: o.yaw || 0, ground: true,
@@ -2004,10 +2116,13 @@ class Fighter {
     // id：通信で使う名前。owned：この端末が動かしているか（false なら他の端末から届く情報で動く）
     this.id = o.id; this.owned = o.owned !== false; this.cpu = !!o.cpu; this.slot = o.slot; this.dummy = !!o.dummy;
     // home：ロビーや練習で戻ってくる定位置（ものさしの上なら、その高さに立つ）
-    this.pos.y = groundAt(o.x, o.z, 0); this.home = this.pos.clone(); this.homeYaw = this.yaw; this.lobIn = null;
+    // o.y：立つ高さの目安（1人用で机の上などに出すとき。なければ床）
+    this.pos.y = groundAt(o.x, o.z, o.y || 0); this.home = this.pos.clone(); this.homeYaw = this.yaw; this.lobIn = null;
     this.net = null; this.sentAt = -1e9; this.sentKey = ''; this.sentPos = ''; this.koShown = false; this.sndT = -9;
     // 表情とリアクション：sq は体の伸び縮み（ばね）、blinkT はまばたきまでの時間、exprT/exprF はロビーで見せる表情
     Object.assign(this, { sq: 0, sqv: 0, dsq: 0, blinkT: rnd(1, 4), joyT: 0, winT: 0, exprT: 0, exprF: '' });
+    // 地形の動き（1人用の地形。TERR）：crawl ほふく中、clb よじ登り中、lad はしご中、sld 滑っている坂、sldV/sldDir 滑る速さと向き、sldT 坂を出てからも滑る残り、gc 立っている当たり
+    Object.assign(this, { crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldDir: V3(0, 0, 1), sldT: 0, gc: null });
     // head / body：頭と体の装備。hidden：スタジオ表示（そうび・ずかん）で隠しているか
     this.head = okHead(o.head); this.body = okBody(o.body); this.hidden = false;
     this.p = buildPenguin({ head: this.head, body: this.body }); scene.add(this.p.root); this.setWeapon(o.weapon); this.sync();
@@ -2112,7 +2227,7 @@ class Fighter {
     // ヒットストップ（hs）：当てた・受けた瞬間に、ほんの少しだけ止まる（時間を 0.08 倍にする。ボタンは受けつける）
     if (this.hs > 0) { const r = Math.min(this.hs, dt); this.hs -= dt; dt -= r * .92; }
     this.st += dt;
-    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT', 'swapT', 'swBuf', 'rkBuf']) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['dodgeCd', 'iT', 'slowT', 'flash', 'staT', 'blockT', 'guardEnd', 'buf', 'sBuf', 'spBuf', 'shockT', 'blindT', 'staFail', 'gFail', 'mkT', 'slideT', 'spawnT', 'swapT', 'swBuf', 'rkBuf', 'sldT']) this[k] = Math.max(0, this[k] - dt);
     if ((this.comboT -= dt) <= 0) this.combo = 0;
     if (this.burnT > 0) { this.burnT -= dt; if ((this.burnTick -= dt) <= 0) { this.burnTick = .5; this.hurt(1.5, this.burner, true); if (!this.alive) return; } }
     // つかまれている（グローブのつかみ投げ）：つかんだ相手の前から頭の上へ持ち上げられて動けない。放されるか時間が切れると落ちる
@@ -2134,6 +2249,7 @@ class Fighter {
     const tgt = inp.face && inp.face.alive ? inp.face : null, tgtDir = tgt ? tgt.pos.clone().sub(this.pos).setY(0) : null;
     const act = WT[this.wt].act;
     this.inMv = ml > .1 ? mv : null; this.inAim = tgtDir; this.faceF = tgt;
+    if (this.clb || this.lad) { this.terrMove(dt, inp); this.anim(dt, 0); this.sync(); return; }   // よじ登り・はしご：技は出せない
     // 先に押された技は少しの間おぼえておき、いまの動きが終わったら出す
     if (inp.attack) this.buf = .3;
     if (inp.skill) this.sBuf = .3;
@@ -2142,7 +2258,27 @@ class Fighter {
     if (inp.item === 'rocket') { inp.item = null; if (this.inv.rocket > 0 || this.wt === 'rocket') this.rkBuf = SWAP.buf; }   // ロケラン：アイテムではなく持ち替え
     this.vel.set(0, 0, 0);
     let leap = false;
-    if (this.state === 'idle' && this.swapT > 0) {
+    if (this.state === 'idle' && (this.sld || this.sldT > 0)) {
+      // お腹で滑る（すべり台の坂）：坂を下る向きにだんだん速くなる。スティックのよこで少し曲がる。ジャンプで飛び出せる。技は出せない
+      this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
+      const c = this.sld;
+      if (c) {
+        const up = c.tb > c.ta ? 1 : -1, rise = Math.abs(c.tb - c.ta);
+        this.sldDir.set(-c.s * up, 0, -c.c * up);
+        this.sldV = Math.min(TERR.slideMax, Math.max(this.sldV, TERR.slide0) + G * TERR.slideA * rise / Math.hypot(rise, 2 * c.hd) * dt);
+        this.sldT = TERR.slideOut;
+      } else this.sldV *= Math.exp(-4 * dt);   // 坂を出たら少しずつ止まる
+      const D = this.sldDir, side = mv.x * D.z - mv.z * D.x;
+      this.vel.set(D.x * this.sldV + D.z * side * TERR.slideSteer, 0, D.z * this.sldV - D.x * side * TERR.slideSteer);
+      this.faceTo(D, 10, dt);
+      if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; this.sqv += 2.2; sfx('jump', this, .8); }
+      if (this.sldT <= 0) this.sldV = 0;
+    } else if (this.state === 'idle' && this.crawl) {
+      // ほふく前進（低い隙間）：ゆっくり進むだけ。技・ジャンプ・回避は出せない（押した技は捨てる）
+      this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
+      if (ml > .05) this.vel.set(mv.x * sp * TERR.crawl, 0, mv.z * sp * TERR.crawl);
+      if (ml > .1) this.faceTo(V3(mv.x, 0, mv.z), 10, dt);
+    } else if (this.state === 'idle' && this.swapT > 0) {
       // 持ち替えの間：技は出せない（押した技はおぼえておき、持ち替えが終わったら出る）。ゆっくり歩ける
       if (ml > .05) this.vel.set(mv.x * sp * SWAP.walk, 0, mv.z * sp * SWAP.walk);
       const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);
@@ -2332,16 +2468,66 @@ class Fighter {
     this.vel.add(this.kb); this.kb.multiplyScalar(Math.exp(-7 * dt));
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     pushOut(this.pos, .5, this.pos.y);
-    const g = groundAt(this.pos.x, this.pos.z, this.pos.y);
+    const wall = pushC, wnx = pushNx, wnz = pushNz;   // ぶつかった壁（よじ登れる縁を見る）
+    const g = groundAt(this.pos.x, this.pos.z, this.pos.y), gc = gHit, gc0 = this.gc;
     if (leap) { this.pos.y = Math.max(g, this.leapY + 2.4 * Math.sin(Math.PI * (this.st - .2) / .55)); this.vy = 0; this.ground = false; }
     else {
       this.vy -= G * dt; this.pos.y += this.vy * dt;
-      if (this.pos.y <= g) { if (!this.ground && this.vy < -4) this.sqv -= Math.min(3.2, -this.vy * .28); this.pos.y = g; this.vy = 0; this.ground = true; } else this.ground = false;
+      if (this.pos.y <= g) {
+        if (!this.ground && this.vy < -4) this.sqv -= Math.min(3.2, -this.vy * .28); this.pos.y = g; this.vy = 0; this.ground = true;
+        if (gc && gc.bounce) { this.vy = gc.bounce; this.ground = false; this.sqv -= 2.5; puff(this.pos, 0xe8d2ad, 3); sfx('jump', this, .7); }   // 跳ね台：乗るとはね上がる
+      }
+      // 坂を下りるときは足もとについていく（坂の上・坂から出た所だけ。今の舞台の段差は今までどおり落ちる）
+      else if (this.ground && this.vy <= 0 && this.pos.y - g < .45 && ((gc && gc.k === 1) || (gc0 && gc0.k === 1))) { this.pos.y = g; this.vy = 0; }
+      else this.ground = false;
     }
+    this.gc = this.ground ? gc : null; this.sld = this.gc && this.gc.slide ? this.gc : null;
+    // 頭の上：足もとから天井までが立っている高さより低ければ、ほふく。天井に頭が当たったら止める
+    const cl = ceilAt(this.pos.x, this.pos.z, this.pos.y);
+    this.crawl = cl - g < BODY_H;
+    const hh = this.crawl ? CRAWL_H : BODY_H;
+    if (this.pos.y + hh > cl) { this.pos.y = Math.max(g, cl - hh); if (this.vy > 0) this.vy = 0; }
+    if (this.state === 'idle' && !this.swapT && !this.crawl && ml > .3) this.terrStart(mv, ml, wall, wnx, wnz);
     const spd = Math.hypot(this.vel.x, this.vel.z);
     if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge' || this.state === 'reload' || (this.state === 'attack' && this.mvD().walk)) && spd > .5 && this.ground) this.phase += dt * (this.dash ? 17 : 13);
     else this.phase *= .85;
     this.anim(dt, spd); this.sync();
+  }
+  // 地形の動きを始める（1人用の地形。ボタンは使わず、ふれると自動で出る）：はしごの前でそちらへ進む → はしご、よじ登れる縁へ押す → よじ登り
+  terrStart(mv, ml, wall, wnx, wnz) {
+    for (const c of ladders) {
+      toLocal(c, this.pos.x, this.pos.z);
+      if (Math.abs(LX) > c.hw + .2 || LZ < -c.hd - TERR.ladFar || LZ > c.hd || this.pos.y < c.ba - .3 || this.pos.y > c.h - TERR.ladTop) continue;
+      if ((mv.x * c.s + mv.z * c.c) / ml < .6) continue;
+      const lx = clamp(LX, -Math.max(0, c.hw - .3), Math.max(0, c.hw - .3)), lz = -c.hd - .45;
+      this.pos.x = c.cx + lx * c.c + lz * c.s; this.pos.z = c.cz - lx * c.s + lz * c.c; this.yaw = c.yaw;
+      this.lad = { c }; this.vy = 0; this.sldT = 0; return;
+    }
+    if (!wall || !wall.ledge || -(mv.x * wnx + mv.z * wnz) / ml < .6) return;
+    toLocal(wall, this.pos.x, this.pos.z); const top = topAt(wall, LZ), up = top - this.pos.y;
+    if (up <= .4 || up > TERR.reach) return;
+    this.yaw = Math.atan2(-wnx, -wnz); this.climbTo(this.pos.x - wnx * TERR.over, top, this.pos.z - wnz * TERR.over);
+  }
+  climbTo(x, y, z) { this.clb = { t: 0, x0: this.pos.x, y0: this.pos.y, z0: this.pos.z, x1: x, y1: y, z1: z }; this.vy = 0; this.sldT = 0; this.sqv += 1.2; sfx('jump', this, .5); }
+  // よじ登り・はしごの間の動き（モーションはまだ。作者に1つ見せてから作る）
+  terrMove(dt, inp) {
+    this.vel.set(0, 0, 0); this.kb.set(0, 0, 0); this.vy = 0; this.ground = false; this.dash = false; this.buf = this.sBuf = this.spBuf = 0; this.phase *= .85;
+    const C = this.clb;
+    if (C) {
+      // よじ登り：縁の高さまで上がってから（climb の前の 6割）、上へ乗る
+      const k = (C.t += dt) / TERR.climb, a = ease(clamp(k / .6, 0, 1)), b = ease(clamp((k - .6) / .4, 0, 1));
+      this.pos.set(C.x0 + (C.x1 - C.x0) * b, C.y0 + (C.y1 - C.y0) * a, C.z0 + (C.z1 - C.z0) * b);
+      if (k >= 1) { this.clb = null; this.pos.y = groundAt(this.pos.x, this.pos.z, C.y1); this.ground = true; }
+      return;
+    }
+    // はしご：はしごへ向けてスティックを倒すと登る、反対で下りる。上まで来たら上の床へ乗る。ジャンプ・回避で手をはなす
+    const c = this.lad.c, mv = inp.move, push = mv.x * c.s + mv.z * c.c;
+    this.yaw = c.yaw;
+    if (inp.jump || inp.dodge) { this.lad = null; if (inp.jump) this.vy = 6; this.kb.set(-c.s * 5, 0, -c.c * 5); return; }
+    if (Math.abs(push) > .3) this.pos.y += Math.sign(push) * TERR.ladder * dt;
+    if (this.pos.y >= c.h - TERR.ladTop) { this.lad = null; this.climbTo(this.pos.x + c.s * (TERR.over + .45 + 2 * c.hd), c.h, this.pos.z + c.c * (TERR.over + .45 + 2 * c.hd)); return; }
+    const g = groundAt(this.pos.x, this.pos.z, this.pos.y);
+    if (this.pos.y <= g) { this.pos.y = g; this.lad = null; this.ground = true; }
   }
   // いまの技のデータ（mv を渡すとその技）
   mvD(mv) { return moveOf(this.wt, mv || this.mv); }
@@ -2695,6 +2881,7 @@ class Fighter {
     if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
     if (!silent && this.state === 'guard' && this.facing(kbv, src) && !(x && x.ub)) { this.block(dmg, src, kbv, x); return false; }
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
+    if (!silent) this.clb = this.lad = null;   // よじ登り・はしごの途中で当たると落ちる
     if (src && src !== this) { src.dealt += dmg; this.lastBy = src; this.lastByT = clock; this.hits.push([src, clock, dmg]); if (this.hits.length > 40) this.hits.shift(); }   // hits：アシストを決めるための、受けた攻撃の記録
     dmgText(this, dmg, silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));
     if (silent) sfx('burn', this, .7);
@@ -2759,7 +2946,8 @@ class Fighter {
     if (this.wt === 'rocket') this.setWeapon(this.weapons[this.wi], true);
     this.inv.rocket = mode === 'practice' && this.isPlayer ? WT.rocket.mag : 0; delete this.ammoBy[RKT_ID];
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: STA.max,
-      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [] });
+      gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [],
+      crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldT: 0, gc: null });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
     if (this.isPlayer) { if (!re) this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
@@ -3903,7 +4091,7 @@ function updateCamera(dt) {
   if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); return; }
   if (scopeCamera(dt)) return;
   const C = camC();
-  setFov(C.fov); setFog(48, 100);
+  setFov(C.fov); if (mode === 'solo') setFog(SOLO.fog[0], SOLO.fog[1]); else setFog(48, 100);
   if (!lockT) {
     cam.yaw -= camDX * .006 + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt;
     cam.pitch = clamp(cam.pitch + camDY * .004, C.pmin, C.pmax);
@@ -3989,7 +4177,8 @@ function updateHud() {
   if (ws.classList.contains('swapping') !== (swp && !rkw)) ws.classList.toggle('swapping', swp && !rkw);
   if (bs.classList.contains('swapping') !== (swp && rkw)) bs.classList.toggle('swapping', swp && rkw);
   const ql = spect && !online && gs === 'play' ? '結果へ' : 'やめる'; if (quitEl.textContent !== ql) quitEl.textContent = ql;   // CPU戦の観戦中は、すぐ結果へ
-  if (mode === 'practice') topEl.textContent = 'れんしゅう';
+  if (mode === 'solo') { if (topEl.textContent !== SOLO.top) topEl.textContent = SOLO.top; }   // 1人用：solo.js が決める（PenGame.solo.top）
+  else if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
     // 撃破数のルール：時間と、倒れている間は復活までの秒。下の帯に点数（チーム戦はチームの合計）
     topEl.textContent = !player.alive && gs === 'play' ? `復活まで ${Math.max(1, Math.ceil(RULE_N.revive - player.st))}… / ${mmss(tl)}` : `のこり ${mmss(tl)}`;
@@ -4025,16 +4214,24 @@ function updateHud() {
     wpnBtn.classList.toggle('empty', player.ammo <= 0);
     wpnBtn.style.setProperty('--cd', player.state === 'reload' ? (100 - player.st / WT[player.wt].rl * 100) + '%' : '0%');
   } else if (wpnBtn.style.getPropertyValue('--cd')) wpnBtn.style.removeProperty('--cd');
-  // minimap
-  const S = mapC.width, k = S / (2 * A + 2), X = x => (x + A + 1) * k;
+  // minimap：試合は舞台の全部。1人用は自分をまん中に SOLO.map m まで（近くのマスの当たりだけ描く。高さは自分の足もとからくらべる）
+  const solo = mode === 'solo', S = mapC.width, half = solo ? SOLO.map : A + 1, mcx = solo ? player.pos.x : 0, mcz = solo ? player.pos.z : 0, py = solo ? player.pos.y : 0;
+  const k = S / (2 * half), X = x => (x - mcx + half) * k, Z = z => (z - mcz + half) * k;
   mx.fillStyle = '#c99f68'; mx.fillRect(0, 0, S, S);
-  for (const c of colliders) { mx.fillStyle = c.h > 1.2 ? '#f6f1e2' : '#7a5a35'; mx.fillRect(X(c.x0), X(c.z0), (c.x1 - c.x0) * k, (c.z1 - c.z0) * k); }
-  for (const c of chests) if (c.active) { mx.fillStyle = '#f2c230'; mx.fillRect(X(c.x) - 5, X(c.z) - 5, 10, 10); }
+  const cl = solo ? colNear(mcx - half, mcz - half, mcx + half, mcz + half).filter(c => c.h > py - .5).sort((a, b) => a.h - b.h) : colliders;
+  for (const c of cl) {
+    const r = c.h - py; mx.fillStyle = r > 1.2 ? '#f6f1e2' : solo && r <= .4 ? '#dcc08e' : '#7a5a35';
+    if (!c.yaw) { mx.fillRect(X(c.x0), Z(c.z0), (c.x1 - c.x0) * k, (c.z1 - c.z0) * k); continue; }
+    mx.beginPath();
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = a * c.hw, lz = b * c.hd; mx.lineTo(X(c.cx + lx * c.c + lz * c.s), Z(c.cz - lx * c.s + lz * c.c)); }
+    mx.fill();
+  }
+  if (!solo) for (const c of chests) if (c.active) { mx.fillStyle = '#f2c230'; mx.fillRect(X(c.x) - 5, X(c.z) - 5, 10, 10); }
   for (const f of fighters) {
     if (!f.alive || f.isPlayer) continue;
-    mx.fillStyle = f === lockT ? '#ff2d1a' : ally(f, player) ? '#3a8dff' : '#d33a2c'; mx.beginPath(); mx.arc(X(f.pos.x), X(f.pos.z), 7, 0, 7); mx.fill();
+    mx.fillStyle = f === lockT ? '#ff2d1a' : ally(f, player) ? '#3a8dff' : '#d33a2c'; mx.beginPath(); mx.arc(X(f.pos.x), Z(f.pos.z), 7, 0, 7); mx.fill();
   }
-  mx.save(); mx.translate(X(player.pos.x), X(player.pos.z)); mx.rotate(-player.yaw);
+  mx.save(); mx.translate(X(player.pos.x), Z(player.pos.z)); mx.rotate(-player.yaw);
   mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, 12); mx.lineTo(8, -8); mx.lineTo(-8, -8); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
 }
 // 画面の外の敵の矢印：近く（12m以内）にいるのに画面に映っていない敵の向きを、画面のまん中のまわりに出す。攻撃してくる途中なら赤
@@ -4151,8 +4348,11 @@ const quiet = p => { if (p && p.catch) p.catch(e => console.warn(e)); return p; 
 let endT = 0, won = false;
 // online：対人戦の部屋にいるか。room：部屋の情報。match：いま遊んでいる試合（開始前・部屋の画面では null）
 let online = false, room = null, match = null, spect = false, countN = 0;
-// mode：'cpu'（CPUと対戦）／'practice'（練習モード）／'online'（対人戦）
+// mode：'cpu'（CPUと対戦）／'practice'（練習モード）／'online'（対人戦）／'solo'（1人用。下の「1人用の接続口」）
 let mode = 'cpu';
+// 1人用：mod（js/solo.js が登録したもの）・run（いま遊んでいる回）・root（1人用の世界の形を入れる箱）・arena（しまっておく試合の舞台の当たり）
+// sky/fog 空の色と霧・top 上の帯の文字・map ミニマップに映す広さ（まん中から端まで m）・downAt 自分が倒れた時刻・why 終わった訳
+const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null };
 const subs = [], matchSubs = [];
 const unsub = a => { while (a.length) a.pop()(); };
 const byId = id => fighters.find(f => f.id === id);
@@ -4213,12 +4413,12 @@ let quitArm = 0;
 function quitMatch() {
   if (online || (gs !== 'play' && gs !== 'ending')) return;
   if (spect && gs === 'play') { timeUp(true); return; }   // CPU戦の観戦中：「結果へ」で、残っている羽をHPで並べて終わる
-  if (mode === 'practice' || quitArm > 0) { goHome(); return; }
+  if (mode === 'practice' || quitArm > 0) { if (mode === 'solo') soloEnd('quit'); else goHome(); return; }
   quitArm = 2.5; $('#quit').classList.add('arm'); toast('もう一度押すとホームに戻ります');
 }
 $('#quit').addEventListener('click', quitMatch);
 function checkEnd() {
-  if (gs !== 'play' || mode === 'practice' || (!online && rule.re)) return;   // 撃破数のルールは、倒されても復活するので時間まで続く
+  if (gs !== 'play' || mode === 'practice' || mode === 'solo' || (!online && rule.re)) return;   // 1人用は solo.js が決める（soloTick）   // 撃破数のルールは、倒されても復活するので時間まで続く
   const alive = fighters.filter(f => f.alive);
   if (online) {
     // 対人戦：自分が倒れても試合は続く（観戦）。残り1羽以下で終わり
@@ -4680,13 +4880,14 @@ const ped = new THREE.Group();
   ped.visible = false; scene.add(ped);
 }
 function captureStage() { STAGE = scene.children.filter(o => !o.isLight && o !== ped && o !== sun.target); }
-// 舞台の見せ方：full（試合：全部）・clean（タイトル・ホーム・部屋：床とものさしだけ残して、うしろをすっきり）・studio（そうび・ずかん）
+// 舞台の見せ方：full（試合：全部）・clean（タイトル・ホーム・部屋：床とものさしだけ残して、うしろをすっきり）・studio（そうび・ずかん）・solo（1人用：試合の舞台は全部隠す）
 let scenery = 'full';
 function setScenery(m) {
   if (m === scenery) return; scenery = m; studioOn = m === 'studio';
   for (const o of STAGE) o.visible = m === 'full' || (m === 'clean' && !!o.userData.base);
   if (m === 'full') for (const c of chests) c.g.visible = c.active;
-  scene.background = studioOn ? studioBg : new THREE.Color(SKY);
+  scene.background = studioOn ? studioBg : new THREE.Color(m === 'solo' ? SOLO.sky : SKY);
+  scene.fog.color.set(m === 'solo' ? SOLO.sky : SKY);
   ped.visible = studioOn;
 }
 // 霧：タイトルとホームでは近めにかけて、うしろのごちゃごちゃを薄くする
@@ -4706,7 +4907,8 @@ function syncGs() {
   if (gs !== 'end') $('#ov').classList.remove('side');
   if (gs !== 'ending' && gs !== 'end') document.body.removeAttribute('data-cer');
   document.body.toggleAttribute('data-re', !!(gs !== 'end' && !isMenu() && mode === 'cpu' && (rule.re || rule.bo)));   // 撃破数のルールの試合中（点数の帯を出す）
-  setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : 'full');
+  setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
+  document.body.toggleAttribute('data-solo', mode === 'solo' && !isMenu());   // 1人用の試合中（solo.js が CSS で使える）
   // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
   const bg = studioOn ? '#17335d' : '#f1dfc2';
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
@@ -4723,6 +4925,7 @@ $('#title').addEventListener('click', e => { if (gs === 'title' && !e.target.clo
 function homeRoster() { return [Object.assign(offlineRoster()[0], { x: 0, z: 1, yaw: 0 })]; }
 // card：開いておくカード（部屋から出たときは「たいせん」に戻る）
 function goHome(msg, card) {
+  if (SOLO.run) soloTeardown();
   online = false; match = null; mode = 'cpu'; rule = RULES.surv; GD.use();
   spawnRoster(homeRoster()); Object.assign(lob, { a: -.42, p: .16, zoom: 1, idle: 0 });
   gs = 'home'; renderHome(); closeCard();
@@ -4765,6 +4968,8 @@ function openCard(k) {
     cb.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => codeKey(b.dataset.n)));
     $('#jn').addEventListener('click', () => joinRoom(codeIn));
     showCode();
+  } else if (k === 'solo' && SOLO.mod && SOLO.mod.card && soloCall(() => SOLO.mod.card(cb, PenGame), true)) {
+    // 1人用：solo.js が中身を作る（登録していなければ下の「準備中」）
   } else if (k === 'solo') {
     cb.innerHTML = `
       <p><b style="color:#ffd54a">ダンジョン（準備中）</b></p>
@@ -5438,6 +5643,101 @@ function onEvent(e) {
   }
 }
 
+// ---------- 1人用の接続口（2026-12-18。企画書「6. モード」の「1人用モードとGPTの分担」・docs/solo.md） ----------
+// game.js は全体が1つの { } に閉じているので、1人用（GPT が作る js/solo.js）からは window.PenGame だけを使う。
+// solo.js はここの中身を書きかえない。足りない窓口は docs/solo-requests.md に書いて、Claude が足す。
+// 名前を変えたり消したりしない（solo.js がこわれる）。足したら v を上げて docs/solo.md に書く
+// solo.js のまちがいでゲーム全体が止まらないように、solo.js の関数は soloCall で呼ぶ（エラーはコンソールに出す。テストが拾う）
+function soloCall(f, quietOk) { try { f(); return true; } catch (e) { console.error('[solo.js]', e); if (!quietOk) toast('1人用でエラーが出ました'); return false; } }
+const soloOnly = f => (...a) => { if (!SOLO.run) { console.error('[solo.js] 1人用の回の外では地形を足せません'); return null; } return f(...a); };
+// 1人用の回を始める。run：{ build(G) 世界を作る, spawn: { x, z, y, yaw } 出る場所, update(dt, G) 毎フレーム, onDown(G) 自分が倒れた, onEnd(why, G) 終わり（片づけ）,
+//   sky 空と霧の色, fog: [近, 遠], map ミニマップの広さ, items: { potion, bomb } 最初の持ち物 }
+function soloStart(run) {
+  if (online || !run || gs === 'play') return false;
+  if (SOLO.run) soloTeardown();
+  online = false; match = null; mode = 'solo'; rule = RULES.surv; GD.use();
+  Object.assign(SOLO, { run, top: '', downAt: null, why: '', sky: run.sky != null ? run.sky : SKY, fog: run.fog || [48, 100], map: run.map || 18 });
+  SOLO.arena = [colliders.slice(), ladders.slice()]; setCols([], []);
+  SOLO.root = new THREE.Group(); SOLO.root.name = 'solo'; scene.add(SOLO.root);
+  if (run.build && !soloCall(() => run.build(PenGame))) { soloTeardown(); goHome('1人用の世界を作れませんでした', 'solo'); return false; }
+  const sp = run.spawn || {}, it = run.items || {};
+  spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
+  beginCam(); gs = 'play'; timeLeft = Infinity; quitArm = 0; closeCard();
+  syncGs(); soloSun(); sfx('go'); cv.focus?.();
+  return true;
+}
+// 終わる（why：'clear' クリア・'down' 倒された・'quit' やめた など、solo.js が決めてよい）。ホームの「ひとりで」のカードを開く
+function soloEnd(why, msg) { if (!SOLO.run) return; SOLO.why = why || 'end'; goHome(null, 'solo'); if (msg) { setMsg(msg); if (!$('#msg')) toast(msg); } }   // 文字：カードに #msg があればそこ、なければまん中に少し出す
+// 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
+function soloTeardown() {
+  const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null;
+  if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
+  if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
+  if (SOLO.root) { scene.remove(SOLO.root); disposeTree(SOLO.root); SOLO.root = null; }
+  if (SOLO.arena) { setCols(SOLO.arena[0], SOLO.arena[1]); SOLO.arena = null; }
+  Object.assign(SOLO, { top: '', downAt: null, why: '' });
+  sun.position.set(16, 30, 10); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
+  scene.fog.color.set(SKY);
+}
+// 大きいマップでも影が出るように、日の光（影をつくる広さ ±30m）を自分について動かす
+function soloSun() {
+  if (!player) return; const p = player.pos;
+  sun.position.set(p.x + 16, p.y + 30, p.z + 10); sun.target.position.set(p.x, p.y, p.z); sun.target.updateMatrixWorld();
+}
+function soloTick(dt) {
+  const R = SOLO.run; if (!R || gs !== 'play') return;
+  soloSun();
+  if (!player.alive && SOLO.downAt === null) { SOLO.downAt = clock; if (R.onDown) soloCall(() => R.onDown(PenGame)); }
+  if (!player.alive && !R.onDown && clock - SOLO.downAt > 2.5) { soloEnd('down', 'たおれてしまった…'); return; }   // onDown がなければ、少ししてホームへ
+  if (R.update && !soloCall(() => R.update(dt, PenGame))) R.update = null;   // エラーが出たら、その回はもう呼ばない
+}
+// 当たりを目で見る（作るときの確かめ用）：箱は青・坂は緑（滑る坂は橙）・よじ登れる縁は黄・跳ね台は桃・はしごは紫
+function colShape(c) {
+  const P = [], top = [c.ta, c.tb], bot = [c.ba, c.bb];
+  for (const yi of [0, 1]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const lx = a * c.hw, lz = b * c.hd, y = (yi ? top : bot)[b < 0 ? 0 : 1];
+    P.push(c.cx + lx * c.c + lz * c.s, y, c.cz - lx * c.s + lz * c.c);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+  return g;
+}
+function colView(on) {
+  if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
+  if (!on) return;
+  const G = SOLO.view = new THREE.Group(); G.name = 'colview'; scene.add(G);
+  for (const c of colliders.concat(ladders)) {
+    const col = c.k === 2 ? 0xb04cff : c.bounce ? 0xff5fae : c.ledge ? 0xffd21a : c.k === 1 ? (c.slide ? 0xff8a1a : 0x2fbf4f) : 0x2f7dff, geo = colShape(c);
+    G.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .28, depthWrite: false })));
+    G.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: col })));
+  }
+}
+const PenGame = {
+  v: 1,
+  THREE, scene, camera, renderer,
+  // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
+  util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
+  // 地形の当たり（1人用の回の中だけ。終わると消える）。返す当たりは remove で消せる（扉・ボス戦の囲いなど）。o の中身は docs/solo.md
+  col: {
+    box: soloOnly(o => addShape(o, 0)), ramp: soloOnly(o => addShape(o, 1)), ladder: soloOnly(o => addLadder(o)), remove: soloOnly(c => removeCol(c)),
+    groundAt: (x, z, y) => groundAt(x, z, y == null ? 1e9 : y), ceilAt, segHit, view: colView,
+    get list() { return colliders.concat(ladders); }, CELL: COL_CELL, BODY_H, CRAWL_H, TERR,
+  },
+  // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)
+  fx: { sfx, toast, shake, puff, sparks, impact, particle },
+  solo: {
+    // mod：{ card(el, G) ホームの「ひとりで」のカードの中身を el に作る }
+    register(mod) { SOLO.mod = mod || null; if (cardK === 'solo') openCard('solo'); },
+    start: soloStart, end: soloEnd,
+    get running() { return !!SOLO.run; }, get root() { return SOLO.root; },
+    get top() { return SOLO.top; }, set top(t) { SOLO.top = String(t || ''); },   // 上の帯の文字
+  },
+  // 1人用の保存（クーラーボックスの広さなど）：data は保存に入る（ふつうの JSON にできる物だけ）。write で書きこむ
+  save: { get data() { if (!save.solo || typeof save.solo !== 'object') save.solo = {}; return save.solo; }, write: writeSave },
+  get player() { return player; }, get fighters() { return fighters; }, get gs() { return gs; }, get mode() { return mode; }, get clock() { return clock; },
+};
+window.PenGame = PenGame;
+
 // ---------- loop ----------
 let last = performance.now(), clock = 0;
 function frame(now) {
@@ -5462,10 +5762,11 @@ function frame(now) {
       else if (f.dummy) f.update(dt, act ? homeInput(f, dt, Math.atan2(player.pos.x - f.pos.x, player.pos.z - f.pos.z)) : still);
       else f.update(dt, f.alive && act && f.cpu ? aiInput(f, dt) : still);
     }
-    separate(); updateProjs(dt); updateBombs(dt); updateChests(dt); updateTraps(dt);
+    separate(); updateProjs(dt); updateBombs(dt); if (mode !== 'solo') updateChests(dt); updateTraps(dt);   // 宝箱は試合の舞台のもの
+    if (mode === 'solo') soloTick(dt);
     if (online) for (const f of fighters) if (f.owned) sendState(f);
     if (mode === 'practice') { for (const f of fighters) if (!f.alive && f.st > 2.4) f.revive(); }
-    else if (gs === 'play') {
+    else if (gs === 'play' && mode !== 'solo') {
       if (!online && rule.re) for (const f of fighters) if (!f.alive && f.st >= RULE_N.revive) f.revive();   // 撃破数のルール：倒されてから少したったら復活
       const s0 = Math.ceil(timeLeft); timeLeft -= dt;
       if (Math.ceil(timeLeft) !== s0 && s0 <= 6 && s0 > 1) sfx('tick');   // 残り5秒からカウント
@@ -5486,7 +5787,7 @@ function frame(now) {
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; } };
-function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); }
+function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };
 function startPrev() {

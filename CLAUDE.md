@@ -40,8 +40,10 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/weapons.js` | 武器の部品キット（ひな形）とレシピ。`WeaponKit(...)` |
 | `js/sound.js` | 効果音とBGM（ブラウザで合成） |
 | `js/net.js` | Firebase の接続。`?mock` で `tools/fake-firebase.js` |
+| `js/solo.js` | 1人用（ダンジョン）。**GPT（Codex）のファイル**（いまは空のひな形）。本体とは `window.PenGame` だけでつながる |
 | `database.rules.json` | Firebase のルール（作者が反映する） |
 | `docs/design.md` | 企画書 |
+| `docs/solo.md`・`docs/solo-requests.md` | GPT への説明（窓口と地形の当たり。窓口を足したら書き足す）と、GPT からの窓口のおねがい |
 | `tools/test/` | テスト（一覧は `tools/test/README.md`） |
 
 ### game.js の大事なところ（`grep -n` で探す）
@@ -58,6 +60,8 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 - サブ武器 `doSwap`・宝箱の武器 `doRocket`・弾 `projs`/`updateProjs`
 - ボタンは指が少し動いても押せるしくみ（`tapB`）がある。新しいボタンもそのまま対象
 - `window.__dbg`：`?mock` のときだけ。テストから中を見る・`freeze`・ゲームの時計 `clock`
+- 当たり（地形）：`colliders`（箱・坂）と `ladders`（はしご）。形は `makeCol`（回した四角の上に立つ形。上の面 `ta→tb`・下の面 `ba→bb`・しるし `ledge`/`bounce`/`slide`）。4m の区画 `colGrid`/`colNear`。`groundAt`・`ceilAt`・`pushOut`（押した壁 `pushC`）・`insideSolid`・`segHit`。地形の動き `TERR`・`terrStart`/`terrMove`（ほふく `crawl`・よじ登り `clb`・はしご `lad`・滑る `sld`）
+- **1人用の接続口 `window.PenGame`**（`SOLO`・`soloStart`/`soloEnd`/`soloTeardown`/`soloTick`）：名前を変えたり消したりしない（`solo.js` がこわれる）。足したら `v` を上げて `docs/solo.md` に書く。`solo.js` の関数は `soloCall` で呼ぶ
 
 ## テスト
 
@@ -73,6 +77,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 - **いらないテストは動かさない**。変えた所に関係するものだけ：
   - 技・モーション・武器の形 → `motion`（形を変えたら `"play.js q"` で重さも）。`MVLIST` に足したら `net` も
   - サブ武器 → `sub.js`。ロケラン・宝箱・4つ目のマス → `rocket.js`。グローブ → `glove.js`
+  - 当たり・地形の動き・`PenGame` → `terrain.js`（当たりは全部の動きに効くので、変えたら `motion` も）。GPT の PR は `terrain.js` と GPT の `solo*.js` を回す
   - **勝利画面・`cerAnim`・Fighter の共通の動きを変えたら `cer.js`**（モーションのテストだけでは勝利画面のこわれは見つからない。2026-12-18 生き残りの勝利画面が固まった）
   - ルール・HUD・結果 → `rules.js`。画面・ボタン・文字 → `ui`。工房 → `kobo.js`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
   - `all`（約3分）は変えた所が広いとき（保存・HUD・`index.html`・`STATES` など）だけ。`all`・`cpu.js` はプッシュの前に1回だけ
@@ -91,11 +96,12 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 - 武器：片手剣＋盾 3本（監修OK）・大剣 3本（作者OK）・双剣 3本（作者「いい感じ」）・銃 3本・スナイパー 1本（ためし）・ロケットランチャー（宝箱）・グローブ 1本（アイアンナックル。構えとストレートは作者OK、作り直し3回目）
 - 武器の種類の方針：片手剣（盾なし）は保留、パチンコを追加予定（ずかんに準備中）、ブラスターは銃の種類のひとつ
 - CPU：9羽（`CPUS`。名前と見た目は仮）
+- 1人用：**接続口（`window.PenGame` v1）と地形の当たり（坂・くぐれる床・跳ね台・よじ登れる縁・はしご・滑る坂・区画分け）を作った**（2026-12-18）。地形の動きは動くがモーションはまだ。`js/solo.js` は空のひな形
 
 ## 次にやること（順番は企画書の「8. 作る順番」と「次に変えること」）
 
 0. 作者に試してもらう：ロケットランチャー（強さ・宝箱 15%・CPUの使い方）、スナイパー（置き場所・CPUに持たせるか）、グローブ（ほかの技・のけぞり・つかみ投げなど）、銃（直した版）、サブ武器、撃破数の点、勝利画面の演出、大剣のため・ガード
-0.5 頭と体の装備（見た目）を作っていく（どれから・何個かを先に決める）。1人用モード（ダンジョン）は GPT（Codex）に任せると決めた（企画書「6. モード」の「1人用モードとGPTの分担」）。次は Claude が接続口・敵の土台・`AGENTS.md`・`docs/solo.md`・`solo` の枝を作る。GPT の PR は Claude が見てテストして `main` に入れる
+0.5 頭と体の装備（見た目）を作っていく（どれから・何個かを先に決める）。1人用モード（ダンジョン）は GPT（Codex）に任せると決めた（企画書「6. モード」の「1人用モードとGPTの分担」）。接続口と地形の当たりはできた。次は Claude が**敵の土台**（当たり・HP・ダメージ・倒れる・ロックオン・敵の攻撃が当たる）・強さの倍率・`AGENTS.md`・`docs/solo.md` の残り（最初の仕事）・`solo` の枝を作る → 地形の動きのモーションを1つ作って見せる。GPT の PR は Claude が見てテストして `main` に入れる
 1. 視点（「ふつう」と「肩ごし」）を作者にくらべてもらう。双剣の乱れ牙の動きすぎ・風のX字斬りの強さは相談。銃の種類ごとにため攻撃を変えるしくみは次の銃のとき
 2. 2対2の直し方は保留（作者「パッとしない」）
 3. 工房を使いやすくするのは後回し（始める前に、どこが使いにくいかを作者に聞く）
