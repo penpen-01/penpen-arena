@@ -119,6 +119,6 @@ Three.js（r128）で動きます。公開ページ：https://penpen-01.github.i
 - `js/net.js`：Firebase（Realtime Database と匿名ログイン）とのやりとり
 - `js/solo.js`：1人用（ダンジョン）。GPT（Codex）が作る（いまは空のひな形）。本体とは `js/game.js` の `window.PenGame`（1人用の接続口）だけでつながる。説明は `docs/solo.md`
 - `docs/design.md`：企画書 第2版（決まったこと・未定のこと・作る順番）
-- `docs/solo.md`・`docs/solo-requests.md`：1人用を作る GPT への説明（窓口と地形の当たり）と、窓口のおねがい
+- `docs/solo.md`・`docs/solo-requests.md`：1人用を作る GPT への説明（窓口・地形の当たり・敵の土台）と、窓口のおねがい
 - `database.rules.json`：Firebase のセキュリティルール（コンソールに貼るもの）
 - `tools/fake-firebase.js`：通信なしで対人戦を試すための偽物（URLに `?mock` を付けると使われる）

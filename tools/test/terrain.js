@@ -16,7 +16,7 @@ const SP = __dirname + '/out';
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#title'); await p.waitForTimeout(300);
   const arena = await ev(() => PenGame.col.list.length);
-  ok(await ev(() => PenGame.v === 1 && typeof PenGame.solo.start === 'function' && !PenGame.solo.running), '窓口がある（v1）');
+  ok(await ev(() => PenGame.v >= 1 && typeof PenGame.solo.start === 'function' && !PenGame.solo.running), '窓口がある（v1 から）');
   ok(await ev(() => PenGame.col.box({ x: 0, z: 0, w: 1, d: 1, h: 1 }) === null) && await ev(() => PenGame.col.list.length) === arena, '1人用の回の外では地形を足せない（試合の舞台はそのまま）');
 
   // 「ひとりで」のカード：登録していなければ準備中、登録すれば solo.js が作る
