@@ -109,5 +109,7 @@ Node・Python 3・Playwright と Chromium・three.js r128 の写し・IPA ゴシ
 npm install --no-save playwright
 npx playwright install --with-deps chromium
 mkdir -p tools/test/.cache && curl -sfL -o tools/test/.cache/three.min.js https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js
-apt-get install -y fonts-ipafont-gothic
+apt-get update && apt-get install -y fonts-ipafont-gothic
 ```
+
+- 3行目（cdnjs）と2行目（Chromium）はインターネットから取るので、setup の間にインターネットが使えないと失敗する
