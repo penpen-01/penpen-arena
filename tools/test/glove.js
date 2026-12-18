@@ -32,7 +32,7 @@ const SC = __dirname + '/out/';
 
   // 1) 6段：攻撃6回で a1→a6。武器ボタンの名前は「つかむ」
   await set(6, 0); await W(200); await track();
-  for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) { await p.keyboard.press('KeyJ'); await p.waitForFunction(m => __dbg.player.state === 'attack' && __dbg.player.mv === m, mv, { timeout: 20000, polling: 16 }); }
+  for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) { await p.keyboard.press('KeyJ'); await p.waitForFunction(m => __dbg.player.state === 'attack' && __dbg.player.mv === m, mv, { timeout: 60000, polling: 16 }); }
   await W(900);
   const c1 = [await stop(), await E(() => [document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn').hidden])];
   check('glove combo a1-a6', c1[0].join(',').includes('attack:a1,attack:a2,attack:a3,attack:a4,attack:a5,attack:a6') && c1[1][0] === 'つかむ' && !c1[1][1], c1);

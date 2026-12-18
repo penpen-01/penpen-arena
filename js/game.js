@@ -1642,7 +1642,7 @@ const DR = { W: { ax: -.75, ay: -1.1, az: .3, roll: 1.45 }, T: { ax: -.55, ay: 1
 // 双剣の技のキーを作る。fr：[時刻, 姿勢] の並び（時刻の順）。出てくる値だけ、始めの姿勢から順につなぎ、最後（d）は構えに戻す
 // （その値の最後のキーが d ちょうどなら戻さない。回る技は体のひねりを 2π で終えて、そのまま構えにつなぐ）
 function dk(d, fr, base = DUAL.idle) {
-  const K = {}, end = Object.assign({ spin: 0, lean: 0, dsq: 0, hop: 0, ext: 1, bext: 1, wr: 0, bwr: 0, fw: 0 }, base);
+  const K = {}, end = Object.assign({ spin: 0, lean: 0, dsq: 0, hop: 0, ext: 1, bext: 1, wr: 0, bwr: 0 }, base);
   for (const [t, o, lin] of fr) for (const c in o) (K[c] || (K[c] = [[0, c === 'hop' ? 0 : null]])).push(lin ? [t, o[c], 1] : [t, o[c]]);   // lin：そのキーへは線形につなぐ
   for (const c in K) if (K[c][K[c].length - 1][0] < d) K[c].push([d, end[c]]);
   return K;
@@ -1767,12 +1767,12 @@ const GP = {
 const PK = (A, B, b) => Object.assign({}, A, mir(B), b || {});
 const gSide = (L, fr) => L ? fr.map(([t, o, l]) => [t, mir(o), l]) : fr;
 // 手首・ヒレの長さ・足幅の初めの値（技のキーに書いていないときはこれ。構えの手首の曲げが技に残らないように）
-const GKD = { wr: 0, bwr: 0, ext: 1, bext: 1, fw: .45 };
+const GKD = { wr: 0, bwr: 0, ext: 1, bext: 1 };
 const GLOVE = {
-  idle: PK(GP.REST, GP.REST, { wr: 0, bwr: 0, ext: 1, bext: 1, fw: 0 }),       // ふだん：両手を下ろす（2026-12-18 作者「通常時は手を下ろしてて欲しい」）
-  ready: PK(GP.OSS, GP.OSS, { lean: .1, dsq: -.03, fw: .45, ext: 1, bext: 1 }),    // 戦っている間（技のあと少しの間）：押忍。足を開き、両拳を腰の前（体の幅より外）で前へ向ける。体はほとんど沈めない（作者「ずっと潰れている」）
+  idle: PK(GP.REST, GP.REST, { wr: 0, bwr: 0, ext: 1, bext: 1 }),       // ふだん：両手を下ろす（2026-12-18 作者「通常時は手を下ろしてて欲しい」）
+  ready: PK(GP.OSS, GP.OSS, { lean: .1, dsq: -.03, ext: 1, bext: 1 }),    // 戦っている間（技のあと少しの間）：押忍。両拳を腰の前（体の幅より外）で前へ向ける。体はほとんど沈めない（作者「ずっと潰れている」）
   charge: PK(GP.CHG, GP.READY, Object.assign({}, GKD, { spin: -.8, lean: .02, dsq: -.22 })),   // ため：右の拳を頭のうしろへ振りかぶり、左の拳で胸を守って低く（作者「いい感じ」のまま）
-  rush: PK(GP.OSS, GP.OSS, { lean: .45, dsq: -.05, ext: 1, bext: 1, fw: 0 }),   // 走りよる：押忍の拳のまま、低く前へ
+  rush: PK(GP.OSS, GP.OSS, { lean: .45, dsq: -.05, ext: 1, bext: 1 }),   // 走りよる：押忍の拳のまま、低く前へ
 };
 const gk = (d, fr) => dk(d, fr.map(([t, o, l]) => [t, Object.assign({}, GKD, o), l]), GLOVE.ready);   // グローブの技のキー（終わりは押忍の構えへ。そのあと少しして手を下ろす）
 const lerpB = (a, b, k) => { const o = {}; for (const c in b) o[c] = (a[c] || 0) + (b[c] - (a[c] || 0)) * k; return o; };
@@ -2864,13 +2864,13 @@ class Fighter {
     this.pose0 = { ax: p.arm.rotation.x, ay: p.arm.rotation.y, az: p.arm.rotation.z * p.ws, roll: p.glove ? -p.wpn.rotation.y - GL_TW : p.wpn ? p.wpn.rotation.z - p.handRoll : 0,
       spin: Math.atan2(Math.sin(m.rotation.y), Math.cos(m.rotation.y)), lean: m.rotation.x, gb: this.gb, push: 0, dsq: this.dsq, hop: 0 };
     if (p.dual || p.glove) Object.assign(this.pose0, { bx: p.lf.rotation.x, by: -p.lf.rotation.y, bz: p.lf.rotation.z, broll: p.glove ? p.off.rotation.y - GL_TW : -p.off.rotation.z - p.handRoll });
-    if (p.glove) Object.assign(this.pose0, { ext: -p.hand.position.y / .44, bext: -p.lhand.position.y / .44, wr: p.wpn.userData.wr || 0, bwr: p.off.userData.wr || 0, fw: this.fw || 0 });
+    if (p.glove) Object.assign(this.pose0, { ext: -p.hand.position.y / .44, bext: -p.lhand.position.y / .44, wr: p.wpn.userData.wr || 0, bwr: p.off.userData.wr || 0 });
     if (p.two) Object.assign(this.pose0, this.g2);
   }
   // いまの状態の姿勢。ax/ay/az 右腕（前後・水平・横に開く）、roll 剣のひねり、spin 体のひねり、lean 前かがみ、dsq かがみ、gb 盾の構え、push 盾で押す、hop 浮き
   pose(t) {
     if (this.p.two) return this.pose2(t);
-    const P = { ax: -.5, ay: 0, az: 0, roll: 0, bx: 0, by: 0, bz: 0, broll: 0, spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, lx: 0, ly: 0, lz: 0, ext: 1, bext: 1, wr: 0, bwr: 0, fw: 0, keyed: false, spinD: false }, s = this.state;
+    const P = { ax: -.5, ay: 0, az: 0, roll: 0, bx: 0, by: 0, bz: 0, broll: 0, spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, lx: 0, ly: 0, lz: 0, ext: 1, bext: 1, wr: 0, bwr: 0, keyed: false, spinD: false }, s = this.state;
     const D = this.p.dual; if (D) Object.assign(P, DUAL.idle);   // 双剣：左手も右手と同じように動かす（bx...）
     // グローブ：ふだんは両手を下ろす。技を出したあと少しの間（GL_FIGHT 秒）は押忍の構え（両拳を腰に）
     const Gl = this.p.glove; if (Gl) { if (s !== 'idle') this.glT = clock; Object.assign(P, clock - (this.glT || -9) < GL_FIGHT ? GLOVE.ready : GLOVE.idle); }
@@ -3098,16 +3098,13 @@ class Fighter {
     // 体を前へ倒す（lean）：足は地面に残して、体が地面にめりこまない分だけ持ち上げる
     const c = Math.cos(P.lean), s = Math.sin(P.lean), lift = Math.max(0, -(PEN_LIFT + bodyLow(c, s, sx, sy)));
     p.torso.rotation.x = P.lean; p.torso.position.y = PEN_LIFT + lift;
-    // fw：足を開く（グローブの構え）。歩くと狭める
-    const fwT = (P.fw || 0) * Math.max(0, 1 - (spd || 0) / 3); this.fw = (this.fw || 0) + (fwT - (this.fw || 0)) * (P.keyed ? 1 : Math.min(1, dt * 10));
     m.position.y = P.hop + Math.abs(Math.sin(P.tilt)) * .3; m.rotation.set(0, P.spin, P.tilt);   // 横にかたむけても、足が地面に沈まないように
     // 足：ふだんは地面。fa（0〜1）で体についていく（うつぶせ）。f0・f1：右足・左足を上げる
     for (let i = 0; i < 2; i++) {
       const ft = p.feet[i], up = i ? P.f1 : P.f0, k = P.fa, ly = -PEN_LIFT, lz = .12;
       const y = PEN_LIFT + lift + ly * sy * c - lz * sx * s, z = ly * sy * s + lz * sx * c;
       ft.rotation.x = P.lean * k + up * (k ? 2 : -2.5);   // 上げた足はつま先を上へ（うつぶせでは、足の裏を上へけり上げる）
-      ft.position.set(.26 * (i ? 1 : -1) * (1 + (sx - 1) * k) * (1 + this.fw), Math.max(y * k + up, -footLow(i, ft.rotation.x)), .12 + (z - .12) * k);   // つま先が地面に沈まないように
-      ft.rotation.y = (i ? 1 : -1) * this.fw * .6;   // 足を開いた構え（fw）は、つま先も外へ
+      ft.position.set(.26 * (i ? 1 : -1) * (1 + (sx - 1) * k), Math.max(y * k + up, -footLow(i, ft.rotation.x)), .12 + (z - .12) * k);   // つま先が地面に沈まないように
     }
     if (p.cape) p.cape.rotation.x = .15 + P.cape + Math.sin(clock * 6 + this.yaw) * .05;
     // どよーん（がっくり）：頭の上の青い縦線
@@ -4010,7 +4007,8 @@ function updateHud() {
     if (h !== scStr) { scoreEl.innerHTML = h; scStr = h; }
     const m = player.rw + '勝'; if (myScEl.textContent !== m) myScEl.textContent = m;
   }
-  else topEl.textContent = `${spect && !online ? '観戦中　' : ''}残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
+  // 勝利画面では倒れた羽も並べるために起こすので、残りの数はそのまま（数えなおすと「残り 4人」になる）
+  else if (!cer) topEl.textContent = `${spect && !online ? '観戦中　' : ''}残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
   // スキルボタン：ストックが1つたまるまで暗く、3つで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
   sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
   sklBtn.classList.toggle('full', player.gauge >= GAUGE.special);
