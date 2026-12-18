@@ -20,6 +20,7 @@ const SP = __dirname + '/out';
   ok(await ev(() => PenGame.col.box({ x: 0, z: 0, w: 1, d: 1, h: 1 }) === null) && await ev(() => PenGame.col.list.length) === arena, '1人用の回の外では地形を足せない（試合の舞台はそのまま）');
 
   // 「ひとりで」のカード：登録していなければ準備中、登録すれば solo.js が作る
+  await ev(() => PenGame.solo.register(null));   // solo.js が作ったカードを外して、登録がないときを見る（あとでテスト用のカードを登録する）
   await p.click('#h-solo'); await p.waitForTimeout(150);
   ok(/準備中/.test(await p.textContent('#h-cb')), '登録がなければ「準備中」');
   await ev(() => PenGame.solo.register({ card(el) { el.innerHTML = '<button id="go-solo" class="mb blue"><span>ためしのコース</span></button>'; el.querySelector('#go-solo').onclick = () => window.__go(); } }));
@@ -55,6 +56,8 @@ const SP = __dirname + '/out';
   await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');
   let r = await ev(() => ({ n: PenGame.fighters.length, solo: document.body.hasAttribute('data-solo'), bg: '#' + PenGame.scene.background.getHexString(), cols: PenGame.col.list.length, root: PenGame.solo.root.children.length, top: document.querySelector('#top').textContent }));
   ok(r.n === 1 && r.solo && r.bg === '#cfe6ff' && r.cols === 16 && r.root > 10, '1人用の回が始まる（自分だけ・空の色・当たりは1人用の物だけ） ' + JSON.stringify(r));
+  await p.waitForFunction(() => document.querySelector('#top').textContent === '', null, { timeout: 5000 }).catch(() => {});   // 前の試合の帯は次のコマで消える（遅い環境で先に読まないように）
+  r.top = await p.textContent('#top');
   ok(r.top === '', '上の帯は solo.js が決める（はじめは空）');
   await ev(() => { PenGame.solo.top = 'ためしのコース'; }); await wait(.2);
   ok(await p.textContent('#top') === 'ためしのコース', '上の帯の文字');
