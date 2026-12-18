@@ -47,7 +47,7 @@ const FL = {
   survSec: '生き残りの時間（秒）', duelWins: '1対1で勝ちになるラウンドの数', roundSec: '1対1の1ラウンドの時間（秒）', scoreSec: '撃破数・チーム戦の時間（秒）', revive: '倒されてから復活まで（秒）', safe: '復活してからの無敵（秒）', killPt: '撃破（とどめ）の点', assistPt: 'アシストの点', deathPt: '倒されたときに引く点', assistSec: 'アシストになる時間（倒れる前の秒）', assistDmg: 'アシストになるダメージ（合計）',
 };
 // 動きと合わせてある数字（時刻・長さ）は、工房では変えない（変えるとモーションとずれる）
-const SKIP = new Set(['t', 't0', 'tick', 'dur', 'hop', 'go', 'open', 'armor', 'slide', 'down', 'hand', 'fx', 'kind', 'form', 'snd', 'shot', 'nf', 'pierce', 'next', 'anim', 'shield', 'col', 'bolt', 'snipe', 'rkt']);
+const SKIP = new Set(['t', 't0', 't2', 'tick', 'dur', 'hop', 'go', 'open', 'armor', 'slide', 'down', 'hand', 'fx', 'kind', 'form', 'snd', 'shot', 'nf', 'pierce', 'next', 'anim', 'shield', 'col', 'bolt', 'snipe', 'rkt']);
 // 色の部品の名前
 const LK = {
   flat: '刃の面', edge: '刃先', edgeM: '刃先', groove: '溝', m: '色', inlay: '刃の溝', arm: 'つばの腕', accent: '飾り', accent2: '飾り2', mark: 'マーク', mark2: 'マークの内側', gem: '宝石', grip: 'にぎり', metal: '金具',

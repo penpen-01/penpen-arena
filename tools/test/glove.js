@@ -112,16 +112,20 @@ const SC = __dirname + '/out/';
   check('glove long dash attack', r1[0] === 'rush' && r1[1] && r2[0].includes('attack:ra') && r2[1] > 0, [r1, r2]);
   await W(500);
 
-  // 9) ロケットパンチ（スキル）：右のグローブが飛んで、当たった相手を手前へ引きよせ、もどってくる
+  // 9) ロケットパンチ（スキル）：左・右の順にグローブが飛んで（拳が飛ぶ向き・手の甲が上）、当たった相手を手前へ引きよせ、もどってくる
   await set(7, 1.2, true); await W(100);
+  await E(() => { window.__fo = []; window.__fiv = setInterval(() => { for (const q of __dbg.projs) if (q.fist && !q.back && !q.__seen) {
+    q.__seen = 1; const g = q.g, o = g.position, k = g.localToWorld(new THREE.Vector3(0, -1, 0)).sub(o).normalize(), bk = g.localToWorld(new THREE.Vector3(q.h === 'L' ? 1 : -1, 0, 0)).sub(o).normalize(), v = q.vel.clone().normalize();
+    window.__fo.push([q.h, Math.round(k.dot(v) * 100) / 100, Math.round(bk.y * 100) / 100]); } }, 5); });
   await p.keyboard.press('KeyK'); await W(40);
   const rp1 = await E(() => [__dbg.player.state, Math.round(__dbg.player.gauge * 10) / 10]);
-  await p.waitForFunction(() => __dbg.projs.some(q => q.fist), null, { timeout: 20000, polling: 16 });
-  const rp2 = await E(() => __dbg.player.p.wpn.visible);
+  await p.waitForFunction(() => __dbg.projs.filter(q => q.fist).length === 2, null, { timeout: 20000, polling: 16 });
+  const rp2 = await E(() => [__dbg.player.p.wpn.visible, __dbg.player.p.off.visible]);
   await p.screenshot({ path: SC + 'gl-rp.png' });
   await p.waitForFunction(() => !__dbg.projs.some(q => q.fist), null, { timeout: 30000, polling: 16 });
-  const rp3 = [await lost(), await E(() => [Math.round(__dbg.fighters[1].pos.distanceTo(__dbg.player.pos) * 10) / 10, __dbg.player.p.wpn.visible])];
-  check('glove rocket punch (pull + return)', rp1[0] === 'skill' && rp1[1] < 1 && rp2 === false && rp3[0] >= 8 && rp3[1][0] < 4 && rp3[1][1] === true, [rp1, rp2, rp3]);
+  const rp3 = [await lost(), await E(() => [Math.round(__dbg.fighters[1].pos.distanceTo(__dbg.player.pos) * 10) / 10, __dbg.player.p.wpn.visible, __dbg.player.p.off.visible]), await E(() => { clearInterval(window.__fiv); return window.__fo; })];
+  check('glove rocket punch (both fists, facing, pull + return)', rp1[0] === 'skill' && rp1[1] < 1 && !rp2[0] && !rp2[1] && rp3[0] >= 10 && rp3[1][0] < 4 && rp3[1][1] && rp3[1][2]
+    && rp3[2].length === 2 && rp3[2][0][0] === 'L' && rp3[2][1][0] === 'R' && rp3[2].every(x => x[1] > .95 && x[2] > .9), [rp1, rp2, rp3]);
   await W(500);
 
   // 10) 百裂パンチ（必殺技）：近くの相手へ走りより、20発 → アッパー → とどめのストレート（ダウン）
