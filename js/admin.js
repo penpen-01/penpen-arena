@@ -24,9 +24,10 @@ const TABS = [
   ['bullets', '弾'], ['system', 'スタミナ・ゲージ'], ['look', '色'], ['cpus', 'CPU'], ['news', 'おしらせ'], ['publish', '公開'],
 ];
 // どのタブがどの表を見ているか（変えた数のバッジ用）
-const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom', 'rkt'], system: ['sta', 'step', 'gauge', 'rule', 'scope'], cpus: ['cpus'] };
-const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', rkt: 'ロケット', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ' };
-const MV_NAME = { a1: '連続1段目', a2: '連続2段目', a3: '連続3段目', a4: '連続4段目', a5: '連続5段目', cs: 'ため攻撃', ctr: 'カウンター', ra: 'ダッシュ攻撃', ja: 'ジャンプ攻撃', mel: 'なぐる（近い相手）' };
+const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom', 'rkt', 'rp'], system: ['sta', 'step', 'gauge', 'rule', 'scope'], cpus: ['cpus'] };
+const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', rkt: 'ロケット', rp: 'ロケットパンチ', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ' };
+const MV_NAME = { a1: '連続1段目', a2: '連続2段目', a3: '連続3段目', a4: '連続4段目', a5: '連続5段目', a6: '連続6段目', gr: 'つかみ投げ', cs: 'ため攻撃', ctr: 'カウンター', ra: 'ダッシュ攻撃', ja: 'ジャンプ攻撃', mel: 'なぐる（近い相手）' };
+const RP_FL = { spd: '飛ぶ速さ', out: '前へ飛ぶ時間（秒）', back: 'もどる速さ', r: '当たる大きさ', dmg: '威力', stg: '当たった相手がひるむ秒', near: '引きよせたあとの相手との距離' };
 const BUL_NAME = { n: 'ふつうの弾', h: '3発目の強い弾', c: 'ためうちの弾', p: '散弾の1発', s: 'スナイパーの弾（スコープなし）' };
 // 数字の名前（最後のキー）
 const FL = {
@@ -39,6 +40,7 @@ const FL = {
   start: '試合の始め', time: '1秒でたまる', hit: '当てた1体ごと', hurt: '受けたとき', block: 'ガードで止めたとき',
   agg: '攻めっけ', skill: 'うまさ', use: 'CPUが使う距離',
   spr: 'ねらいのばらけ（ラジアン）', kick: '空中で撃った反動（上へ）', jump: '跳ぶ速さ', dmgF: 'ためきりの威力', kbF: 'ためきりのふっとばし', chargeT: 'ためきりまで（秒）', arm: '動き出すまで（秒）',
+  stg: '当たった相手がひるむ秒', gbk: 'ガードした相手のスタミナを減らす倍率', up: '上へ打ち上げる速さ',
   hitR: '相手に当たる大きさ', edge: '爆風のはしの威力の割合', boomR: '爆風の半径', self: '自分が受ける割合', chest: '宝箱から出る確率（0〜1）',
   eye: '目の高さ', fwd: '目を前へ出す量', sway: 'ねらいのぶれ（のぞきはじめ・ためきり。ラジアン）', fov: '画角（のぞきはじめ・ためきり）', stick: 'スティックの効き方（大きいほど少し倒したときにゆっくり）',
   drag: '画面をなぞったときの速さ', sticky: '相手に重なっているときの速さの倍率', pmin: '下へ向ける角度のはば', pmax: '上へ向ける角度のはば',
@@ -112,6 +114,7 @@ function leafLabel(pre) {
     const k = pre[i], n = pre[i + 1];
     if (k === 'hits') { a.push(`${+n + 1}回目`); i++; }
     else if (k === 'fin') a.push('最後の一撃');
+    else if (k === 'up' && n !== undefined) a.push('アッパー');
     else if (k === 'quake') a.push('衝撃波');
     else if (k === 'grd') a.push('ガード');
     else if (k === 'use') { a.push(['CPUが使う距離（近）', 'CPUが使う距離（遠）', 'CPUの使いやすさ'][+n] || FL.use); i++; }
@@ -149,7 +152,7 @@ R.types = () => {
   const bars = ['こうげき', 'はやさ', 'リーチ', 'まもり'];
   return `<p class="hint">武器の種類ごとの性能。攻撃の威力は「技の数字」タブで1回ずつ変えます。歩く速さ・ふっとびやすさ・ゲージの倍率は、空なら 1 倍。棒はそうび画面の表示だけです（強さは変わりません）。</p>`
     + Object.keys(BASE.wt).filter(t => !BASE.wt[t].wip).map(t => {
-      const W = BASE.wt[t], extra = ['mag', 'rl', 'aim', 'cone', 'near'].filter(k => W[k] !== undefined);
+      const W = BASE.wt[t], extra = ['mag', 'rl', 'aim', 'cone', 'near', 'stg', 'gbk'].filter(k => W[k] !== undefined);
       return `<div class="card"><h3>${esc(tName(t))}<small>${esc(t)}</small></h3><div class="grid">
         ${fld(['wt', t, 'name'], '名前', 'text')}
         ${fld(['wt', t, 'skill'], '基本のスキル', 'sel', { opts: sk.map(k => [k, curVal(['skills', k, 'name'])]) })}
@@ -158,6 +161,7 @@ R.types = () => {
         ${fld(['wt', t, 'kbTake'], FL.kbTake, 'num', { ph: 1 })}
         ${fld(['wt', t, 'gk'], FL.gk, 'num', { ph: 1 })}
         ${extra.map(k => fld(['wt', t, k], FL[k])).join('')}
+        ${W.rushFar !== undefined ? fld(['wt', t, 'rushFar'], 'ロック中のダッシュ攻撃で走りよれる距離') : ''}
         ${W.grd ? Object.keys(W.grd).map(k => fld(['wt', t, 'grd', k], 'ガード・' + FL[k])).join('') : ''}
         ${W.bars.map((_, i) => fld(['wt', t, 'bars', String(i)], '棒：' + bars[i])).join('')}
         ${fld(['wt', t, 'role'], '説明（ずかん）', 'area', { cls: 'wide' })}
@@ -188,7 +192,8 @@ R.bullets = () => `<p class="hint">飛んでいく物の数字。弾の威力は
   + `<div class="card"><h3>X字の斬撃（双剣のスキル）</h3>${numGrid(leaves(['xshot']))}</div>`
   + `<div class="card"><h3>銃の弾</h3>${Object.keys(BASE.bul).map(k => `<h4>${esc(BUL_NAME[k] || k)}</h4>${numGrid(leaves(['bul', k]))}`).join('')}</div>`
   + `<div class="card"><h3>ためうちの爆発（ためきったとき）</h3>${numGrid(leaves(['boom']))}</div>`
-  + `<div class="card"><h3>ロケット（ロケットランチャー）</h3><p class="hint">威力は爆風のまん中の値（はしへ行くほど弱くなる）。自分の爆風は自分にも当たります。弾の数は「種類」タブのロケットランチャーの「弾の数」。</p>${numGrid(leaves(['rkt']))}</div>`;
+  + `<div class="card"><h3>ロケット（ロケットランチャー）</h3><p class="hint">威力は爆風のまん中の値（はしへ行くほど弱くなる）。自分の爆風は自分にも当たります。弾の数は「種類」タブのロケットランチャーの「弾の数」。</p>${numGrid(leaves(['rkt']))}</div>`
+  + `<div class="card"><h3>ロケットパンチ（グローブのスキル）</h3><p class="hint">飛ばしたグローブが当たると、相手を手前へ引きよせて少しのけぞらせます（ダウンしない）。</p><div class="grid">${Object.keys(BASE.rp).map(k => fld(['rp', k], RP_FL[k] || k)).join('')}</div></div>`;
 R.system = () => `<p class="hint">みんなに共通のしくみ。</p>`
   + `<div class="card"><h3>スタミナ</h3>${numGrid(leaves(['sta']))}</div>`
   + `<div class="card"><h3>技ゲージ</h3><p class="hint">1本＝1。スキルは1本、必殺技は3本使います（ストックの数は画面と合わせてあるので変えません）。</p>${numGrid(leaves(['gauge']).filter(([p]) => !['stock', 'skill', 'special'].includes(p[1])))}</div>`
@@ -261,7 +266,7 @@ function pathName(p) {
   const [tb, k, ...rest] = p, a = [TBL_NAME[tb] || tb];
   if (tb === 'weapons') a.push(wName(k)); else if (tb === 'wt' || tb === 'moves') a.push(tName(k));
   else if (tb === 'skills' || tb === 'specials' || tb === 'elem') a.push(curVal([tb, k, 'name']) || k);
-  else if (tb === 'cpus') a.push(`${+k + 1}羽目`); else if (tb === 'bul') a.push(BUL_NAME[k] || k); else if (k !== undefined) a.push(FL[k] || k);
+  else if (tb === 'cpus') a.push(`${+k + 1}羽目`); else if (tb === 'bul') a.push(BUL_NAME[k] || k); else if (tb === 'rp') a.push(RP_FL[k] || k); else if (k !== undefined) a.push(FL[k] || k);
   if (tb === 'moves' && rest.length) a.push(MV_NAME[rest.shift()] || '');
   if (rest.length) a.push(leafLabel(rest));
   return a.filter(Boolean).join(' › ');

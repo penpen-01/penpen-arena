@@ -25,7 +25,7 @@ const SP = __dirname + '/out';
   await p.tap('[data-k="rule:team"]'); await p.waitForTimeout(150);
   ok(await p.$$eval('.seat', a => a.map(e => e.querySelector('em').textContent).join()) === 'みかた,てき1,てき2', 'チーム戦の席：みかた・てき1・てき2');
   await p.tap('[data-k="seat:0"]'); await p.waitForTimeout(150);
-  ok(await p.$$eval('.cpick button', a => a.length) === 9, '席を押すと候補が9つ（ランダム＋8羽）');
+  ok(await p.$$eval('.cpick button', a => a.length) === 10, '席を押すと候補が10（ランダム＋9羽）');
   await shot('card');
   await p.tap('[data-k="pick:0:3"]'); await p.waitForTimeout(150);
   ok(JSON.stringify(await ev(() => __dbg.save.cpu)) === '{"rule":"team","seats":[3,-1,-1]}', '選んだルールと席を保存');
