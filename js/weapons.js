@@ -888,7 +888,7 @@ window.WeaponKit = function (L) {
   // metal 指と手の甲の板、plate 指の関節の板、palm 手のひら、body 金具（金）、panel 手首の帯（紺）、strap 革のベルト、gem 宝石、mark ペンペンマーク、cuff 手甲の外、inner 手甲の中、stud こぶしの鋲
   const GLV_S = 1.12;
   function glove(R) {
-    const K = Kit();
+    const K = Kit(), KC = Kit();   // K 拳（手首で曲がる）、KC 手首の帯と手甲（ヒレにそったまま）
     const sq = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
     // 角の丸い箱：球の点を箱の面へ寄せる（e が小さいほど角ばる）
     const rbox = (rx, ry, rz, e = .5, seg = 14) => {
@@ -924,31 +924,31 @@ window.WeaponKit = function (L) {
     K.add(R.gem, at(ball(.046, .55, 1, 1, 12), .152, my + .02 * mh, 0));
     K.add(R.body, at(new T.TorusGeometry(.046, .009, 6, 18).rotateY(Math.PI / 2), .15, my + .02 * mh, 0));
     // 手首：紺の帯と革のベルト（外の側に金の留め金）
-    K.add(R.panel, ly([[.132, -.015], [.143, 0], [.143, .06], [.135, .072]]));
-    K.add(R.strap, ly([[.146, .014], [.151, .02], [.151, .046], [.146, .052]]));
-    K.add(R.body, [at(new T.BoxGeometry(.024, .048, .058), .155, .033, 0), at(new T.BoxGeometry(.03, .016, .02), .16, .033, 0)]);
+    KC.add(R.panel, ly([[.132, -.015], [.143, 0], [.143, .06], [.135, .072]]));
+    KC.add(R.strap, ly([[.146, .014], [.151, .02], [.151, .046], [.146, .052]]));
+    KC.add(R.body, [at(new T.BoxGeometry(.024, .048, .058), .155, .033, 0), at(new T.BoxGeometry(.03, .016, .02), .16, .033, 0)]);
     // 手甲：手首から上へ少し広がる銀の筒（中は紺）。上のふちは金
-    K.add(R.cuff, ly([[.148, .066], [.153, .13], [.163, .19], [.176, .235]]));
-    K.add(R.inner, ly([[.168, .235], [.152, .18], [.14, .08]]));
-    K.add(R.body, ly([[.168, .222], [.186, .23], [.188, .242], [.172, .248]]));
+    KC.add(R.cuff, ly([[.148, .066], [.153, .13], [.163, .19], [.176, .235]]));
+    KC.add(R.inner, ly([[.168, .235], [.152, .18], [.14, .08]]));
+    KC.add(R.body, ly([[.168, .222], [.186, .23], [.188, .242], [.172, .248]]));
     // 王冠のふち：手甲の下のふちに金のとがり8つ（拳の向きへ）。先に金の玉
     const tri = extXY([[-.034, 0], [.034, 0], [.009, -.058], [0, -.072], [-.009, -.058]], -.006, .012, .003);
     for (let i = 0; i < 8; i++) {
       const a = (i + .5) / 8 * Math.PI * 2, rr = .153;
-      K.add(R.body, [tri.clone().rotateX(-.12).rotateY(a).translate(Math.sin(a) * rr, .1, Math.cos(a) * rr), at(ball(.011, 1, 1, 1, 8), Math.sin(a) * (rr + .002), .03, Math.cos(a) * (rr + .002))]);
+      KC.add(R.body, [tri.clone().rotateX(-.12).rotateY(a).translate(Math.sin(a) * rr, .1, Math.cos(a) * rr), at(ball(.011, 1, 1, 1, 8), Math.sin(a) * (rr + .002), .03, Math.cos(a) * (rr + .002))]);
     }
-    K.add(R.body, ly([[.15, .088], [.158, .095], [.158, .118], [.15, .124]]));   // とがりの根元の金の帯
+    KC.add(R.body, ly([[.15, .088], [.158, .095], [.158, .118], [.15, .124]]));   // とがりの根元の金の帯
     // 手甲の外の側：金の鋲2つ
-    K.add(R.body, [.15, .2].map(y => at(ball(.016, .6, 1, 1, 8), .16 + (y - .15) * .2, y, 0)));
+    KC.add(R.body, [.15, .2].map(y => at(ball(.016, .6, 1, 1, 8), .16 + (y - .15) * .2, y, 0)));
     // 手甲の前とうしろ（±z）：金の羽（平たい刃の形）。根元から外へ出て、ひじの向きへ反る。外の側に紺の筋
     const fin = path([['M', .1, .15], ['Q', .13, .26, .27, .265], ['Q', .21, .225, .19, .185], ['Q', .18, .165, .18, .152]], 7);
     const vein = path([['M', .13, .17], ['Q', .16, .225, .235, .25]], 6);
     for (const sd of [1, -1]) {
       const f = sd > 0 ? fin : fin.map(([y, z]) => [y, -z]), v = sd > 0 ? vein : vein.map(([y, z]) => [y, -z]);
-      K.add(R.body, extYZ(f, .026, .006));
-      K.add(R.panel, [1, -1].map(sx => at(extYZ(strip(v, .012, .5), .004, 0), sx * .021, 0, 0)), false);
+      KC.add(R.body, extYZ(f, .026, .006));
+      KC.add(R.panel, [1, -1].map(sx => at(extYZ(strip(v, .012, .5), .004, 0), sx * .021, 0, 0)), false);
     }
-    return { parts: K.done(), tipY: -.3, len: .62, glove: true };
+    return { parts: K.done(), cuff: KC.done(), tipY: -.3, len: .62, glove: true };
   }
 
   // ----- レシピ（名前はすべて仮） -----
@@ -1056,8 +1056,10 @@ window.WeaponKit = function (L) {
       const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : R.rocket ? rocket(R.rocket) : R.glove ? glove(R.glove) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
       if (c.sw.glove) {
         // グローブ：右手（g）は左手の形を x で鏡うつし、左手（off）はそのまま。どちらもヒレの先（hand）に置く。tip は右の拳の先
-        const g = new T.Group(), gi = meshes(c.sw.parts), off = new T.Group(), oi = meshes(c.sw.parts), tip = new T.Object3D();
-        gi.scale.set(-GLV_S, GLV_S, GLV_S); oi.scale.setScalar(GLV_S); g.add(gi); off.add(oi); tip.position.y = c.sw.tipY * GLV_S; g.add(tip);
+        // 手首（userData.wrist）：拳だけが入る。手首を曲げても、手甲はヒレにそったまま（手甲の口がうしろへ向かない）
+        const side = sx => { const o = new T.Group(), cf = meshes(c.sw.cuff), wr = new T.Group(), fs = meshes(c.sw.parts);
+          cf.scale.set(sx * GLV_S, GLV_S, GLV_S); fs.scale.set(sx * GLV_S, GLV_S, GLV_S); wr.add(fs); o.add(cf, wr); o.userData.wrist = wr; return o; };
+        const g = side(-1), off = side(1), tip = new T.Object3D(); tip.position.y = c.sw.tipY * GLV_S; g.userData.wrist.add(tip);
         return { g, off, tip, len: c.sw.len * GLV_S, shieldH: 0, edge: 0, pair: false, glove: true };
       }
       if (c.sw.rocket) {

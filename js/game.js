@@ -1505,10 +1505,10 @@ function setTwo(p, on) {
 // 剣を置いて、両方のヒレで柄をつかむ。スナイパーは武器の hands（柄の座標の右手・左手）をつかみ、hb でボルト、lw で体の座標の点へ手を動かす
 const SN_BOLT = .09;   // ボルトを引く長さ（銃の座標）
 const _gb = new THREE.Vector3();
-// グローブの手甲の中の前腕（手首を曲げたときだけ見せる。手首の回転は anim で合わせる）
-const FORE_GEO = new THREE.SphereGeometry(1, 14, 10); SHARED.add(FORE_GEO);
-FORE_GEO.setAttribute('tcol', new THREE.BufferAttribute(new Float32Array(FORE_GEO.attributes.position.count * 3).fill(1), 3));   // ヒレの材質は頂点の色（tcol）を使う。白
-function foreArm(F, mat) { const g = new THREE.Group(); F.hand.add(g); tm(FORE_GEO, mat, g, 0, .17, 0, .14, .15, .14); g.visible = false; return g; }
+// グローブの手首を曲げる（v。手の座標の x まわり、- で拳を前へ）。曲がるのは拳だけ（userData.wrist）で、手甲はヒレにそったまま
+// グローブは y まわりにひねってある（GL_TW + roll）ので、そのひねりを戻した軸で回す（グローブごと Rx(v)·Ry(ひねり) で回したのと同じ拳の向き）
+const _wa = new THREE.Vector3();
+function glWrist(gw, v) { gw.userData.wr = v; const W = gw.userData.wrist; if (W) { const y = gw.rotation.y; W.quaternion.setFromAxisAngle(_wa.set(Math.cos(y), 0, Math.sin(y)), v); } }
 // ヒレの長さを e 倍に（グローブのパンチ。手に持った物は伸ばさない）
 function flipExt(F, e) {
   if (F.ext === e) return; F.ext = e; const m = F.pivot.children[0].children[0];
@@ -2044,8 +2044,8 @@ class Fighter {
     // 双剣：左手にもう1本（右手の鏡うつしに持つ。左のヒレの開きも右とそろえる）
     p.dual = !!p.wpn.userData.pair; p.glove = !!p.wpn.userData.glove;
     // グローブ：右手（wpn）と左手（off）のヒレの先にかぶせる。ヒレのねじれに合わせて腕のまわりに回す（GL_TW）。左のヒレの開きも右とそろえる
-    if (!p.glove) for (const F of p.flips) { flipExt(F, 1); if (F.fore) F.fore.visible = false; }
-    if (p.glove) { p.wpn.position.set(0, 0, 0); p.wpn.rotation.set(0, -GL_TW, 0); p.off = p.wpn.userData.off; p.off.rotation.set(0, GL_TW, 0); p.lhand.add(p.off); p.lf.children[0].rotation.z = p.flips[0].spread; }
+    if (!p.glove) for (const F of p.flips) flipExt(F, 1);
+    if (p.glove) { p.wpn.position.set(0, 0, 0); p.wpn.rotation.set(0, -GL_TW, 0); p.off = p.wpn.userData.off; p.off.rotation.set(0, GL_TW, 0); glWrist(p.wpn, 0); glWrist(p.off, 0); p.lhand.add(p.off); p.lf.children[0].rotation.z = p.flips[0].spread; }
     else if (p.dual) { p.off = p.wpn.userData.off; p.off.position.set(0, 0, .05); p.off.rotation.z = -p.handRoll; p.lhand.add(p.off); p.lf.children[0].rotation.z = p.flips[0].spread; }
     // 盾：左のヒレの先が盾の裏（取っ手）に入るように持つ
     else if (p.wpn.userData.off) { p.off = p.wpn.userData.off; shieldPose(p); p.lhand.add(p.off); }
@@ -2863,7 +2863,7 @@ class Fighter {
     this.pose0 = { ax: p.arm.rotation.x, ay: p.arm.rotation.y, az: p.arm.rotation.z * p.ws, roll: p.glove ? -p.wpn.rotation.y - GL_TW : p.wpn ? p.wpn.rotation.z - p.handRoll : 0,
       spin: Math.atan2(Math.sin(m.rotation.y), Math.cos(m.rotation.y)), lean: m.rotation.x, gb: this.gb, push: 0, dsq: this.dsq, hop: 0 };
     if (p.dual || p.glove) Object.assign(this.pose0, { bx: p.lf.rotation.x, by: -p.lf.rotation.y, bz: p.lf.rotation.z, broll: p.glove ? p.off.rotation.y - GL_TW : -p.off.rotation.z - p.handRoll });
-    if (p.glove) Object.assign(this.pose0, { ext: -p.hand.position.y / .44, bext: -p.lhand.position.y / .44, wr: p.wpn.rotation.x, bwr: p.off.rotation.x, fw: this.fw || 0 });
+    if (p.glove) Object.assign(this.pose0, { ext: -p.hand.position.y / .44, bext: -p.lhand.position.y / .44, wr: p.wpn.userData.wr || 0, bwr: p.off.userData.wr || 0, fw: this.fw || 0 });
     if (p.two) Object.assign(this.pose0, this.g2);
   }
   // いまの状態の姿勢。ax/ay/az 右腕（前後・水平・横に開く）、roll 剣のひねり、spin 体のひねり、lean 前かがみ、dsq かがみ、gb 盾の構え、push 盾で押す、hop 浮き
@@ -3008,10 +3008,8 @@ class Fighter {
         p.wpn.rotation.y += (-(GL_TW + P.roll) - p.wpn.rotation.y) * k; p.off.rotation.y += ((GL_TW + P.broll) - p.off.rotation.y) * k;
         // ext・bext：ヒレの長さ（ひじの代わり。縮めて引き、打つ瞬間に伸ばすと、拳がまっすぐ飛び出す）
         flipExt(p.flips[0], p.flips[0].ext + ((P.ext || 1) - p.flips[0].ext) * k); flipExt(p.flips[1], p.flips[1].ext + ((P.bext || 1) - p.flips[1].ext) * k);
-        // wr・bwr：手首（グローブをヒレの振る向きに曲げる。- で拳を前へ）。ひじの無いヒレで「拳を腰の横で前へ向ける」ため
-        p.wpn.rotation.x += ((P.wr || 0) - p.wpn.rotation.x) * k; p.off.rotation.x += ((P.bwr || 0) - p.off.rotation.x) * k;
-        // 手首を曲げると手甲の口がうしろ（試合のカメラ）を向くので、中に白い前腕を入れて口をふさぐ（ヒレと同じ材質）
-        for (let i = 0; i < 2; i++) { const F = p.flips[i], gw = i ? p.off : p.wpn, fo = F.fore || (F.fore = foreArm(F, p.mats[1])); fo.rotation.x = gw.rotation.x; fo.visible = gw.visible && Math.abs(gw.rotation.x) > .25; }
+        // wr・bwr：手首（拳だけをヒレの振る向きに曲げる。- で拳を前へ）。ひじの無いヒレで「拳を前へ向ける」ため。手甲はヒレにそったまま
+        const w0 = p.wpn.userData.wr || 0, w1 = p.off.userData.wr || 0; glWrist(p.wpn, w0 + ((P.wr || 0) - w0) * k); glWrist(p.off, w1 + ((P.bwr || 0) - w1) * k);
       } else if (p.wpn) {
         // 1回まわした（銃のリロード）あとは、逆に1周して戻らないように 2π ずらす
         const r = p.handRoll + P.roll; while (p.wpn.rotation.z - r > Math.PI + .2) p.wpn.rotation.z -= Math.PI * 2; while (r - p.wpn.rotation.z > Math.PI + .2) p.wpn.rotation.z += Math.PI * 2;
@@ -5488,7 +5486,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, get chests() { return chests; } };
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); }
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };
