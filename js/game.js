@@ -1752,11 +1752,12 @@ const GP = {
   CHG: { ax: -3.33, ay: .09, az: .16, roll: -1.2 }, CS: { ax: -1.99, ay: -.11, az: 0, roll: -2.36 },
   // 両手の技：SLAM 真下へたたきつける（両方の拳を前の地面へ）、GRAB つかむ（胸の高さで前へ）、THR 投げおろす、RPF ロケットパンチで突き出す
   // 押忍の構え（2026-12-18 作者の2回目の感想と写真「腰に力が入った構え」「打たない手は腰で引く」「打つ手は伸ばす」）：
-  // ヒレにはひじが無いので、手首（wr。- で拳を前へ）でグローブを曲げる。ヒレ＝二の腕は下とうしろへ、グローブ＝前腕と拳は前へ向く
-  // OSS 押忍（拳を腰の横で前へ、少し上へ向ける。うしろのカメラから手甲の口が見えすぎないように）、OSSW 打つ前に引く（もっとうしろへ）、PUL 打たない拳の引き手、
+  // ヒレにはひじが無いので、手首（wr。- で拳を前へ）で拳を曲げる（手甲はヒレにそったまま。glWrist）
+  // OSS 押忍（3回目 作者「横から見て拳がうしろすぎる・上から見て構えに見えない」→ 候補 A「腰の前・広め」を作者が選んだ：拳は腰の高さで体の幅より外、体の前へ。こぶしは前、手の甲は上と外）、
+  // OSSW 打つ前に引く（構えの拳をそのまま 0.27 うしろへ）、PUL 打たない拳の引き手（腰の横）、
   // PM1・PM2 打つ途中（拳は前を向いたまま腰の高さを前へ進み、手首をのばしながらひねる）、
   // STR2 腕と拳をまっすぐ前へ伸ばしきるストレート（ext でヒレを 1.35倍に）
-  OSS: { ax: .35, ay: -.4, az: .3, roll: -.3, wr: -2.4 }, OSSW: { ax: .6, ay: -.4, az: .25, roll: -.3, wr: -2.6 }, PUL: { ax: .7, ay: 0, az: .25, roll: -.3, wr: -2.2 },
+  OSS: { ax: -.36, ay: .23, az: .23, roll: -1.01, wr: -1.2 }, OSSW: { ax: .18, ay: -.07, az: .08, roll: -.98, wr: -1.8 }, PUL: { ax: .7, ay: 0, az: .25, roll: -.3, wr: -2.2 },
   PM1: { ax: -.6, ay: 0, az: .15, roll: -1.1, wr: -.95, ext: .8 }, PM2: { ax: -.9, ay: -.05, az: .1, roll: -1.4, wr: -.6, ext: .85 },
   STR2: { ax: -1.66, ay: -.09, az: 0, roll: -2.02, wr: 0, ext: 1.35 },
   JAB2: { ax: -1.66, ay: .09, az: 0, roll: -2.03, ext: 1.25 }, BODY3: { ax: -1.73, ay: -.02, az: 0, roll: -2.08, ext: 1.3 }, RAP2: { ax: -1.69, ay: .12, az: .01, roll: -2.05, ext: 1.15 },   // ジャブ・ボディ（おなかの高さ）・連打
@@ -1766,12 +1767,12 @@ const GP = {
 const PK = (A, B, b) => Object.assign({}, A, mir(B), b || {});
 const gSide = (L, fr) => L ? fr.map(([t, o, l]) => [t, mir(o), l]) : fr;
 // 手首・ヒレの長さ・足幅の初めの値（技のキーに書いていないときはこれ。構えの手首の曲げが技に残らないように）
-const GKD = { wr: 0, bwr: 0, ext: 1, bext: 1, fw: .5 };
+const GKD = { wr: 0, bwr: 0, ext: 1, bext: 1, fw: .45 };
 const GLOVE = {
   idle: PK(GP.REST, GP.REST, { wr: 0, bwr: 0, ext: 1, bext: 1, fw: 0 }),       // ふだん：両手を下ろす（2026-12-18 作者「通常時は手を下ろしてて欲しい」）
-  ready: PK(GP.OSS, GP.OSS, { lean: .05, dsq: -.2, fw: .5, ext: 1, bext: 1 }),    // 戦っている間（技のあと少しの間）：押忍。足を開いて腰を落とし、両拳を腰の横で前へ向ける（作者の写真）
+  ready: PK(GP.OSS, GP.OSS, { lean: .1, dsq: -.03, fw: .45, ext: 1, bext: 1 }),    // 戦っている間（技のあと少しの間）：押忍。足を開き、両拳を腰の前（体の幅より外）で前へ向ける。体はほとんど沈めない（作者「ずっと潰れている」）
   charge: PK(GP.CHG, GP.READY, Object.assign({}, GKD, { spin: -.8, lean: .02, dsq: -.22 })),   // ため：右の拳を頭のうしろへ振りかぶり、左の拳で胸を守って低く（作者「いい感じ」のまま）
-  rush: PK(GP.OSS, GP.OSS, { lean: .45, dsq: -.1, ext: 1, bext: 1, fw: 0 }),   // 走りよる：押忍の拳のまま、低く前へ
+  rush: PK(GP.OSS, GP.OSS, { lean: .45, dsq: -.05, ext: 1, bext: 1, fw: 0 }),   // 走りよる：押忍の拳のまま、低く前へ
 };
 const gk = (d, fr) => dk(d, fr.map(([t, o, l]) => [t, Object.assign({}, GKD, o), l]), GLOVE.ready);   // グローブの技のキー（終わりは押忍の構えへ。そのあと少しして手を下ろす）
 const lerpB = (a, b, k) => { const o = {}; for (const c in b) o[c] = (a[c] || 0) + (b[c] - (a[c] || 0)) * k; return o; };
@@ -1785,11 +1786,11 @@ const hipPunch = (L, h, o) => { const s = o.s || .05, O = o.O || GP.PUL, bt = o.
   return gSide(L, fr); };
 // 腰から打つ形のセット：T 打った形、s 引いてから当たるまで、bw・bt 体、O 打たない拳
 const GPU = {
-  jab: { T: GP.JAB2, s: .035, O: GP.OSS, bw: { spin: -.15, lean: .06, dsq: -.2 }, bt: { spin: .25, lean: .16, dsq: -.12 }, hold: .05 },
-  str: { T: GP.STR2, s: .05, bw: { spin: -.4, lean: .08, dsq: -.22 }, bt: { spin: .42, lean: .22, dsq: -.06 } },
-  body: { T: GP.BODY3, s: .055, bw: { spin: -.4, lean: .1, dsq: -.3 }, bt: { spin: .4, lean: .28, dsq: -.26 } },
-  rap: { T: GP.RAP2, s: .03, O: GP.OSS, q: 1, bw: { spin: -.1, lean: .15, dsq: -.18 }, bt: { spin: .25, lean: .2, dsq: -.16 }, hold: .02 },
-  rush: { T: GP.STR2, s: .06, bw: { spin: -.35, lean: .4, dsq: -.15 }, bt: { spin: .42, lean: .32, dsq: -.12 }, hold: .1 },
+  jab: { T: GP.JAB2, s: .035, O: GP.OSS, bw: { spin: -.15, lean: .08, dsq: -.05 }, bt: { spin: .25, lean: .16, dsq: -.04 }, hold: .05 },
+  str: { T: GP.STR2, s: .05, bw: { spin: -.4, lean: .08, dsq: -.07 }, bt: { spin: .42, lean: .22, dsq: -.03 } },
+  body: { T: GP.BODY3, s: .055, bw: { spin: -.4, lean: .1, dsq: -.12 }, bt: { spin: .4, lean: .28, dsq: -.1 } },
+  rap: { T: GP.RAP2, s: .03, O: GP.OSS, q: 1, bw: { spin: -.1, lean: .15, dsq: -.05 }, bt: { spin: .25, lean: .2, dsq: -.05 }, hold: .02 },
+  rush: { T: GP.STR2, s: .06, bw: { spin: -.35, lean: .4, dsq: -.06 }, bt: { spin: .42, lean: .32, dsq: -.05 }, hold: .1 },
 };
 Object.assign(ANIMS, {
   // 1段目：左ジャブ（腰から速くまっすぐ。右の拳は腰のまま）
@@ -1797,14 +1798,14 @@ Object.assign(ANIMS, {
   // 2段目：右ストレート（右の拳を引いて、腰の前を進ませ、ひねって伸ばす。左の拳は腰のうしろへ引く。体を左へひねって前へ）
   kA2: (h, d) => gk(d, hipPunch(false, h, GPU.str)),
   // 3段目：左フック（左の拳を外へ振りかぶり、体を右へひねって横から振りぬく。右の拳は腰へ引く）
-  kA3: (h, d) => gk(d, gSide(true, [[h - .05, PK(GP.HKW, GP.OSS, { spin: -.38, lean: 0, dsq: -.12 })], [h, PK(Object.assign({}, GP.HKT, { ext: 1.2 }), GP.PUL, { spin: .58, lean: .2, dsq: -.14 }), 1],
-    [h + .07, PK(Object.assign({}, GP.HKT, { ext: 1.15 }), GP.PUL, { spin: .68, lean: .22, dsq: -.08 })]])),
+  kA3: (h, d) => gk(d, gSide(true, [[h - .05, PK(GP.HKW, GP.OSS, { spin: -.38, lean: 0, dsq: -.05 })], [h, PK(Object.assign({}, GP.HKT, { ext: 1.2 }), GP.PUL, { spin: .58, lean: .2, dsq: -.05 }), 1],
+    [h + .07, PK(Object.assign({}, GP.HKT, { ext: 1.15 }), GP.PUL, { spin: .68, lean: .22, dsq: -.03 })]])),
   // 4段目：右ボディ（深くしゃがんで、腰から前の下へ打ちこむ）
   kA4: (h, d) => gk(d, hipPunch(false, h, GPU.body)),
   // 5段目：左右の速い連打（5発。腰から短くまっすぐ）
   kA5: (h, d, M) => gk(d, [].concat(...M.hits.map(x => hipPunch(x.hand === 'L', x.t, GPU.rap)))),
   // 6段目：右アッパー（ぐっと沈んでためてから、下から一気に突き上げる。少し跳ぶ。左の拳は腰へ引く）
-  kA6: (h, d) => gk(d, [[h - .07, PK(GP.UPW, GP.OSS, { spin: -.38, lean: .3, dsq: -.28, hop: 0 })], [h - .04, PK(GP.UPW, GP.OSS, { spin: -.42, lean: .33, dsq: -.3, hop: 0 })], [h, PK(Object.assign({}, GP.UPT, { ext: 1.15 }), GP.PUL, { spin: .34, lean: -.22, dsq: .1, hop: .32 }), 1],
+  kA6: (h, d) => gk(d, [[h - .07, PK(GP.UPW, GP.OSS, { spin: -.38, lean: .3, dsq: -.14, hop: 0 })], [h - .04, PK(GP.UPW, GP.OSS, { spin: -.42, lean: .33, dsq: -.16, hop: 0 })], [h, PK(Object.assign({}, GP.UPT, { ext: 1.15 }), GP.PUL, { spin: .34, lean: -.22, dsq: .1, hop: .32 }), 1],
     [h + .14, PK(GP.UPT, GP.PUL, { spin: .36, lean: -.26, dsq: .06, hop: .36 })], [h + .3, { hop: 0 }]]),
   // ため攻撃：頭のうしろへ振りかぶった右の拳を、踏みこんで頭の上から打ちおろす（大ぶり）。打ちぬいたまま少し止める（作者「いい感じ」のまま）
   kCs: (h, d) => gk(d, [[h - .06, PK(Object.assign({}, GP.CHG, { ax: GP.CHG.ax - .15 }), GP.READY, { spin: -.95, lean: -.06, dsq: -.26 })], [h, PK(GP.CS, GP.CHAMB, { spin: .78, lean: .4, dsq: -.16 }), 1],
@@ -1823,7 +1824,7 @@ Object.assign(ANIMS, {
   kBar: S => {
     const u = S.up.t, f = S.fin.t, R = Object.assign({}, GPU.rap, { s: .024, hold: .012 });
     const fr = [[.06, Object.assign({}, GLOVE.rush, { hop: 0 })]].concat(...S.hits.map(x => hipPunch(x.hand === 'L', x.t, R)));
-    fr.push([u - .1, PK(GP.UPW, GP.OSS, { spin: -.4, lean: .32, dsq: -.3, hop: 0 })], [u, PK(Object.assign({}, GP.UPT, { ext: 1.15 }), GP.PUL, { spin: .34, lean: -.22, dsq: .1, hop: .38 }), 1], [u + .12, PK(GP.UPT, GP.PUL, { spin: .36, lean: -.26, hop: .3 })],
+    fr.push([u - .1, PK(GP.UPW, GP.OSS, { spin: -.4, lean: .32, dsq: -.16, hop: 0 })], [u, PK(Object.assign({}, GP.UPT, { ext: 1.15 }), GP.PUL, { spin: .34, lean: -.22, dsq: .1, hop: .38 }), 1], [u + .12, PK(GP.UPT, GP.PUL, { spin: .36, lean: -.26, hop: .3 })],
       [f - .1, PK(GP.CHG, GP.READY, { spin: -.9, lean: -.06, dsq: -.24, hop: 0 })], [f, PK(GP.CS, GP.CHAMB, { spin: .78, lean: .4, dsq: -.16 }), 1], [f + .24, PK(GP.CS, GP.CHAMB, { spin: .8, lean: .38, dsq: -.1 })]);
     return gk(S.dur, fr.sort((a, b) => a[0] - b[0]));
   },
