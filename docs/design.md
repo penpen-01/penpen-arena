@@ -675,6 +675,13 @@
   - 仕様書の決まりに `solo` の枝の流れを足した。`__dbg.step` は run の `update` を呼ばないことも書いた
 - **`solo` の枝**：`main` から作った。GPT は `solo` から始めて PR を `solo` へ出す → Claude が見てテスト → `solo` に入れる → `main` に入れる。本体が変わったら Claude が `main` を `solo` に入れる
 
+**GPT の仕事1が入った（2026-12-19）**
+- Codex の環境（作者のアカウント・環境名 penpen-arena）：cdnjs が使えないので three.js は npm の `three@0.128.0`、字体は Debian の .deb、Chromium は環境に入っている物（Codex が作った setup）。ブランチは環境の画面では選べないので、頼む文に「`git fetch origin solo && git checkout solo`」を入れる。強さは「超高」
+- PR #1（`codex/solo-desk` → `solo`）：`js/solo.js`・`tools/test/solo-desk.js`・`docs/solo.md` の「GPT のメモ」だけ。机 46×26m・高さ 12m、ふち 3.8m、ダンボール兵（部品 12・輪郭線 4・影 2・三角形 288）、盾・予告・同時に2体まで・クリア。6体を映して描く回数 269・三角形 約7.2万。Claude が読んでテストを回し（`solo-desk`・`terrain`・`foe`・`power`・`ui`）、`solo` と `main` に入れた
+- Codex の環境で、Claude のテストの待ち方のまちがいが2つ見つかった（`power.js` の HP の表示・`terrain.js` の上の帯）→ 直した。`terrain.js` は solo.js のカードがあっても「準備中」を確かめるように一度外す
+- ホームの「ひとりで」の札を「（準備中）」→「（ためし）」にした
+- **作者に見てほしい**：遠くのダンボール兵が机の木目（同じ茶色）に少し溶けこむ・教科書を回りこんで近い武器で戦えるか・盾をはじいた後の攻め時がわかるか・兵の見た目（三面図と比べて）
+
 ### やらないこと
 
 - 近くの端末同士を直接つなぐローカル対戦（ブラウザではできない。部屋番号の対戦で代わりにする）
