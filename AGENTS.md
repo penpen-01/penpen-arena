@@ -113,3 +113,4 @@ apt-get update && apt-get install -y fonts-ipafont-gothic
 ```
 
 - 3行目（cdnjs）と2行目（Chromium）はインターネットから取るので、setup の間にインターネットが使えないと失敗する
+- **Codex の環境では cdnjs が使えなかった**（2026-12-19）。three.js r128 は npm の `three@0.128.0` の `build/three.min.js` を `tools/test/.cache/three.min.js` にコピーすれば同じ物になる。環境に入っている Chromium を使ってもよい（Codex が作った環境の setup はそうしている）
