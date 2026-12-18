@@ -1846,8 +1846,9 @@ class Fighter {
     if (p.off) { p.lhand.remove(p.off); disposeTree(p.off); p.off = null; }
     this.weapon = k; this.wt = wType(k); this.el = wElem(k); this.Wd = wStats(k);
     p.wpn = buildWeapon(k); this.ammo = !same && k in this.ammoBy ? this.ammoBy[k] : WT[this.wt].mag || 0;
+    // 左のヒレを元に戻す（双剣・銃のあと）。両手持ちの setTwo より先にする（あとにすると、両手持ちの左のヒレが開いたままになり、柄から 0.26 ずれる）
+    p.lf.rotation.y = 0; p.lf.children[0].rotation.z = p.flips[1].spread * p.flips[1].s;
     setTwo(p, !!WT[this.wt].two);
-    p.lf.rotation.y = 0; p.lf.children[0].rotation.z = p.flips[1].spread * p.flips[1].s;   // 左のヒレを元に戻す（双剣・銃のあと）
     if (p.clip) { p.clip.parent.remove(p.clip); p.clip = null; }
     if (p.two) {
       // 両手持ち：大剣は柄の上に剣の根元、スナイパーは柄の原点に銃（にぎりの上）。スナイパーの弾の束は左手に持たせておく（リロードの間だけ見せる）
