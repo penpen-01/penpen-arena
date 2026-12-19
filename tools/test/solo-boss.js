@@ -251,6 +251,8 @@ const out = __dirname + '/out/solo-boss-';
       __dbg.freeze(true); return true;
     });
     ok(await ev(() => __check()), '最後まで見ても同じキング、棒、光の壁');
+    // 見上げるのはボスにロックしている間だけ（2026-12-19 作者。Claude がテストを合わせた）：ロックして、止めたままカメラだけ 1.6 秒進める
+    await ev(() => { __dbg.setLock(PenGame.boss.enemy); __dbg.camTick(96); });
     const framing = await ev(() => {
       const G = PenGame, e = G.boss.enemy, c = G.camera;
       c.updateMatrixWorld();
@@ -259,8 +261,9 @@ const out = __dirname + '/out/solo-boss-';
       return { eye: [eye.x, eye.y], feet: [feet.x, feet.y] };
     });
     ok(framing.eye[1] < .55 && framing.eye[1] > framing.feet[1] && framing.feet[1] > -.62 &&
-      Math.abs(framing.eye[0]) < 1 && Math.abs(framing.feet[0]) < 1, '見上げるカメラにキングの顔とペンペンの足が入る', framing);
+      Math.abs(framing.eye[0]) < 1 && Math.abs(framing.feet[0]) < 1, 'ロックすると見上げるカメラにキングの顔とペンペンの足が入る', framing);
     await page.screenshot({ path: out + 'fight.png' });
+    await ev(() => __dbg.setLock(null));
     const dead = await ev(() => {
       const G = PenGame, e = G.boss.enemy;
       e.damage(1e5, G.player);
