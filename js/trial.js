@@ -4,16 +4,16 @@
 (function () {
   'use strict';
   const LANE = 2.6, END = 52;   // 道の半分の幅・おわりの z（ここまで来たら始めに戻る）
-  // 看板：道の上に出す字の板（-z から来る自分の方を向く）
-  function sign(G, text, z, y) {
+  // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
+  function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
     const tex = U.canvasTex(512, 128, (c, w, h) => {
       c.fillStyle = '#2f4a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f5e6b8'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
       c.fillStyle = '#fff4d0'; let fs = 60; do c.font = `bold ${fs}px sans-serif`; while (c.measureText(text).width > w - 48 && (fs -= 4) > 20);   // 長い字は小さくして板に収める
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 4);
     });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .8), new THREE.MeshBasicMaterial({ map: tex }));
-    m.rotation.y = Math.PI; m.position.set(0, y, z); G.solo.root.add(m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2 * k, .8 * k), new THREE.MeshBasicMaterial({ map: tex }));
+    m.rotation.y = Math.PI; m.position.set(x, y, z); G.solo.root.add(m);
   }
   function build(G) {
     const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root;
@@ -22,7 +22,7 @@
     U.add(new THREE.Mesh(U.BX(30, .1, 80), floor), 0, -.05, 24, root);                                   // 床（見た目だけ。当たりは高さ 0）
     for (const s of [-1, 1]) box({ x: s * (LANE + .3), z: 24, w: .6, d: 56, h: 1.1 }, wall);            // 道の両わきの低い壁
     // 1 はしご → 滑り台（定規の坂。お腹で滑る）
-    sign(G, 'はしご → すべり台', 3.6, 3.2);
+    sign(G, 'はしご → すべり台', 5.97, 3.2, -1.25, .47);   // 箱の面の はしごの左（道の上に出すと、登る間カメラの前にかぶる）
     box({ x: 0, z: 8, w: 4, d: 4, h: 4 }, wood);
     C.ladder({ x: 0, z: 5.9, w: 1, yaw: 0, h: 4 });
     for (const s of [-1, 1]) U.add(new THREE.Mesh(U.BX(.08, 4, .08), wall), s * .45, 2, 5.85, root);
