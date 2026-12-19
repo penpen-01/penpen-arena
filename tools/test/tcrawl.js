@@ -1,6 +1,6 @@
 // 地形の動きのモーション（1人用）：ほふく（CRW。お餅の形で頭を起こして前を向き、ヒレを左右かわりばんこに床について進む）と はねる（BNC。はね台で前へ1回転）。
 // ためしの部屋で1コマずつ動かして確かめ、監修のシートを撮る（out/tmo-crawl.png：ほふく。うしろ・横・前／out/tmo-bounce.png：はねる。うしろ・横）
-// 数字：ほふくは武器をしまう・体がいちばん低い隙間（0.8）の天井に入らない・顔が前を向く・ヒレが左右かわりばんこに床につく（ついている間は床から浮かない）・
+// 数字：ほふくは武器をしまう・体がいちばん低い隙間（0.8）の天井に入らない・顔が前を向く（ふつうの丸い目）・ヒレが左右かわりばんこに床につく（ついている間は床から浮かない）・
 // 止まるとヒレも止まる・出ると武器が戻り形が元どおり／はねるは1回転して着地・形が元どおり
 // SHOT=0 で画像を撮らない
 const THREE_JS = __dirname + '/.cache/three.min.js';
@@ -70,19 +70,20 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   if (SHOT) for (const [d, nm] of [[14, 'c1'], [6, 'c2'], [6, 'c3'], [6, 'c4']]) { await ev(d => __go(d, { x: 0, z: 1 }), d); await shot(nm, ['b', 'B', 's', 'f']); }
   // 1周ちょっと（隙間の中）：いちばん上・顔の向き・ヒレ（床についている間の床からの高さのいちばん大きい所・浮かせている間のいちばん高い所・床に入る深さ）
   await ev(() => { __at(42); __go(30); __go(200, { x: 0, z: 1 }, P => P.crawl && P.slOn && P.crK >= 1); });
-  let s = await ev(() => { const P = PenGame.player, D = __dbg.CRW.duty; let top = 0, hid = true, fr = 0, face = [99, -99], st = [0, 0], sw = [0, 0], dn = 9, both = 0;
-    __go(48, { x: 0, z: 1 }, P => { if (P.crawl && P.slOn) { fr++; top = Math.max(top, __top() - P.pos.y); hid = hid && !P.p.wpn.visible && !P.p.off.visible; const c = __crw(); face[0] = Math.min(face[0], c.face); face[1] = Math.max(face[1], c.face);
+  let s = await ev(() => { const P = PenGame.player, D = __dbg.CRW.duty; let top = 0, hid = true, fr = 0, face = [99, -99], st = [0, 0], sw = [0, 0], dn = 9, both = 0, ex = {};
+    __go(48, { x: 0, z: 1 }, P => { if (P.crawl && P.slOn) { fr++; top = Math.max(top, __top() - P.pos.y); hid = hid && !P.p.wpn.visible && !P.p.off.visible; ex[P.p.expr] = (ex[P.p.expr] || 0) + 1; const c = __crw(); face[0] = Math.min(face[0], c.face); face[1] = Math.max(face[1], c.face);
       let on = 0; for (let i = 0; i < 2; i++) { const q = ((P.crP + i * .5) % 1 + 1) % 1, y = c.lo[i]; dn = Math.min(dn, y); if (q < D - .02 && q > .02) { st[i] = Math.max(st[i], y); on++; } else if (Math.abs(q - (1 + D) / 2) < .05) sw[i] = Math.max(sw[i], y); } if (on === 2) both++; } return false; });
-    const r = v => +v.toFixed(3); return { fr, top: r(top), hid, face: face.map(v => +v.toFixed(1)), st: st.map(r), sw: sw.map(r), dn: r(dn), both, z: r(P.pos.z) }; });
+    const r = v => +v.toFixed(3); return { fr, top: r(top), hid, ex, face: face.map(v => +v.toFixed(1)), st: st.map(r), sw: sw.map(r), dn: r(dn), both, z: r(P.pos.z) }; });
   console.log('ほふくの姿勢 ' + JSON.stringify(s));
   ok(s.fr > 40 && s.z < 47 && s.hid, 'ほふく：武器をしまう（' + s.fr + ' コマ）');
   ok(s.top <= .8, 'ほふく：体がいちばん低い隙間（0.8）の天井に入らない（いちばん上 ' + s.top + '）');
   ok(s.face[0] > -15 && s.face[1] < 25, 'ほふく：顔が前を向く（下へ ' + s.face.join('〜') + '°）');
+  ok(Object.keys(s.ex).every(e => /^(normal|blink)$/.test(e)), 'ほふく：進む間もふつうの丸い目 ' + JSON.stringify(s.ex));
   ok(Math.max(...s.st) < .03 && s.dn > -.06, 'ほふく：ヒレが床についている間は床から浮かない・床に深く入らない ' + JSON.stringify({ st: s.st, dn: s.dn }));
   ok(Math.min(...s.sw) > .06 && s.both > 0, 'ほふく：ヒレを浮かせて前へもどす・両方ついている時がある（左右かわりばんこ） ' + JSON.stringify({ sw: s.sw, both: s.both }));
   s = await ev(() => { const P = PenGame.player, q0 = P.p.flips.map(F => F.pivot.quaternion.clone()), c0 = P.crP; __go(30, { x: 0, z: 0 }); const q1 = P.p.flips.map(F => F.pivot.quaternion.clone()); __go(20, { x: 0, z: 0 });
     return { sl: P.slOn, dP: +(P.crP - c0).toFixed(3), still: P.p.flips.every((F, i) => F.pivot.quaternion.angleTo(q1[i]) < .01), expr: P.p.expr }; });
-  ok(s.sl && s.still && /^(normal|blink)$/.test(s.expr), 'ほふく：止まるとヒレも止まって、ふつうの顔 ' + JSON.stringify(s));
+  ok(s.sl && s.still && /^(normal|blink)$/.test(s.expr), 'ほふく：止まるとヒレも止まる（ふつうの顔のまま） ' + JSON.stringify(s));
   s = await ev(() => { const P = PenGame.player; __go(120, { x: 0, z: 1 }, P => !P.crawl && P.pos.z > 47.5); __go(40, { x: 0, z: 0 }); return { sl: P.slOn, vis: P.p.wpn.visible && P.p.off.visible }; });
   ok(!s.sl && s.vis, 'ほふくから出ると起きて武器が戻る ' + JSON.stringify(s));
   await ev(() => { __at(38); __go(60); });
