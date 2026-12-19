@@ -695,15 +695,17 @@ const SHARED = new WeakSet();
 function disposeTree(o) {
   o.traverse(m => {
     if (m.geometry && !SHARED.has(m.geometry)) m.geometry.dispose();
-    if (m.material && !SHARED.has(m.material) && m.material !== outlineM) m.material.dispose();
+    if (m.material && !SHARED.has(m.material) && m.material !== outlineM && m.material !== outlineSM) m.material.dispose();
   });
 }
 // ---------- アニメ調の塗り（トゥーン）と黒い輪郭線 ----------
 // 光が当たる面は元の色、影の面は少し青みがかった色の2段階で塗る（イラストと同じ塗り方）
 // 光の向きはカメラから見て固定（どの角度から見ても顔が明るく、下側とふちに影が入る）
 const TOON_LIGHT = V3(.25, .72, .65).normalize();
+// 骨つきの形（ペンペンの体とヒレ。材質の skinning が true のときだけ）は、骨の計算をしてから塗る。骨のない形は今までと同じ計算
 const TOON_V = `
 #include <fog_pars_vertex>
+#include <skinning_pars_vertex>
 varying vec3 vN; varying vec3 vV; varying vec2 vUv;
 #ifdef HAS_VCOL
 attribute vec3 tcol; varying vec3 vCol;
@@ -713,8 +715,12 @@ void main() {
   #ifdef HAS_VCOL
   vCol = tcol;
   #endif
-  vN = normalize(normalMatrix * normal);
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vec3 objectNormal = normal, transformed = position;
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+  vN = normalize(normalMatrix * objectNormal);
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vV = -mvPosition.xyz;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -765,6 +771,7 @@ function toonMat(color, o) {
   if (o.vcol) defines.HAS_VCOL = '';
   const m = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: TOON_V, fragmentShader: TOON_F, fog: true, side: o.side || THREE.FrontSide, transparent: op < 1, depthWrite: op >= 1 });
   m.emissive = uniforms.uTint.value;
+  if (o.skin) m.skinning = true;   // 骨つきの形だけに使う（骨のない形と同じ材質を使い回さない。r128 は形ごとに切りかえない）
   return m;
 }
 // 輪郭線：形を法線方向に少しふくらませた「裏側だけ描く黒い殻」を重ねる。太さは画面上でほぼ一定
@@ -773,9 +780,14 @@ const outlineM = new THREE.ShaderMaterial({
   vertexShader: `
 uniform float uPx; uniform float uK; attribute vec3 onrm;
 #include <fog_pars_vertex>
+#include <skinning_pars_vertex>
 void main() {
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  vec3 n = normalize(normalMatrix * onrm);
+  vec3 objectNormal = onrm, transformed = position;
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+  vec3 n = normalize(normalMatrix * objectNormal);
   mvPosition.xyz += n * clamp(uPx * uK * -mvPosition.z, 0.006, 0.035);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -789,6 +801,9 @@ void main() {
 }`,
   side: THREE.BackSide, fog: true,
 });
+// 骨つきの形（ペンペンの体とヒレ）の輪郭線。数字（太さ・色）は outlineM と同じものを使う
+const outlineSM = new THREE.ShaderMaterial({ uniforms: outlineM.uniforms, vertexShader: outlineM.vertexShader, fragmentShader: outlineM.fragmentShader, side: THREE.BackSide, fog: true });
+outlineSM.skinning = true;
 // 角ばった形でも輪郭線が割れないように、同じ位置の頂点の法線を平均したものを用意する
 function outlineNormals(geo) {
   if (geo.attributes.onrm) return geo;
@@ -1212,6 +1227,21 @@ function footGeo() {
   geo.setIndex(idx); geo.computeVertexNormals();
   return geo;
 }
+// ---------- ペンペンの骨（2026-12-19。企画書「ペンペンの体のしくみ」） ----------
+// 体：お腹（根元）→ 胸 → 頭 の3本。骨の付け根の高さと効き方は、体の高さ（形から測る）の割合で決める（形を作り直しても使い回せる）
+//   belly お腹の骨の付け根・chest/head [付け根, 幅]：付け根 ± 幅 の間で、下の骨から上の骨へなめらかにうつる
+// ヒレ：付け根 → 中ほど の2本。fmid [中ほどの骨の付け根, 幅]（付け根 0〜先 1 の割合）・fmax 中ほどを曲げられる角（ひじに見えないように小さく）
+// 骨の角度が 0 なら今までと同じ形。曲げるのは地形の動きのモーションだけ（毎コマ anim の始めに 0 にもどす。武器のモーションでは曲げない）
+//   z 骨の前後の位置（体の座標。- で背中の方。背骨のように背中寄りにすると、そらしたときに背中がつぶれてしわにならない）
+const BONE = { belly: .15, chest: [.25, .2], head: [.5, .09], z: -.4, fmid: [.5, .2], fmax: .6 };
+// 形に骨の重みを入れる（skinIndex・skinWeight）。fn(x, y, z) は [骨の番号 a, b, c, 重み a, b, c]
+function skinBy(geo, fn) {
+  const p = geo.attributes.position, si = new Float32Array(p.count * 4), sw = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) { const r = fn(p.getX(i), p.getY(i), p.getZ(i)); for (let k = 0; k < 3; k++) { si[i * 4 + k] = r[k]; sw[i * 4 + k] = r[k + 3]; } }
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+}
+// 体の高さ h（0 足もと〜1 てっぺんの割合）での、お腹・胸・頭の骨の重み
+function bodyW(h) { const a = smooth(BONE.chest[0] - BONE.chest[1], BONE.chest[0] + BONE.chest[1], h), b = smooth(BONE.head[0] - BONE.head[1], BONE.head[0] + BONE.head[1], h); return [1 - a, a - b, b]; }
 let BODY_TEX = null;
 const PG = {};   // 部品の形（全員で使い回す）
 function penguinGeos() {
@@ -1227,6 +1257,9 @@ function penguinGeos() {
     const a = j, b = 48 * NP + j, x = bn.getX(a) + bn.getX(b), y = bn.getY(a) + bn.getY(b), z = bn.getZ(a) + bn.getZ(b), l = Math.hypot(x, y, z) || 1;
     bn.setXYZ(a, x / l, y / l, z / l); bn.setXYZ(b, x / l, y / l, z / l);
   }
+  // 骨の重み：体の高さ（形から測る）の割合から。骨の番号 0 お腹・1 胸・2 頭
+  G.body.computeBoundingBox(); const bb = G.body.boundingBox; G.bodyY = [bb.min.y, bb.max.y - bb.min.y];
+  skinBy(G.body, (x, y) => [0, 1, 2, ...bodyW((y - G.bodyY[0]) / G.bodyY[1])]);
   // ヒレ：根元が細く、先の方が広い木の葉形。体に向いた内側はベージュ
   for (const s of [-1, 1]) {
     const g = warpSphere(20, 14, (x, y, z) => { const t = (1 - y) / 2, w = 1 - .45 * (1 - t) * (1 - t); return [x * w, y, z * w]; });
@@ -1236,6 +1269,9 @@ function penguinGeos() {
       col[i * 3] = 1 - .125 * k; col[i * 3 + 1] = 1 - .18 * k; col[i * 3 + 2] = 1 - .243 * k;
     }
     g.setAttribute('tcol', new THREE.BufferAttribute(col, 3));
+    // 骨の重み：付け根（y=1）から先（y=-1）までの割合で、付け根の骨 → 中ほどの骨へ。番号は 右のヒレ 3・4、左のヒレ 5・6（1羽の骨の組の中）
+    const i0 = s < 0 ? 3 : 5, F = BONE.fmid;
+    skinBy(g, (x, y) => { const m = smooth(F[0] - F[1], F[0] + F[1], (1 - y) / 2); return [i0, i0 + 1, 0, 1 - m, m, 0]; });
     G['flip' + s] = g;
     G['horn' + s] = hornGeo(s);
     G['eye' + s] = eyeGeo(s);
@@ -1272,47 +1308,94 @@ const orient = (m, dx, dy, dz) => {
   const x = new THREE.Vector3().crossVectors(y, z);
   m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); return m;
 };
+// 骨つきの形を置く（tm と同じ：影・黒い輪郭線つき。輪郭線も骨つき）。骨の組は skinBind でつなぐ
+function skinMesh(geo, mat, parent, x, y, z, sx, sy, sz) {
+  const m = new THREE.SkinnedMesh(geo, mat); m.position.set(x || 0, y || 0, z || 0);
+  if (sx !== undefined) m.scale.set(sx, sy, sz);
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  m.castShadow = geo.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) > .2;
+  parent.add(m);
+  const o = new THREE.SkinnedMesh(outlineNormals(geo), outlineSM); o.userData.ol = true; m.add(o);
+  return m;
+}
+// 骨の組につなぐ：骨の元の置き方を、形の親の座標の置き方（mesh.matrix）で持つ（世界の座標によらない。ヒレをのばしたときは flipExt がつなぎ直す）
+function skinBind(m, skel) { m.updateMatrix(); m.bind(skel, m.matrix); m.children[0].bind(skel, m.matrix); }
+// 骨を全部 0 にもどす（毎コマ anim の始め・restPose。曲げるのは地形の動きのモーションだけ）
+function unbend(P) {
+  if (!P.bent) return; P.bent = false;
+  P.bc.quaternion.identity(); P.bh.quaternion.identity(); for (const F of P.flips) F.fm.quaternion.identity();
+}
+// 体を曲げる：胸（cx）と頭（hx）の骨を x のまわりに（- で背中の方へそらす＝胸から上を起こす）。cz・hz は左右（+ で左へ）
+function bendBody(P, cx, hx, cz, hz) { P.bent = true; P.bc.rotation.set(cx, 0, cz || 0); P.bh.rotation.set(hx, 0, hz || 0); }
+// ヒレの中ほどを曲げる：a は平たい面の向き（+ で内側＝ベージュの方へ巻く）。BONE.fmax まで
+function bendFlip(P, F, a) { P.bent = true; F.fm.quaternion.setFromAxisAngle(F.ax, -F.s * clamp(a, -BONE.fmax, BONE.fmax)); }
+// 骨を曲げた体の、胴の座標の点 v（元の形の点）がどこへ行くか（骨の計算と同じ。坂にふれる高さを求めるのに使う）
+const _bm = [new THREE.Matrix4(), new THREE.Matrix4()], _bt = new THREE.Matrix4(), _bv = new THREE.Vector3();
+function bendMats(P) {
+  const b = P.bc.parent, yc = b.position.y + P.bc.position.y, z = b.position.z; b.updateMatrix(); P.bc.updateMatrix(); P.bh.updateMatrix();
+  _bm[0].multiplyMatrices(b.matrix, P.bc.matrix);
+  _bm[1].multiplyMatrices(_bm[0], P.bh.matrix).multiply(_bt.makeTranslation(0, -yc - P.bh.position.y, -z));
+  _bm[0].multiply(_bt.makeTranslation(0, -yc, -z));
+  return _bm;
+}
+function bendPt(M, v, w, out) { out.copy(v).multiplyScalar(w[0]).addScaledVector(_bv.copy(v).applyMatrix4(M[0]), w[1]).addScaledVector(_bv.copy(v).applyMatrix4(M[1]), w[2]); return out; }
 function buildPenguin(o) {
   const g = penguinGeos(), pm = penguinMats();
   if (!BODY_TEX) BODY_TEX = makeBodyTex();
   const root = new THREE.Group(), model = new THREE.Group(), feet = []; root.add(model);
   // torso：足より上の全部（体・角・顔・ヒレ・装備）。つぶれたり伸びたりするのはここ
   const torso = new THREE.Group(); torso.position.y = PEN_LIFT; model.add(torso);
-  // 体とヒレは1羽ずつ自分の材質を持つ（ダメージで赤く光らせるため）
-  const bodyM = toonMat(0xffffff, { map: BODY_TEX, shade: 0xcbd3e8 });
+  // 体とヒレは1羽ずつ自分の材質を持つ（ダメージで赤く光らせるため）。骨つきの体とヒレは、骨のない しっぽ と材質を分ける
+  const bodyM = toonMat(0xffffff, { map: BODY_TEX, shade: 0xcbd3e8, skin: true });
   const flipM = toonMat(0xffffff, { vcol: true, shade: 0xcbd3e8 });
-  tm(g.body, bodyM, torso, 0, 0, 0);
+  const flipSM = toonMat(0xffffff, { vcol: true, shade: 0xcbd3e8, skin: true });
+  const body = skinMesh(g.body, bodyM, torso);   // torso の 1つ目の子（テストが読む）
+  // 体の骨：お腹 → 胸 → 頭（付け根の高さは BONE の割合 × 体の高さ）。up は頭の骨についていく組（骨が 0 なら torso と同じ置き方。中の部品の数字は今までのまま）
+  const by = [BONE.belly, BONE.chest[0], BONE.head[0]].map(h => g.bodyY[0] + h * g.bodyY[1]);
+  const bB = new THREE.Bone(), bC = new THREE.Bone(), bH = new THREE.Bone(), up = new THREE.Group();
+  bB.position.set(0, by[0], BONE.z); bC.position.y = by[1] - by[0]; bH.position.y = by[2] - by[1]; up.position.set(0, -by[2], -BONE.z);
+  torso.add(bB); bB.add(bC); bC.add(bH); bH.add(up);
   const tail = orient(tm(g.tail, flipM, torso, 0, .31, -.47, .15, .26, .08), 0, -.5, -1); tail.userData.q0 = tail.quaternion.clone();
   const eyes = [];
   for (const s of [-1, 1]) {
-    tm(g['horn' + s], pm.horn, torso, 0, 0, 0);
-    const e = new THREE.Mesh(g['eye' + s], eyeMat()); e.renderOrder = 1; torso.add(e); eyes.push(e);
+    tm(g['horn' + s], pm.horn, up, 0, 0, 0);
+    const e = new THREE.Mesh(g['eye' + s], eyeMat()); e.renderOrder = 1; up.add(e); eyes.push(e);
     const ft = new THREE.Group(); ft.position.set(.26 * s, 0, .12); ft.rotation.y = .5 * s; model.add(ft);
     tm(g.foot, pm.foot, ft, 0, 0, 0);
     feet.push(ft);
   }
-  tm(g.beakU, pm.beakU, torso, 0, 0, 0);
+  tm(g.beakU, pm.beakU, up, 0, 0, 0);
   // 下くちばしは口の両端を結ぶ線を軸に開く
-  const jaw = new THREE.Group(); jaw.position.set(0, BK_Y, surfZ(BK_W, BK_Y)); torso.add(jaw);
+  const jaw = new THREE.Group(); jaw.position.set(0, BK_Y, surfZ(BK_W, BK_Y)); up.add(jaw);
   tm(g.beakL, pm.beakL, jaw, 0, -BK_Y, -jaw.position.z);
   // ヒレ。ペンペンは +z を向いているので、ペンペンの右手は -x、左手は +x。
   // 右（arm）は武器を持つ手、左（lf）は盾などを持つ手。振る動きは arm / lf の回転で付ける。少しねじって内側のベージュを前に見せる
+  // 骨：付け根 fr → 中ほど fm（ヒレの開きの組 sp の中）。手の点は中ほどの骨についていく組 ff の中（骨が 0 なら今までと同じ置き方）
+  // ax：中ほどを曲げる軸（ヒレの幅の向き。平たい面の向きに曲がる）
   const flipper = (s, spread) => {
-    const pivot = new THREE.Group(); pivot.position.set(.47 * s, .9, .02); torso.add(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(.47 * s, .9, .02); up.add(pivot);
     const sp = new THREE.Group(); sp.rotation.z = spread * s; pivot.add(sp);
-    tm(g['flip' + s], flipM, sp, 0, -.25, 0, .042, .275, .125).rotation.y = .55 * s;
-    const hand = new THREE.Object3D(); hand.position.set(0, -.44, 0); sp.add(hand);
-    return { pivot, hand, spread, s, ext: 1 };
+    const mesh = skinMesh(g['flip' + s], flipSM, sp, 0, -.25, 0, .042, .275, .125); mesh.rotation.y = .55 * s;   // sp の 1つ目の子（flipExt が読む）
+    const py = -.25 + .275 * (1 - 2 * BONE.fmid[0]);   // 中ほどの骨の付け根（sp の座標）
+    const fr = new THREE.Bone(), fm = new THREE.Bone(), ff = new THREE.Group(); fm.position.y = py; ff.position.y = -py;
+    sp.add(fr); fr.add(fm); fm.add(ff);
+    const hand = new THREE.Object3D(); hand.position.set(0, -.44, 0); ff.add(hand);
+    return { pivot, hand, spread, s, ext: 1, mesh, fr, fm, ff, py, ax: V3(Math.sin(.55 * s), 0, Math.cos(.55 * s)) };
   };
   const R = flipper(-1, .3), L = flipper(1, .6);
   R.pivot.rotation.order = L.pivot.rotation.order = 'YXZ';   // 腕：横に開く→前後に振る→水平に回す、の順（水平に斬る動きのため。左は双剣で使う）
+  // 1羽の骨の組（7本）。骨の元の置き方の逆（boneInverses）は、形の親（体は torso・ヒレは sp）の座標で持つ（bindMatrix も同じ座標）
+  const T = (y, z) => new THREE.Matrix4().makeTranslation(0, -y, -(z || 0));
+  const skel = new THREE.Skeleton([bB, bC, bH, R.fr, R.fm, L.fr, L.fm], [T(by[0], BONE.z), T(by[1], BONE.z), T(by[2], BONE.z), T(0), T(R.py), T(0), T(L.py)]);
+  for (const m of [body, R.mesh, L.mesh]) skinBind(m, skel);
   // 両手持ちの武器（大剣）を置く所。剣の位置と向きをキーで動かし、両方のヒレが柄をつかみに行く（twoHands）
   const grip = new THREE.Group(); torso.add(grip);
-  const head = new THREE.Group(); head.position.set(0, 1.32, -.04); torso.add(head);
-  const back = new THREE.Group(); back.position.set(0, .8, -.49); torso.add(back);
-  const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; torso.add(stars);
+  const head = new THREE.Group(); head.position.set(0, 1.32, -.04); up.add(head);
+  const back = new THREE.Group(); back.position.set(0, .8, -.49); up.add(back);
+  const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; up.add(stars);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
-  const P = { root, model, torso, tail, mats: [bodyM, flipM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, grip, two: false, dual: false, flips: [R, L], head, back, cape: null, feet, eyes, jaw, stars, expr: '' };
+  const P = { root, model, torso, tail, mats: [bodyM, flipM, flipSM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, grip, two: false, dual: false, flips: [R, L], head, back, cape: null, feet, eyes, jaw, stars, expr: '',
+    body, up, skel, bc: bC, bh: bH, bent: false };
   setExpr(P, 'normal');
   buildGear(P, o);
   return P;
@@ -1356,7 +1439,7 @@ function buildGear(P, o) {
   }
   if (o.body === 'cape' || o.body === 'kcape') {
     // マント：背中をつつむように曲がった布。上の端を軸にゆれる
-    const c = new THREE.Group(); c.position.set(0, 1.04, -.02); P.torso.add(c);
+    const c = new THREE.Group(); c.position.set(0, 1.04, -.02); (P.up || P.torso).add(c);
     const geo = new THREE.CylinderGeometry(.47, .62, .86, 18, 4, true, Math.PI - 1.1, 2.2); geo.translate(0, -.43, 0);
     const m = new THREE.Mesh(geo, toonMat(BODIES[o.body].color, { shade: 0xb0a0c0, side: THREE.DoubleSide })); m.castShadow = true; c.add(m);
     const col = tm(new THREE.TorusGeometry(.47, .035, 8, 24, 2.2), gm.gold, c, 0, 0, 0); col.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - 1.1);
@@ -1373,7 +1456,7 @@ function buildGear(P, o) {
 // 頭と体の装備を外す
 function clearGear(P) {
   for (const g of [P.head, P.back]) while (g.children.length) { const c = g.children[0]; g.remove(c); disposeTree(c); }
-  if (P.cape) { P.torso.remove(P.cape); disposeTree(P.cape); P.cape = null; }
+  if (P.cape) { P.cape.parent.remove(P.cape); disposeTree(P.cape); P.cape = null; }
 }
 
 // ---------- effects ----------
@@ -1635,6 +1718,8 @@ function glWrist(gw, v) { gw.userData.wr = v; const W = gw.userData.wrist; if (W
 function flipExt(F, e) {
   if (F.ext === e) return; F.ext = e; const m = F.pivot.children[0].children[0];
   F.hand.position.y = -.44 * e; m.position.y = -.25 * e; m.scale.y = .275 * e;
+  // 骨：中ほどの骨の付け根も e 倍の所へ。骨の元の置き方と形の置き方（bindMatrix）をつなぎ直す（骨が 0 なら今までと同じ形）
+  if (F.fm) { const y = F.py * e; F.fm.position.y = y; F.ff.position.y = -y; m.skeleton.boneInverses[m.skeleton.bones.indexOf(F.fm)].makeTranslation(0, -y, 0); skinBind(m, m.skeleton); }
 }
 function twoHands(p, G) {
   _ge.set(G.pt, G.yw, G.rl); _gq2.setFromEuler(_ge); _gz.setFromAxisAngle(_gzv.set(0, 0, 1), G.tz);
@@ -2118,7 +2203,8 @@ const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFa
 // はねる：はね台で minV より速く はね上がると、flip 秒で前へ1回転する（体のまん中 c のまわり）
 const CRW = { lean: 1.45, flat: .78, pad: .9, rate: 1.6, kick: .25 };
 const BNC = { minV: 8, flip: .6, c: .75 };
-const SLD = { lean: 1.22, in: 16, out: 18, up: .2, dsq: -.1, fl: [1, -.5, .28], rud: .35, bank: .3, ft: [.16, .02, .2], fr: [1.4, .22], kick: .12, tail: [0, -1, -.35] };
+// bd 胸と頭の骨を起こす角（- で背中の方へそらす。2026-12-19 骨を入れて、お腹を坂につけたまま胸から上を起こして前を向く）・cape マントで起こした分をもどす割合
+const SLD = { lean: 1.22, in: 16, out: 18, up: .2, dsq: -.1, fl: [1, -.5, .28], rud: .35, bank: .3, ft: [.16, .02, .2], fr: [1.4, .22], kick: .12, tail: [0, -1, -.35], bd: [-.35, -.65], cape: .6 };
 // 体の前半分の表面の点（胴の座標。体の形 BODY_PROFILE と前後の厚み bodyDepth から1回だけ作る）。坂にいちばん近い点を探すのに使う（よじ登りの縁でも使う）
 let SLD_PTS = null;
 function sldPts() {
@@ -2126,14 +2212,19 @@ function sldPts() {
     SLD_PTS = [];
     for (let y = 0; y <= 1.42; y += .05) for (let a = -100; a <= 100; a += 20) {
       const r = surfR(y), z = r * Math.cos(a * Math.PI / 180);
-      SLD_PTS.push([r * Math.sin(a * Math.PI / 180), y, z * bodyDepth(y, z)]);
+      SLD_PTS.push([r * Math.sin(a * Math.PI / 180), y, z * bodyDepth(y, z), bodyW((y - PG.bodyY[0]) / PG.bodyY[1])]);   // 4つ目：骨の重み
     }
   }
   return SLD_PTS;
 }
-function slideLow(n, sx, sy, sz) {
+const _sl0 = new THREE.Vector3(), _sl1 = new THREE.Vector3();
+function slideLow(n, sx, sy, sz, P) {
   let lo = 9; if (sz === undefined) sz = sx;
-  for (const b of sldPts()) { const d = n.x * b[0] * sx + n.y * (PEN_LIFT + b[1] * sy) + n.z * b[2] * sz; if (d < lo) lo = d; }
+  const M = P && P.bent ? bendMats(P) : null;   // 骨を曲げているときは、曲げた体の点で
+  for (const b of sldPts()) {
+    const v = M ? bendPt(M, _sl0.set(b[0], b[1], b[2]), b[3], _sl1) : _sl1.set(b[0], b[1], b[2]);
+    const d = n.x * v.x * sx + n.y * (PEN_LIFT + v.y * sy) + n.z * v.z * sz; if (d < lo) lo = d;
+  }
   return lo;   // 体の土台の原点（足もと）を通る、向き n の面からの、いちばん近い点の高さ
 }
 // よじ登りのモーション（2026-12-19。企画書の Gemini の案「羽をパタパタさせて這い上がる」。数字は Claude が決めた）。時刻は よじ登りの秒（TERR.climb）を 1 とした割合：
@@ -3263,6 +3354,7 @@ class Fighter {
     return P;
   }
   anim(dt, spd) {
+    unbend(this.p);   // 骨は毎コマ 0 にもどす（曲げるのは地形の動きのモーションだけ。武器のモーション・勝利画面は曲げない）
     if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
     if (this.climbAnim(dt)) return;   // よじ登り（武器はしまってある）
     if (this.ladderAnim(dt)) return;   // はしご（武器はしまってある）
@@ -3408,7 +3500,10 @@ class Fighter {
     this.squash(dt, on ? SLD.dsq : 0);
     const ts = p.torso.scale;
     this.crF = (this.crF || 1) + ((cr ? CRW.flat : 1) - (this.crF || 1)) * k; ts.z *= this.crF;   // ほふく：体の前後をうすく
-    const lo = slideLow(_sv.copy(N).applyQuaternion(_sq2.copy(m.quaternion).invert()), ts.x, ts.y, ts.z);
+    // 体の骨：お腹は坂につけたまま、胸から上を起こして前を向く（起き上がりで 0 へもどす。ほふくはまだ曲げない）
+    this.slBd += ((on && !cr ? 1 : 0) - this.slBd) * k;
+    if (this.slBd > 1e-3) bendBody(p, SLD.bd[0] * this.slBd, SLD.bd[1] * this.slBd);
+    const lo = slideLow(_sv.copy(N).applyQuaternion(_sq2.copy(m.quaternion).invert()), ts.x, ts.y, ts.z, p);
     // 体のまん中（立っていた所の上）が、傾けた分だけずれたのを坂にそって戻し、お腹が坂にふれる高さへ上げる
     _sc.set(0, PEN_LIFT + .75 * ts.y, 0); _sv.copy(_sc).applyQuaternion(m.quaternion).sub(_sc); _sv.addScaledVector(N, -_sv.dot(N));
     m.position.copy(N).multiplyScalar(Math.max(0, -lo)).sub(_sv);
@@ -3424,6 +3519,7 @@ class Fighter {
         _sb1.set(SLD.fl[0] * s, SLD.fl[1] + (cr ? Math.sin(this.crP + (s > 0 ? Math.PI : 0)) * CRW.pad : 0), SLD.fl[2] + this.slB * s * SLD.rud + Math.sin(clock * 6 + s) * .04).normalize();
         _sb2.set(0, 0, 1).addScaledVector(_sb1, -_sb1.z).normalize(); _sb3.crossVectors(_sb1, _sb2);
         _sm1.makeBasis(_sb1, _sb2, _sb3).multiply(_sm2.makeBasis(_sa1, _sa2, _sa3).transpose()); _sq1.setFromRotationMatrix(_sm1);
+        if (p.bent) _sq1.premultiply(_sq2.copy(p.bc.quaternion).multiply(p.bh.quaternion).invert());   // ヒレの付け根は頭の骨についていくので、向きは体の座標のままにする
       } else _sq1.identity();
       pv.quaternion.slerp(_sq1, k);
     }
@@ -3438,7 +3534,8 @@ class Fighter {
     if (!_sTail.userData.ok) { orient(_sTail, SLD.tail[0], SLD.tail[1], SLD.tail[2]); _sTail.userData.ok = 1; }
     p.tail.quaternion.slerp(on ? _sTail.quaternion : p.tail.userData.q0, k);
     // マント：寝た体では背中にそって流れる（速さでめくれると、帆のように立ってしまう）。小さくなびく
-    if (p.cape) { const cr = on ? .2 + Math.sin(clock * 11 + this.yaw) * .05 * clamp(this.sldV / 6, 0, 1) : .15 + Math.min(.9, spd * .09) + Math.sin(clock * 6 + this.yaw) * .05; p.cape.rotation.x += (cr - p.cape.rotation.x) * k; }
+    // マントは頭の骨についていくので、起こした分の SLD.cape をもどして背中にそわせる（全部もどすと、そらした背中に入る）
+    if (p.cape) { const cr = (on ? .2 + Math.sin(clock * 11 + this.yaw) * .05 * clamp(this.sldV / 6, 0, 1) : .15 + Math.min(.9, spd * .09) + Math.sin(clock * 6 + this.yaw) * .05) - (SLD.bd[0] + SLD.bd[1]) * SLD.cape * this.slBd; p.cape.rotation.x += (cr - p.cape.rotation.x) * k; }
     this.face(dt); beamFx(this); scopeFx(this); this.tint(dt);
     // 速いときは、お腹の下から小さな砂ぼこり
     if (on && this.ground && this.sldV > 5 && !this.hidden && Math.random() < dt * 12) {
@@ -3450,16 +3547,16 @@ class Fighter {
   // 滑り始め：お腹からポン（体が少しつぶれる）。グローブで伸ばしたヒレは元の長さに
   slideBegin() {
     if (this.flA) { this.p.model.rotation.x -= this.flA; this.p.model.position.z -= this.flZ; } this.flA = this.flZ = 0; this.flipT = -1;   // はね台の1回転の途中なら やめる
-    this.slOn = true; this.slK = 1; this.slB = 0;
+    this.slOn = true; this.slK = 1; this.slB = 0; this.slBd = 0;
     for (const F of this.p.flips) flipExt(F, 1);
     this.sqv -= 1.4; sfx('dodge', this, .5);
   }
   // 起き上がり（滑り終わり）：体・足・ヒレの付け根を元にもどし、武器を持ち直す（持ち替えと同じポン。quiet なら音とポンなし）
-  slideEnd(quiet) { this.slOn = false; this.slK = 0; this.slB = 0; this.restPose(quiet); }
+  slideEnd(quiet) { this.slOn = false; this.slK = 0; this.slB = 0; this.slBd = 0; this.restPose(quiet); }
   // 地形の動きのモーション（お腹で滑る・よじ登り）のあと：体・足・ヒレの付け根・しっぽを元にもどし、武器を持ち直す（持ち替えと同じポン。quiet なら音とポンなし）
   restPose(quiet) {
     const p = this.p, m = p.model;
-    m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
+    m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); unbend(p);
     p.feet.forEach((f, i) => { const s = i ? 1 : -1; f.position.set(.26 * s, 0, .12); f.rotation.set(0, .5 * s, 0); });
     for (const F of p.flips) { F.pivot.rotation.set(0, 0, 0); F.pivot.scale.set(1, 1, 1); }
     p.tail.quaternion.copy(p.tail.userData.q0);
@@ -4835,7 +4932,7 @@ function practiceRoster() {
 }
 
 function spawnRoster(list) {
-  for (const f of fighters) { scene.remove(f.p.root); if (f.tag) f.tag.remove(); }
+  for (const f of fighters) { scene.remove(f.p.root); f.p.skel.dispose(); if (f.tag) f.tag.remove(); }
   for (const a of [projs, bombs]) { for (const o of a) scene.remove(o.g); a.length = 0; }
   while (traps.length) removeTrap(traps[0].id, false);
   for (const o of trails) { scene.remove(o.m); o.m.material.dispose(); } trails.length = 0;
@@ -6657,7 +6754,7 @@ function frame(now) {
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock,
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
-  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, slideLow, CLB,
+  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前

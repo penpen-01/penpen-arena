@@ -43,7 +43,8 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     // 坂（または机・床）の面からの高さ。坂の上は面にそった向きで測る
     window.__h = v => v.z > C.z0 && v.z < C.z1 && Math.abs(v.x) < 1.6 ? (v.y - (v.z - C.z0) * C.T) * Math.cos(Math.PI / 6) : v.y - (v.z >= C.z1 && Math.abs(v.x) < 3 ? C.H : 0);
     // 形のいちばん低い点（面からの高さ）
-    window.__low = (o, ev) => { let lo = 9; o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.visible) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += ev || 1) { _v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); lo = Math.min(lo, __h(_v)); } }); return lo; };
+    // 骨つきの形（体とヒレ）は骨の計算をした点で
+    window.__low = (o, ev) => { let lo = 9; o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.visible) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += ev || 1) { (m.isSkinnedMesh ? m.boneTransform(i, _v) : _v.fromBufferAttribute(a, i)).applyMatrix4(m.matrixWorld); lo = Math.min(lo, __h(_v)); } }); return lo; };
     window.__at = () => { P.pos.set(0, C.H, 17); P.yaw = Math.PI; P.vy = 0; P.ground = true; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); Object.assign(P, { state: 'idle', st: 0, sld: null, sldT: 0, sldV: 0, gc: null, iT: 0, hp: P.max, flash: 0 }); };
     // n コマ（1/60 秒）すすめる。カメラと火花・砂ぼこりも試合と同じに動かす。opt は最初のコマだけ。stop(P) が true で止める（止めたコマの数を返す）
     window.__go = (n, mv, opt, stop) => { for (let i = 0; i < n; i++) { __dbg.step(1, Object.assign({ move: mv || { x: 0, z: 0 } }, i === 0 ? opt || {} : {})); __dbg.cam(1 / 60); __dbg.fx(1 / 60); if (stop && stop(P)) return i + 1; } return n; };
