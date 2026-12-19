@@ -83,21 +83,33 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(r0.vis.length === 2 && r0.vis.every(Boolean), '片手剣と盾を持っている ' + JSON.stringify(r0.vis));
   await ev(() => { __at(); __go(60); __go(14, { x: 0, z: -1 }); });
   await shot('0walk');
+  const SLDlean = await ev(() => __dbg.SLD.lean * 180 / Math.PI);
   let n = await ev(() => __go(120, { x: 0, z: -1 }, null, P => P.slOn));
   ok(n < 120, '坂に乗ると滑る姿勢になる（' + n + ' コマ）');
   ok(await ev(() => !PenGame.player.p.wpn.visible && !PenGame.player.p.off.visible), '滑っている間は武器と盾をしまう');
   await shot('1in');                               // 乗った瞬間
-  await ev(() => __go(5)); await shot('2in');      // 0.1 秒
-  await ev(() => __go(6)); await shot('3in');      // 0.2 秒
-  await ev(() => __go(24));                        // 0.6 秒：まっすぐ滑る
-  let s = await ev(() => { const P = PenGame.player, p = P.p, up = new THREE.Vector3(0, 1, 0).applyQuaternion(p.model.getWorldQuaternion(new THREE.Quaternion()));
+  // 坂の面の向きのつぶれ（model の大きさ y）を毎コマ記録する（乗った瞬間の ぽよん）
+  await ev(() => { window.__sy = []; window.__rec = P => { __sy.push(P.p.model.scale.y); }; });
+  await ev(() => __go(5, null, null, __rec)); await shot('2in');      // 0.1 秒
+  await ev(() => __go(6, null, null, __rec)); await shot('3in');      // 0.2 秒
+  await ev(() => __go(24, null, null, __rec));                        // 0.6 秒：まっすぐ滑る
+  let s = await ev(() => { const P = PenGame.player, p = P.p, S = __dbg.SLD;
     const n = new THREE.Vector3(0, Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6));
-    return { body: __low(p.torso.children[0], 3), fl: Math.min(__low(p.flips[0].pivot), __low(p.flips[1].pivot)), ft: Math.min(__low(p.feet[0]), __low(p.feet[1])), head: __low(p.head),
-      tilt: +(Math.acos(up.dot(n)) * 180 / Math.PI).toFixed(1), expr: p.expr, v: +P.sldV.toFixed(1), z: +P.pos.z.toFixed(2), on: P.slOn }; });
+    // 体の長い軸（足もと → 頭）の、坂の面の向きからの角（倒した角とつぶれを合わせた、見た目の倒れ）
+    p.model.updateMatrixWorld(true); const ax = new THREE.Vector3(0, 1, 0).transformDirection(p.sl.matrixWorld);
+    let hi = -9; const _v = new THREE.Vector3(), b = p.torso.children[0], a = b.geometry.attributes.position;
+    for (let i = 0; i < a.count; i += 3) hi = Math.max(hi, __h(b.boneTransform(i, _v).applyMatrix4(b.matrixWorld)));
+    return { body: __low(p.torso.children[0], 3), fl: Math.min(__low(p.flips[0].pivot), __low(p.flips[1].pivot)), ft: Math.min(__low(p.feet[0]), __low(p.feet[1])), head: __low(p.head), hi: +hi.toFixed(3),
+      lean: +(2 * Math.acos(Math.min(1, p.sl.quaternion.w)) * 180 / Math.PI).toFixed(1), tilt: +(Math.acos(ax.dot(n)) * 180 / Math.PI).toFixed(1),
+      sc: p.model.scale.toArray().map(v => +v.toFixed(3)), sq: S.sq, pk: +Math.min(...__sy).toFixed(3), sq0: +__sy[__sy.length - 1].toFixed(3),
+      expr: p.expr, v: +P.sldV.toFixed(1), z: +P.pos.z.toFixed(2), on: P.slOn }; });
   console.log('滑っている姿勢 ' + JSON.stringify(s));
   ok(s.on && s.body > -.03 && s.body < .06, 'お腹が坂にふれる（めりこまない・浮かない） ' + s.body.toFixed(3));
   ok(s.fl > 0 && s.ft > -.02, 'ヒレと足が坂に入らない（ヒレ ' + s.fl.toFixed(3) + '・足 ' + s.ft.toFixed(3) + '）');
-  ok(Math.abs(s.tilt - 70) < 5, '体は坂に対して約70°倒れる ' + s.tilt);
+  ok(Math.abs(s.sc[1] - s.sq[1]) < .06 && s.sc[0] > 1.15, '体は坂の面にそって低く・横に広くつぶれる（お餅） ' + JSON.stringify(s.sc));
+  ok(s.hi < .85, '体は低い（坂からいちばん高い所 ' + s.hi + '。立つと 1.5 くらい）');
+  ok(s.pk < s.sq[1] - .04 && Math.abs(s.sq0 - s.sq[1]) < .06, '乗った瞬間は つぶれすぎてから もどる（ぽよん） いちばん ' + s.pk + ' → ' + s.sq0);
+  ok(Math.abs(s.lean - SLDlean) < 3 && s.tilt > 60 && s.tilt < 75, '体は前へ倒れ（' + s.lean + '°）、つぶれて坂にそう（長い軸と坂の面の向きの角 ' + s.tilt + '°）');
   ok(s.expr === 'happy', '滑っている顔 ' + s.expr);
   await shot('4slide');
   await ev(() => __go(14, { x: -1, z: 0 }));       // スティックをよこへ：曲がる
