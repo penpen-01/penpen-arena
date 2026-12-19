@@ -1,10 +1,14 @@
 // ためしの部屋（Claude のファイル。2026-12-19 作者「試してない仕掛けを試せる所がほしい」）
 // 地形の動き（はしご・お腹で滑る・はね台・よじ登り・ほふく）を一列に並べた部屋。ホームの「ひとりで」のカードの下のボタンから入る。
+// 道の右の広場（2026-12-19）：乗って動く床（G.col.mover。リフト・列車）と道にそった滑り台（G.col.slider。らせんスライダー）
 // 本体とは window.PenGame（1人用の接続口）だけでつながる。GPT の solo.js とは別（どちらかがこわれても、もう片方は動く）
 (function () {
   'use strict';
   const LANE = 2.6, END = 52;   // 道の半分の幅・おわりの z（ここまで来たら始めに戻る）
   const CINE = { x: -1.8, z: 2.4, r: .8 };   // ムービーの台（スタートの右わき。乗るとムービー。道のまん中は通らない）
+  // 乗って動く床とらせんスライダー（2026-12-19。道の右の広場）：リフトで塔へ上がって、らせんスライダーで下りる。その先に列車
+  const TOWER = { x: 7.5, z: 8, w: 4, h: 6 }, LIFT = { x: 7.5, z: 4.85, w: 2.2, top: 5.7, wait: 1.5, move: 2.5 };
+  const SPIRAL = { x: 10.7, z: 14.6, r: 3.2, turns: 2 }, TRAIN = { x: 11, z: 32, rx: 5.5, rz: 7, cars: 3, gap: 2.5, v: 2.4 };
   const BOSS = { x: 1.8, z: 2.4, r: .8, bx: 0, bz: -20, k: 3 };   // ボスの台（スタートの左わき）と、ためしのボスの出る所（スタートのうしろ）・大きさ（k 倍。3 で高さ 約10m＝大ボスと同じ）
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
@@ -21,8 +25,9 @@
     const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root;
     const wood = U.M(0xb98a5a), floor = U.M(0xc99b6b), wall = U.M(0x8f6a45), ruler = U.M(0xf2c94c), pad = U.M(0x4f9fd0), crate = U.M(0xc49a62);
     const box = (o, m) => { U.add(new THREE.Mesh(U.BX(o.w, o.h - (o.y0 || 0), o.d), m), o.x, (o.h + (o.y0 || 0)) / 2, o.z, root); return C.box(o); };
-    U.add(new THREE.Mesh(U.BX(30, .1, 96), floor), 0, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）                                   // 床（見た目だけ。当たりは高さ 0）
-    for (const s of [-1, 1]) box({ x: s * (LANE + .3), z: 24, w: .6, d: 56, h: 1.1 }, wall);            // 道の両わきの低い壁
+    U.add(new THREE.Mesh(U.BX(46, .1, 96), floor), 7, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）                                   // 床（見た目だけ。当たりは高さ 0）
+    box({ x: -(LANE + .3), z: 24, w: .6, d: 56, h: 1.1 }, wall);            // 道の両わきの低い壁
+    box({ x: LANE + .3, z: 32, w: .6, d: 40, h: 1.1 }, wall);               // 右はスタートの近くを開けて、広場（リフト・スライダー・列車）へ出られる
     // 1 はしご → 滑り台（定規の坂。お腹で滑る）
     sign(G, 'はしご → すべり台', 5.97, 3.2, -1.25, .47);   // 箱の面の はしごの左（道の上に出すと、登る間カメラの前にかぶる）
     box({ x: 0, z: 8, w: 4, d: 4, h: 4 }, wood);
@@ -48,6 +53,66 @@
     // 6 ボス（画面の上のボスの体力の棒 G.boss を試す台。2026-12-19）：乗ると、うしろに大きな箱のボスが出て、紹介ムービーのあと体力の棒が出る
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(BOSS.r, BOSS.r, .06, 24), U.M(0xd04a3a)), BOSS.x, .03, BOSS.z, root);
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
+    moving(G);
+  }
+  // 7 乗って動く床（G.col.mover）とらせんスライダー（G.col.slider）。v6。2026-12-19
+  function moving(G) {
+    const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root, T = TOWER;
+    // 塔（上が 6m）。うしろ（+x の面）に はしご（リフトがこわれても上がれるように）
+    U.add(new THREE.Mesh(U.BX(T.w, T.h, T.w), U.M(0x9c7a52)), T.x, T.h / 2, T.z, root); C.box({ x: T.x, z: T.z, w: T.w, d: T.w, h: T.h });
+    C.ladder({ x: T.x + T.w / 2 + .1, z: T.z, w: 1, yaw: -Math.PI / 2, h: T.h });
+    for (const s of [-1, 1]) U.add(new THREE.Mesh(U.BX(.08, T.h, .08), U.M(0x6d5236)), T.x + T.w / 2 + .15, T.h / 2, T.z + s * .45, root);
+    for (let y = .4; y < T.h; y += .45) U.add(new THREE.Mesh(U.BX(.06, .06, .9), U.M(0x6d5236)), T.x + T.w / 2 + .15, y, T.z, root);
+    // おもちゃ箱リフト：塔の前を上下する（下で待つ → 上がる → 上で待つ → 下りる）
+    const L = LIFT, lg = new THREE.Group();
+    U.add(new THREE.Mesh(U.BX(L.w, .3, L.w), U.M(0xd8573f)), 0, .15, 0, lg);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) U.add(new THREE.Mesh(U.BX(.12, .5, .12), U.M(0xf2c94c)), a * (L.w / 2 - .1), .45, b * (L.w / 2 - .1), lg);
+    lift = C.mover({ x: L.x, y: 0, z: L.z, parts: [{ w: L.w, d: L.w, h: .3 }], mesh: lg });
+    for (const s of [-1, 1]) U.add(new THREE.Mesh(U.BX(.1, T.h + 1, .1), U.M(0x8a8a8a)), L.x + s * (L.w / 2 + .15), (T.h + 1) / 2, L.z, root);   // リフトの柱（見た目だけ）
+    sign(G, 'リフト', L.z - 1.3, 1.6, L.x - 2.4, .5);   // リフトの左（乗っている間カメラの前にかぶらない）
+    // らせんスライダー：塔の上から まっすぐ出て、2周して床へ
+    const sp = C.spiral({ x: SPIRAL.x, z: SPIRAL.z, r: SPIRAL.r, y1: T.h - .5, y0: .35, turns: SPIRAL.turns, a0: -Math.PI / 2 });
+    const pts = [[T.x, T.h, T.z + 1.4], [T.x, T.h - .25, SPIRAL.z - 2.2]].concat(sp, [[T.x, .12, SPIRAL.z + 2.4], [T.x, 0, SPIRAL.z + 5.6]]);
+    slider = C.slider({ pts, w: 1.6, wall: .8 });
+    slider.mesh(U.M(0xf29a2e));
+    U.add(new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, T.h + .5, 12), U.M(0x8a8a8a)), SPIRAL.x, (T.h + .5) / 2, SPIRAL.z, root);   // まん中の柱（見た目だけ）
+    sign(G, 'らせんスライダー（塔の上から）', T.z, T.h + 1.2, T.x - 2.9, .6);   // 塔の左に浮かせる（塔の前の面はリフトが通る・塔の上はカメラが通る）
+    // 列車：楕円の線路を回る。3両（上に乗れる。横からぶつかると押される）
+    const R = TRAIN, tp = [];
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; tp.push([R.x + Math.sin(a) * R.rx, 0, R.z + Math.cos(a) * R.rz]); }
+    track = C.path(tp, { loop: true });
+    strip(G, track, 1.5, 0x3f6fc4, .02); strip(G, track, .2, 0x9fb8e8, .035, .5); strip(G, track, .2, 0x9fb8e8, .035, -.5);
+    const cols = [0x3a62c8, 0x4caf50, 0xd8573f];
+    cars = [];
+    for (let i = 0; i < R.cars; i++) {
+      const g = new THREE.Group();
+      U.add(new THREE.Mesh(U.BX(1.3, .7, 2), U.M(cols[i % cols.length])), 0, .55, 0, g);
+      for (const a of [-1, 1]) for (const b of [-.6, .6]) { const w = U.add(new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .12, 14), U.M(0x333333)), a * .66, .22, b, g); w.rotation.z = Math.PI / 2; }
+      if (i === 0) { U.add(new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .6, 12), U.M(0x333333)), 0, 1.15, .6, g); U.add(new THREE.Mesh(U.BX(1.1, .5, .7), U.M(0xf2c94c)), 0, 1.15, -.5, g); }   // 先頭：煙突と運転席（当たりは箱だけ）
+      cars.push(C.mover({ x: 0, y: 0, z: 0, parts: [{ w: 1.3, d: 2, h: .9, ledge: true }], mesh: g }));
+    }
+    sign(G, '列車（乗れる）', R.z - R.rz - 1.6, 2.2, R.x, .55);
+    tick(G);
+  }
+  let lift = null, slider = null, track = null, cars = [];
+  // 道にそった平たい帯（線路の見た目）。off：道の中心からよこへずらす
+  function strip(G, path, w, col, y, off = 0) {
+    const THREE = G.THREE, n = Math.ceil(path.len / .5), pos = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const p = path.at(path.len * i / n), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+      for (const u of [off - w / 2, off + w / 2]) pos.push(p.x + c * u, y, p.z - s * u);
+      if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, G.util.M(col)); m.material.side = THREE.DoubleSide; m.receiveShadow = true; G.solo.root.add(m);
+  }
+  // 動く物を時計どおりに置く（G.clock。ゲームの時計なので、テストで止めると止まる）
+  function tick(G) {
+    const t = G.clock, L = LIFT, P = 2 * (L.wait + L.move), k = t % P;
+    const e = x => x * x * (3 - 2 * x);
+    const y = k < L.wait ? 0 : k < L.wait + L.move ? e((k - L.wait) / L.move) * L.top : k < 2 * L.wait + L.move ? L.top : (1 - e((k - 2 * L.wait - L.move) / L.move)) * L.top;
+    if (lift) lift.set(L.x, y, L.z, 0);
+    if (track) cars.forEach((c, i) => { const p = track.at(t * TRAIN.v - i * TRAIN.gap); c.set(p.x, 0, p.z, p.yaw); });
   }
   // ためしのボス：動かない大きな箱（攻撃しない・ふっとばない）。HP 400。体力の棒の半分に区切りの線
   // 2026-12-19：大ボス（おもちゃ箱キング）と同じ高さ 約10m にした（ボス戦の見上げるカメラを試すため。元は 3.4m）
@@ -73,6 +138,7 @@
       sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
       update(dt, G) {
         G.solo.top = 'ためしの部屋';
+        tick(G);
         const P = G.player;
         if (P && P.pos.z > END && P.pos.y < .5) { P.pos.set(0, 0, 0); P.yaw = 0; }
         // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
