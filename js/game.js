@@ -646,7 +646,7 @@ const save = (() => {
   if (s.eq.sub === s.eq.weapon) s.eq.sub = 'none';
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
-  s.opt = Object.assign({ bgm: 2, se: 2, cam: 'std' }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）、cam：試合の視点（CAMS）
+  s.opt = Object.assign({ bgm: 2, se: 2, cam: 'std', camSpd: 2 }, s.opt);   // 音の大きさ（0：なし・1：小・2：中・3：大）、cam：試合の視点（CAMS）、camSpd：カメラを回す速さ（CAM_SPD の番号）
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
   s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
@@ -4697,9 +4697,15 @@ const cam = { yaw: Math.PI, pitch: .38, dist: 6.4, look: V3(0, 1.5, 15), side: 0
 // 肩ごし（2026-12-16 2回目）：1回目は右へずらしすぎ（1.6）・低すぎて、ペンペンが画面の左下で大きく切れた（作者「普通の方がいい」）。
 // Fortnite のように、ペンペンは真ん中の少し左（side 0.5）、全身が見えて、足がアイテム欄より上に来るように、少し上から見下ろす
 const CAMS = {
-  std: { name: 'ふつう', dist: 6.4, pitch: .38, lockP: .32, pmin: .05, pmax: 1.1, side: 0, up: 0, fwd: 0, fov: 55, lockLook: .4 },
-  tps: { name: '肩ごし', dist: 4.6, pitch: .27, lockP: .27, pmin: -.1, pmax: .9, side: .5, up: -.12, fwd: 0, fov: 60, lockYaw: .2, lockLook: 0 },
+  std: { name: 'ふつう', dist: 6.4, pitch: .38, lockP: .32, pmin: -.9, pmax: 1.2, side: 0, up: 0, fwd: 0, fov: 55, lockLook: .4 },
+  tps: { name: '肩ごし', dist: 4.6, pitch: .27, lockP: .27, pmin: -.9, pmax: 1.1, side: .5, up: -.12, fwd: 0, fov: 60, lockYaw: .2, lockLook: 0 },
 };
+// 2026-12-19 作者「探索で本棚など高い所を見上げたい」：上下の幅を広げた（元は ふつう .05〜1.1・肩ごし -.1〜.9。マイナスが見上げる）。
+// 見上げるとカメラが床にもぐるので、床の少し上（CAM_FLOOR）で止めて、向きはそのまま上へ向ける（ペンペンは画面の下へ）
+const CAM_FLOOR = .3;
+// カメラを回す速さ（せってい。作者「設定で変えられたらいい」）：1〜5 の 3 がふつう（倍率）
+const CAM_SPD = [.5, .75, 1, 1.4, 1.9];
+const camSpd = () => CAM_SPD[save.opt.camSpd] || 1;
 const camC = () => CAMS[save.opt.cam] || CAMS.std;
 function setCamMode(k) {
   if (!CAMS[k]) return; save.opt.cam = k; writeSave(); cam.pitch = CAMS[k].pitch; camLabel();
@@ -4720,8 +4726,9 @@ function updateCamera(dt) {
   const C = camC();
   setFov(C.fov); if (mode === 'solo') setFog(SOLO.fog[0], SOLO.fog[1]); else setFog(48, 100);
   if (!lockT) {
-    cam.yaw -= camDX * .006 + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt;
-    cam.pitch = clamp(cam.pitch + camDY * .004, C.pmin, C.pmax);
+    const sp = camSpd();
+    cam.yaw -= camDX * .006 * sp + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt * sp;
+    cam.pitch = clamp(cam.pitch + camDY * .004 * sp, C.pmin, C.pmax);
   }
   // 対人戦で自分が倒れたら、生き残っている誰かを映す（観戦）
   // 自分が倒れたら、生き残っている誰かを映す（観戦。対人戦と、CPU戦の生き残り・1対1）。倒した相手を先に
@@ -4748,23 +4755,32 @@ function updateCamera(dt) {
   const base = cam.look.clone().add(V3(0, cam.up, 0)), off = dir.clone().multiplyScalar(cam.dist).addScaledVector(right, cam.side), ol = off.length();
   let dist = ol; const hit = segHit(base, off.clone().divideScalar(ol), ol); if (hit < dist) dist = Math.max(1.2, hit - .35);
   camera.position.copy(base).addScaledVector(off, dist / ol);
-  const tgt = base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd);
+  let tgt = base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd);
+  // 見上げてカメラが床にもぐるときは、床の少し上で止めて、見る向き（-dir）はそのまま（もぐり始めの瞬間は同じ向きなので、とばない）
+  const fy = groundAt(camera.position.x, camera.position.z, me.pos.y + 1) + CAM_FLOOR;
+  // ただしペンペンが画面の下に外れないよう、上へ向けるのはペンペンの頭が画面の下のはし（画角の半分の 55%）に来るまで
+  if (camera.position.y < fy) {
+    camera.position.y = fy;
+    const P = camera.position, hd = Math.hypot(cam.look.x - P.x, cam.look.z - P.z), aH = Math.atan2(cam.look.y + cam.up - P.y, hd);
+    const c = Math.min(-pt, aH + camera.fov * Math.PI / 360 * .55);
+    tgt = P.clone().add(V3(fw.x * Math.cos(c), Math.sin(c), fw.z * Math.cos(c)).multiplyScalar(10));
+  }
   bossCamera(dt, me, C, fw, right, tgt);
   if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(tgt);
   cineBack(dt);
 }
 // ---------- ボス戦の見上げるカメラ（2026-12-19。企画書「6. モード」の「大ボス」） ----------
-// 大ボスは高さ 約10m。ふつうのカメラは見下ろしたままなので顔が映らない。大きい敵にロックしている間か、画面の上にボスの体力の棒を
-// 出している間で、そのボスがカメラの前の方にいるときだけ、カメラを低くして、ペンペンの足とボスのてっぺんが両方入るぶんだけ見上げる。
+// 大ボスは高さ 約10m。ふつうのカメラは見下ろしたままなので顔が映らない。大きい敵にロックしている間
+// （そのボスがカメラの前の方にいるとき）だけ、カメラを低くして、ペンペンの足とボスのてっぺんが両方入るぶんだけ見上げる。
 // 入らないときは少し引き、それでも入らないときは画角を少し広げる（それでも入らなければペンペンを優先して、てっぺんは切れる）。
 // うしろを向く・ロックを外す・ボスが倒れると、なめらかに元のカメラへもどる。上下の角はひとりでに決めるので、この間はスティックの上下は効かない。
 // BCAM：Claude が決めた数字（仮）。big これより高い敵だけ・h カメラの高さ（足もとから）・top/bot ボスのてっぺん/ペンペンの足を、画角の半分のどこまでに入れるか
 // far 引ける倍率（ふつうの距離の）・fov 広げられる画角・face ボスが前にいると見なす向き（カメラの前とボスの向きの cos。この間でなめらかに）・rate 入る/もどる速さ
 const BCAM = { big: 4, h: .8, top: .45, bot: .55, far: 2, fov: 15, face: [.2, .65], rate: 2.5 };
+// 2026-12-19 作者：ロック中だけ（体力の棒を出しているだけでは効かない。ロックを外すと、ふつうのカメラで上下も好きに見られる）
 function bossCamFoe() {
-  if (lockT && lockT.foe && lockT.alive && lockT.h >= BCAM.big) return lockT;
-  const e = BOSS.e; return e && e.alive && e.h >= BCAM.big ? e : null;
+  return lockT && lockT.foe && lockT.alive && lockT.h >= BCAM.big ? lockT : null;
 }
 function bossCamera(dt, me, C, fw, right, tgt) {
   const e = mode === 'solo' && me.alive ? bossCamFoe() : null;
@@ -5782,8 +5798,10 @@ Snd.setVol('bgm', save.opt.bgm); Snd.setVol('se', save.opt.se);
 function renderCamSet(el) {
   if (!el) return;
   el.innerHTML = `<div class="tw">試合の視点</div><div class="snd"><b>視点</b><div class="seg" role="group" aria-label="試合の視点">${Object.keys(CAMS).map(k => `<button data-cam="${k}" aria-pressed="${save.opt.cam === k}"${save.opt.cam === k ? ' class="on"' : ''}>${CAMS[k].name}</button>`).join('')}</div></div>
-    <p class="note">肩ごし：低く近いカメラで、前の景色を見上げる感じ。試合中も右上の「視点」ボタン（PCは V キー）で切りかえられます</p>`;
+    <div class="snd"><b>回す速さ</b><div class="seg" role="group" aria-label="カメラを回す速さ">${CAM_SPD.map((v, i) => `<button data-cs="${i}" aria-pressed="${save.opt.camSpd === i}"${save.opt.camSpd === i ? ' class="on"' : ''}>${i + 1}</button>`).join('')}</div></div>
+    <p class="note">肩ごし：低く近いカメラで、前の景色を見上げる感じ。試合中も右上の「視点」ボタン（PCは V キー）で切りかえられます。回す速さは 3 がふつう（1 がいちばんゆっくり）</p>`;
   el.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCamMode(b.dataset.cam)));
+  el.querySelectorAll('[data-cs]').forEach(b => b.addEventListener('click', () => { save.opt.camSpd = +b.dataset.cs; writeSave(); sfx('tap'); renderCamSet(el); }));
 }
 $('#camb').addEventListener('click', () => setCamMode(save.opt.cam === 'tps' ? 'std' : 'tps')); camLabel();
 // 部屋番号のテンキー
@@ -7044,7 +7062,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, setCamYaw(y) { cam.yaw = y; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { const C = camC(); cam.pitch = clamp(v, C.pmin, C.pmax); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
