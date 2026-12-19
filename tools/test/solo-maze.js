@@ -218,25 +218,36 @@ const out = __dirname + '/out/';
       __dbg.freeze(true); return true;
     }, windAt);
     const photo = await ev(() => {
-      const { camera, renderer, scene } = PenGame, canvas = renderer.domElement;
+      const { THREE, renderer } = PenGame, canvas = renderer.domElement;
+      const width = canvas.width, height = canvas.height;
+      renderer.setSize(1336, 752, false);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x16315a);
       const sheet = document.createElement('canvas'), c = sheet.getContext('2d');
       sheet.width = 1360; sheet.height = 416;
       c.fillStyle = '#162e51'; c.fillRect(0, 0, sheet.width, sheet.height);
       const e = PenGame.enemy.list.find(__gun);
       function panel(i, angle, label) {
-        const a = e.yaw + angle, x = i * 340 + 3;
-        camera.position.set(e.pos.x + Math.sin(a) * 2.22, 1.21, e.pos.z + Math.cos(a) * 2.22);
-        camera.lookAt(e.pos.x, .7, e.pos.z);
+        // 試合の姿勢を複製し、背景や他の敵に隠れないように平行投影で撮る。
+        const pose = e.mesh.clone(), x = i * 340 + 3;
+        const half = i === 3 ? 1.02 : .93, wide = half * canvas.width / canvas.height;
+        const camera = new THREE.OrthographicCamera(-wide, wide, half, -half, .1, 10);
+        camera.position.set(Math.sin(angle) * 4, 1.32, Math.cos(angle) * 4);
+        camera.lookAt(0, .7, 0);
+        camera.translateX([-.11, -.2, .05, -.235][i]);
+        scene.add(pose);
         renderer.render(scene, camera);
+        scene.remove(pose);
         const w = canvas.height * 334 / 376;
         c.drawImage(canvas, (canvas.width - w) / 2, 0, w, canvas.height, x, 3, 334, 376);
         c.fillStyle = '#ffcf62'; c.textAlign = 'center'; c.font = 'bold 19px "M PLUS Rounded 1c", sans-serif';
         c.fillText(label, x + 167, 405);
       }
-      panel(3, -.8, 'はっしゃの よこく');
+      panel(3, .49, 'はっしゃの よこく');
       const light = e.data.flash.visible;
       __dbg.step(64);
-      panel(0, 0, 'まえ'); panel(1, -Math.PI / 2, 'よこ'); panel(2, Math.PI, 'うしろ');
+      panel(0, .245, 'まえ'); panel(1, Math.PI / 2, 'よこ'); panel(2, Math.PI - .245, 'うしろ');
+      renderer.setSize(width, height, false);
       return { image: sheet.toDataURL(), light };
     });
     save('solo-keshigomu', photo.image);

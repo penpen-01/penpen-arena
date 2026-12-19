@@ -85,7 +85,7 @@
         rug = buildRug(G, materials);
         soldier = makeDanboru(G, tex);
         gear = makeZenmai(G, tex);
-        gunner = makeKeshigomu(G);
+        gunner = makeKeshigomu(G, tex);
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
@@ -1197,7 +1197,7 @@
   }
 
   // ----- けしごむ砲兵。動きが同じ小さい部品は頂点の色で塗り分けて1回で描く -----
-  function makeKeshigomu(G) {
+  function makeKeshigomu(G, tex) {
     const T = G.THREE, { BX, toonMat } = G.util, model = new T.Group();
     const ink = toonMat(0xffffff, { vcol: true, shade: 0xa9aaca });
     function painted(parts) {
@@ -1216,38 +1216,102 @@
       geo.setAttribute('tcol', new T.Float32BufferAttribute(colors, 3));
       return geo;
     }
-    const pink = 0xe8a0a8, blue = 0x3067b2, stripe = 0xa8c0d8, gold = 0xf5ab48;
-    const face = [[BX(.59, .55, .48), pink, 0, 0, 0],
-      [new T.ConeGeometry(.096, .16, 4).rotateX(PI / 2), gold, 0, -.1, .32]];
-    for (const side of [-1, 1]) {
-      face.push([new T.CircleGeometry(.053, 10).scale(1, 1.2, 1), 0x191833, side * .148, .006, .243],
-        [new T.CircleGeometry(.016, 6), 0xffedcf, side * .148 - .012, .028, .246],
-        [BX(.13, .027, .02).rotateZ(side * .32), 0x38243b, side * .148, .122, .244],
-        [BX(.094, .022, .012), 0xcf6577, side * .19, -.088, .242]);
+    // 作者の指定でこの敵は参考絵の白い消しゴムと、左右のチューリップにする。
+    // 上半分に顔、下半分に紙のケースの前と後ろを描き、1枚に収める。
+    const white = 0xf9f8f2, blue = 0x397fbd, gold = 0xffcf60;
+    const map = tex(256, 256, c => {
+      c.fillStyle = '#f9f8f2'; c.fillRect(0, 0, 256, 256);
+      c.lineJoin = c.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        c.save(); c.translate(76, 2); c.scale(side, 1);
+        // 丸い白目と少し内寄りの瞳、先の細い眉。
+        c.strokeStyle = '#1b1821'; c.lineWidth = 2.3;
+        c.fillStyle = '#fff';
+        c.beginPath(); c.ellipse(33, 74, 12, 12.7, 0, 0, 2 * PI); c.fill(); c.stroke();
+        c.fillStyle = '#17151b';
+        c.beginPath(); c.arc(32, 74, 7, 0, 2 * PI); c.fill();
+        c.fillStyle = '#ffce61'; c.beginPath();
+        c.moveTo(17, 53); c.lineTo(47, 39); c.lineTo(51, 50); c.lineTo(19, 59); c.closePath();
+        c.fill(); c.stroke();
+        c.strokeStyle = '#e98e96'; c.lineWidth = 2.1;
+        c.shadowColor = '#ff95a6'; c.shadowBlur = 6;
+        c.beginPath(); c.moveTo(40, 98); c.lineTo(46, 91); c.lineTo(47, 98);
+        c.lineTo(54, 91); c.lineTo(55, 98); c.lineTo(61, 92); c.stroke();
+        c.restore();
+      }
+      c.fillStyle = '#397fbd'; c.fillRect(0, 148, 256, 108);
+      for (const x of [64, 192]) {
+        c.fillStyle = '#f9f8f2'; c.fillRect(x - 20, 148, 40, 108);
+      }
+      c.strokeStyle = '#f4faff'; c.lineWidth = 2.2;
+      for (const side of [-1, 1]) {
+        c.save(); c.translate(64 + side * 40, 197); c.scale(side, 1);
+        c.beginPath(); c.moveTo(-10, -6); c.lineTo(-5, 0); c.lineTo(-1, -5);
+        c.lineTo(2, 2); c.lineTo(10, -3); c.bezierCurveTo(12, 25, -16, 20, -10, -6);
+        c.moveTo(0, 16); c.quadraticCurveTo(-4, 23, -6, 38);
+        c.quadraticCurveTo(-14, 30, -12, 21); c.quadraticCurveTo(-5, 26, -6, 38);
+        c.quadraticCurveTo(4, 34, 10, 24); c.quadraticCurveTo(0, 25, -6, 38);
+        c.stroke(); c.restore();
+      }
+    });
+    const print = toonMat(0xffffff, { map, shade: 0xb6c5dd });
+    // 四隅を丸める。顔と花は前面だけに貼り、ケースの白い帯は背にも回す。
+    function eraser(w, h, d, radius, sleeve) {
+      const geo = new T.BoxGeometry(w, h, d, 3, 3, 3);
+      const { position, normal, uv } = geo.attributes;
+      const p = new T.Vector3(), core = new T.Vector3(), n = new T.Vector3();
+      for (let i = 0; i < position.count; i++) {
+        p.fromBufferAttribute(position, i);
+        core.set(Math.sign(p.x) * (w / 2 - radius), Math.sign(p.y) * (h / 2 - radius),
+          Math.sign(p.z) * (d / 2 - radius));
+        // 外側の頂点だけを角の円弧に沿わせる。
+        n.set(Math.abs(p.x) > w * .4 ? Math.sign(p.x) : 0, Math.abs(p.y) > h * .4 ? Math.sign(p.y) : 0,
+          Math.abs(p.z) > d * .4 ? Math.sign(p.z) : 0).normalize();
+        p.copy(core).addScaledVector(n, radius);
+        position.setXYZ(i, p.x, p.y, p.z);
+        const front = normal.getZ(i) > 0, back = normal.getZ(i) < 0;
+        normal.setXYZ(i, n.x, n.y, n.z);
+        if (sleeve) {
+          const u = front ? 64 + 120 * p.x / w : back ? 192 + 120 * p.x / w : 10;
+          uv.setXY(i, u / 256, (62 + p.y / h * 110) / 256);
+        } else if (front) uv.setXY(i, (76 + p.x / w * 146) / 256, (188 + p.y / h * 130) / 256);
+        else uv.setXY(i, .8, .8);
+      }
+      return geo;
     }
-    part(G, model, 'head', painted(face), ink, 0, 1.125, 0, true).castShadow = true;
-    const sleeve = painted([
-      [BX(.6, .75, .48), pink, 0, 0, 0],
-      [BX(.63, .59, .5), blue, 0, .025, 0],
-      [BX(.135, .59, .51), stripe, 0, .025, 0],
-      [BX(.64, .036, .514), stripe, 0, .29, 0],
-      [BX(.64, .02, .514), stripe, 0, -.232, 0],
+    part(G, model, 'head', eraser(.59, .54, .42, .07, false), print, 0, 1.135, 0, true).castShadow = true;
+    part(G, model, 'sleeve', eraser(.62, .66, .446, .013, true), print, 0, .53, 0, true).castShadow = true;
+    // 消しゴムの下端と、くちばし・しっぽ・肩の台を一緒に縁取る。台は弾には付けない。
+    const tail = new T.LatheGeometry([[0, 0], [.105, .055], [.086, .136], [0, .227]]
+      .map(([x, y]) => new T.Vector2(x, y)), 8).rotateX(-1.23);
+    const body = painted([
+      [eraser(.59, .18, .42, .046, false), white, 0, .204, 0],
+      [new T.CylinderGeometry(.009, .091, .132, 4).rotateX(PI / 2).scale(1, .76, 1), gold, 0, 1.022, .274],
+      [tail, white, 0, .197, -.165],
+      [BX(.085, .25, .102).rotateZ(.74), 0xc5965c, -.369, .868, .024],
     ]);
-    part(G, model, 'sleeve', sleeve, ink, 0, .486, 0, true).castShadow = true;
-    const wing = painted([[BX(.114, .38, .22), 0x204d90, 0, -.16, 0], [BX(.1, .08, .2), pink, 0, -.39, 0]]);
-    const foot = cut(T, [[-.095, -.1], [.095, -.1], [.12, .17], [.06, .14], [0, .21], [-.06, .14], [-.12, .17]], .12);
-    const feet = toonMat(gold);
+    part(G, model, 'body', body, ink, 0, 0, 0, true);
+    const wing = painted([
+      [BX(.104, .35, .197), 0x265d92, 0, -.148, 0],
+      [BX(.109, .324, .192), blue, 0, -.143, .009],
+      [BX(.088, .083, .18), white, 0, -.363, 0],
+    ]);
+    const foot = painted([
+      [cut(T, [[-.085, -.085], [.085, -.085], [.115, .13], [.056, .105], [0, .17], [-.056, .105], [-.115, .13]], .044).rotateX(PI / 2), gold, 0, -.038, .025],
+      [new T.CylinderGeometry(.046, .046, .128, 8), 0xecad47, 0, .024, 0],
+    ]);
     for (const side of [-1, 1]) {
-      part(G, model, 'wing' + side, wing, ink, side * .37, .74, 0).rotation.z = side * .32;
-      part(G, model, 'foot' + side, foot, feet, side * .155, .06, .05).rotation.x = PI / 2;
+      part(G, model, 'wing' + side, wing, ink, side * .342, .74, 0).rotation.z = side * .46;
+      part(G, model, 'foot' + side, foot, ink, side * .155, .06, .05);
     }
-    // 六角の軸・木・芯。弾にも同じ鉛筆を縮めて使う。
+    // 六角の緑の軸、削り出した木と芯、真鍮の金具。弾にも同じ鉛筆を縮めて使う。
     const pencil = painted([
-      [new T.CylinderGeometry(.137, .137, 1.17, 6).rotateX(PI / 2), 0x2f9a57, 0, 0, -.025],
-      [new T.CylinderGeometry(.054, .137, .19, 6).rotateX(PI / 2), 0xeab47a, 0, 0, .655],
-      [new T.CylinderGeometry(.022, .054, .11, 6).rotateX(PI / 2), 0x252334, 0, 0, .805],
-      [new T.CylinderGeometry(.15, .15, .13, 8).rotateX(PI / 2), gold, 0, 0, -.55],
-      [new T.CylinderGeometry(.13, .13, .11, 8).rotateX(PI / 2), pink, 0, 0, -.67],
+      [new T.CylinderGeometry(.098, .098, .92, 6).rotateX(PI / 2), 0x548e57, 0, 0, .17],
+      [new T.CylinderGeometry(.039, .098, .16, 6).rotateX(PI / 2), 0xeebf8d, 0, 0, .71],
+      [new T.CylinderGeometry(.01, .039, .07, 6).rotateX(PI / 2), 0x302c34, 0, 0, .825],
+      [new T.CylinderGeometry(.119, .119, .095, 8).rotateX(PI / 2), 0xd4a463, 0, 0, .028],
+      [new T.CylinderGeometry(.11, .11, .07, 6).rotateX(PI / 2), 0xe6bd80, 0, 0, -.29],
+      [new T.CylinderGeometry(.054, .054, .02, 6).rotateX(PI / 2), 0x41372f, 0, 0, -.33],
     ]);
     const barrel = part(G, model, 'barrel', pencil, ink, -.455, .99, 0, true);
     const flash = part(G, barrel, 'flash', new T.SphereGeometry(.114, 8, 6),
