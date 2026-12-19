@@ -216,8 +216,8 @@ const fs = require('fs');
         __walk(-38.3, 43 + dir * 54);
         heights.push(P.pos.y);
       }
-      // てっぺんから外へ歩いて落ち、青緑のはしごからやり直す。
-      __walk(-38.3, 85); __walk(-28.5, 85);
+      // 上からもつかまれるので、はしごの幅の外に出て落ちてからやり直す。
+      __walk(-38.3, 82); __walk(-28.5, 82);
       for (let i = 0; i < 180 && !P.ground; i++) __step(1);
       const floor = P.pos.y, t = __dbg.clock;
       __walk(-28.5, 84); __walk(-32, 84); __walk(-32, 40);
@@ -226,6 +226,20 @@ const fs = require('fs');
     });
     ok(alternate.heights.join() === route.levels.slice(1).join() && alternate.floor === 0 &&
       alternate.retry < 60 && alternate.badge && alternate.top === 'かぎ 1/1', '積み木と本の階段で登り、落ちても1分以内で戻れる', alternate);
+    const descent = await page.evaluate(() => {
+      const P = __start(-32, 91, 9.2);
+      PenGame.enemy.clear();
+      let turn = false, ladder = false;
+      for (let i = 0; i < 280; i++) {
+        __step(1, 1);
+        if (P.clb?.rev) turn = true;
+        if (P.lad) ladder = true;
+        // 着地のあとも進み続けると、はしごの向かいの台に乗る。
+        if (ladder && !P.lad && P.ground) break;
+      }
+      return { turn, ladder, landed: P.ground && !P.lad, y: P.pos.y };
+    });
+    ok(descent.turn && descent.ladder && descent.landed && descent.y === 0, '1段目から黄色いはしごをつかんで下りる', descent);
     const side = await page.evaluate(() => {
       const P = __start(-31.5, 0, 42.8);
       __walk(-28, 0);

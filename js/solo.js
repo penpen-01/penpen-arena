@@ -853,11 +853,16 @@
     const { box, solid, plain, finish } = terrain(G, group, SHELF, materials);
     const binding = [0x873f38, 0x24476c, 0x246654, 0xb47532, 0x694776];
     const gold = 0xe3ac53, timber = 0x95592f;
-    // x が背板からの距離。定規を両側の支柱にしたはしご。
-    function ladder(x, z, y0, h, w) {
-      G.col.ladder({ x: SHELF.X(x) + .1, z: SHELF.Z(z), y0, h, w: w * SHELF.sz, yaw: -PI / 2 });
-      for (const side of [-1, 1]) box(x + .12, (y0 + h) / 2, z + side * w / 2, .32, h - y0, .25, gold);
-      for (let y = y0 + .4; y < h; y += .6) box(x + .2, y, z, .24, .16, w, 0xf3c764);
+    // 幅3mを3列に分け、どこから登っても両ヒレが届く間隔で縦の柱を立てる。
+    function ladderCols(x, z, y0, h) {
+      return [-1, 0, 1].map(i => G.col.ladder({
+        x: SHELF.X(x) + .1, z: SHELF.Z(z + i), y0, h, w: SHELF.sz, yaw: -PI / 2,
+      }));
+    }
+    function ladder(x, z, y0, h) {
+      ladderCols(x, z, y0, h);
+      for (const offset of [-1.5, -.5, .5, 1.5]) box(x + .15, (y0 + h) / 2, z + offset, .16, h - y0, .14, gold);
+      for (let y = y0 + .4; y < h; y += .6) box(x + .15, y, z, .16, .12, 3, 0xf3c764);
     }
     function book(x, z, w, d, y, h, color, climb = true) {
       solid(x, z, w, d, y + h, color, plain, y, climb);
@@ -872,7 +877,7 @@
       box(16.22, base * .6, z, .3, .6, 3.6, gold);
       box(16.16, base * .28, z, .12, .22, 12.6, 0x744323);
     }
-    ladder(16, 48, 0, base, 3.4);
+    ladder(16, 48, 0, base);
     solid(.4, 0, .8, 114, PEAK, 0x62351f, plain, base);
     const ink = new T.MeshBasicMaterial({ color: 0xffffff });
     // 出口の目印。床には進む向きの山形を並べる。
@@ -888,7 +893,7 @@
       solid(4.5, 0, 9, 114, h, timber, plain, h - .42);
       solid(12.5, -4.5 * dir, 7, 105, h, timber, plain, h - .42);
       box(16, h - .19, -4.5 * dir, .07, .2, 105, gold);
-      ladder(9, 50.2 * dir, y, h, 3);
+      ladder(9, 50 * dir, y, h);
       for (let j = 0; j < 3; j++) {
         const x = 14 - 2 * j, top = y + (j + 1) * rise / 3;
         if (i % 2) book(x, 54 * dir, 2, 4, y, top - y, binding[j]);
@@ -942,23 +947,23 @@
         box(5.2, y + 1.35, z, .14, .88, .88, gold, 0, materials.blocks);
       }
       for (const z of [-56.6, 56.6]) solid(15.6, z, .8, .8, h, timber, plain, y);
-      box(8.95, y + rise * .5, dir * 50.2, .1, rise, 3.3, 0x26515f);
+      box(8.95, y + rise * .5, dir * 50, .1, rise, 3.3, 0x26515f);
     }
     // 登った段まで伸びる青緑のはしご。段ごとに作り直さず、同じ形を伸ばす。
     const rope = new T.Group();
     group.add(rope);
     const rails = boxes(G, rope);
-    for (const side of [-1, 1]) rails.box(16.25, .5, 41 + side * 1.45, .24, 1, .24, 0x2ac6ae);
-    for (let j = 0; j < 50; j++) rails.box(16.3, (j + .5) / 50, 41, .28, .004, 2.9, 0x56dcc7);
+    for (const offset of [-1.5, -.5, .5, 1.5]) rails.box(16.15, .5, 41 + offset, .16, 1, .14, 0x2ac6ae);
+    for (let j = 0; j < 50; j++) rails.box(16.15, (j + .5) / 50, 41, .16, .004, 3, 0x56dcc7);
     rails.finish(); rope.visible = false;
-    let reached = 0, retry;
+    let reached = 0, retry = [];
     function checkpoint(p) {
       const level = Math.min(levels, Math.floor((p.y - base + .01) / rise));
       if (level <= reached) return;
       reached = level;
-      if (retry) G.col.remove(retry);
+      for (const col of retry) G.col.remove(col);
       const h = base + reached * rise;
-      retry = G.col.ladder({ x: SHELF.X(16) + .1, z: SHELF.Z(41), w: 2.9 * SHELF.sz, h, yaw: -PI / 2 });
+      retry = ladderCols(16, 41, 0, h);
       rope.scale.y = h; rope.visible = true;
       G.fx.toast('もどりの はしごを おろした！');
     }
