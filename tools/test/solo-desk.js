@@ -251,10 +251,16 @@ const out = __dirname + '/out/';
     });
     ok(clear.counts.join() === 'のこり 5,のこり 4,のこり 3,のこり 2,のこり 1,つくえの上 クリア！', '倒れた瞬間に残りが減る', clear.counts);
     await p.waitForFunction(() => document.querySelector('#top').textContent === 'つくえの上 クリア！');
-    await p.waitForFunction(() => __dbg.gs === 'home', null, { timeout: 120000 });
-    const end = await ev(t => ({ dt: __dbg.clock - t, msg: document.querySelector('#h-cb #msg')?.textContent,
-      card: !!document.querySelector('#solo-go'), clean: !PenGame.solo.running && !PenGame.enemy.list.length }), clear.clock);
-    ok(end.dt >= 2 && end.msg === 'つくえの上をクリア！' && end.card && end.clean, '2秒後にホームの「ひとりで」に戻る', end);
+    await p.waitForFunction(() => document.querySelector('#top').textContent === 'じょうぎの坂へ', null, { timeout: 120000 });
+    const open = await ev(t => {
+      const G = PenGame;
+      __dbg.freeze(true);
+      const dt = __dbg.clock - t, arrow = G.solo.root.getObjectByName('ramp-arrow').visible;
+      __dbg.step(125, { move: { x: 0, z: 1 } });
+      return { dt, arrow, running: G.solo.running, enemies: G.enemy.list.length, slide: !!G.player.sld };
+    }, clear.clock);
+    ok(open.dt >= 2 && open.arrow && open.running && !open.enemies && open.slide, '2秒後に坂が開いて同じ回のまま滑り出す', open);
+    await quit();
     ok(errors.length === 0, '最後までエラーなし', errors);
     console.log(ng.length ? 'NG ' + ng.length + '件' : 'ぜんぶOK');
     if (ng.length) process.exitCode = 1;
