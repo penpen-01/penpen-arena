@@ -43,6 +43,11 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     const upd = () => { const r = P.p.root; r.position.copy(P.pos); r.rotation.y = P.yaw; r.updateMatrixWorld(true); };
     // o の見えている形の、いちばん奥（+z）の点が はしごの前の面からどれだけ奥か（はしごの幅の中・高さ 0〜6 だけ）
     window.__dz = (o, ev) => { let d = -9; upd(); o.traverseVisible(m => { if (!m.isMesh || m.userData.ol) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += ev || 1) { _v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (Math.abs(_v.x) < .5) d = Math.max(d, _v.z - F); } }); return d; };
+    // 上の床の箱（x -2〜2・z 6〜10・高さ F2）にどれだけ入っているか（いちばん深い所。外なら 0）
+    window.__in = (o, H, ev) => { let d = 0; upd(); o.traverseVisible(m => { if (!m.isMesh || m.userData.ol) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += ev || 1) { _v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (Math.abs(_v.x) < 2 && _v.z > 6 && _v.z < 10 && _v.y < H) d = Math.max(d, Math.min(_v.z - 6, H - _v.y, 2 - Math.abs(_v.x))); } }); return d; };
+    // 体（胴）の見えている位置が その1コマだけ飛んだ量のいちばん大きい所（前後のコマの動きの平均からのずれ。速さが変わるだけなら小さい）。
+    // lab の頭の字（L はしご・C よじ登り）が変わるコマのまわりだけ max に（よじ登りの中の動きは all。縁をこえるときに体を少し上げる所がある：作者OKの よじ登りと同じ）
+    window.__jerk = () => { const r = { p0: null, d: [], l: [], max: 0, at: '' }; return lab => { upd(); const p = P.p.torso.getWorldPosition(new THREE.Vector3()); r.l.push(lab); if (r.l.length > 3) r.l.shift(); if (r.p0) { r.d.push(p.clone().sub(r.p0)); if (r.d.length > 3) r.d.shift(); if (r.d.length === 3) { const v = r.d[1].clone().sub(r.d[0].clone().add(r.d[2]).multiplyScalar(.5)).length(); r.all = Math.max(r.all || 0, v); if (new Set(r.l.map(x => x[0])).size > 1 && v > r.max) { r.max = v; r.at = r.l.join(' '); } } } r.p0 = p; return r; }; };
     // ヒレの先（ヒレの形のいちばん遠い点）
     window.__tip = Fl => { upd(); const m = Fl.pivot.children[0].children[0], a = m.geometry.attributes.position, pv = Fl.pivot.getWorldPosition(new THREE.Vector3()); let best = null, bd = -1; for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); const d = _v.distanceTo(pv); if (d > bd) { bd = d; best = _v.clone(); } } return best; };
     window.__at = () => { P.pos.set(0, 0, 2.6); P.yaw = 0; P.vy = 0; P.ground = true; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); Object.assign(P, { state: 'idle', st: 0, clb: null, lad: null, sld: null, sldT: 0, gc: null, iT: 0, hp: P.max, flash: 0 }); };
@@ -80,8 +85,9 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     for (const v of views) {
       await ev(v => {
         const cam = __dbg.camera; window.__cs = window.__cs || cam.clone(); window.__cs.copy(cam);
-        const P = PenGame.player, c = new THREE.Vector3(P.pos.x, P.pos.y + .85, 5.3);
-        const o = v === 'b' ? new THREE.Vector3(-.6, .9, -4.4) : v === 'f' ? new THREE.Vector3(.6, .5, 4.5) : new THREE.Vector3(4.6, .3, .1);
+        const P = PenGame.player, c = v === 'g' || v === 'l' ? new THREE.Vector3(P.pos.x, P.pos.y + .7, P.pos.z) : new THREE.Vector3(P.pos.x, P.pos.y + .85, v === 's' && P.pos.z > 5.5 ? P.pos.z : 5.3);
+        // b うしろ（はしごを登るときの試合のカメラ）・f 前・s 横・g 上の床から（下りるときの試合のカメラ）・l はしごの下の方から
+        const o = new THREE.Vector3(...{ b: [-.6, .9, -4.4], f: [.6, .5, 4.5], s: [4.6, .3, .1], g: [.6, 1.9, 4.2], l: [-.6, .2, -4.6] }[v]);
         if (v === 'f') for (const m of __box) { m.material.transparent = true; m.material.opacity = .25; m.material.depthWrite = false; }
         cam.clearViewOffset(); cam.fov = 40; cam.aspect = 4 / 3; cam.updateProjectionMatrix();
         cam.up.set(0, 1, 0); cam.position.copy(c).add(o); cam.lookAt(c);
@@ -121,9 +127,10 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(r.tipZ[0] > -.06 && r.tipZ[1] < .12 && r.tipY < .12, 'つかんだヒレの先が はしごの前の面につく（奥 ' + r.tipZ + '・段から ' + r.tipY + '）');
   ok(r.free === 0, 'いつも片方のヒレはつかんでいる（両方はなれたコマ ' + r.free + '）');
   ok(r.maxS <= 1.45, 'ヒレは 1.45倍までしかのびない（' + r.maxS + '）');
-  // 上まで：よじ登りのモーションで上の床へ
-  s = await ev(() => { let on = 0; const n = __go(200, { x: 0, z: 1 }, null, P => { if (P.clOn) on++; return P.pos.y > 5.9 && !P.lad && !P.clb; }); const P = PenGame.player; return { n, on, y: +P.pos.y.toFixed(2), vis: P.p.wpn.visible, ld: P.ldOn }; });
-  ok(s.n < 200 && s.on > 25 && s.y === 6 && s.vis && !s.ld, '上で上の床へ乗る（よじ登りのモーション）・武器が戻る ' + JSON.stringify(s));
+  // 上まで：よじ登りのモーションで上の床へ（はしごの形から飛ばずにつながる）
+  s = await ev(() => { let on = 0, body = 0; const J = __jerk(); let j = 0; const n = __go(200, { x: 0, z: 1 }, null, P => { if (P.clOn) { on++; body = Math.max(body, __in(P.p.torso.children[0], 6, 3)); } if (P.pos.y > 4.4) j = J((P.ldOn ? 'L' : P.clOn ? 'C' : '-') + (P.clb ? P.clb.t.toFixed(2) : '')); return P.pos.y > 5.9 && !P.lad && !P.clb; }); const P = PenGame.player; return { n, on, y: +P.pos.y.toFixed(2), vis: P.p.wpn.visible, ld: P.ldOn, body: +body.toFixed(3), jerk: +j.max.toFixed(3), at: j.at, all: +j.all.toFixed(3) }; });
+  ok(s.n < 200 && s.on > 25 && s.y === 6 && s.vis && !s.ld && s.body < .03, '上で上の床へ乗る（よじ登りのモーション。体は上の床に入らない）・武器が戻る ' + JSON.stringify(s));
+  ok(s.jerk < .02, 'はしごから よじ登りへ 体が飛ばずにつながる（切りかわり ' + s.jerk + '・' + s.at + '。よじ登りの中 ' + s.all + '）');
   // 登る秒（下でつかまってから、上の床へ乗り始めるまで）：前と同じ 1秒に 2.6
   s = await ev(() => { __toLad(); return __go(400, { x: 0, z: 1 }, null, P => !!P.clb); });
   ok(Math.abs(s - Math.round((TOP - 1) / 2.6 * 60)) <= 2, '登る速さは前と同じ（' + s + ' コマ）');
@@ -137,6 +144,33 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(!s.lad && !s.ld && s.y === 0 && s.vis, '下に着くと はしごから はなれて武器が戻る ' + JSON.stringify(s));
   await ev(() => { __at(); __go(90); });
   ok(same(r0, await rest()), 'はしごのあとの形は前と同じ（片手剣）');
+
+  // ---- 上から下りる：上の床で はしごの縁へ歩くと、ふり返って はしごへ下り、下まで下りる ----
+  await ev(() => { __at(); PenGame.player.pos.set(0, 6, 7.6); PenGame.player.yaw = Math.PI; __go(30); });
+  await shot('d0', ['g', 'l', 's']);
+  s = await ev(() => __go(60, { x: 0, z: -1 }, null, P => !!P.clb));
+  ok(s < 60 && await ev(() => !!PenGame.player.clb.rev), '上の床で はしごの縁へ歩くと 下り始める（' + s + ' コマ）');
+  if (SHOT) for (const [d, nm] of [[4, 'd1'], [5, 'd2'], [8, 'd3'], [8, 'd4'], [8, 'd5'], [14, 'd6'], [8, 'd7'], [8, 'd8']]) { await ev(d => __go(d, { x: 0, z: -1 }), d); await shot(nm, ['g', 'l', 's']); }
+  await ev(() => { __at(); PenGame.player.pos.set(0, 6, 7.6); PenGame.player.yaw = Math.PI; __go(30); __go(60, { x: 0, z: -1 }, null, P => !!P.clb); });
+  s = await ev(() => {
+    const P = PenGame.player, p = P.p, J = __jerk(); let body = 0, feet = 0, hid = true, n = 0, yaw = 0, j = 0;
+    n = __go(120, { x: 0, z: -1 }, null, P => { body = Math.max(body, __in(p.torso.children[0], 6, 3)); feet = Math.max(feet, __in(p.feet[0], 6), __in(p.feet[1], 6)); hid = hid && !p.wpn.visible && !p.off.visible; j = J((P.ldOn ? 'L' : P.clOn ? 'C' : '-') + (P.clb ? P.clb.t.toFixed(2) : '')); return P.ldOn; });
+    yaw = +P.yaw.toFixed(3);
+    return { n, y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), yaw, body: +body.toFixed(3), feet: +feet.toFixed(3), hid, jerk: +j.max.toFixed(3), at: j.at, all: +j.all.toFixed(3) };
+  });
+  ok(s.n >= 44 && s.n <= 48 && s.y === 5 && Math.abs(s.z - 5.35) < .01 && Math.abs(s.yaw) < .01, 'ふり返って（0.16秒）縁から下りて（0.6秒）はしごにつかまる（' + s.n + ' コマ）' + JSON.stringify(s));
+  ok(s.body < .03 && s.feet < .03 && s.hid, '下りる間 体と足が上の床に入らない・武器はしまう ' + JSON.stringify(s));
+  ok(s.jerk < .02, '上から はしごへ下りて体が飛ばずにつながる（切りかわり ' + s.jerk + '・' + s.at + '。よじ登りの中 ' + s.all + '）');
+  r = await ev(() => __meas(240, { x: 0, z: -1 }));
+  console.log('上から下りる ' + JSON.stringify(r));
+  ok(r.body <= .01 && r.feet <= .03 && r.free === 0 && r.y === 0, '上から下まで はしごを下りる（体と足が入らない・いつも片方のヒレはつかんでいる）' + JSON.stringify(r));
+  s = await ev(() => { const P = PenGame.player; __go(10, { x: 0, z: -1 }); return { lad: !!P.lad, ld: P.ldOn, vis: P.p.wpn.visible }; });
+  ok(!s.lad && !s.ld && s.vis, '下に着くと武器が戻る ' + JSON.stringify(s));
+  // ジャンプで縁から出ると今までどおり飛び降りる（はしごにつかまらない）
+  s = await ev(() => { __at(); const P = PenGame.player; P.pos.set(0, 6, 7.6); P.yaw = Math.PI; __go(30); __go(6, { x: 0, z: -1 }, null, P => !!P.clb); __go(1, { x: 0, z: -1 }, { jump: true }); let c = 0; __go(90, { x: 0, z: -1 }, null, P => { if (P.clb || P.lad) c++; return P.ground && P.pos.y < .1; }); return { c, y: +P.pos.y.toFixed(2) }; });
+  ok(s.c === 0 && s.y === 0, 'ジャンプで縁から出ると飛び降りる（はしごにつかまらない） ' + JSON.stringify(s));
+  await ev(() => { __at(); __go(60); });
+  ok(same(r0, await rest()), '上から下りたあとの形も前と同じ（片手剣）');
 
   // ---- 武器の種類ごと：しまう・もどる・形が元どおり ----
   for (const id of ['heavy_blade', 'twin_fang', 'blue_blaster', 'blue_sniper', 'iron_knuckle', 'crown_bazooka', 'none']) {
@@ -190,10 +224,11 @@ def sheet(out, cols, rows, title):
             im.paste(t, (L + i * W, T + j * H))
     im.save(out)
 rows = [('b', 'うしろ\\n(試合の\\nカメラ\\nの向き)'), ('f', '前\\n(箱は\\nうすく)'), ('s', '横')]
+sheet(sys.argv[1] + '/tmo-ladder-down.png', [('d0', '縁へ歩く'), ('d1', 'ふり返る'), ('d2', '0.15秒'), ('d3', '0.28秒'), ('d4', '0.42秒'), ('d5', '0.55秒'), ('d6', 'つかまる'), ('d7', '下りる'), ('d8', '+0.13秒')], [('g', '上の床\\nから\\n(試合の\\nカメラ\\nの向き)'), ('l', 'はしご\\nの方\\nから'), ('s', '横')], 'はしごを上から下りる（ふり返る 0.16秒 → 縁から下りる 0.6秒 → はしごを下りる・アイアンソード）')
 sheet(sys.argv[1] + '/tmo-ladder.png', [('0walk', 'はしごへ'), ('1grab', 'つかむ 0.05秒'), ('2hold', '0.13秒'), ('3c', '0.2秒'), ('4c', '0.25秒'), ('5c', '0.3秒'), ('6c', '0.35秒'), ('7c', '0.4秒'), ('8c', '0.45秒'), ('9stop', '止まる')], rows, 'はしご（つかまる → 登る〔左右のヒレで1まわり 約0.3秒〕→ 止まる・アイアンソード）')
 `;
     execFileSync('python3', ['-c', py, SP]);
-    console.log('画像 out/tmo-ladder.png');
+    console.log('画像 out/tmo-ladder.png・out/tmo-ladder-down.png');
   }
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); console.log(ng.length ? 'NG ' + ng.length : 'ALL OK');
   await b.close();
