@@ -5,7 +5,7 @@
   'use strict';
   const LANE = 2.6, END = 52;   // 道の半分の幅・おわりの z（ここまで来たら始めに戻る）
   const CINE = { x: -1.8, z: 2.4, r: .8 };   // ムービーの台（スタートの右わき。乗るとムービー。道のまん中は通らない）
-  const BOSS = { x: 1.8, z: 2.4, r: .8, bx: 0, bz: -9 };   // ボスの台（スタートの左わき）と、ためしのボスの出る所（スタートのうしろ）
+  const BOSS = { x: 1.8, z: 2.4, r: .8, bx: 0, bz: -20, k: 3 };   // ボスの台（スタートの左わき）と、ためしのボスの出る所（スタートのうしろ）・大きさ（k 倍。3 で高さ 約10m＝大ボスと同じ）
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
@@ -21,7 +21,7 @@
     const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root;
     const wood = U.M(0xb98a5a), floor = U.M(0xc99b6b), wall = U.M(0x8f6a45), ruler = U.M(0xf2c94c), pad = U.M(0x4f9fd0), crate = U.M(0xc49a62);
     const box = (o, m) => { U.add(new THREE.Mesh(U.BX(o.w, o.h - (o.y0 || 0), o.d), m), o.x, (o.h + (o.y0 || 0)) / 2, o.z, root); return C.box(o); };
-    U.add(new THREE.Mesh(U.BX(30, .1, 80), floor), 0, -.05, 24, root);                                   // 床（見た目だけ。当たりは高さ 0）
+    U.add(new THREE.Mesh(U.BX(30, .1, 96), floor), 0, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）                                   // 床（見た目だけ。当たりは高さ 0）
     for (const s of [-1, 1]) box({ x: s * (LANE + .3), z: 24, w: .6, d: 56, h: 1.1 }, wall);            // 道の両わきの低い壁
     // 1 はしご → 滑り台（定規の坂。お腹で滑る）
     sign(G, 'はしご → すべり台', 5.97, 3.2, -1.25, .47);   // 箱の面の はしごの左（道の上に出すと、登る間カメラの前にかぶる）
@@ -50,8 +50,9 @@
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
   }
   // ためしのボス：動かない大きな箱（攻撃しない・ふっとばない）。HP 400。体力の棒の半分に区切りの線
+  // 2026-12-19：大ボス（おもちゃ箱キング）と同じ高さ 約10m にした（ボス戦の見上げるカメラを試すため。元は 3.4m）
   function bossMesh(G) {
-    const U = G.util, THREE = G.THREE, g = new THREE.Group();
+    const U = G.util, THREE = G.THREE, g = new THREE.Group(); g.scale.setScalar(BOSS.k);
     const body = U.add(new THREE.Mesh(U.BX(2.6, 3, 2.2), U.toonMat(0xd8573f, { shade: 0x9e3a2c })), 0, 1.5, 0, g); U.addOutline(body);
     const lid = U.add(new THREE.Mesh(U.BX(2.9, .4, 2.5), U.toonMat(0xf2c94c, { shade: 0xc99a2a })), 0, 3.2, 0, g); U.addOutline(lid);
     for (const s of [-1, 1]) U.add(new THREE.Mesh(U.BX(.45, .45, .1), U.toonMat(0xffffff, { shade: 0xcccccc })), s * .6, 2.1, 1.12, g);
@@ -59,11 +60,12 @@
   }
   function bossGo(G) {
     let e = G.boss.enemy;
-    if (!e || !e.alive) e = G.enemy.add({ name: 'ためしのボス', x: BOSS.bx, z: BOSS.bz, yaw: 0, r: 1.5, h: 3.4, hp: 400, weight: 200, armor: true, mesh: bossMesh(G) });
-    const b = { x: e.pos.x, y: 2, z: e.pos.z };
+    if (!e || !e.alive) e = G.enemy.add({ name: 'ためしのボス', x: BOSS.bx, z: BOSS.bz, yaw: 0, r: 1.2 * BOSS.k, h: 3.4 * BOSS.k, hp: 400, weight: 200, armor: true, mesh: bossMesh(G) });
+    const b = { x: e.pos.x, y: 2 * BOSS.k, z: e.pos.z }, K = BOSS.k;
     G.cine.start({ face: { x: b.x, z: b.z }, onEnd() { if (e.alive) G.boss.show(e, { sub: 'ボスの体力の棒のためし', marks: [.5] }); } });
-    G.cine.shot({ from: { x: 4, y: 1.5, z: -3 }, to: { x: 2.5, y: 2.2, z: -4.5 }, look: b, lookTo: { x: b.x, y: 2.6, z: b.z }, t: 1.6 });
-    G.cine.shot({ to: { x: 0, y: 1.6, z: -3.5 }, lookTo: { x: b.x, y: 2.8, z: b.z }, t: 1.2, fovTo: 48 });
+    // 足もとから見上げる → 顔へ寄る
+    G.cine.shot({ from: { x: 6, y: 1, z: -1 }, to: { x: 4, y: 1.4, z: -4 }, look: { x: b.x, y: 1.2 * K, z: b.z }, lookTo: { x: b.x, y: 2.2 * K, z: b.z }, t: 1.6 });
+    G.cine.shot({ to: { x: 0, y: 1.6, z: -3 }, lookTo: { x: b.x, y: 2.4 * K, z: b.z }, t: 1.2, fovTo: 60 });
     G.cine.title('ためしのボス', 'ボスの体力の棒のためし', 2.6);
   }
   function makeRun() {

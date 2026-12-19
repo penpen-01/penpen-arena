@@ -4748,9 +4748,63 @@ function updateCamera(dt) {
   const base = cam.look.clone().add(V3(0, cam.up, 0)), off = dir.clone().multiplyScalar(cam.dist).addScaledVector(right, cam.side), ol = off.length();
   let dist = ol; const hit = segHit(base, off.clone().divideScalar(ol), ol); if (hit < dist) dist = Math.max(1.2, hit - .35);
   camera.position.copy(base).addScaledVector(off, dist / ol);
+  const tgt = base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd);
+  bossCamera(dt, me, C, fw, right, tgt);
   if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
-  camera.lookAt(base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd));
+  camera.lookAt(tgt);
   cineBack(dt);
+}
+// ---------- ボス戦の見上げるカメラ（2026-12-19。企画書「6. モード」の「大ボス」） ----------
+// 大ボスは高さ 約10m。ふつうのカメラは見下ろしたままなので顔が映らない。大きい敵にロックしている間か、画面の上にボスの体力の棒を
+// 出している間で、そのボスがカメラの前の方にいるときだけ、カメラを低くして、ペンペンの足とボスのてっぺんが両方入るぶんだけ見上げる。
+// 入らないときは少し引き、それでも入らないときは画角を少し広げる（それでも入らなければペンペンを優先して、てっぺんは切れる）。
+// うしろを向く・ロックを外す・ボスが倒れると、なめらかに元のカメラへもどる。上下の角はひとりでに決めるので、この間はスティックの上下は効かない。
+// BCAM：Claude が決めた数字（仮）。big これより高い敵だけ・h カメラの高さ（足もとから）・top/bot ボスのてっぺん/ペンペンの足を、画角の半分のどこまでに入れるか
+// far 引ける倍率（ふつうの距離の）・fov 広げられる画角・face ボスが前にいると見なす向き（カメラの前とボスの向きの cos。この間でなめらかに）・rate 入る/もどる速さ
+const BCAM = { big: 4, h: .8, top: .45, bot: .55, far: 2, fov: 15, face: [.2, .65], rate: 2.5 };
+function bossCamFoe() {
+  if (lockT && lockT.foe && lockT.alive && lockT.h >= BCAM.big) return lockT;
+  const e = BOSS.e; return e && e.alive && e.h >= BCAM.big ? e : null;
+}
+function bossCamera(dt, me, C, fw, right, tgt) {
+  const e = mode === 'solo' && me.alive ? bossCamFoe() : null;
+  let want = 0;
+  if (e) {
+    const tx = e.pos.x - me.pos.x, tz = e.pos.z - me.pos.z, tl = Math.hypot(tx, tz) || 1;
+    const c = (fw.x * tx + fw.z * tz) / tl, [a0, a1] = BCAM.face;
+    want = clamp((c - a0) / (a1 - a0), 0, 1); want = want * want * (3 - 2 * want);
+    cam.bFoe = e;
+  }
+  cam.bk = (cam.bk || 0) + (want - (cam.bk || 0)) * Math.min(1, dt * BCAM.rate);
+  if (cam.bk < .002 || !cam.bFoe) { if (!want) { cam.bk = 0; cam.bFoe = null; } return; }
+  // 基準はペンペンの頭（ロック中の cam.look は相手の方へ寄っているので使わない）。なめらかに追う
+  const hp = me.pos.clone().add(V3(0, 1.5, 0));
+  if (!cam.bA || cam.bk < .05) cam.bA = hp; else cam.bA.lerp(hp, Math.min(1, dt * 10));
+  const A = cam.bA, b = cam.bFoe, feet = A.y - 1.5, camY = feet + BCAM.h, topY = topOf(b);
+  // ボスの手前の面までの奥行き（カメラの前の向きで測る）
+  const bd = (b.pos.x - A.x) * fw.x + (b.pos.z - A.z) * fw.z - b.r * .6;
+  // うしろの壁までの距離を先に測る（壁に当たって寄せられると、足が画面の下に切れるので、寄せた距離で角を決める）
+  const head = A.clone(), Dx = C.dist * BCAM.far, ray = V3(-fw.x * Dx, camY - head.y, -fw.z * Dx).addScaledVector(right, cam.side), rl = ray.length();
+  const maxD = Math.max(1.2, Dx * Math.min(1, (segHit(head, ray.clone().divideScalar(rl), rl) - .35) / rl));
+  let D = Math.min(C.dist, maxD), fov = C.fov, cen = 0, ok = false;
+  for (let i = 0; i < 24 && !ok; i++) {
+    const half = fov * Math.PI / 360, dT = Math.max(1, bd + D), aT = Math.atan2(topY - camY, dT), aF = Math.atan2(feet - camY, D);
+    const lo = aT - half * BCAM.top, hi = aF + half * BCAM.bot, mid = Math.atan2(A.y - camY, D);
+    if (lo <= hi) { cen = clamp(mid, lo, hi); ok = true; }
+    else if (D < maxD - .01) D = Math.min(maxD, D + .4);
+    else if (fov < C.fov + BCAM.fov) fov = Math.min(C.fov + BCAM.fov, fov + 2);
+    else cen = hi;
+  }
+  // 急に動かないよう、角と距離と画角はなめらかに寄せる（入り始めはそのまま）
+  const s = Math.min(1, dt * 4);
+  if (cam.bD == null || cam.bk < .05) { cam.bD = D; cam.bC = cen; cam.bF = fov; }
+  else { cam.bD += (D - cam.bD) * s; cam.bC += (cen - cam.bC) * s; cam.bF += (fov - cam.bF) * s; }
+  // カメラ：ペンペンのうしろ（と右へ side）の低い所（距離は上で壁の手前までにしてある）
+  const pos = head.clone().add(V3(-fw.x * cam.bD, camY - head.y, -fw.z * cam.bD).addScaledVector(right, cam.side));
+  const look = pos.clone().add(V3(fw.x * Math.cos(cam.bC), Math.sin(cam.bC), fw.z * Math.cos(cam.bC)).multiplyScalar(10));
+  const k = cam.bk;
+  camera.position.lerp(pos, k); tgt.lerp(look, k);
+  setFov(C.fov + (cam.bF - C.fov) * k);
 }
 
 // スナイパーのスコープ：のぞいている間（と撃った直後）は、目の位置からねらいの向きを見る。画角はのぞくほどせまく（ズーム）。自分の体は隠す
@@ -6990,7 +7044,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock,
+if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, setCamYaw(y) { cam.yaw = y; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
