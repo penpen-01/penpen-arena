@@ -189,19 +189,19 @@ const fs = require('fs');
       const door = G.solo.root.getObjectByName('rug-door');
       __step(30);
       const moving = door.visible && door.position.y < 0;
-      for (let i = 0; i < 54; i++) __step(1, -1);
-      const open = !door.visible && P.pos.x < 64;
-      __step(40);
+      __step(120);
+      const waiting = !door.visible && !G.cine.active && G.solo.running;
+      for (let i = 0; i < 120 && !G.cine.active; i++) __step(1, -1);
+      const open = waiting && P.pos.x < 63 && !document.querySelector('#solo-key');
       return { levels, top, badge, slide, landing, goal, moving, open,
-        home: G.gs === 'home' && !!document.querySelector('#solo-go') && !document.querySelector('#solo-key'),
-        msg: document.querySelector('#msg')?.textContent, time: end - start,
+        intro: G.cine.active && G.solo.running, time: end - start,
         parts: [base - start, key - base, floor - key, end - floor] };
     });
     ok(route.levels.every((y, i) => Math.abs(y - (9.2 + 4.2 * i)) < .01) &&
       route.top === 'かぎ 1/1' && route.badge && route.slide && route.landing[1] < .1, '本棚から鍵と帰りの定規', route);
     ok(route.time >= 180, '坂の下→本棚→門の歩行秒（戦闘なし）', route.time);
-    ok(route.goal === 'ここから先は まだ（大ボスはつぎ）' && route.moving && route.open &&
-      route.home && route.msg === 'ラグの前まで来た！', '鍵で開錠、当たりが外れ、ホームに戻る');
+    ok(route.goal === '星のラグへ' && route.moving && route.open && route.intro,
+      '鍵で開錠、門の前で待っても終わらず、中に入ると紹介ムービー');
     await page.setViewportSize({ width: 844, height: 390 });
     const alternate = await page.evaluate(() => {
       const G = PenGame, P = __start(-28.5, 91);
