@@ -48,6 +48,11 @@ const SP = __dirname + '/out';
   const cin = await p.waitForFunction(() => PenGame.cine.active, null, { timeout: 10000 }).then(() => true, () => false);
   const cend = cin && await p.waitForFunction(() => !PenGame.cine.active, null, { timeout: 60000 }).then(() => true, () => false);
   ok(cin && cend, 'ムービーの台に乗るとムービーが流れて、ひとりで終わる');
+  // ボスの台（スタートの左わき）：乗るとためしのボスが出て、ムービーのあと画面の上に体力の棒
+  await ev(() => { PenGame.player.pos.set(1.8, 0, 2.4); });
+  const bin = await p.waitForFunction(() => PenGame.cine.active && PenGame.enemy.list.length === 1, null, { timeout: 10000 }).then(() => true, () => false);
+  const bbar = bin && await p.waitForFunction(() => !PenGame.cine.active && PenGame.boss.enemy && document.body.hasAttribute('data-boss'), null, { timeout: 60000 }).then(() => true, () => false);
+  ok(bin && bbar, 'ボスの台に乗るとためしのボスが出て、ムービーのあと体力の棒が出る');
   await ev(() => PenGame.solo.end('quit'));
   await p.waitForFunction(() => __dbg.gs === 'home', null, { timeout: 10000 });
   ok(true, 'やめるとホームへ');

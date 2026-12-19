@@ -1,5 +1,6 @@
 // ボス戦の窓口（PenGame v4〜）：ムービー（G.cine）。カメラのカット・名前・操作を止める・無敵・HUD を隠す・スキップ・ひとりでに終わる・回の片づけ
-// 画像：out/boss-cine.png（ムービーの途中。名前と黒い帯）
+// v5〜：ボスの体力の棒（G.boss）。名前・区切りの線・頭の上の札を出さない・減った分の白い残り・ムービーの間は隠れる・倒すと消える・回の片づけ
+// 画像：out/boss-cine.png（ムービーの途中。名前と黒い帯）・out/boss-bar.png（ボスの体力の棒）
 const THREE_JS = __dirname + '/.cache/three.min.js';
 const { chromium } = require('playwright'); const fs = require('fs');
 const SP = __dirname + '/out';
@@ -7,7 +8,7 @@ const SP = __dirname + '/out';
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 844, height: 390 } });
   const errs = [], ng = [];
-  p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load|fonts\.g|ムービーを始めて|ムービーは1人用/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+  p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load|fonts\.g|ムービーを始めて|ムービーは1人用|ボスの体力の棒/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
   await require('./font.js')(p);
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
@@ -96,12 +97,63 @@ const SP = __dirname + '/out';
   r = await ev(() => { const a = PenGame.cine.active; PenGame.cine.end(); return { a, b: PenGame.cine.active, log: __log.join() }; });
   ok(r.a && !r.b && r.log === 'cine:false', 'auto: false ならカットが終わっても続き、end で終わる ' + JSON.stringify(r));
 
-  // 7. ムービーの途中で回が終わる → 片づけ（帯が残らない・onEnd は呼ばない）
+  // 7. ボスの体力の棒（v5）
+  ok(await ev(() => PenGame.v >= 5 && typeof PenGame.boss.show === 'function' && PenGame.boss.enemy === null), 'ボスの体力の棒の窓口がある（v5 から）');
+  ok(await ev(() => PenGame.boss.show(null) === false && PenGame.boss.show({ hp: 5 }) === false && !document.body.hasAttribute('data-boss')), '敵でない物には出せない');
+  await ev(BOSS => {
+    window.__boss = PenGame.enemy.add({ name: 'おもちゃ箱キング', x: BOSS.x, z: BOSS.z - 4, r: 1.2, h: 3, hp: 200, weight: 100, armor: true });
+    PenGame.boss.show(__boss, { sub: '子供部屋の王さま', marks: [.5, 2, 'x'] });
+  }, BOSS);
+  await wait(.6);
+  const bar = () => ev(() => {
+    const e = document.querySelector('#boss'), r = e.getBoundingClientRect(), w = s => parseFloat(document.querySelector('#boss ' + s).style.width);
+    return { vis: getComputedStyle(e).display !== 'none', name: e.querySelector('b').textContent, sub: e.querySelector('small').textContent, marks: e.querySelectorAll('.bm').length,
+      f: w('.bf'), t: w('.bt'), top: Math.round(r.top), w: Math.round(r.width), cx: Math.round(r.left + r.width / 2), tag: __boss.tag ? __boss.tag.style.display : '-', me: PenGame.boss.enemy === __boss };
+  });
+  r = await bar();
+  ok(r.vis && r.me && r.name === 'おもちゃ箱キング' && r.sub === '子供部屋の王さま' && r.marks === 1 && r.f === 100 && r.t === 100, '名前・上の小さい文字・区切りの線（0〜1 だけ）・満タンで出る ' + JSON.stringify(r));
+  ok(r.top > 30 && r.top < 70 && Math.abs(r.cx - 422) < 3, '画面の上のまん中 ' + JSON.stringify(r));
+  // 当てる：棒が減る・白い残りは少しおくれて減る・頭の上の札は出ない
+  await ev(() => { __dbg.applyHit(__boss, 50, __dbg.player, null); });
+  await wait(.15);
+  r = await bar();
+  ok(Math.abs(r.f - 75) < .5 && r.t > 99 && r.tag === 'none', '当てると減り、白い残りはすぐには減らない・頭の上の札は出ない ' + JSON.stringify(r));
+  await wait(2.2);
+  r = await bar();
+  ok(Math.abs(r.f - 75) < .5 && Math.abs(r.t - 75) < .5, '白い残りは少しおくれて追いつく ' + JSON.stringify(r));
+  await ev(() => { __dbg.applyHit(__boss, 2, __dbg.player, null); __dbg.freeze(true); }); await p.screenshot({ path: SP + '/boss-bar.png' }); await ev(() => __dbg.freeze(false));
+  // ムービーの間は隠れる → 終わるともどる
+  await ev(() => { PenGame.cine.start({}); PenGame.cine.shot({ t: 20 }); });
+  await wait(.1);
+  const shown = () => ev(() => getComputedStyle(document.querySelector('#boss')).display !== 'none');
+  const inCine = await shown(); await ev(() => PenGame.cine.end()); await wait(.1);
+  ok(!inCine && await shown(), 'ムービーの間は隠れて、終わるともどる');
+  // 倒すと 0 になって少しして消える
+  await ev(() => { __dbg.applyHit(__boss, 500, __dbg.player, null); });
+  await wait(.2);
+  r = await bar();
+  ok(r.vis && r.f === 0, '倒すと 0 ' + JSON.stringify(r));
+  await wait(2);
+  r = await ev(() => ({ vis: getComputedStyle(document.querySelector('#boss')).display !== 'none', attr: document.body.hasAttribute('data-boss'), e: PenGame.boss.enemy }));
+  ok(!r.vis && !r.attr && r.e === null, '倒れて少しすると消える ' + JSON.stringify(r));
+  // 倒れずに消えた敵・hide
+  await ev(BOSS => { window.__boss = PenGame.enemy.add({ name: 'B', x: BOSS.x + 4, z: BOSS.z - 4, hp: 50 }); PenGame.boss.show(__boss); }, BOSS);
+  await wait(.1);
+  const n1 = await ev(() => document.querySelector('#boss b').textContent === 'B' && document.body.hasAttribute('data-boss'));
+  await ev(() => __boss.remove()); await wait(.1);
+  ok(n1 && !(await ev(() => document.body.hasAttribute('data-boss'))), '名前がなければ敵の名前・敵が消えると棒も消える');
+  await ev(BOSS => { window.__boss = PenGame.enemy.add({ name: 'C', x: BOSS.x + 4, z: BOSS.z - 4, hp: 50 }); PenGame.boss.show(__boss); }, BOSS);
+  r = await ev(() => { const a = PenGame.boss.hide(), b = PenGame.boss.hide(); return { a, b, attr: document.body.hasAttribute('data-boss') }; });
+  ok(r.a && !r.b && !r.attr, 'hide で消える ' + JSON.stringify(r));
+  await ev(() => PenGame.boss.show(__boss));
+
+  // 8. ムービーの途中で回が終わる → 片づけ（帯が残らない・onEnd は呼ばない）
   await ev(() => { __log.length = 0; PenGame.cine.start({ onEnd(sk) { __log.push('cine:' + sk); } }); PenGame.cine.shot({ t: 20 }); });
   await wait(.2); await ev(() => PenGame.solo.end('clear'));
   await p.waitForFunction(() => PenGame.gs === 'home');
-  r = await ev(() => ({ act: PenGame.cine.active, attr: document.body.hasAttribute('data-cine'), log: __log.join() }));
+  r = await ev(() => ({ act: PenGame.cine.active, attr: document.body.hasAttribute('data-cine'), log: __log.join(), boss: document.body.hasAttribute('data-boss'), be: PenGame.boss.enemy }));
   ok(!r.act && !r.attr && r.log === 'end:clear', '回が終わるとムービーも片づく ' + JSON.stringify(r));
+  ok(!r.boss && r.be === null, '回が終わるとボスの体力の棒も消える ' + JSON.stringify(r));
 
   ok(errs.length === 0, 'エラーなし ' + errs.slice(0, 3).join(' | '));
   console.log(ng.length ? `NG ${ng.length}こ` : 'ALL OK');

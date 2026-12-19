@@ -354,7 +354,26 @@ body[data-cine] #cine{display:block}
 #cine-t.on{animation:ctitle 2.5s ease-out both}
 @keyframes ctitle{0%{opacity:0;transform:translateY(10px) scale(1.06)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #cine-skip{position:absolute;right:calc(14px + var(--sr));bottom:calc(11% + 8px);pointer-events:auto;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
-body[data-cine] #hp,body[data-cine] #top,body[data-cine] #score,body[data-cine] #joy,body[data-cine] .btn,body[data-cine] #slots,body[data-cine] #map,body[data-cine] #camb,body[data-cine] #quit,body[data-cine] #labels,body[data-cine] #scope{display:none!important}
+body[data-cine] #hp,body[data-cine] #top,body[data-cine] #score,body[data-cine] #joy,body[data-cine] .btn,body[data-cine] #slots,body[data-cine] #map,body[data-cine] #camb,body[data-cine] #quit,body[data-cine] #labels,body[data-cine] #scope,body[data-cine] #boss{display:none!important}
+/* 1人用のボスの体力の棒（2026-12-19）：画面の上のまん中に名前と体力。減った分は白く残ってから少しおくれて減る（ボスの頭の上の札は出さない） */
+#boss{left:50%;top:46px;transform:translateX(-50%);width:min(46vw,480px);display:none;pointer-events:none;font-family:"M PLUS Rounded 1c",sans-serif}
+body[data-boss] #boss{display:block;animation:bossin .5s ease-out both}
+#boss.out{animation:bossout .6s ease-in both}
+@keyframes bossin{from{opacity:0;transform:translate(-50%,-8px)}}@keyframes bossout{to{opacity:0}}
+#boss .bn{display:flex;align-items:baseline;gap:8px;padding:0 4px 2px;white-space:nowrap;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000}
+#boss .bn b{font-size:15px;font-weight:900;letter-spacing:.06em}
+#boss .bn small{font-size:11px;font-weight:800;color:#ffd54a}
+#boss .bn small:empty{display:none}
+#boss .bb{position:relative;height:12px;border:2px solid #fff;border-radius:3px;background:#1a0d0dd0;box-shadow:0 0 0 1px #000a,0 2px 6px #0007;overflow:hidden}
+#boss .bb i{position:absolute;left:0;top:0;bottom:0;width:100%}
+#boss .bt{background:#fff2c4}
+#boss .bf{background:linear-gradient(#ff8a5c,#d8322a 55%,#a81f1f)}
+#boss .bm{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#000c}
+#boss.hit .bb{animation:bosshit .18s ease-out}
+@keyframes bosshit{from{border-color:#ffe36a;box-shadow:0 0 0 1px #000a,0 0 10px #ffe36a}}
+body[data-boss] #toast{top:92px}
+html.lsm #boss{top:34px}html.lsm #boss .bn b{font-size:13px}html.lsm #boss .bb{height:9px}html.lsm body[data-boss] #toast{top:72px}
+html.pnarrow #boss{top:190px;width:calc(100vw - 28px)}html.pnarrow body[data-boss] #rot{display:none}html.pnarrow body[data-boss] #toast{top:232px}
 /* 勝利画面（撃破数のルール）：操作のボタン・アイテム欄・地図は隠す */
 body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] #score,body[data-cer] #joy,body[data-cer] .btn,body[data-cer] #slots,body[data-cer] #map,body[data-cer] #camb,body[data-cer] #quit,body[data-cer] #lock{display:none!important}
 .cbody .gobar{position:sticky;bottom:-10px;margin:2px -10px -10px;padding:6px 10px 10px;background:linear-gradient(#17335d00,#17335d 30%)}
@@ -455,6 +474,7 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   </div>
   <div class="ui hud" id="top">残り 4人 / 2:30</div>
   <div class="ui hud" id="score"></div>
+  <div class="ui hud" id="boss" aria-label="ボスの体力"><div class="bn"><b></b><small></small></div><div class="bb"><i class="bt"></i><i class="bf"></i></div></div>
   <canvas class="ui hud" id="map" width="224" height="224"></canvas>
   <div class="ui" id="toast"></div>
   <div class="ui hud" id="rot">横画面がおすすめ</div>

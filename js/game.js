@@ -4910,6 +4910,7 @@ function updateLabels(dt) {
     if (!online && rule.re) { const t = `${esc(f.name)}<b>${score(f)}</b>`; if (f.tagS !== t) { f.tag.firstChild.innerHTML = t; f.tagS = t; } }   // 撃破数のルール：名前の横に点数
   }
   if (foes.length) foeTags();
+  bossTick(dt);
   offArrows();
   if (lockT) { const s = toScreen(lockT.pos.clone().setY(midOf(lockT, .8))); lockEl.style.left = s.x + 'px'; lockEl.style.top = s.y + 'px'; lockEl.style.visibility = s.ok ? 'visible' : 'hidden'; }
   for (let i = pops.length - 1; i >= 0; i--) {
@@ -6512,7 +6513,7 @@ function foeSeparate() {
 function foeTags() {
   for (const e of foes) {
     const t = e.tag; if (!t) continue;
-    const show = !isMenu() && (e.alive || e.deadT < .4) && (clock - e.hitT < FOE.bar || e === lockT);
+    const show = e !== BOSS.e && !isMenu() && (e.alive || e.deadT < .4) && (clock - e.hitT < FOE.bar || e === lockT);
     const s = show && toScreen(e.pos.clone().setY(e.pos.y + e.h * e.dsc + .3));
     if (!s || !s.ok) { if (t.style.display !== 'none') t.style.display = 'none'; continue; }
     t.style.display = ''; t.style.left = s.x + 'px'; t.style.top = s.y + 'px';
@@ -6662,7 +6663,7 @@ function soloEnd(why, msg) { if (!SOLO.run) return; SOLO.why = why || 'end'; goH
 function soloTeardown() {
   const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null;
   SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
-  cineStop(false, true); CINE.back = null;
+  cineStop(false, true); CINE.back = null; bossHide();
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   foeClear();
   if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
@@ -6843,8 +6844,57 @@ function cineBack(dt) {
   setFov(B.fov + (camC().fov - B.fov) * k);
   if (k >= 1) CINE.back = null;
 }
+// ---------- 1人用のボスの体力の棒（2026-12-19。企画書「1人用モードとGPTの分担」の「ボス戦の流れ」・docs/solo.md「6.6 ボスの体力の棒」） ----------
+// 大ボスの体力は頭の上に出さず、画面の上のまん中に名前と一緒に出す（作者）。出している間、そのボスの頭の上の札は出さない。
+// 減った分は白く残って、少しおくれて減る（どれだけ減ったか分かるように）。倒れると 0 のまま少し見せて消える。ムービーの間は隠れる
+// BOSS_BAR：Claude が決めた数字（仮）。hold 白い残りが減り始めるまでの秒・rate 白い残りが1秒に減る割合・fade 倒れてから消えるまでの秒
+const BOSS_BAR = { hold: .55, rate: .5, fade: 1.6 };
+const BOSS = { e: null, k: 1, trail: 1, hold: 0, deadT: 0, out: 0 };
+const bossEl = $('#boss'), bossFill = bossEl.querySelector('.bf'), bossTrail = bossEl.querySelector('.bt');
+// e：G.enemy.add で出した敵。o：{ name 名前（なければ e.name）, sub 名前の横の小さい金色の文字, marks: [.5] 棒に入れる区切りの線（体力の割合。形が変わる所など） }
+function bossShow(e, o) {
+  if (!SOLO.run) { console.error('[solo.js] ボスの体力の棒は1人用の回の中だけ出せます'); return false; }
+  if (!e || !e.foe || foes.indexOf(e) < 0 || !e.alive) { console.error('[solo.js] ボスの体力の棒には、G.enemy.add で出した生きている敵を渡します'); return false; }
+  o = o && typeof o === 'object' ? o : {};
+  const k = clamp(e.hp / e.max, 0, 1);
+  Object.assign(BOSS, { e, k, trail: k, hold: 0, deadT: 0, out: 0 });
+  bossEl.querySelector('b').textContent = String(o.name != null ? o.name : e.name);
+  bossEl.querySelector('small').textContent = o.sub != null ? String(o.sub) : '';
+  const bb = bossEl.querySelector('.bb'); for (const m of bb.querySelectorAll('.bm')) m.remove();
+  for (const v of Array.isArray(o.marks) ? o.marks.slice(0, 8) : []) {
+    if (!numOk(v) || v <= 0 || v >= 1) continue;
+    const m = document.createElement('span'); m.className = 'bm'; m.style.left = (v * 100) + '%'; bb.appendChild(m);
+  }
+  if (e.tag) e.tag.style.display = 'none';
+  bossEl.classList.remove('out', 'hit'); bossDraw();
+  document.body.removeAttribute('data-boss'); void bossEl.offsetWidth; document.body.setAttribute('data-boss', '');   // もう一度出すときも始めから
+  return true;
+}
+function bossHide() {
+  if (!BOSS.e) return false;
+  BOSS.e = null; document.body.removeAttribute('data-boss'); bossEl.classList.remove('out', 'hit');
+  return true;
+}
+function bossDraw() { bossFill.style.width = (BOSS.k * 100) + '%'; bossTrail.style.width = (BOSS.trail * 100) + '%'; }
+// 毎コマ（updateLabels から）
+function bossTick(dt) {
+  const e = BOSS.e; if (!e) return;
+  if (!e.alive && e.hp > 0) { bossHide(); return; }   // 倒れずに消えた（e.remove()）
+  const k = clamp(e.hp / e.max, 0, 1);
+  if (k < BOSS.k - 1e-6) { BOSS.hold = BOSS_BAR.hold; bossEl.classList.remove('hit'); void bossEl.offsetWidth; bossEl.classList.add('hit'); }
+  BOSS.k = k;
+  if (k >= BOSS.trail) BOSS.trail = k;   // 回復した
+  else if (BOSS.hold > 0) BOSS.hold -= dt;
+  else BOSS.trail = Math.max(k, BOSS.trail - BOSS_BAR.rate * dt);
+  bossDraw();
+  if (!e.alive) {
+    BOSS.deadT += dt;
+    if (BOSS.deadT > BOSS_BAR.fade - .6 && !bossEl.classList.contains('out')) bossEl.classList.add('out');
+    if (BOSS.deadT > BOSS_BAR.fade) bossHide();
+  }
+}
 const PenGame = {
-  v: 4,
+  v: 5,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -6881,6 +6931,8 @@ const PenGame = {
     start: cineStart, shot: cineShot, title: cineTitle, end: () => cineStop(false),
     get active() { return CINE.on; }, get left() { return CINE.on ? CINE.q.reduce((a, s) => a + s.t, CINE.cur ? Math.max(0, CINE.cur.t - CINE.t) : 0) : 0; },
   },
+  // ボスの体力の棒（画面の上に名前と体力。1人用の回の中だけ。v5）：show(e, o) 出す・hide() 消す・enemy 出しているボス（なければ null）
+  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), get enemy() { return BOSS.e; } },
   // 自分の HP を n 回復する（最大HPまで。紫の数字が出る。倒れているときは何もしない）。回復した量を返す（v3）
   heal: soloOnly(n => { const P = player, h0 = P.hp; if (typeof n === 'number' && isFinite(n) && n > 0) P.heal(n); return P.hp - h0; }, '回復できません'),
   // 1人用の保存（クーラーボックスの広さなど）：data は保存に入る（ふつうの JSON にできる物だけ）。write で書きこむ
