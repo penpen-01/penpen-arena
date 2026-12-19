@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   const LANE = 2.6, END = 52;   // 道の半分の幅・おわりの z（ここまで来たら始めに戻る）
+  const CINE = { x: -1.8, z: 2.4, r: .8 };   // ムービーの台（スタートの右わき。乗るとムービー。道のまん中は通らない）
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
@@ -40,6 +41,9 @@
     sign(G, 'ほふく', 42.97, 1.2, 0, .45);   // 天井の板の前の面（道の上に出すと、ほふくの間カメラの前にかぶる）
     box({ x: 0, z: 45, w: LANE * 2, d: 4, y0: 1, h: 1.4 }, wood);
     sign(G, 'おわり（始めにもどる）', END - 1, 1.8);
+    // 5 ムービー（ボス戦の紹介ムービーの窓口 G.cine を試す台。2026-12-19）
+    U.add(new THREE.Mesh(new THREE.CylinderGeometry(CINE.r, CINE.r, .06, 24), U.M(0xe8b030)), CINE.x, .03, CINE.z, root);
+    sign(G, 'ムービー', CINE.z + 1.1, .7, CINE.x, .4);
   }
   function makeRun() {
     return {
@@ -48,6 +52,17 @@
         G.solo.top = 'ためしの部屋';
         const P = G.player;
         if (P && P.pos.z > END && P.pos.y < .5) { P.pos.set(0, 0, 0); P.yaw = 0; }
+        // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
+        if (!P || !G.cine) return;
+        const d = Math.hypot(P.pos.x - CINE.x, P.pos.z - CINE.z);
+        if (d > CINE.r + .7) this.cineOk = true;
+        else if (d < CINE.r && this.cineOk && P.ground && !G.cine.active) {
+          this.cineOk = false;
+          G.cine.start({});
+          G.cine.shot({ from: { x: -4, y: 3, z: 0 }, to: { x: -3.5, y: 7, z: 10 }, look: { x: 0, y: 2, z: 8 }, lookTo: { x: 0, y: 1, z: 28 }, t: 2.2 });
+          G.cine.shot({ to: { x: 3, y: 9, z: 30 }, lookTo: { x: 0, y: 1, z: 45 }, t: 1.8 });
+          G.cine.title('ためしの部屋', 'ムービーのためし', 2.6);
+        }
       },
     };
   }

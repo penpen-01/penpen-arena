@@ -341,6 +341,20 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .cpick button.on{background:#f2b632;border-color:#fff;color:#3b2500}.cpick button.on small{color:#5a3d00}
 .cbody .gobar .mb{width:100%}
 body[data-spect] #joy,body[data-spect] .btn,body[data-spect] #slots{display:none!important}
+/* 1人用のムービー（ボス戦の紹介など）：HUD・ボタン・札を隠して、上下に黒い帯・名前を大きく・右下にスキップ */
+#cine{position:absolute;inset:0;z-index:5;pointer-events:none;display:none}
+body[data-cine] #cine{display:block}
+#cine .cbar{position:absolute;left:0;right:0;top:0;height:11%;background:#000;animation:cbar .45s ease-out both}
+#cine .cbar.b{top:auto;bottom:0;animation-name:cbarb}
+@keyframes cbar{from{transform:translateY(-100%)}}@keyframes cbarb{from{transform:translateY(100%)}}
+#cine-t{left:0;right:0;top:58%;text-align:center;opacity:0;font-family:"M PLUS Rounded 1c",sans-serif}
+#cine-t small{display:block;font-size:14px;font-weight:800;color:#ffd54a;letter-spacing:.2em}
+#cine-t b{display:inline-block;font-size:40px;font-weight:900;letter-spacing:.08em;padding:0 18px;border-bottom:3px solid #ffd54a;text-shadow:0 2px 0 #000,0 0 12px #000c}
+#cine-t small:empty{display:none}
+#cine-t.on{animation:ctitle 2.5s ease-out both}
+@keyframes ctitle{0%{opacity:0;transform:translateY(10px) scale(1.06)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#cine-skip{position:absolute;right:calc(14px + var(--sr));bottom:calc(11% + 8px);pointer-events:auto;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
+body[data-cine] #hp,body[data-cine] #top,body[data-cine] #score,body[data-cine] #joy,body[data-cine] .btn,body[data-cine] #slots,body[data-cine] #map,body[data-cine] #camb,body[data-cine] #quit,body[data-cine] #labels,body[data-cine] #scope{display:none!important}
 /* 勝利画面（撃破数のルール）：操作のボタン・アイテム欄・地図は隠す */
 body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] #score,body[data-cer] #joy,body[data-cer] .btn,body[data-cer] #slots,body[data-cer] #map,body[data-cer] #camb,body[data-cer] #quit,body[data-cer] #lock{display:none!important}
 .cbody .gobar{position:sticky;bottom:-10px;margin:2px -10px -10px;padding:6px 10px 10px;background:linear-gradient(#17335d00,#17335d 30%)}
@@ -455,6 +469,7 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   <div class="ui hud" id="slots"></div>
   <button class="hud" id="quit">やめる</button>
   <button class="hud" id="camb" aria-label="試合の視点を切りかえる">視点：ふつう</button>
+  <div class="hud" id="cine"><i class="cbar"></i><i class="cbar b"></i><div class="ui" id="cine-t"><small></small><b></b></div><button id="cine-skip">スキップ ▶</button></div>
 
   <!-- タイトル：左にロゴ、右にペンペン（#t-area の中にカメラを合わせる） -->
   <div class="scale" id="title" hidden>

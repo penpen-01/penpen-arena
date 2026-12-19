@@ -43,6 +43,11 @@ const SP = __dirname + '/out';
   await ev(() => __dbg.freeze(false));
   const back = await p.waitForFunction(() => PenGame.player.pos.z < 5, null, { timeout: 10000 }).then(() => true, () => false);
   ok(r.maxZ > 52 && back, 'おわりまで来ると始めに戻る');
+  // ムービーの台（スタートの右わき）：乗るとムービー → ひとりで終わる
+  await ev(() => { PenGame.player.pos.set(-1.8, 0, 2.4); });
+  const cin = await p.waitForFunction(() => PenGame.cine.active, null, { timeout: 10000 }).then(() => true, () => false);
+  const cend = cin && await p.waitForFunction(() => !PenGame.cine.active, null, { timeout: 60000 }).then(() => true, () => false);
+  ok(cin && cend, 'ムービーの台に乗るとムービーが流れて、ひとりで終わる');
   await ev(() => PenGame.solo.end('quit'));
   await p.waitForFunction(() => __dbg.gs === 'home', null, { timeout: 10000 });
   ok(true, 'やめるとホームへ');

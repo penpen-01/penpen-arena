@@ -4538,6 +4538,7 @@ addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;   // 名前や部屋番号の入力中はゲームの操作にしない
   if (gs === 'title') { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); goHome(); } return; }
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { menuKey(e); return; }
+  if (CINE.on && gs === 'play' && (e.code === 'Escape' || e.code === 'Enter') && !(CINE.o && CINE.o.skip === false)) { cineStop(true); return; }   // ムービーをスキップ
   if (e.code === 'Escape' && gs === 'play' && !online) { quitMatch(); return; }
   if (gs !== 'play') return;
   if (e.code === 'KeyV' && !e.repeat) { setCamMode(save.opt.cam === 'tps' ? 'std' : 'tps'); return; }   // 視点の切りかえ
@@ -4714,6 +4715,7 @@ function updateCamera(dt) {
   if (gs === 'title') { titleCamera(); return; }
   if (gs === 'room') { orbitCamera(); return; }
   if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); return; }
+  if (cineCamera(dt)) return;
   if (scopeCamera(dt)) return;
   const C = camC();
   setFov(C.fov); if (mode === 'solo') setFog(SOLO.fog[0], SOLO.fog[1]); else setFog(48, 100);
@@ -4748,6 +4750,7 @@ function updateCamera(dt) {
   camera.position.copy(base).addScaledVector(off, dist / ol);
   if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd));
+  cineBack(dt);
 }
 
 // スナイパーのスコープ：のぞいている間（と撃った直後）は、目の位置からねらいの向きを見る。画角はのぞくほどせまく（ズーム）。自分の体は隠す
@@ -6217,6 +6220,7 @@ function netEvent(o) {
 // pk：弾・罠・爆弾の攻撃の種類（powTag。出した時に決めておく）。なければ当てた羽のいまの技から決める
 function applyHit(o, dmg, src, kbv, effect, cw, nf, x, pk) {
   if (ally(o, src)) return false;   // 味方の攻撃は当たらない（チーム戦）
+  if (CINE.on && o === player) return false;   // 1人用のムービーの間、自分は無敵
   // 強さの倍率（1人用の自分だけ。自分の爆風が自分に当たるときは増やさない）。引きよせ（ロケットパンチ）の距離は変えない
   if (src && src.pw && src !== o) { dmg *= powMul(src, pk); if (kbv && !(x && x.pull) && src.pw.knock) kbv = kbv.clone().multiplyScalar(1 + src.pw.knock); }
   if (o.owned) return o.hurt(dmg, src, false, kbv, effect, cw, nf, x || null);
@@ -6658,6 +6662,7 @@ function soloEnd(why, msg) { if (!SOLO.run) return; SOLO.why = why || 'end'; goH
 function soloTeardown() {
   const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null;
   SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
+  cineStop(false, true); CINE.back = null;
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   foeClear();
   if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
@@ -6749,8 +6754,97 @@ function colView(on) {
     G.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: col })));
   }
 }
+// ---------- 1人用のムービー（2026-12-19。ボス戦の紹介ムービーの窓口。企画書「1人用モードとGPTの分担」の「ボス戦の流れ」・docs/solo.md「6.5 ムービー」） ----------
+// ムービーの間：カメラは solo.js が決めたカット（shot）どおりに動く・自分のペンペンは操作できない（入力は全部 0。ロックも外す）・無敵・
+// HUD とボタンと札を隠して上下に黒い帯。敵と solo.js の update はそのまま動く（ボスの登場の動きは solo.js が作る）。
+// 終わるとカメラは CINE_BACK 秒でペンペンのうしろへなめらかにもどる。回が終わる・倒れる・試合の画面でなくなると、ひとりでに終わる
+const CINE_BACK = .6, CINE_T = [.05, 30];   // もどる秒・1カットの秒の範囲
+const CINE = { on: false, o: null, q: [], cur: null, t: 0, ttl: 0, back: null, p: V3(), l: V3(), fov: 55 };
+const cineT = $('#cine-t'), cineSkip = $('#cine-skip');
+cineSkip.addEventListener('click', () => { if (CINE.on) cineStop(true); });
+const vOk = v => !!v && typeof v === 'object' && [v.x, v.y, v.z].every(n => typeof n === 'number' && isFinite(n));
+const numOk = n => typeof n === 'number' && isFinite(n);
+// ボタンの長押しの途中のままにしない（ムービーの前に押していた攻撃が、終わったとたんに「ため」にならないように）
+function resetHold() { for (const k in HOLD) HOLD[k] = k === 'sp' ? false : -1; }
+// o：{ skip: false でスキップのボタンを出さない, auto: false でカットが終わっても続ける（end で終わる）, face: {x, z} 終わったらそちらを向く, onEnd(skipped, G) }
+function cineStart(o) {
+  if (!SOLO.run || gs !== 'play' || !player || !player.alive) { console.error('[solo.js] ムービーは1人用の回の試合中だけ始められます'); return false; }
+  o = o && typeof o === 'object' ? o : {};
+  if (CINE.on) cineStop(false, true);
+  Object.assign(CINE, { on: true, o, q: [], cur: null, t: 0, ttl: 0, back: null, fov: camera.fov });
+  CINE.p.copy(camera.position); camera.getWorldDirection(CINE.l); CINE.l.multiplyScalar(10).add(camera.position);   // カットを足すまでは今のカメラのまま
+  setLock(null); resetHold();
+  document.body.setAttribute('data-cine', ''); cineSkip.hidden = o.skip === false; cineT.classList.remove('on');
+  return true;
+}
+// カメラの1カット：{ from, to カメラの位置（to がなければ動かない）, look, lookTo 見る点, t 秒, fov, fovTo 画角, ease: false で一定の速さ }。
+// 続けて呼ぶと順に流れる。from・look・fov を省くと、前のカットの終わり（なければ今のカメラ）から
+function cineShot(o) {
+  if (!CINE.on) { console.error('[solo.js] ムービーを始めて（G.cine.start）からカットを足します'); return false; }
+  o = o && typeof o === 'object' ? o : {};
+  const L = CINE.q.length ? CINE.q[CINE.q.length - 1] : CINE.cur;
+  const from = vOk(o.from) ? V3(o.from.x, o.from.y, o.from.z) : L ? L.to.clone() : CINE.p.clone();
+  const look = vOk(o.look) ? V3(o.look.x, o.look.y, o.look.z) : L ? L.lookTo.clone() : CINE.l.clone();
+  const fov = numOk(o.fov) ? clamp(o.fov, 20, 90) : L ? L.fovTo : CINE.fov;
+  CINE.q.push({ from, look, fov, to: vOk(o.to) ? V3(o.to.x, o.to.y, o.to.z) : from.clone(), lookTo: vOk(o.lookTo) ? V3(o.lookTo.x, o.lookTo.y, o.lookTo.z) : look.clone(),
+    fovTo: numOk(o.fovTo) ? clamp(o.fovTo, 20, 90) : fov, t: numOk(o.t) ? clamp(o.t, CINE_T[0], CINE_T[1]) : 2, ease: o.ease !== false });
+  return true;
+}
+// 名前を大きく出す（ボスの名前など）。sub は上の小さい文字。t 秒で消える
+function cineTitle(name, sub, t) {
+  if (!CINE.on) { console.error('[solo.js] 名前はムービーの間だけ出せます'); return false; }
+  cineT.querySelector('b').textContent = String(name == null ? '' : name); cineT.querySelector('small').textContent = String(sub == null ? '' : sub);
+  CINE.ttl = numOk(t) ? clamp(t, .3, 10) : 2.5; cineT.style.animationDuration = CINE.ttl + 's';
+  cineT.classList.remove('on'); void cineT.offsetWidth; cineT.classList.add('on');   // もう一度出すときも始めから
+  return true;
+}
+// 終わる。skipped：スキップのボタンで終わったか。quiet：回の片づけ（カメラをもどさない・onEnd を呼ばない）
+function cineStop(skipped, quiet) {
+  if (!CINE.on) return false;
+  const o = CINE.o || {}; Object.assign(CINE, { on: false, q: [], cur: null, ttl: 0, back: null });
+  document.body.removeAttribute('data-cine'); cineT.classList.remove('on'); resetHold();
+  if (quiet || !player) return true;
+  const f = o.face, P = player;
+  if (f && numOk(f.x) && numOk(f.z)) {
+    const a = Math.atan2(f.x - P.pos.x, f.z - P.pos.z); cam.yaw = a;
+    if (P.alive && P.state === 'idle' && !P.crawl && !P.clb && !P.lad && !P.sld) P.yaw = a;   // 地形の動きの途中は向きを変えない
+  }
+  cam.look.copy(P.pos).add(V3(0, 1.5, 0));
+  CINE.back = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, t: 0 };
+  if (typeof o.onEnd === 'function') soloCall(() => o.onEnd(!!skipped, PenGame));
+  return true;
+}
+function cineTick(dt) {
+  if (!CINE.on) return;
+  if (!SOLO.run || gs !== 'play' || !player || !player.alive) { cineStop(false); return; }
+  if (CINE.ttl > 0 && (CINE.ttl -= dt) <= 0) cineT.classList.remove('on');
+  if (!CINE.cur && CINE.q.length) { CINE.cur = CINE.q.shift(); CINE.t = 0; }
+  const s = CINE.cur;
+  if (s) {
+    CINE.t += dt; const k0 = clamp(CINE.t / s.t, 0, 1), k = s.ease ? ease(k0) : k0;
+    CINE.p.lerpVectors(s.from, s.to, k); CINE.l.lerpVectors(s.look, s.lookTo, k); CINE.fov = s.fov + (s.fovTo - s.fov) * k;
+    if (k0 >= 1) CINE.cur = null;
+  } else if (CINE.o.auto !== false && CINE.ttl <= 0) cineStop(false);   // カットも名前も終わったら、ひとりでに終わる
+}
+// ムービーの間のカメラ（updateCamera から）
+function cineCamera(dt) {
+  if (!CINE.on) return false;
+  setFov(CINE.fov); setFog(SOLO.fog[0], SOLO.fog[1]);
+  camera.position.copy(CINE.p);
+  if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
+  camera.lookAt(CINE.l);
+  return true;
+}
+// 終わったあと、ムービーの最後のカメラから、ふつうのカメラへなめらかにもどす（updateCamera の最後から）
+function cineBack(dt) {
+  const B = CINE.back; if (!B) return;
+  B.t += dt; const k = ease(clamp(B.t / CINE_BACK, 0, 1));
+  camera.position.lerpVectors(B.p, camera.position.clone(), k); camera.quaternion.copy(B.q.clone().slerp(camera.quaternion, k));
+  setFov(B.fov + (camC().fov - B.fov) * k);
+  if (k >= 1) CINE.back = null;
+}
 const PenGame = {
-  v: 3,
+  v: 4,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -6782,6 +6876,11 @@ const PenGame = {
     clear: soloOnly(() => powSet({}, false), '強さの倍率を変えられません'), get: () => Object.assign(powZero(), SOLO.pw),
     KEYS: JSON.parse(JSON.stringify(POW)), DMG: POW_DMG.slice(),
   },
+  // ムービー（ボス戦の紹介など。1人用の回の中だけ。v4）：start(o) 始める（操作を止める・無敵・HUD を隠す）・shot(o) カメラのカット・title(名前, 上の文字, 秒)・end() 終わる・active ムービー中か
+  cine: {
+    start: cineStart, shot: cineShot, title: cineTitle, end: () => cineStop(false),
+    get active() { return CINE.on; }, get left() { return CINE.on ? CINE.q.reduce((a, s) => a + s.t, CINE.cur ? Math.max(0, CINE.cur.t - CINE.t) : 0) : 0; },
+  },
   // 自分の HP を n 回復する（最大HPまで。紫の数字が出る。倒れているときは何もしない）。回復した量を返す（v3）
   heal: soloOnly(n => { const P = player, h0 = P.hp; if (typeof n === 'number' && isFinite(n) && n > 0) P.heal(n); return P.hp - h0; }, '回復できません'),
   // 1人用の保存（クーラーボックスの広さなど）：data は保存に入る（ふつうの JSON にできる物だけ）。write で書きこむ
@@ -6803,7 +6902,7 @@ function frame(now) {
   }
   if (gs === 'play' || gs === 'ending' || gs === 'count') {
     const act = gs === 'play';
-    const pin = act && player.alive ? playerInput(dt) : { move: { x: 0, z: 0 } };
+    const pin = act && player.alive && !CINE.on ? playerInput(dt) : { move: { x: 0, z: 0 } };   // ムービーの間は操作できない
     if (pin.unlock) { setLock(null); toast('ロックを外しました'); sfx('tap'); } else if (pin.lock) cycleLock();
     if (lockT && (!lockT.alive || lockT.pos.distanceTo(player.pos) > 26)) setLock(null);
     pin.face = lockT;
@@ -6816,7 +6915,7 @@ function frame(now) {
     }
     if (act && (foes.length || foeShots.length)) updateFoes(dt);   // 1人用の敵
     separate(); updateProjs(dt); updateBombs(dt); if (mode !== 'solo') updateChests(dt); updateTraps(dt);   // 宝箱は試合の舞台のもの
-    if (mode === 'solo') soloTick(dt);
+    if (mode === 'solo') { soloTick(dt); cineTick(dt); }
     if (online) for (const f of fighters) if (f.owned) sendState(f);
     if (mode === 'practice') { for (const f of fighters) if (!f.alive && f.st > 2.4) f.revive(); }
     else if (gs === 'play' && mode !== 'solo') {
