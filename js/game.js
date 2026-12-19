@@ -2211,8 +2211,9 @@ const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFa
 // sh ヒレの付け根（頭の骨の座標。ふだんは .47・.9・.02）・lean 前への倒れ・sq つぶし（横・高さ・前後）・dsq 体を少し縮める・bd 胸と頭の骨（- で起こす）・stride ヒレが1回ずつかく間に進む長さ・duty ヒレが床についている割合
 // w ヒレをつく所の幅（体のまん中から）・zf ヒレをつく所（前へ）・st ヒレをのばせる倍（体ごと低くつぶすので、見た目は よじ登りの 1.45 くらい）・ty ヒレの先をねらう高さ（中ほどを曲げて床にふれる）・lift ヒレを前へもどすときに上げる高さ・arc もどすときに外へ回す量・fb ヒレの中ほどの曲げ
 // roll 引いた方へ体をかたむける・yaw 引いた方へ頭を向ける・surge 引くたびに体が前後にのびちぢみ・kick 足でける角・cpx マントの角・eye ほふくの目（横の倍・縦の倍・上へずらす。eyeGeo の p2）
+// 止まっているとき：rest 両方のヒレをつく所（幅・前へ）・hu 頭をもう少し起こす角・br 息（1秒の回数〔ラジアン〕・体がふくらむ割合）
 const CRW = { sh: [.5, .65, .12], lean: 1.35, sq: [1.2, .43, 1.08], dsq: -.06, bd: [-.35, -.65], stride: 2, duty: .6, w: .95, zf: 1, st: 2.4, ty: 0, lift: .16, arc: .1, fb: .4,
-  roll: .07, yaw: .12, surge: .04, kick: .8, cpx: -.2, eye: [.6, 1.5, .015] };
+  roll: .07, yaw: .12, surge: .04, kick: .8, cpx: -.2, eye: [.6, 1.5, .015], rest: [.75, .9], hu: -.1, br: [2.4, .03] };
 const BNC = { minV: 8, flip: .6, c: .75 };
 // bd 胸と頭の骨を起こす角（- で背中の方へそらす。頭だけ少し起こして前を向く）・cape マントで起こした分をもどす割合・cpx 滑っている間のマントの角（平たい背中にそわせる）
 // お餅のつぶれ（2026-12-19 作り直し。作者「超斜めに不自然に落ちているようにしか見えない」→ Gemini の案「お餅のように平たくつぶれて滑る」）：
@@ -3523,13 +3524,16 @@ class Fighter {
     if (on) { this.slMv += ((1 - this.slM) * SLD.mk - this.slMv * SLD.md) * dt; this.slM += this.slMv * dt; }
     else { this.slM -= this.slM * k; this.slMv = 0; }
     const SQ = C ? CRW.sq : SLD.sq, mq = this.slM + (on && !cr ? Math.sin(clock * SLD.jig[0]) * SLD.jig[1] * clamp(this.sldV / 6, 0, 1) : 0);
-    m.scale.set(1 + (SQ[0] - 1) * mq, 1 + (SQ[1] - 1) * mq, (1 + (SQ[2] - 1) * mq) * (C ? 1 + Math.sin(this.crP * Math.PI * 4) * CRW.surge * mk : 1));
+    // ほふくで止まっているときは、ゆっくり息をする（体が少しふくらむ）
+    const br = on && cr ? (1 - mk) * this.crK * (.5 - .5 * Math.cos(clock * CRW.br[0])) * CRW.br[1] : 0;
+    m.scale.set((1 + (SQ[0] - 1) * mq) * (1 + br * .6), (1 + (SQ[1] - 1) * mq) * (1 + br), (1 + (SQ[2] - 1) * mq) * (C ? 1 + Math.sin(this.crP * Math.PI * 4) * CRW.surge * mk : 1));
     this.squash(dt, on && cr ? CRW.dsq : 0);
     const ts = p.torso.scale;
     // 体の骨：お腹は坂（床）につけたまま、頭を起こして前を向く（起き上がりで 0 へもどす）。ほふくは引いた方へ頭を少し向ける
     this.slBd += ((on ? 1 : 0) - this.slBd) * k;
     const BD = C ? CRW.bd : SLD.bd;
-    if (this.slBd > 1e-3) bendBody(p, BD[0] * this.slBd, BD[1] * this.slBd, 0, C ? -sd * CRW.yaw * mk * this.slBd : 0);
+    this.crHu += ((on && cr ? (1 - mk) * CRW.hu : 0) - this.crHu) * Math.min(1, dt * 5);   // 止まると頭をもう少し起こして前を見る
+    if (this.slBd > 1e-3) bendBody(p, BD[0] * this.slBd, (BD[1] + (C ? this.crHu : 0)) * this.slBd, 0, C ? -sd * CRW.yaw * mk * this.slBd : 0);
     // ほふく：体ごと低くつぶすと目が横長になるので、顔の面の上で縦長に貼った目（eyeGeo の p2）へ切り替える
     for (const e of p.eyes) e.material.uniforms.uT.value = C ? this.slBd : 0;
     // 坂にいちばん近い体の点：点 v（sl の座標）の坂からの高さは N・(model の向き × つぶし × sl の向き × v) なので、N を sl の座標へもどして測る
@@ -3544,7 +3548,10 @@ class Fighter {
     else for (const F of p.flips) {
       const pv = F.pivot, s = F.s, sh = !on && two ? G2.sh : null;
       pv.position.lerp(_sv.set(sh ? sh[0] * s : .47 * s, sh ? sh[1] : .9, sh ? sh[2] : .02), k); pv.scale.lerp(_sOne, k);
-      if (C && !on) pv.children[0].rotation.z += ((two ? 0 : F.spread * s) - pv.children[0].rotation.z) * k;   // ほふくで 0 にしたヒレの開きをもどす
+      if (C && !on) {   // ほふくで 0 にしたヒレの開きと、中ほどの曲げをもどす
+        pv.children[0].rotation.z += ((two ? 0 : F.spread * s) - pv.children[0].rotation.z) * k;
+        if (this.crB) bendFlip(p, F, this.crB[s < 0 ? 0 : 1] * this.slBd);
+      }
       if (on) {
         const sz = pv.children[0].rotation.z, cz = Math.cos(sz), szn = Math.sin(sz), ci = Math.cos(.55), si = Math.sin(.55);
         // 今のヒレの形（付け根の座標）：a1 手へ向かう向き・a2 内側（ベージュ）の向き → 体の座標の b1（広げる向き）・b2（お腹の方）へ
@@ -3590,13 +3597,17 @@ class Fighter {
     p.model.updateMatrix(); _lm.copy(p.model.matrix); for (const o of ch) { o.updateMatrix(); _lm.multiply(o.matrix); }
     _lm.invert();
     _cd.set(0, -1, 0).transformDirection(_lm);   // 下（床の方）：ヒレの内側（ベージュ）を向ける＝白い外側が上
-    const ci = Math.cos(.55), si = Math.sin(.55), kk = this.crK < 1 ? k : 1;
+    const ci = Math.cos(.55), si = Math.sin(.55), kk = this.crK < 1 ? k : 1, r = 1 - mk;   // r 止まっている（両方のヒレを前へそろえてつく）
+    if (!this.crB) this.crB = [0, 0];
     p.flips.forEach((F, i) => {
       const pv = F.pivot, sp = pv.children[0], s = F.s, ph = ((this.crP + i * .5) % 1 + 1) % 1, Dt = K.duty;
       pv.position.lerp(_sv.set(K.sh[0] * s, K.sh[1], K.sh[2]), k); sp.rotation.z -= sp.rotation.z * k;
       let x = s * K.w, y = K.ty, z, b = K.fb;
       if (ph < Dt) z = K.zf - ph * K.stride;   // 床についている：体が進む分だけうしろへ
       else { const v = (ph - Dt) / (1 - Dt), e = ease(v), a = Math.sin(Math.PI * v); z = K.zf - Dt * K.stride * (1 - e); y += K.lift * a; x += s * K.arc * a; b *= 1 - a; }   // 浮かせて前へ
+      // 止まる・動き出す：つく所へ浮かせて運ぶ（床の上ですべらせない）
+      if (r > 0) { x += (s * K.rest[0] - x) * r; z += (K.rest[1] - z) * r; y = y * (1 - r) + (ph < Dt ? K.lift * .7 * Math.sin(Math.PI * r) : 0); b += (K.fb - b) * r; }
+      this.crB[i] = b;
       if (this.crPh && this.crPh[i] > ph && mk > .5 && !this.hidden) this.crDust(x, z, 3);   // ついた所に砂ぼこり
       _lp.set(x, y, z).applyMatrix4(_lm).sub(pv.position);
       const Ln = _lp.length(); _sb1.copy(_lp).divideScalar(Ln || 1);
@@ -3618,7 +3629,7 @@ class Fighter {
   // 滑り始め：お腹からポン（体が少しつぶれる）。グローブで伸ばしたヒレは元の長さに
   slideBegin() {
     if (this.flA) { this.p.model.rotation.x -= this.flA; this.p.model.position.z -= this.flZ; } this.flA = this.flZ = 0; this.flipT = -1;   // はね台の1回転の途中なら やめる
-    this.slOn = true; this.slK = 1; this.slB = 0; this.slBd = 0; this.slM = 0; this.slMv = SLD.pop; this.crP = this.crP || 0; this.crMv = this.crK = 0; this.crPh = this.crFt = null;
+    this.slOn = true; this.slK = 1; this.slB = 0; this.slBd = 0; this.slM = 0; this.slMv = SLD.pop; this.crP = this.crP || 0; this.crMv = this.crK = this.crHu = 0; this.crPh = this.crFt = this.crB = null;
     for (const F of this.p.flips) flipExt(F, 1);
     this.sqv -= 1.4; sfx('dodge', this, .5);
   }

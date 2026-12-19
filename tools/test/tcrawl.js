@@ -32,9 +32,10 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     // 見えている形のいちばん高い所（ペンペン全体）
     window.__top = () => { let t = -9; pts((m, v) => { t = Math.max(t, v.y); }); return t; };
     // ヒレのいちばん低い所（床から。右・左）と、顔の向き（下へ何度。頭の骨についていく組 up の前の向き）
-    window.__crw = () => { const lo = [9, 9]; pts((m, v) => { const i = P.p.flips.findIndex(F => F.mesh === m); if (i >= 0) lo[i] = Math.min(lo[i], v.y - P.pos.y); });
+    // ヒレのいちばん前（体のまん中から。向きは +z）も
+    window.__crw = () => { const lo = [9, 9], fz = [-9, -9]; pts((m, v) => { const i = P.p.flips.findIndex(F => F.mesh === m); if (i >= 0) { lo[i] = Math.min(lo[i], v.y - P.pos.y); fz[i] = Math.max(fz[i], v.z - P.pos.z); } });
       const u = P.p.up, a = new THREE.Vector3(0, .9, 0).applyMatrix4(u.matrixWorld), d = new THREE.Vector3(0, .9, .6).applyMatrix4(u.matrixWorld).sub(a);
-      return { lo, face: Math.atan2(-d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI }; };
+      return { lo, fz, face: Math.atan2(-d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI }; };
     // 目（右・左）：絵の丸のふちの点（ほふくの目 p2 へ切り替えた分も入れる）の高さ÷横の幅と、目のいちばん下とくちばしのいちばん上の差（+ ですきま）
     window.__eye = () => { upd(); let bk = -9; P.p.jaw.traverse(m => { if (m.isMesh && !m.userData.ol) { const b = new THREE.Box3().setFromObject(m); bk = Math.max(bk, b.max.y); } });
       return P.p.eyes.map(e => { const g = e.geometry, A = g.attributes.position, B = g.attributes.p2, t = e.material.uniforms.uT.value, w = new THREE.Vector3(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
@@ -90,9 +91,15 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(eye.every((e, i) => e.asp > eye0[i].asp * .9 && e.asp < eye0[i].asp * 1.2 && e.gap > 0), 'ほふく：目が立っているときと同じくらい丸く見えて、くちばしにかぶらない ' + JSON.stringify({ eye, stand: eye0 }));
   ok(Math.max(...s.st) < .03 && s.dn > -.06, 'ほふく：ヒレが床についている間は床から浮かない・床に深く入らない ' + JSON.stringify({ st: s.st, dn: s.dn }));
   ok(Math.min(...s.sw) > .06 && s.both > 0, 'ほふく：ヒレを浮かせて前へもどす・両方ついている時がある（左右かわりばんこ） ' + JSON.stringify({ sw: s.sw, both: s.both }));
-  s = await ev(() => { const P = PenGame.player, q0 = P.p.flips.map(F => F.pivot.quaternion.clone()), c0 = P.crP; __go(30, { x: 0, z: 0 }); const q1 = P.p.flips.map(F => F.pivot.quaternion.clone()); __go(20, { x: 0, z: 0 });
-    return { sl: P.slOn, dP: +(P.crP - c0).toFixed(3), still: P.p.flips.every((F, i) => F.pivot.quaternion.angleTo(q1[i]) < .01), expr: P.p.expr }; });
-  ok(s.sl && s.still && /^(normal|blink)$/.test(s.expr), 'ほふく：止まるとヒレも止まる（ふつうの顔のまま） ' + JSON.stringify(s));
+  // 止まる：両方のヒレを前へそろえてつき（床の上ですべらない）、ゆっくり息をする（1回 約2.6秒）。かく回数は進まない
+  s = await ev(() => { const P = PenGame.player, c0 = P.crP; __go(30, { x: 0, z: 0 }); const c1 = __crw(); let top = 0, lo = [-9, 9], fz = [9, -9], sy = [9, 0], ex = {};
+    __go(160, { x: 0, z: 0 }, P => { const c = __crw(); top = Math.max(top, __top() - P.pos.y); lo = [Math.max(lo[0], ...c.lo), Math.min(lo[1], ...c.lo)]; fz = [Math.min(fz[0], ...c.fz), Math.max(fz[1], ...c.fz)];
+      const y = P.p.model.scale.y; sy = [Math.min(sy[0], y), Math.max(sy[1], y)]; ex[P.p.expr] = 1; return false; });
+    const r = v => +v.toFixed(3); return { sl: P.slOn, dP: r(P.crP - c0), top: r(top), lo: lo.map(r), fz: fz.map(r), fz1: c1.fz.map(r), br: r(sy[1] - sy[0]), ex: Object.keys(ex) }; });
+  console.log('ほふくで止まる ' + JSON.stringify(s));
+  ok(s.sl && s.dP === 0 && s.ex.every(e => /^(normal|blink)$/.test(e)), 'ほふく：止まるとヒレも止まる（ふつうの顔のまま） ' + JSON.stringify({ sl: s.sl, dP: s.dP, ex: s.ex }));
+  ok(s.lo[0] < .03 && s.lo[1] > -.06 && s.fz[0] > .6 && s.fz[1] - s.fz[0] < .04 && Math.abs(s.fz1[0] - s.fz1[1]) < .03, 'ほふく：止まると両方のヒレを前へそろえてつく（床から浮かない・すべらない） ' + JSON.stringify({ lo: s.lo, fz: s.fz, fz1: s.fz1 }));
+  ok(s.br > .004 && s.top <= .8, 'ほふく：止まっている間はゆっくり息をする（天井に入らない） ' + JSON.stringify({ br: s.br, top: s.top }));
   s = await ev(() => { const P = PenGame.player; __go(120, { x: 0, z: 1 }, P => !P.crawl && P.pos.z > 47.5); __go(40, { x: 0, z: 0 }); return { sl: P.slOn, vis: P.p.wpn.visible && P.p.off.visible }; });
   ok(!s.sl && s.vis, 'ほふくから出ると起きて武器が戻る ' + JSON.stringify(s));
   await ev(() => { __at(38); __go(60); });
