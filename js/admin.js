@@ -24,8 +24,8 @@ const TABS = [
   ['bullets', '弾'], ['system', 'スタミナ・ゲージ'], ['look', '色'], ['cpus', 'CPU'], ['news', 'おしらせ'], ['publish', '公開'],
 ];
 // どのタブがどの表を見ているか（変えた数のバッジ用）
-const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom', 'rkt', 'rp'], system: ['sta', 'step', 'gauge', 'rule', 'scope'], cpus: ['cpus'] };
-const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', rkt: 'ロケット', rp: 'ロケットパンチ', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ' };
+const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom', 'rkt', 'rp'], system: ['sta', 'step', 'gauge', 'rule', 'scope', 'beta'], cpus: ['cpus'] };
+const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', rkt: 'ロケット', rp: 'ロケットパンチ', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ', beta: 'ベータの鍵' };
 const MV_NAME = { a1: '連続1段目', a2: '連続2段目', a3: '連続3段目', a4: '連続4段目', a5: '連続5段目', a6: '連続6段目', gr: 'つかみ投げ', cs: 'ため攻撃', ctr: 'カウンター', ra: 'ダッシュ攻撃', ja: 'ジャンプ攻撃', mel: 'なぐる（近い相手）' };
 const RP_FL = { spd: '飛ぶ速さ', out: '前へ飛ぶ時間（秒）', back: 'もどる速さ', r: '当たる大きさ', dmg: '威力', stg: '当たった相手がひるむ秒', near: '引きよせたあとの相手との距離' };
 const BUL_NAME = { n: 'ふつうの弾', h: '3発目の強い弾', c: 'ためうちの弾', p: '散弾の1発', s: 'スナイパーの弾（スコープなし）' };
@@ -198,6 +198,8 @@ R.system = () => `<p class="hint">みんなに共通のしくみ。</p>`
   + `<div class="card"><h3>スタミナ</h3>${numGrid(leaves(['sta']))}</div>`
   + `<div class="card"><h3>技ゲージ</h3><p class="hint">1本＝1。スキルは1本、必殺技は3本使います（ストックの数は画面と合わせてあるので変えません）。</p>${numGrid(leaves(['gauge']).filter(([p]) => !['stock', 'skill', 'special'].includes(p[1])))}</div>`
   + `<div class="card"><h3>試合のルール（CPU戦）</h3><p class="hint">CPUと対戦のルールの時間と、1対1の先取の数。友だちとの対戦は2分30秒のまま変わりません。</p>${numGrid(leaves(['rule']))}</div>`
+  + `<div class="card"><h3>ベータの鍵（1人用）</h3><p class="hint">1人用モード（ダンジョンとためしの部屋）は、合言葉を入れた端末だけ遊べます。合言葉を変えて公開すると、前の合言葉で開けた端末もまたしまります。チェックを外して公開すると、だれでも遊べます。<br>注意：ゲームのコードは公開なので、くわしい人がわざわざ外すのは止められません（ふつうに遊ぶ友達が入れないようにするしくみです）。</p>
+    <div class="grid">${fld(['beta', 'solo'], '1人用をしめる', 'chk')}<label class="f${draftVal(['beta', 'key']) !== undefined ? ' chg' : ''}"><span>新しい合言葉（入れると変わる）</span><input type="text" data-pw="1" autocomplete="off" placeholder="${draftVal(['beta', 'key']) !== undefined ? '変えた（公開すると効く）' : '今のまま'}"></label></div></div>`
   + `<div class="card"><h3>スコープ（スナイパーのため）</h3><p class="hint">のぞいている間は自分でねらいます。ぶれと画角は「のぞきはじめ」と「ためきり」の2つ。</p>${numGrid(leaves(['scope']))}</div>`
   + `<div class="card"><h3>ステップ（双剣の武器ボタン）</h3>${numGrid(leaves(['step']).concat([[['step', 'dur'], ['dur']]]))}</div>`;
 R.cpus = () => {
@@ -354,6 +356,11 @@ function bind() {
       // 名前を変えたときだけ全部書きなおす（ほかは、その欄の色だけ変える。次の欄へ移るじゃまをしないように）
       const p = readInput(el); if (!p) return;
       if (p[p.length - 1] === 'name') render(); else { const lb = el.closest('.f'), dv = draftVal(p); lb.classList.toggle('chg', dv !== undefined && dv !== baseVal(p)); status(); }
+      return;
+    }
+    if (el.dataset.pw) {   // ベータの合言葉：ハッシュにして入れる（合言葉そのものは保存しない）
+      const t = el.value.trim(); if (!t) return;
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode('penpen:' + t)).then(b => { setVal(['beta', 'key'], [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')); render(); });
       return;
     }
     if (el.id === 'lookId') { pvId = el.value; render(); pvLoad(); return; }

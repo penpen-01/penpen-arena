@@ -5031,6 +5031,16 @@ const RLIST = ['surv', 'score', 'duel', 'team'];
 // duelWins：1対1で勝ちになるラウンドの数（2本先取）、roundSec：1対1の1ラウンドの時間
 const RULE_N = { survSec: 150, scoreSec: 180, revive: 3, safe: 2, duelWins: 2, roundSec: 90, killPt: 2, assistPt: 1, deathPt: 1, assistSec: 8, assistDmg: 10 };
 GD.reg('rule', RULE_N);
+// ---------- ベータの鍵（2026-12-19 作者「1人用モードは完成するまで、自分と許可した人だけ」） ----------
+// 1人用（「ひとりで」のカードの中身：ダンジョンとためしの部屋）は、合言葉を入れた端末だけ開く。合言葉はハッシュ（SHA-256）で持つ。
+// 作者が工房（スタミナ・ゲージのタブ）で合言葉を変える・鍵を外せる。合言葉を変えると、前の合言葉で開けた端末もまたしまる。
+// 注意：コードは公開なので、くわしい人がわざわざ外すのは止められない（ふつうに遊ぶ友達が入れないようにするだけ）
+const BKEY = { solo: true, key: 'bd873054d46167d6eef1267efc21195cd2776d836302ebc9f80dfc1b50b833b2' };
+GD.reg('beta', BKEY);
+const betaHash = async t => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('penpen:' + String(t).trim())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); };
+const betaKey = () => { try { return localStorage.getItem('penpen-beta') || ''; } catch (e) { return ''; } };
+// テスト（?mock）では開いている（?mock&beta で鍵のテスト）
+const betaOk = () => !BKEY.solo || (Net.mock && !/[?&]beta\b/.test(location.search)) || betaKey() === BKEY.key;
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function ruleText(k) {
   const R = RULES[k], N = RULE_N, T = mmss(N[R.sec]);
@@ -5675,6 +5685,27 @@ function openCard(k) {
     cb.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => codeKey(b.dataset.n)));
     $('#jn').addEventListener('click', () => joinRoom(codeIn));
     showCode();
+  } else if (k === 'solo' && !betaOk()) {
+    // ベータの鍵：合言葉を入れた端末だけ（BKEY）
+    cb.innerHTML = `
+      <p><b style="color:#ffd54a">ひとりで（ベータ中は合言葉が要ります）</b></p>
+      <p>1人用モードは作っているところです。作者から合言葉を聞いた人だけ遊べます。</p>
+      <div class="tw">合言葉</div>
+      <input type="password" id="beta-in" autocomplete="off" maxlength="40" style="width:100%%;box-sizing:border-box;font-size:16px;padding:8px;border-radius:8px;border:2px solid #9cc4ff">
+      <button class="mb green" id="beta-go"><span>開ける</span></button>
+      <p id="beta-msg" role="status" style="color:#ffb4a8"></p>
+      <button class="mb blue" id="prac2"><span>「れんしゅう」で遊ぶ<small>攻撃してこない相手で技を試す</small></span></button>`;
+    const go = async () => {
+      const v = $('#beta-in').value; if (!v.trim()) return;
+      let h = ''; try { h = await betaHash(v); } catch (e) { $('#beta-msg').textContent = 'このブラウザでは確かめられません'; return; }
+      if (h === BKEY.key) { try { localStorage.setItem('penpen-beta', h); } catch (e) {} sfx('equip'); openCard('solo'); }
+      else { sfx('back'); $('#beta-msg').textContent = '合言葉がちがいます'; }
+    };
+    $('#beta-go').addEventListener('click', go);
+    // Enter はキーを離したときに開ける（押したときに開けると、同じ Enter で開いたカードの「しゅっぱつ」まで押してしまう）
+    $('#beta-in').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.preventDefault(); });
+    $('#beta-in').addEventListener('keyup', e => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+    $('#prac2').addEventListener('click', startPractice);
   } else if (k === 'solo' && SOLO.mod && SOLO.mod.card && soloCall(() => SOLO.mod.card(cb, PenGame), true)) {
     // 1人用：solo.js が中身を作る（登録していなければ下の「準備中」）。下に「ためしの部屋」（js/trial.js。Claude のファイル）
     trialBtn(cb);

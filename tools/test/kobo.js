@@ -26,6 +26,12 @@ const SP = __dirname + '/out';
     const n = await p.$$eval('#main [data-p], #main [data-look], #main [data-news-add], #main #pubGo', a => a.length);
     ok(n > 0, `タブ ${t}：入力 ${n}`);
   }
+  // ベータの鍵：新しい合言葉を入れると、ハッシュ（'penpen:' + 合言葉 の SHA-256）になって下書きに入る（合言葉そのものは残さない）
+  await p.click('[data-tab=system]');
+  await p.fill('[data-pw]', 'test-pw'); await p.press('[data-pw]', 'Tab'); await p.waitForTimeout(300);
+  const bk = await p.evaluate(async () => { const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('penpen:test-pw')))].map(x => x.toString(16).padStart(2, '0')).join(''); return { ok: D.data.beta && D.data.beta.key === h, plain: JSON.stringify(D).includes('test-pw') }; });
+  ok(bk.ok && !bk.plain, 'ベータの合言葉はハッシュで下書きに入る ' + JSON.stringify(bk));
+  await p.evaluate(() => { delete D.data.beta; saveDraft(); });
   // 大剣の1段目の威力を 30 に、アイアンソードのスキルを回転斬りに、ブルーブラスターの胴を赤に
   await p.click('[data-tab=moves]');
   const dm = `[data-p='${JSON.stringify(['moves', 'great', 'a1', 'hits', '0', 'dmg'])}']`;
