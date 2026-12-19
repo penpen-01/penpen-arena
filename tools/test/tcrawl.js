@@ -1,6 +1,7 @@
-// 地形の動きのモーション（1人用）：ほふく（CRW。お腹で滑る形を平らな床で）と はねる（BNC。はね台で前へ1回転）。ためしの部屋で1コマずつ動かして確かめ、
-// 監修のシートを撮る（out/tmo-crawl.png：ほふく・はねる。うしろ・横）
-// 数字：ほふくは武器をしまう・体が低い隙間の天井に入らない・ヒレで床をかく・出ると武器が戻り形が元どおり／はねるは1回転して着地・形が元どおり
+// 地形の動きのモーション（1人用）：ほふく（CRW。お餅の形で頭を起こして前を向き、ヒレを左右かわりばんこに床について進む）と はねる（BNC。はね台で前へ1回転）。
+// ためしの部屋で1コマずつ動かして確かめ、監修のシートを撮る（out/tmo-crawl.png：ほふく。うしろ・横・前／out/tmo-bounce.png：はねる。うしろ・横）
+// 数字：ほふくは武器をしまう・体がいちばん低い隙間（0.8）の天井に入らない・顔が前を向く・ヒレが左右かわりばんこに床につく（ついている間は床から浮かない）・
+// 止まるとヒレも止まる・出ると武器が戻り形が元どおり／はねるは1回転して着地・形が元どおり
 // SHOT=0 で画像を撮らない
 const THREE_JS = __dirname + '/.cache/three.min.js';
 const { chromium } = require('playwright'); const fs = require('fs'); const { execFileSync } = require('child_process');
@@ -26,8 +27,14 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     const P = PenGame.player, _v = new THREE.Vector3();
     P.setWeapon('iron_sword', true); P.setGear('none', 'none');
     const upd = () => { const r = P.p.root; r.position.copy(P.pos); r.rotation.y = P.yaw; r.updateMatrixWorld(true); };
+    // 見えている形の点（骨つきの形は骨で曲げた点）
+    const pts = f => { upd(); P.p.root.traverseVisible(m => { if (!m.isMesh || m.userData.ol) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { _v.fromBufferAttribute(a, i); if (m.isSkinnedMesh) m.boneTransform(i, _v); _v.applyMatrix4(m.matrixWorld); f(m, _v); } }); };
     // 見えている形のいちばん高い所（ペンペン全体）
-    window.__top = () => { let t = -9; upd(); P.p.root.traverseVisible(m => { if (!m.isMesh || m.userData.ol) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { _v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); t = Math.max(t, _v.y); } }); return t; };
+    window.__top = () => { let t = -9; pts((m, v) => { t = Math.max(t, v.y); }); return t; };
+    // ヒレのいちばん低い所（床から。右・左）と、顔の向き（下へ何度。頭の骨についていく組 up の前の向き）
+    window.__crw = () => { const lo = [9, 9]; pts((m, v) => { const i = P.p.flips.findIndex(F => F.mesh === m); if (i >= 0) lo[i] = Math.min(lo[i], v.y - P.pos.y); });
+      const u = P.p.up, a = new THREE.Vector3(0, .9, 0).applyMatrix4(u.matrixWorld), d = new THREE.Vector3(0, .9, .6).applyMatrix4(u.matrixWorld).sub(a);
+      return { lo, face: Math.atan2(-d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI }; };
     window.__at = z => { P.pos.set(0, 0, z); P.yaw = 0; P.vy = 0; P.ground = true; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); Object.assign(P, { state: 'idle', st: 0, clb: null, lad: null, sld: null, sldT: 0, gc: null, iT: 0, hp: P.max, flash: 0 }); };
     window.__go = (n, mv, stop) => { for (let i = 0; i < n; i++) { __dbg.step(1, { move: mv || { x: 0, z: 0 } }); __dbg.cam(1 / 60); __dbg.fx(1 / 60); if (stop && stop(P)) return i + 1; } return n; };
     window.__rest = () => { const p = P.p, r = a => a.map(v => +v.toFixed(3)), o = {};
@@ -41,10 +48,10 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     for (const v of views) {
       await ev(v => {
         const cam = __dbg.camera; window.__cs = window.__cs || cam.clone(); window.__cs.copy(cam);
-        const P = PenGame.player, c = new THREE.Vector3(P.pos.x, P.pos.y + .6, P.pos.z);
-        const o = new THREE.Vector3(...{ b: [-.5, 1.2, -4.2], s: [4.4, .4, .2], f: [.4, .6, 3.6] }[v]);
+        const P = PenGame.player, lo = P.crawl, c = new THREE.Vector3(P.pos.x, P.pos.y + (lo ? .4 : .6), P.pos.z);
+        const o = new THREE.Vector3(...(lo ? { b: [-.5, 1.4, -4.2], B: [-.3, 1.4, -3.4], s: [3.6, .3, .4], f: [.3, .2, 3.2] } : { b: [-.5, 1.2, -4.2], s: [4.4, .4, .2], f: [.4, .6, 3.6] })[v]);
         window.__hid = [];
-        if (v !== 'b') { const box = new THREE.Box3(); __dbg.scene.traverse(o => { if (!o.isMesh || !o.visible) return; let a = o; while (a && a !== P.model) a = a.parent; if (a) return; box.setFromObject(o); if (((v === 's' && box.min.x > P.pos.x + .4 && box.max.y > .1) || (box.min.y > .05 && box.min.y < 1.5)) && box.max.z > P.pos.z - 3 && box.min.z < P.pos.z + 3) { o.visible = false; __hid.push(o); } }); }
+        if (v !== 'b') { const box = new THREE.Box3(); __dbg.scene.traverse(o => { if (!o.isMesh || !o.visible) return; let a = o; while (a && a !== P.p.model) a = a.parent; if (a) return; box.setFromObject(o); if (((v === 's' && box.min.x > P.pos.x + .4 && box.max.y > .1) || (box.min.y > .05 && box.min.y < 1.5)) && box.max.z > P.pos.z - 3 && box.min.z < P.pos.z + 3) { o.visible = false; __hid.push(o); } }); }
         cam.clearViewOffset(); cam.fov = 40; cam.aspect = 4 / 3; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.position.copy(c).add(o); cam.lookAt(c);
       }, v);
       await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -60,11 +67,23 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   // ---- ほふく ----
   let n = await ev(() => __go(200, { x: 0, z: 1 }, P => P.crawl));
   ok(n < 200, '低い隙間でほふくになる（' + n + ' コマ）');
-  if (SHOT) for (const [d, nm] of [[14, 'c1'], [8, 'c2'], [8, 'c3']]) { await ev(d => __go(d, { x: 0, z: 1 }), d); await shot(nm, ['b', 's', 'f']); }
-  let s = await ev(() => { const P = PenGame.player; let top = 0, hid = true, fl = [9, -9], fr = 0; const n = __go(300, { x: 0, z: 1 }, P => { if (P.crawl && P.slOn) { fr++; top = Math.max(top, __top()); hid = hid && !P.p.wpn.visible && !P.p.off.visible; const q = P.p.flips[0].pivot.quaternion; fl[0] = Math.min(fl[0], q.y); fl[1] = Math.max(fl[1], q.y); } return !P.crawl && P.pos.z > 47.5; }); return { n, fr, top: +top.toFixed(3), hid, fl: +(fl[1] - fl[0]).toFixed(2) }; });
-  ok(s.fr > 30 && s.top <= 1.0 && s.hid, 'ほふく：武器をしまう・体が天井（1.0）に入らない（いちばん上 ' + s.top + '）');
-  ok(s.fl > .2, 'ほふく：ヒレで床をかく（ヒレの動き ' + s.fl + '）');
-  s = await ev(() => { const P = PenGame.player; __go(40, { x: 0, z: 0 }); return { sl: P.slOn, vis: P.p.wpn.visible && P.p.off.visible }; });
+  if (SHOT) for (const [d, nm] of [[14, 'c1'], [6, 'c2'], [6, 'c3'], [6, 'c4']]) { await ev(d => __go(d, { x: 0, z: 1 }), d); await shot(nm, ['b', 'B', 's', 'f']); }
+  // 1周ちょっと（隙間の中）：いちばん上・顔の向き・ヒレ（床についている間の床からの高さのいちばん大きい所・浮かせている間のいちばん高い所・床に入る深さ）
+  await ev(() => { __at(42); __go(30); __go(200, { x: 0, z: 1 }, P => P.crawl && P.slOn && P.crK >= 1); });
+  let s = await ev(() => { const P = PenGame.player, D = __dbg.CRW.duty; let top = 0, hid = true, fr = 0, face = [99, -99], st = [0, 0], sw = [0, 0], dn = 9, both = 0;
+    __go(48, { x: 0, z: 1 }, P => { if (P.crawl && P.slOn) { fr++; top = Math.max(top, __top() - P.pos.y); hid = hid && !P.p.wpn.visible && !P.p.off.visible; const c = __crw(); face[0] = Math.min(face[0], c.face); face[1] = Math.max(face[1], c.face);
+      let on = 0; for (let i = 0; i < 2; i++) { const q = ((P.crP + i * .5) % 1 + 1) % 1, y = c.lo[i]; dn = Math.min(dn, y); if (q < D - .02 && q > .02) { st[i] = Math.max(st[i], y); on++; } else if (Math.abs(q - (1 + D) / 2) < .05) sw[i] = Math.max(sw[i], y); } if (on === 2) both++; } return false; });
+    const r = v => +v.toFixed(3); return { fr, top: r(top), hid, face: face.map(v => +v.toFixed(1)), st: st.map(r), sw: sw.map(r), dn: r(dn), both, z: r(P.pos.z) }; });
+  console.log('ほふくの姿勢 ' + JSON.stringify(s));
+  ok(s.fr > 40 && s.z < 47 && s.hid, 'ほふく：武器をしまう（' + s.fr + ' コマ）');
+  ok(s.top <= .8, 'ほふく：体がいちばん低い隙間（0.8）の天井に入らない（いちばん上 ' + s.top + '）');
+  ok(s.face[0] > -15 && s.face[1] < 25, 'ほふく：顔が前を向く（下へ ' + s.face.join('〜') + '°）');
+  ok(Math.max(...s.st) < .03 && s.dn > -.06, 'ほふく：ヒレが床についている間は床から浮かない・床に深く入らない ' + JSON.stringify({ st: s.st, dn: s.dn }));
+  ok(Math.min(...s.sw) > .06 && s.both > 0, 'ほふく：ヒレを浮かせて前へもどす・両方ついている時がある（左右かわりばんこ） ' + JSON.stringify({ sw: s.sw, both: s.both }));
+  s = await ev(() => { const P = PenGame.player, q0 = P.p.flips.map(F => F.pivot.quaternion.clone()), c0 = P.crP; __go(30, { x: 0, z: 0 }); const q1 = P.p.flips.map(F => F.pivot.quaternion.clone()); __go(20, { x: 0, z: 0 });
+    return { sl: P.slOn, dP: +(P.crP - c0).toFixed(3), still: P.p.flips.every((F, i) => F.pivot.quaternion.angleTo(q1[i]) < .01), expr: P.p.expr }; });
+  ok(s.sl && s.still && /^(normal|blink)$/.test(s.expr), 'ほふく：止まるとヒレも止まって、ふつうの顔 ' + JSON.stringify(s));
+  s = await ev(() => { const P = PenGame.player; __go(120, { x: 0, z: 1 }, P => !P.crawl && P.pos.z > 47.5); __go(40, { x: 0, z: 0 }); return { sl: P.slOn, vis: P.p.wpn.visible && P.p.off.visible }; });
   ok(!s.sl && s.vis, 'ほふくから出ると起きて武器が戻る ' + JSON.stringify(s));
   await ev(() => { __at(38); __go(60); });
   ok(same(r0, await ev(() => __rest())), 'ほふくのあとの形は前と同じ');
@@ -87,22 +106,26 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 SP = sys.argv[1] + '/pose/'
 F = ImageFont.truetype('/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf', 20)
-cols = [('c1', 'ほふく'), ('c2', '+0.13秒'), ('c3', '+0.27秒'), ('b0', 'はね台へ'), ('b1', 'はねる'), ('b2', '+0.13秒'), ('b3', '+0.27秒')]
-rows = [('b', 'うしろ\\n(試合の\\nカメラ\\nの向き)'), ('s', '横'), ('f', '前')]
-W, H, L, T = 240, 180, 96, 64
-im = Image.new('RGB', (L + W * len(cols), T + H * len(rows)), (250, 248, 240)); d = ImageDraw.Draw(im)
-d.text((10, 6), 'ほふく（低い隙間・天井1.0）と はねる（はね台で前へ1回転）・アイアンソード', fill=(30, 30, 30), font=F)
-for i, (n, lab) in enumerate(cols): d.text((L + i * W + 8, 34), lab, fill=(30, 30, 30), font=F)
-for j, (v, lab) in enumerate(rows):
-    d.text((8, T + j * H + H // 2 - 30), lab, fill=(30, 30, 30), font=F)
-    for i, (n, _) in enumerate(cols):
-        try: t = Image.open(f'{SP}tmo-crawl{n}-{v}.png').convert('RGB').resize((W, H))
-        except FileNotFoundError: continue
-        im.paste(t, (L + i * W, T + j * H))
-im.save(sys.argv[1] + '/tmo-crawl.png')
+def sheet(out, title, cols, rows, W=280, H=210, L=110, T=64):
+    im = Image.new('RGB', (L + W * len(cols), T + H * len(rows)), (250, 248, 240)); d = ImageDraw.Draw(im)
+    d.text((10, 6), title, fill=(30, 30, 30), font=F)
+    for i, (n, lab) in enumerate(cols): d.text((L + i * W + 8, 34), lab, fill=(30, 30, 30), font=F)
+    for j, (v, lab) in enumerate(rows):
+        d.text((8, T + j * H + H // 2 - 40), lab, fill=(30, 30, 30), font=F)
+        for i, (n, _) in enumerate(cols):
+            try: t = Image.open(f'{SP}tmo-crawl{n}-{v}.png').convert('RGB').resize((W, H))
+            except FileNotFoundError: continue
+            im.paste(t, (L + i * W, T + j * H))
+    im.save(sys.argv[1] + '/' + out)
+sheet('tmo-crawl.png', 'ほふく（低い隙間・天井1.0）：お餅の形で頭を起こし、ヒレを左右かわりばんこに床について進む・アイアンソード',
+      [('c1', 'ほふく'), ('c2', '+0.1秒'), ('c3', '+0.2秒'), ('c4', '+0.3秒')],
+      [('b', 'うしろ\\n(試合の\\nカメラ)'), ('B', 'うしろ\\n(天井を\\nかくす)'), ('s', '横'), ('f', '前')])
+sheet('tmo-bounce.png', 'はねる（はね台で前へ1回転）・アイアンソード',
+      [('b0', 'はね台へ'), ('b1', 'はねる'), ('b2', '+0.13秒'), ('b3', '+0.27秒')],
+      [('b', 'うしろ\\n(試合の\\nカメラ)'), ('s', '横')])
 `;
     execFileSync('python3', ['-c', py, SP]);
-    console.log('画像 out/tmo-crawl.png');
+    console.log('画像 out/tmo-crawl.png・out/tmo-bounce.png');
   }
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); console.log(ng.length ? 'NG ' + ng.length : 'ALL OK');
   await b.close();

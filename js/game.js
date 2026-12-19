@@ -2196,19 +2196,24 @@ function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) retu
 // slide0 滑り始めの速さ・slideA 坂を下る力（重さの何倍）・slideMax いちばん速い・slideSteer よこへ曲がる速さ・slideOut 坂を出てからも滑る秒
 const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFar: .9, ladTop: 1, down: .6, turn: .16, downIn: .6, slide0: 3, slideA: .9, slideMax: 14, slideSteer: 4, slideOut: .45 };
 // お腹で滑るモーション（2026-12-19。作者のイメージ画像 docs/solo-ref/motion-slide.jpg。数字は Claude が決めた）：
-// lean 坂に対して体を前へ倒す角（首がないので、倒しきらずに頭を少し起こす）・in 倒れこむ速さ・out 起き上がる速さ・up 起き上がりの秒・dsq 体を少し縮めて丸く見せる（ほふくだけ）
+// lean 坂に対して体を前へ倒す角（首がないので、倒しきらずに頭を少し起こす）・in 倒れこむ速さ・out 起き上がる速さ・up 起き上がりの秒
 // fl ヒレの向き（体の座標：横・足の方・お腹の方）・rud 曲がるときにヒレを下げる量・bank 曲がるときに体をかたむける角
 // ft 足の位置（体の土台の座標。横・高さ・お腹の方）・fr 足の角（x：足の裏をうしろへ向ける・y：つま先の開き）・kick 足のぱたぱた・tail しっぽの向き（体の座標。足の方へ流す）
 // ほふくと はねるのモーション（2026-12-19。作者「そこまでこだわらなくていい。簡単でいい」。数字は Claude が決めた）
-// ほふく：お腹で滑る形（SLD）を平らな床で使う。lean 前への倒れ・flat 体の前後をうすく（低い隙間 0.8 に入るように）・pad ヒレで床をかく大きさ・rate かく速さ（1秒の回数）・kick 足のぱたぱた
 // はねる：はね台で minV より速く はね上がると、flip 秒で前へ1回転する（体のまん中 c のまわり）
-const CRW = { lean: 1.45, flat: .78, pad: .9, rate: 1.6, kick: .25 };
+// ほふく（2026-12-19 骨を使って作り直し。作者の参考絵 docs/solo-ref/motion-crawl.jpg。数字は Claude が決めた）：お腹で滑る（お餅のつぶれ）を平らな床で使い、頭を起こして前を向く。
+// ヒレは左右かわりばんこ：ななめ前・外へのばして床につき（中ほどの骨で先を床へ曲げる）、体が進む分だけうしろへ（床の上ですべらない）。うしろまで来たら浮かせて前へもどす。反対の足でける
+// sh ヒレの付け根（頭の骨の座標。ふだんは .47・.9・.02）・lean 前への倒れ・sq つぶし（横・高さ・前後）・dsq 体を少し縮める・bd 胸と頭の骨（- で起こす）・stride ヒレが1回ずつかく間に進む長さ・duty ヒレが床についている割合
+// w ヒレをつく所の幅（体のまん中から）・zf ヒレをつく所（前へ）・st ヒレをのばせる倍（体ごと低くつぶすので、見た目は よじ登りの 1.45 くらい）・ty ヒレの先をねらう高さ（中ほどを曲げて床にふれる）・lift ヒレを前へもどすときに上げる高さ・arc もどすときに外へ回す量・fb ヒレの中ほどの曲げ
+// roll 引いた方へ体をかたむける・yaw 引いた方へ頭を向ける・surge 引くたびに体が前後にのびちぢみ・kick 足でける角・cpx マントの角
+const CRW = { sh: [.5, .65, .12], lean: 1.35, sq: [1.2, .43, 1.08], dsq: -.06, bd: [-.35, -.65], stride: 2, duty: .6, w: .95, zf: 1, st: 2.4, ty: 0, lift: .16, arc: .1, fb: .4,
+  roll: .07, yaw: .12, surge: .04, kick: .8, cpx: -.2 };
 const BNC = { minV: 8, flip: .6, c: .75 };
 // bd 胸と頭の骨を起こす角（- で背中の方へそらす。頭だけ少し起こして前を向く）・cape マントで起こした分をもどす割合・cpx 滑っている間のマントの角（平たい背中にそわせる）
 // お餅のつぶれ（2026-12-19 作り直し。作者「超斜めに不自然に落ちているようにしか見えない」→ Gemini の案「お餅のように平たくつぶれて滑る」）：
 // sq 坂の面にそったつぶし（横・坂の面の向き・坂にそった前後。体積は少し減ってよい）・mk ばねの強さ・md ばねの止まりやすさ（小さいほど ぽよんと ゆれる）・pop 乗った瞬間のつぶれる勢い
 // jig 滑っている間の ぷるぷる（1秒の角の速さ・大きさ）
-const SLD = { lean: .9, in: 16, out: 18, up: .2, dsq: -.1, fl: [1, -.5, .28], rud: .35, bank: .3, ft: [.18, .1, 0], fr: [1.9, .3], kick: .12, tail: [0, -1, -.35], bd: [-.12, -.45], cape: .6, cpx: -.35,
+const SLD = { lean: .9, in: 16, out: 18, up: .2, fl: [1, -.5, .28], rud: .35, bank: .3, ft: [.18, .1, 0], fr: [1.9, .3], kick: .12, tail: [0, -1, -.35], bd: [-.12, -.45], cape: .6, cpx: -.35,
   sq: [1.3, .52, 1], mk: 220, md: 13, pop: 6, jig: [9, .03] };
 // 体の前半分の表面の点（胴の座標。体の形 BODY_PROFILE と前後の厚み bodyDepth から1回だけ作る）。坂にいちばん近い点を探すのに使う（よじ登りの縁でも使う）
 let SLD_PTS = null;
@@ -3483,10 +3488,12 @@ class Fighter {
   // 姿勢は今の形から寄せていく（倒れこみ・起き上がり）。体の高さと前後は、そのときの傾きから毎回求める：お腹が坂にふれ、体のまん中は立っていた所の上に来る。
   // 坂の向きは自分の向きの座標で持つ（坂をななめに下っても体が坂にそう）。動かしている間は true を返す（ふだんの anim は動かさない）
   slideAnim(dt, spd) {
-    const cr = this.crawl && !this.sld && this.sldT <= 0;   // ほふく（低い隙間）：平らな床で同じ形になり、ヒレで床をかいて進む
+    const cr = this.crawl && !this.sld && this.sldT <= 0;   // ほふく（低い隙間）：平らな床でお餅の形になり、頭を起こして前を向き、ヒレで床をかいて進む（数字は CRW）
     const on = this.alive && this.state === 'idle' && !!(this.sld || this.sldT > 0 || cr) && !isMenu();
     if (!on && !this.slOn) return false;
     if (!this.slOn) this.slideBegin();
+    if (on) this.slCr = cr;   // 起き上がりの間は、最後の形（滑る・ほふく）からもどす
+    const C = this.slCr;
     // 起き上がり：up 秒で寄せきって、ふだんの anim へもどす（当たってひるんだときは半分の時間）
     this.slK = on ? 1 : this.slK - dt / (this.state === 'idle' ? SLD.up : SLD.up / 2);
     if (this.slK <= 0) { this.slideEnd(); return false; }
@@ -3496,60 +3503,71 @@ class Fighter {
     const N = this.slN, W = cr ? _sUp : this.sldNw, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     N.lerp(_sv.set(W.x * cy - W.z * sy, W.y, W.x * sy + W.z * cy), Math.min(1, dt * 10)).normalize();
     const D = this.sldDir, mv = this.inMv;
-    this.crP = (this.crP || 0) + (cr && spd > .3 ? dt * CRW.rate * Math.PI * 2 : 0);
+    // ほふく：かいた回数は進んだ道のりから（ヒレが床の上ですべらない）。mk 動いているか（体のゆれ・表情）。sd 右のヒレで引いている（+1）・左（-1）
+    if (cr) this.crP += spd * dt / CRW.stride;
+    this.crMv = cr && spd > .3 ? Math.min(1, this.crMv + dt * 6) : Math.max(0, this.crMv - dt * 4);
+    this.crK = on && cr ? Math.min(1, this.crK + dt / .15) : 0;
+    const mk = this.crMv, sd = Math.cos((this.crP - CRW.duty / 2) * Math.PI * 2);
     this.slB += ((on && mv && !cr ? clamp(mv.x * D.z - mv.z * D.x, -1, 1) : 0) - this.slB) * Math.min(1, dt * 8);
-    // 体：model を坂の面にそわせ、sl で前へ倒し（lean）、曲がる向きへ体をかたむける（体の長い軸のまわり）。小さくゆれる
-    if (on) { _sq1.setFromUnitVectors(_sUp, N); _sq2.setFromEuler(_sE.set(cr ? CRW.lean : SLD.lean, -this.slB * SLD.bank + Math.sin(clock * 5.5) * .04, 0)); }
+    // 体：model を坂の面にそわせ、sl で前へ倒し（lean）、曲がる向きへ体をかたむける（体の長い軸のまわり）。小さくゆれる。ほふくは引いた方へかたむける
+    if (on) { _sq1.setFromUnitVectors(_sUp, N); _sq2.setFromEuler(_sE.set(cr ? CRW.lean : SLD.lean, cr ? sd * CRW.roll * mk : -this.slB * SLD.bank + Math.sin(clock * 5.5) * .04, 0)); }
     else { _sq1.identity(); _sq2.identity(); }
     m.quaternion.slerp(_sq1, k); p.sl.quaternion.slerp(_sq2, k);
     // お餅のつぶれ（2026-12-19 作り直し）：坂の面にそって体ごと低く・横に広くつぶす（model の大きさ。坂の面の向きなので、倒した体がななめに縮まない）。
-    // 乗った瞬間は ばねで つぶれすぎてから もどる（ぽよん）。滑っている間も小さくぷるぷる。起き上がりは すっともどす
-    if (on && !cr) { this.slMv += ((1 - this.slM) * SLD.mk - this.slMv * SLD.md) * dt; this.slM += this.slMv * dt; }
+    // 乗った瞬間は ばねで つぶれすぎてから もどる（ぽよん）。滑っている間も小さくぷるぷる。起き上がりは すっともどす。ほふくも同じ形（CRW.sq）で、引くたびに前後に のびちぢみ
+    if (on) { this.slMv += ((1 - this.slM) * SLD.mk - this.slMv * SLD.md) * dt; this.slM += this.slMv * dt; }
     else { this.slM -= this.slM * k; this.slMv = 0; }
-    const mq = this.slM + (on && !cr ? Math.sin(clock * SLD.jig[0]) * SLD.jig[1] * clamp(this.sldV / 6, 0, 1) : 0);
-    m.scale.set(1 + (SLD.sq[0] - 1) * mq, 1 + (SLD.sq[1] - 1) * mq, 1 + (SLD.sq[2] - 1) * mq);
-    this.squash(dt, on ? (cr ? SLD.dsq : 0) : 0);
+    const SQ = C ? CRW.sq : SLD.sq, mq = this.slM + (on && !cr ? Math.sin(clock * SLD.jig[0]) * SLD.jig[1] * clamp(this.sldV / 6, 0, 1) : 0);
+    m.scale.set(1 + (SQ[0] - 1) * mq, 1 + (SQ[1] - 1) * mq, (1 + (SQ[2] - 1) * mq) * (C ? 1 + Math.sin(this.crP * Math.PI * 4) * CRW.surge * mk : 1));
+    this.squash(dt, on && cr ? CRW.dsq : 0);
     const ts = p.torso.scale;
-    this.crF = (this.crF || 1) + ((cr ? CRW.flat : 1) - (this.crF || 1)) * k; ts.z *= this.crF;   // ほふく：体の前後をうすく
-    // 体の骨：お腹は坂につけたまま、頭を少しだけ起こして前を向く（起き上がりで 0 へもどす。ほふくはまだ曲げない）
-    this.slBd += ((on && !cr ? 1 : 0) - this.slBd) * k;
-    if (this.slBd > 1e-3) bendBody(p, SLD.bd[0] * this.slBd, SLD.bd[1] * this.slBd);
+    // 体の骨：お腹は坂（床）につけたまま、頭を起こして前を向く（起き上がりで 0 へもどす）。ほふくは引いた方へ頭を少し向ける
+    this.slBd += ((on ? 1 : 0) - this.slBd) * k;
+    const BD = C ? CRW.bd : SLD.bd;
+    if (this.slBd > 1e-3) bendBody(p, BD[0] * this.slBd, BD[1] * this.slBd, 0, C ? -sd * CRW.yaw * mk * this.slBd : 0);
     // 坂にいちばん近い体の点：点 v（sl の座標）の坂からの高さは N・(model の向き × つぶし × sl の向き × v) なので、N を sl の座標へもどして測る
     _sv.copy(N).applyQuaternion(_sq2.copy(m.quaternion).invert()).multiply(m.scale).applyQuaternion(_sq2.copy(p.sl.quaternion).invert());
     const lo = slideLow(_sv, ts.x, ts.y, ts.z, p);
     // 体のまん中（立っていた所の上）が、傾けた・つぶした分だけずれたのを坂にそって戻し、お腹が坂にふれる高さへ上げる
     _sc.set(0, PEN_LIFT + .75 * ts.y, 0); _sv.copy(_sc).applyQuaternion(p.sl.quaternion).multiply(m.scale).applyQuaternion(m.quaternion).sub(_sc); _sv.addScaledVector(N, -_sv.dot(N));
     m.position.copy(N).multiplyScalar(Math.max(0, -lo)).sub(_sv);
-    // ヒレ：横へ広げて少しうしろへ流し、白い外側を上に向ける（曲がる側のヒレを下げる）。起き上がりは下ろした形（武器を持つ前の形）へ
+    // ヒレ：横へ広げて少しうしろへ流し、白い外側を上に向ける（曲がる側のヒレを下げる）。起き上がりは下ろした形（武器を持つ前の形）へ。ほふくは crawlFlips
     const two = !!WT[this.wt].two;
-    for (const F of p.flips) {
+    if (on && cr) this.crawlFlips(k, mk);
+    else for (const F of p.flips) {
       const pv = F.pivot, s = F.s, sh = !on && two ? G2.sh : null;
       pv.position.lerp(_sv.set(sh ? sh[0] * s : .47 * s, sh ? sh[1] : .9, sh ? sh[2] : .02), k); pv.scale.lerp(_sOne, k);
+      if (C && !on) pv.children[0].rotation.z += ((two ? 0 : F.spread * s) - pv.children[0].rotation.z) * k;   // ほふくで 0 にしたヒレの開きをもどす
       if (on) {
         const sz = pv.children[0].rotation.z, cz = Math.cos(sz), szn = Math.sin(sz), ci = Math.cos(.55), si = Math.sin(.55);
         // 今のヒレの形（付け根の座標）：a1 手へ向かう向き・a2 内側（ベージュ）の向き → 体の座標の b1（広げる向き）・b2（お腹の方）へ
         _sa1.set(szn, -cz, 0); _sa2.set(-s * ci * cz, -s * ci * szn, si); _sa3.crossVectors(_sa1, _sa2);
-        _sb1.set(SLD.fl[0] * s, SLD.fl[1] + (cr ? Math.sin(this.crP + (s > 0 ? Math.PI : 0)) * CRW.pad : 0), SLD.fl[2] + this.slB * s * SLD.rud + Math.sin(clock * 6 + s) * .04).normalize();
+        _sb1.set(SLD.fl[0] * s, SLD.fl[1], SLD.fl[2] + this.slB * s * SLD.rud + Math.sin(clock * 6 + s) * .04).normalize();
         _sb2.set(0, 0, 1).addScaledVector(_sb1, -_sb1.z).normalize(); _sb3.crossVectors(_sb1, _sb2);
         _sm1.makeBasis(_sb1, _sb2, _sb3).multiply(_sm2.makeBasis(_sa1, _sa2, _sa3).transpose()); _sq1.setFromRotationMatrix(_sm1);
         if (p.bent) _sq1.premultiply(_sq2.copy(p.bc.quaternion).multiply(p.bh.quaternion).invert());   // ヒレの付け根は頭の骨についていくので、向きは体の座標のままにする
       } else _sq1.identity();
       pv.quaternion.slerp(_sq1, k);
     }
-    // 足：うしろへそろえて足の裏を上へ。速いときは小さくぱたぱた
-    const kick = on ? (cr ? (spd > .3 ? CRW.kick : 0) : SLD.kick * clamp(this.sldV / 8, 0, 1)) : 0;
+    // 足：うしろへそろえて足の裏を上へ。速いときは小さくぱたぱた。ほふくは、反対のヒレで引いている間に けり出す
+    const kick = on && !cr ? SLD.kick * clamp(this.sldV / 8, 0, 1) : 0;
     p.feet.forEach((f, i) => {
       const s = i ? 1 : -1, P = f.position, R = f.rotation;
+      let kx = Math.sin(clock * 13 + i * Math.PI) * kick;
+      if (on && cr) {   // 右足（i 0）は左のヒレ（かく回数 +0.5）と、左足は右のヒレと いっしょに
+        const u = (((this.crP + (i ? 0 : .5)) % 1 + 1) % 1) / CRW.duty; kx = u < 1 ? Math.sin(Math.PI * u) * CRW.kick * mk : 0;
+        if (u < 1 && this.crFt && this.crFt[i] < .5 && u >= .5 && mk > .5 && !this.hidden) this.crDust(s * .2, -.55, 2);
+        (this.crFt || (this.crFt = [1, 1]))[i] = u;
+      }
       P.x += ((on ? SLD.ft[0] : .26) * s - P.x) * k; P.y += ((on ? SLD.ft[1] : 0) - P.y) * k; P.z += ((on ? SLD.ft[2] : .12) - P.z) * k;
-      R.x += ((on ? SLD.fr[0] + Math.sin(clock * 13 + i * Math.PI) * kick : 0) - R.x) * k; R.y += ((on ? SLD.fr[1] : .5) * s - R.y) * k; R.z += -R.z * k;
+      R.x += ((on ? SLD.fr[0] + kx : 0) - R.x) * k; R.y += ((on ? SLD.fr[1] : .5) * s - R.y) * k; R.z += -R.z * k;
     });
     // しっぽ：うしろ下を向いているので、寝ると背中から上へとがる。足の方へ流す
     if (!_sTail.userData.ok) { orient(_sTail, SLD.tail[0], SLD.tail[1], SLD.tail[2]); _sTail.userData.ok = 1; }
     p.tail.quaternion.slerp(on ? _sTail.quaternion : p.tail.userData.q0, k);
     // マント：寝た体では背中にそって流れる（速さでめくれると、帆のように立ってしまう）。小さくなびく
     // マントは頭の骨についていくので、起こした分の SLD.cape をもどして背中にそわせる（全部もどすと、そらした背中に入る）
-    const cr0 = cr;
-    if (p.cape) { const cr = (on ? (cr0 ? .2 : SLD.cpx) + Math.sin(clock * 11 + this.yaw) * .05 * clamp(this.sldV / 6, 0, 1) : .15 + Math.min(.9, spd * .09) + Math.sin(clock * 6 + this.yaw) * .05) - (SLD.bd[0] + SLD.bd[1]) * SLD.cape * this.slBd; p.cape.rotation.x += (cr - p.cape.rotation.x) * k; }
+    if (p.cape) { const ca = (on ? (cr ? CRW.cpx : SLD.cpx) + Math.sin(clock * 11 + this.yaw) * .05 * clamp(this.sldV / 6, 0, 1) : .15 + Math.min(.9, spd * .09) + Math.sin(clock * 6 + this.yaw) * .05) - (BD[0] + BD[1]) * SLD.cape * this.slBd; p.cape.rotation.x += (ca - p.cape.rotation.x) * k; }
     this.face(dt); beamFx(this); scopeFx(this); this.tint(dt);
     // 速いときは、お腹の下から小さな砂ぼこり
     if (on && this.ground && this.sldV > 5 && !this.hidden && Math.random() < dt * 12) {
@@ -3558,10 +3576,42 @@ class Fighter {
     }
     return true;
   }
+  // ほふくのヒレ（数字は CRW）：左右かわりばんこに、ななめ前・外の床につき（中ほどの骨で先を床へ曲げる）、体が進む分だけうしろへ（床の上ですべらない）。
+  // うしろまで来たら浮かせて、外へ回しながら前へもどす。ねらう所は自分の座標（足もとの床が 0）で決め、頭の骨についていく組 up の座標へなおして向ける（はしごと同じやり方）
+  crawlFlips(k, mk) {
+    const p = this.p, K = CRW, bB = p.bc.parent, ch = [p.sl, p.torso, bB, p.bc, p.bh, p.up];
+    p.model.updateMatrix(); _lm.copy(p.model.matrix); for (const o of ch) { o.updateMatrix(); _lm.multiply(o.matrix); }
+    _lm.invert();
+    _cd.set(0, -1, 0).transformDirection(_lm);   // 下（床の方）：ヒレの内側（ベージュ）を向ける＝白い外側が上
+    const ci = Math.cos(.55), si = Math.sin(.55), kk = this.crK < 1 ? k : 1;
+    p.flips.forEach((F, i) => {
+      const pv = F.pivot, sp = pv.children[0], s = F.s, ph = ((this.crP + i * .5) % 1 + 1) % 1, Dt = K.duty;
+      pv.position.lerp(_sv.set(K.sh[0] * s, K.sh[1], K.sh[2]), k); sp.rotation.z -= sp.rotation.z * k;
+      let x = s * K.w, y = K.ty, z, b = K.fb;
+      if (ph < Dt) z = K.zf - ph * K.stride;   // 床についている：体が進む分だけうしろへ
+      else { const v = (ph - Dt) / (1 - Dt), e = ease(v), a = Math.sin(Math.PI * v); z = K.zf - Dt * K.stride * (1 - e); y += K.lift * a; x += s * K.arc * a; b *= 1 - a; }   // 浮かせて前へ
+      if (this.crPh && this.crPh[i] > ph && mk > .5 && !this.hidden) this.crDust(x, z, 3);   // ついた所に砂ぼこり
+      _lp.set(x, y, z).applyMatrix4(_lm).sub(pv.position);
+      const Ln = _lp.length(); _sb1.copy(_lp).divideScalar(Ln || 1);
+      const sz = sp.rotation.z, cz = Math.cos(sz), szn = Math.sin(sz);
+      _sa1.set(szn, -cz, 0); _sa2.set(-s * ci * cz, -s * ci * szn, si); _sa3.crossVectors(_sa1, _sa2); _sm2.makeBasis(_sa1, _sa2, _sa3).transpose();
+      _sb2.copy(_cd).addScaledVector(_sb1, -_cd.dot(_sb1)); if (_sb2.lengthSq() < 1e-4) _sb2.set(0, 0, 1); _sb2.normalize(); _sb3.crossVectors(_sb1, _sb2);
+      _cq.setFromRotationMatrix(_sm1.makeBasis(_sb1, _sb2, _sb3).multiply(_sm2));
+      pv.quaternion.slerp(_cq, kk);
+      pv.scale.set(pv.scale.x + (1 - pv.scale.x) * k, pv.scale.y + (clamp(Ln / CLB.reach, .8, K.st) - pv.scale.y) * kk, pv.scale.z + (1 - pv.scale.z) * k);
+      bendFlip(p, F, b * this.slBd);
+    });
+    this.crPh = [((this.crP % 1) + 1) % 1, (((this.crP + .5) % 1) + 1) % 1];
+  }
+  // ほふくの砂ぼこり：自分の座標 (x, 0, z) の床から n こ
+  crDust(x, z, n) {
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), q = V3(this.pos.x + x * cy + z * sy, this.pos.y + .04, this.pos.z - x * sy + z * cy);
+    for (let j = 0; j < n; j++) particle(q.clone().add(V3(rnd(-.08, .08), 0, rnd(-.08, .08))), 0xf4ecdc, V3(rnd(-.5, .5) - sy * .3, rnd(.3, .7), rnd(-.5, .5) - cy * .3), rnd(.25, .4), rnd(.05, .08), 0);
+  }
   // 滑り始め：お腹からポン（体が少しつぶれる）。グローブで伸ばしたヒレは元の長さに
   slideBegin() {
     if (this.flA) { this.p.model.rotation.x -= this.flA; this.p.model.position.z -= this.flZ; } this.flA = this.flZ = 0; this.flipT = -1;   // はね台の1回転の途中なら やめる
-    this.slOn = true; this.slK = 1; this.slB = 0; this.slBd = 0; this.slM = 0; this.slMv = SLD.pop;
+    this.slOn = true; this.slK = 1; this.slB = 0; this.slBd = 0; this.slM = 0; this.slMv = SLD.pop; this.crP = this.crP || 0; this.crMv = this.crK = 0; this.crPh = this.crFt = null;
     for (const F of this.p.flips) flipExt(F, 1);
     this.sqv -= 1.4; sfx('dodge', this, .5);
   }
@@ -3862,7 +3912,7 @@ class Fighter {
     else if (this.exprT > 0) e = this.exprF;
     else if (s === 'stun' && this.stunDur >= .5) e = 'dizzy';
     else if (this.flash > 0 || s === 'stun') e = 'hurt';
-    else if (this.slOn && this.slK >= 1) e = 'happy';   // お腹で滑っている（わーい）
+    else if (this.slOn && this.slK >= 1) e = !this.slCr ? 'happy' : this.crMv > 0 ? 'angry' : 'normal';   // お腹で滑っている（わーい）・ほふくで進んでいる（うんしょ。止まるとふつうの顔）
     else if (this.clOn) e = 'angry';   // よじ登っている（うんしょ）
     else if (this.ldOn && this.ldS.mv > 0) e = 'angry';   // はしごを登り下りしている（止まるとふつうの顔）
     else if (s === 'attack' || s === 'skill' || s === 'special' || s === 'charge' || s === 'rush' || s === 'guard') e = 'angry';
@@ -4638,6 +4688,8 @@ function setCamMode(k) {
 function camLabel() { const b = $('#camb'); if (b) b.textContent = '視点：' + camC().name; }
 // 画角（縦方向の角度）。縦長の画面では横が狭くなるので、部屋の画面では広げる
 function setFov(f) { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }
+// ほふくの間のカメラ（低い隙間の天井ごしに見ると、ほふくのペンペンが天井にかくれる）：h 見る高さ（足もとから。低い隙間はいちばん低くて 0.8）・p 見下ろす角（低くして隙間の外のうしろから見る）
+const CAM_CRAWL = { h: .55, p: .1 };
 function updateCamera(dt) {
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { viewCamera(dt); return; }
   if (gs === 'title') { titleCamera(); return; }
@@ -4657,7 +4709,9 @@ function updateCamera(dt) {
     if (!watchF || !watchF.alive) watchF = player.lastBy && player.lastBy.alive ? player.lastBy : fighters.find(f => f.alive);
     me = watchF || player;
   }
-  const head = me.pos.clone().add(V3(0, 1.5, 0)); let want = head;
+  // ほふくの間（ck 0〜1 でなめらかに）：見る高さを天井より下へ・見下ろす角を小さく（CAM_CRAWL）。スティックで決めた角（cam.pitch）は変えない
+  cam.ck = (cam.ck || 0) + ((me.crawl && me.alive ? 1 : 0) - (cam.ck || 0)) * Math.min(1, dt * 4);
+  const head = me.pos.clone().add(V3(0, 1.5 + (CAM_CRAWL.h - 1.5) * cam.ck, 0)); let want = head;
   if (lockT) {
     const d = lockT.pos.clone().sub(me.pos);
     cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z) + (C.lockYaw || 0)) * Math.min(1, dt * 5);
@@ -4667,7 +4721,7 @@ function updateCamera(dt) {
   cam.look.lerp(want, Math.min(1, dt * 10));
   // 切りかえたときに急に飛ばないよう、距離と横のずれはなめらかに寄せる
   const k = Math.min(1, dt * 6); cam.dist += (C.dist - cam.dist) * k; cam.side += (C.side - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
-  const cp = Math.cos(cam.pitch), dir = V3(-Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp);
+  const pt = cam.pitch + (Math.min(cam.pitch, CAM_CRAWL.p) - cam.pitch) * cam.ck, cp = Math.cos(pt), dir = V3(-Math.sin(cam.yaw) * cp, Math.sin(pt), -Math.cos(cam.yaw) * cp);
   const right = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), fw = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
   // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる
   const base = cam.look.clone().add(V3(0, cam.up, 0)), off = dir.clone().multiplyScalar(cam.dist).addScaledVector(right, cam.side), ol = off.length();
@@ -6768,7 +6822,7 @@ function frame(now) {
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock,
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
-  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
+  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
