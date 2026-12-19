@@ -105,7 +105,7 @@ const out = __dirname + '/out/';
     });
     ok(ride.slide && !ride.arrow && ride.minSpeed >= 3 && ride.time < 3 && ride.end[1] === 0 &&
       Math.abs(ride.end[0] + 16.5) < 1.6 && Math.abs(ride.end[2] - 35) < .3, '手をはなしても止まらずに床へ滑り下りる（秒）', ride);
-    ok(!ride.early && ride.top === 'のこり 6' && ride.layout.length === 6, '着地して初めて床の敵が出る');
+    ok(!ride.early && ride.top === 'へやを たんけんしよう' && ride.layout.length === 6, '着地して初めて床の敵が出る');
     const stats = await ev(() => {
       const G = PenGame, e = G.enemy.list.find(__gear);
       let parts = 0, outlines = 0, shadows = 0, triangles = 0;
@@ -122,7 +122,7 @@ const out = __dirname + '/out/';
     // HUD と実際のペンペンを入れて床を撮る。真上からは奥まで見えるように平行投影。
     const t1 = await ev(() => { __dbg.freeze(false); return __dbg.clock; });
     await p.waitForFunction(t => {
-      if (__dbg.clock < t + .6 || document.querySelector('#top').textContent !== 'のこり 6') return false;
+      if (__dbg.clock < t + .6 || document.querySelector('#top').textContent !== 'へやを たんけんしよう') return false;
       __dbg.freeze(true); return true;
     }, t1);
     await ev(() => {
@@ -165,7 +165,7 @@ const out = __dirname + '/out/';
       const G = PenGame;
       function at(x, z) { __floor(x, z); G.enemy.clear(); return G.player; }
       const edges = [];
-      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [4, 38, 1, 0], [5.5, 18, 0, -1], [-16.5, 55, 0, 1]]) {
+      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [4, 38, 1, 0], [5.5, 18, 0, -1], [-12, 55, 0, 1]]) {
         const P = at(x, z);
         __step(120, dx, dz);
         const before = P.pos.toArray();
@@ -356,22 +356,18 @@ const out = __dirname + '/out/';
     });
     ok(crowd.gears === 1 && crowd.soldiers === 2 && crowd.both, '同時の予告・攻撃はゼンマイ1体と兵2体まで', crowd);
 
-    const clear = await ev(() => {
-      const G = PenGame, counts = [];
-      __floor(-16.5, 36);
-      for (const e of G.enemy.list) {
-        e.damage(100);
-        counts.push(G.solo.top);
-      }
-      __dbg.freeze(false);
-      return { counts, clock: __dbg.clock };
+    const explore = await ev(() => {
+      const G = PenGame;
+      __floor(-17.5, 53);
+      const first = G.enemy.list.slice();
+      for (let i = 0; i < 125; i++) __step(1, 0, 1);
+      const z = G.player.pos.z, alive = first.every(e => e.alive);
+      for (const e of G.enemy.list) e.damage(100);
+      __step(150);
+      return { z, alive, running: G.solo.running, top: G.solo.top };
     });
-    ok(clear.counts.join() === 'のこり 5,のこり 4,のこり 3,のこり 2,のこり 1,ゆかの入口 クリア！', '床の残りの数とクリア', clear.counts);
-    await p.waitForFunction(() => document.querySelector('#top').textContent === 'ゆかの入口 クリア！');
-    await p.waitForFunction(() => __dbg.gs === 'home', null, { timeout: 120000 });
-    const end = await ev(t => ({ dt: __dbg.clock - t, msg: document.querySelector('#h-cb #msg')?.textContent,
-      card: !!document.querySelector('#solo-go'), clean: !PenGame.solo.running && !PenGame.enemy.list.length }), clear.clock);
-    ok(end.dt >= 2 && end.msg === 'ゆかの入口までクリア！' && end.card && end.clean, '2秒後にホームの「ひとりで」に戻る', end);
+    ok(explore.z > 62 && explore.alive && explore.running && explore.top === 'へやを たんけんしよう',
+      '入口の敵を残して奥へ歩ける・全滅させても終わらない', explore);
     ok(errors.length === 0, '最後までエラーなし', errors);
     console.log(ng.length ? 'NG ' + ng.length + '件' : 'ぜんぶOK');
     if (ng.length) process.exitCode = 1;
