@@ -17,6 +17,14 @@
       blocks: { x: 50, z: 18, scale: 1 } },
     keys: { need: 1, shelf: { x: 14, z: -3, radius: 1.5, slide: 66 } }, // 棚の図面。左端0、奥行きの中央0
     rug: { x: 50, z: 70, r: 14, goal: 2.5, angle: 180 }, // 西を0度、+z 側が90度
+    boss: {
+      x: -5.5, z: 0, scale: 1, hp: 2700, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
+      intro: 5, walk: 2, turn: 2.1, wait: .85,
+      slam: { tell: 1, rest: 1.5, reach: 3.2, radius: 3, dmg: 15 },
+      rush: { tell: 1, rest: 1.7, speed: 12, dmg: 14 },
+      toss: { tell: .8, rest: 1.3, flight: 1.2, dmg: 8 },
+      triple: { tell: .8, gap: .25, stuck: 4, rest: .42, dmg: 10 },
+    },
   };
   const PI = Math.PI, TOP = MAP.desk.top;
   const FONT = '"M PLUS Rounded 1c", sans-serif';
@@ -72,7 +80,7 @@
     const seed = window.__soloSeed ?? Math.random() * 4294967296;
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
-    let left, clearAt, desk, floor, maze, rug, gate, marker, soldier, gear, gunner;
+    let left, clearAt, desk, floor, maze, rug, boss, gate, marker, soldier, gear, gunner;
     let area = 'desk', deployed = false, onShelf = false, keys = 0, badge, shelf, bed, toys;
     function onDie(e, by, G) {
       if (--left) G.solo.top = 'のこり ' + left;
@@ -99,6 +107,7 @@
         bed = buildBed(G);
         toys = buildToys(G, materials);
         rug = buildRug(G, materials);
+        boss = buildBoss(G, rug);
         soldier = makeDanboru(G, tex);
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
@@ -178,23 +187,28 @@
           rug.beacon.visible = keys >= MAP.keys.need && !atGate;
           if (atGate && keys >= MAP.keys.need) {
             G.enemy.clear();
-            area = 'goal'; clearAt = G.clock;
+            area = 'gate'; clearAt = G.clock;
+            badge?.remove();
             G.fx.sfx('equip', G.player);
-            G.solo.top = 'ここから先は まだ（大ボスはつぎ）';
+            G.solo.top = '星のラグへ';
           } else if (atGate) G.solo.top = 'かぎが かかっている';
           else if (keys) G.solo.top = 'かぎ ' + keys + '/' + MAP.keys.need;
           else if (p.x < SHELF.X(16) && p.y >= MAP.shelf.base) G.solo.top = shelf.hint(p);
           else if (Math.hypot(p.x - SHELF.X(16), p.z - SHELF.Z(48)) < 12) G.solo.top = '本だなを のぼろう';
           else G.solo.top = 'へやを たんけんしよう';
-        } else if (area === 'goal') {
+        } else if (area === 'gate') {
           const elapsed = G.clock - clearAt;
           rug.open(elapsed);
-          if (elapsed >= 2) G.solo.end('clear', 'ラグの前まで来た！');
-        }
+          if (elapsed >= .9 && Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) < MAP.rug.r - MAP.boss.enter) {
+            area = 'boss';
+            boss.intro();
+          }
+        } else if (area === 'boss') boss.update();
       },
       onEnd(why, G) {
         // disposeTree は形と材質を片づける。模様とインスタンス用のバッファはここで返す。
         badge?.remove();
+        boss?.retire();
         for (const t of maps) t.dispose();
         G.solo.root.traverse(m => { if (m.isInstancedMesh) m.dispose(); });
       },
@@ -1032,6 +1046,8 @@
     rug.name = 'rug'; rug.position.set(x, 0, z); G.solo.root.add(rug);
     rug.rotation.y = ANGLE;
     const { box, finish } = boxes(G, rug);
+    const fence = new T.Group(), blocks = boxes(G, fence), sides = [];
+    rug.add(fence);
     const door = new T.Group(), panels = boxes(G, door), closed = [];
     door.name = 'rug-door'; rug.add(door);
     function mat(geo, color, y) {
@@ -1062,8 +1078,12 @@
         closed.push(col);
         panels.box(dx, h / 2, dz, width, h, 1.4, 0x1b3864, yaw, materials.blocks);
         panels.box(dx, h, dz, width, .12, 1.44, 0xe3ae56, yaw);
-      } else box(dx, h / 2, dz, width, h, 1.4, materials.colors[i % 4], yaw, materials.blocks, true);
+      } else {
+        sides.push(col);
+        blocks.box(dx, h / 2, dz, width, h, 1.4, materials.colors[i % 4], yaw, materials.blocks, true);
+      }
     }
+    blocks.finish();
     // 床からも閉じた門を見分けられるよう、濃紺の敷物と金色の錠を置く。
     box(-radius - 2.25, .01, 0, 3.2, .02, 4.8, 0x1b3864);
     const lock = new T.Group(), bolt = boxes(G, lock);
@@ -1100,19 +1120,67 @@
         door.visible = false;
       }
     }
-    // 王様は門を動かしても机のほうを向く。
+    // 机からは影だけ。ラグに入ったら同じ位置の本物に切り替える。
     const king = new T.Group();
-    king.name = 'toy-king'; king.rotation.y = -2.14 - ANGLE; rug.add(king);
+    king.name = 'toy-king'; king.rotation.y = -2.14 - ANGLE;
+    king.scale.setScalar(MAP.boss.scale);
+    king.position.set(MAP.boss.x, 0, MAP.boss.z).applyAxisAngle(new T.Vector3(0, 1, 0), -ANGLE);
+    rug.add(king);
     function piece(geo, color, y, z = 0) {
       const m = new T.Mesh(geo, M(color));
       m.position.set(0, y, z); king.add(m);
     }
-    piece(BX(5.6, 2.8, 4.2), 0x693d29, 1.4);
-    piece(BX(5.9, .54, 4.5), 0xc48830, 2.9);
-    piece(BX(.9, 1.2, .25), 0xf2b646, 2.4, 2.2);
-    piece(new T.SphereGeometry(1.65, 12, 8), 0x242a49, 3.75);
-    piece(cut(T, [[-1.35, 0], [-1.9, 1.9], [-.8, .95], [0, 2.2], [.8, .95], [1.9, 1.9], [1.35, 0]], 1.6), 0xe3a72d, 4.8);
-    return { group: rug, arrow, beacon, open };
+    piece(BX(5.4, 4.9, 4.3), 0x79442c, 2.6);
+    piece(BX(5.6, .45, 4.5), 0xc48830, 5.1);
+    piece(BX(.9, 1.2, .25), 0xf2b646, 4.5, 2.2);
+    piece(new T.SphereGeometry(1.9, 12, 8), 0x242a49, 7.15);
+    piece(cut(T, [[-1.35, 0], [-1.9, 1.6], [-.8, .65], [0, 1.8], [.8, .65], [1.9, 1.6], [1.35, 0]], 1.6), 0xe3a72d, 8.45);
+
+    // 戦う間は外が見えるよう周りの積み木を下げ、門も含めて同じ円周に光の壁を立てる。
+    const wall = new T.Group(), colliders = [];
+    wall.name = 'king-wall'; wall.visible = false; rug.add(wall);
+    const glow = new T.CylinderGeometry(r, r, MAP.boss.wall, n, 1, true).translate(0, MAP.boss.wall / 2, 0);
+    const colors = [];
+    for (let i = 0; i < glow.attributes.position.count; i++) {
+      const k = glow.attributes.position.getY(i) > 1 ? 0 : 1;
+      colors.push(.12 * k, .65 * k, k);
+    }
+    glow.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    const shine = { side: T.DoubleSide, fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending };
+    part(G, wall, 'veil', glow, new T.MeshBasicMaterial({ ...shine, vertexColors: true, opacity: .47 }), 0, 0, 0);
+    const line = new T.CylinderGeometry(r, r, .09, n, 1, true);
+    const rim = new T.MeshBasicMaterial({ ...shine, color: 0x52efff });
+    part(G, wall, 'rim', line, rim, 0, .22, 0);
+    const wave = part(G, wall, 'wave', line, rim.clone(), 0, 0, 0);
+    const gleams = new T.InstancedMesh(new T.OctahedronGeometry(1), rim, n * 2);
+    const stamp = new T.Object3D();
+    for (let i = 0; i < gleams.count; i++) {
+      const a = 2 * PI * i / gleams.count;
+      stamp.position.set((r - .05) * Math.sin(a), i % 2 ? .8 : 1.5, (r - .05) * Math.cos(a));
+      stamp.scale.set(.12, i % 2 ? .21 : .5, .12);
+      stamp.updateMatrix(); gleams.setMatrixAt(i, stamp.matrix);
+    }
+    wall.add(gleams);
+    function seal() {
+      for (const c of sides) G.col.remove(c);
+      fence.visible = lock.visible = false;
+      door.position.y = 0; door.visible = wall.visible = true;
+      for (let i = 0; i < n; i++) {
+        const a = 2 * PI * i / n + ANGLE;
+        colliders.push(G.col.box({ x: x - radius * Math.cos(a), z: z + radius * Math.sin(a),
+          w: width + .12, d: 1.4, h: MAP.boss.wall, yaw: a - PI / 2 }));
+      }
+    }
+    function pulse() {
+      const t = G.clock * .45 % 1;
+      wave.position.y = .28 + 4 * t; wave.material.opacity = .85 * (1 - t);
+      gleams.position.y = .22 * Math.sin(G.clock * 3); gleams.rotation.y = G.clock * .06;
+    }
+    function release() {
+      for (const c of colliders) G.col.remove(c);
+      wall.visible = door.visible = false;
+    }
+    return { group: rug, arrow, beacon, open, king, seal, pulse, release };
   }
 
   function cut(T, points, depth) {
@@ -1120,11 +1188,482 @@
     return new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
   }
 
+  // 同時に動く色ちがいの部品を、頂点色でひとつの形にまとめる。
+  function painted(T, parts) {
+    const geo = new T.BufferGeometry(), points = [], normals = [], colors = [];
+    for (const [shape, color, x, y, z] of parts) {
+      const { position, normal } = (shape.index ? shape.toNonIndexed() : shape).attributes;
+      const c = new T.Color(color);
+      for (let i = 0; i < position.count; i++) {
+        points.push(x + position.getX(i), y + position.getY(i), z + position.getZ(i));
+        normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+        colors.push(c.r, c.g, c.b);
+      }
+    }
+    geo.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('tcol', new T.Float32BufferAttribute(colors, 3));
+    return geo;
+  }
+
   function part(G, parent, name, geo, mat, x, y, z, outline = false) {
     const m = new G.THREE.Mesh(geo, mat);
     m.name = name; m.position.set(x, y, z); parent.add(m);
     if (outline) G.util.addOutline(m);
     return m;
+  }
+
+  // ----- おもちゃ箱キング。足もとが原点、+z が正面。箱と顔は別々に動く -----
+  function makeKing(G) {
+    const T = G.THREE, { BX, toonMat, V3 } = G.util;
+    const mesh = new T.Group(), body = new T.Group();
+    mesh.name = 'king'; mesh.add(body); mesh.scale.setScalar(MAP.boss.scale);
+    const ink = toonMat(0xffffff, { vcol: true, shade: 0xa8a4c8 });
+    const gold = 0xffc448, brass = 0xbf732e, trim = 0xffe182, wood = 0x99512d, oak = 0xbf7942;
+    const dark = 0x482838, blue = 0x273253, navy = 0x161932, cream = 0xfff5dc, red = 0xd63438;
+    const ball = (x, y, z) => new T.SphereGeometry(1, 10, 6).scale(x, y, z);
+    const drum = (r, d) => new T.CylinderGeometry(r, r, d, 10).rotateX(PI / 2);
+    const jewel = (w, h, d) => new T.OctahedronGeometry(1).scale(w, h, d);
+    const paint = (parent, name, shapes, x = 0, y = 0, z = 0, outline = false) =>
+      part(G, parent, name, painted(T, shapes), ink, x, y, z, outline);
+    const emblem = cut(T, [[-.8,.48],[-.38,.1],[0,.68],[.38,.1],[.8,.48],[.61,-.33],[-.61,-.33]], .12);
+    const sides = [-1, 1];
+    // 木箱の前板と補強金具。前の小ぶたが下に開くと、中の歯車が見える。
+    const boards = [[BX(5.1, 3.82, 4.12), dark, 0, 3.15, 0]];
+    for (let i = 0; i < 5; i++) boards.push([BX(5.2, .67, 4.22), i % 2 ? wood : oak, 0, 1.76 + .7 * i, 0]);
+    for (const y of [1.35, 5]) boards.push([BX(5.5, .44, 4.5), gold, 0, y, 0]);
+    for (const s of sides) {
+      boards.push([BX(.32, 3.4, 4.4), gold, s * 2.51, 3.2, 0],
+        [BX(.24, 3.4, 4.36), 0x55516a, s * 1.57, 3.2, 0],
+        [BX(.69, .69, 4.58), brass, s * 2.43, 4.9, 0]);
+      // 側面の木目とロープの取っ手。
+      for (let i = 0; i < 5; i++) boards.push([BX(.08, .67, 3.48), i % 2 ? wood : oak, s * 2.67, 1.76 + .7 * i, 0]);
+      for (const z of [-.82, .82]) boards.push([drum(.25, .16).rotateY(PI / 2), brass, s * 2.74, 3.58, z]);
+      boards.push([new T.TorusGeometry(.82, .11, 5, 9, PI).rotateZ(PI).rotateY(PI / 2), trim, s * 2.81, 3.58, 0]);
+      for (const y of [1.91, 3.1, 4.36]) boards.push([drum(.083, .09), trim, s * 1.57, y, 2.18]);
+      for (const y of [1.35, 4.91]) boards.push([drum(.135, .1), trim, s * 2.45, y, 2.29]);
+    }
+    paint(body, 'chest', boards, 0, 0, 0, true).castShadow = true;
+    const hatch = paint(body, 'hatch', [
+      [BX(2.64, 2.93, .2), dark, 0, 1.46, 0], [BX(2.47, 2.8, .23), oak, 0, 1.46, 0],
+      [emblem, gold, 0, 1.32, .16], [BX(1.19, .12, .1), gold, 0, .8, .16],
+      [BX(1.05, .98, .32), brass, 0, 3.1, .08], [BX(.87, .82, .34), gold, 0, 3.1, .11],
+      [drum(.155, .08), navy, 0, 3.22, .28], [BX(.16, .31, .1), navy, 0, 3.02, .28],
+    ], 0, 1.78, 2.25);
+    const core = new T.Group();
+    core.name = 'king-core'; core.position.set(0, 3.15, 2.18); core.visible = false; body.add(core);
+    const teeth = [[drum(1.14, .16), navy, 0, 0, 0], [drum(.88, .22), gold, 0, 0, .08]];
+    for (let i = 0; i < 10; i++) {
+      const a = i * PI / 5;
+      teeth.push([BX(.33, .38, .19).rotateZ(-a), gold, .92 * Math.sin(a), .92 * Math.cos(a), .08]);
+    }
+    paint(core, 'cog', teeth);
+    part(G, core, 'light', drum(.7, .25), new T.MeshBasicMaterial({ color: 0x25eaff }), 0, 0, .16);
+    const spark = part(G, core, 'spark', jewel(.52, .65, .26), new T.MeshBasicMaterial({ color: 0xfffc98 }), 0, 0, .36);
+    part(G, core, 'halo', drum(1.26, .08), new T.MeshBasicMaterial({ color: 0x31efff, transparent: true,
+      opacity: .3, depthWrite: false, blending: T.AdditiveBlending }), 0, 0, .33);
+
+    // 短い足の外側に車輪、背中にマントと巻きかぎ。
+    const boots = [];
+    for (const s of sides) {
+      const foot = [[BX(1.74, 1.24, 3.51), blue, 0, .78, 0], [BX(1.8, .45, 3.68), brass, 0, .34, 0],
+        [BX(1.57, .44, 1.49), gold, 0, .57, 1.4]];
+      for (const z of [-1.27, 1.27]) {
+        foot.push([drum(.71, .62).rotateY(PI / 2), navy, s, .71, z],
+          [drum(.53, .64).rotateY(PI / 2), oak, s * 1.04, .71, z],
+          [drum(.21, .69).rotateY(PI / 2), gold, s * 1.07, .71, z]);
+      }
+      boots.push(paint(mesh, 'boot', foot, s * 1.54));
+    }
+    const cape = paint(body, 'cape', [
+      [cut(T, [[-2.37,0],[2.37,0],[3.18,-4.32],[1.5,-4.67],[0,-4.45],[-1.5,-4.67],[-3.18,-4.32]], .18), 0x982647, 0, 0, 0],
+      [BX(6.27, .15, .22), gold, 0, -4.12, 0],
+    ], 0, 5.39, -2.23);
+    const key = paint(body, 'wind-key', [[drum(.18, 1.3), brass, 0, 0, .51], [drum(.26, .4), gold, 0, 0, 0],
+      [new T.TorusGeometry(.5, .16, 5, 10), gold, 0, .56, 0],
+      [new T.TorusGeometry(.5, .16, 5, 10), gold, 0, -.56, 0]], 0, 3.2, -3.65);
+    const lid = paint(body, 'lid', [
+      [BX(5.14, .42, 4.12), wood, 0, 0, 2.06], [BX(5.42, .46, .32), gold, 0, 0, 4.04],
+      [BX(.3, .46, 4.1), gold, 2.54, 0, 2.05], [BX(.3, .46, 4.1), gold, -2.54, 0, 2.05],
+      [BX(4.48, .46, 3.31), oak, 0, 0, 2.07],
+    ], 0, 5.19, -2.12, true);
+    const toys = paint(body, 'toys', [
+      [BX(.83, .84, .85).rotateZ(.43), 0x4783ed, -2, 5.47, 1.37],
+      [ball(.58,.58,.58), gold, -1, 5.44, 1.43],
+      [BX(.8, .86, .86).rotateZ(-.5), 0x38b678, .08, 5.37, 1.57],
+      [ball(.58,.58,.58), red, 1.1, 5.56, 1.42],
+      [BX(.7, 1.12, .68).rotateZ(-.41), 0x5f70df, 2.01, 5.52, 1.28],
+    ]);
+
+    // 紺の頭に白いほお、黒い目と金のまゆ。王冠は横や後ろからも見えるように一周させる。
+    const head = paint(body, 'king-head', [
+      [ball(1.94, 1.82, 1.63), blue, 0, 0, 0], [ball(1.68, 2.08, 1.42), blue, 0, -1.87, 0],
+      [ball(1.4, 2.11, .9), cream, 0, -1.51, .7],
+    ], 0, 8.22, 0, true);
+    head.scale.y = .84;
+    head.castShadow = true;
+    const face = [], jewels = [[new T.CylinderGeometry(1.52, 1.38, .64, 12), gold, 0, .32, 0],
+      [new T.CylinderGeometry(1.42, 1.45, .12, 12), brass, 0, .04, 0]];
+    for (const s of sides) {
+      const brow = cut(T, [[.19,.05],[.76,.34],[1.86,.9],[1.71,.59],[2.15,.77],[1.68,.31],[.76,.15],[.19,-.08]], .16);
+      if (s < 0) brow.rotateY(PI);
+      face.push([ball(.91, .97, .63), cream, .68 * s, .06, 1.06],
+        [ball(.23, .325, .122), navy, .68 * s, .09, 1.67],
+        [ball(.072, .09, .056), 0xffffff, .68 * s - .04, .2, 1.77],
+        [brow, gold, 0, .34, 1.73]);
+    }
+    face.push([new T.CylinderGeometry(.01, .58, .72, 4).rotateX(PI / 2).scale(1,.61,1), gold, 0, -.27, 1.8]);
+    paint(head, 'face', face);
+    const beak = paint(head, 'beak', [[new T.CylinderGeometry(.02,.49,.65,4).rotateX(PI / 2).scale(1,.51,1),
+      0xe9892e, 0, 0, .31]], 0, -.43, 1.48);
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3, x = Math.sin(a), z = Math.cos(a);
+      jewels.push([cut(T, [[-.78,0],[0,1.03],[.78,0]], .15).rotateX(.28).rotateY(a), gold, x * 1.28, .54, z * 1.28],
+        [jewel(.24,.28,.16).rotateY(a), i % 2 ? 0x3099df : 0xe22554, x * 1.47, .41, z * 1.47],
+        [jewel(.16,.16,.16), trim, x * 1.56, 1.52, z * 1.56]);
+    }
+    const crown = paint(head, 'crown', jewels, 0, 1.28, 0, true);
+    crown.scale.y = .87;
+    const shield = paint(body, 'shield', [
+      [cut(T, [[0,1.99],[1.5,1.49],[1.31,-.92],[0,-2.04],[-1.31,-.92],[-1.5,1.49]], .38), gold, 0, 0, 0],
+      [cut(T, [[0,1.72],[1.23,1.28],[1.1,-.79],[0,-1.73],[-1.1,-.79],[-1.23,1.28]], .2), wood, 0, 0, .16],
+      [BX(.09, 2.93, .12), dark, 0, 0, .22], [emblem, gold, 0, .12, .32], [BX(1.18,.13,.12), gold, 0, -.48, .32],
+      [drum(.12, .18), brass, 1.25, 1.31, .16], [drum(.12, .18), brass, -1.25, 1.31, .16],
+    ], 0, 0, 0, true);
+
+    // 赤い蛇腹のピコハン。頭を軸に回し、柄を握る場所にヒレをつなぐ。
+    const mallet = [[BX(.36, 4.88, .36), oak, 0, -2.44, 0], [BX(.53,.25,.53), brass, 0,-4.8,0],
+      [drum(1, 2.02), gold, 0, 0, 0], [drum(1.02, 1.53), 0xffad25, 0, 0, 0]];
+    const points = Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 ? .38 : .78;
+      return [r * Math.sin(i * PI / 5), r * Math.cos(i * PI / 5)];
+    });
+    for (const s of sides) {
+      mallet.push([drum(1.04, .81), 0x922845, 0, 0, s * 1.32], [cut(T, points, .08), trim, 0, 0, s * 1.78]);
+      for (let i = 0; i < 3; i++) mallet.push([drum(1.15, .18), red, 0, 0, s * (1.09 + i * .28)]);
+    }
+    // 側面の鋲と星。赤い部分は光らない塗装。
+    for (const s of sides) {
+      mallet.push([drum(1.04, .08), brass, 0, 0, s * .81]);
+      for (let i = -1; i <= 1; i++) mallet.push([jewel(.08,.08,.08), trim, .98 * Math.cos(i * .6), .98 * Math.sin(i * .6), s * .84]);
+    }
+    mallet.push([cut(T, points, .12).rotateY(PI / 2), trim, 1.01, 0, 0]);
+    const hammer = paint(body, 'hammer', mallet, 0, 0, 0, true);
+    hammer.castShadow = true;
+    const arm = painted(T, [[ball(.53,.62,.56), blue, 0, .46, 0],
+      [new T.CylinderGeometry(.58,.58,.09,10), gold, 0, .7, 0],
+      [ball(.65,.29,.68), brass, 0, .06, 0]]);
+    const right = part(G, body, 'right', arm, ink, -2.39, 5.1, .15);
+    const left = part(G, body, 'left', arm, ink, 2.39, 5.1, .15);
+    const dir = V3(), up = V3(0, 1, 0);
+    function reach(wing, target, offset) {
+      dir.set(0, offset, 0).applyQuaternion(target.quaternion).add(target.position).sub(wing.position);
+      wing.scale.y = dir.length();
+      wing.quaternion.setFromUnitVectors(up, dir.normalize());
+    }
+    function pose(t, step, raise, hit, run, throwUp, stuck, wobble, roar) {
+      body.position.y = .11 * Math.abs(step) + .06 * Math.sin(t * 3) - .46 * run - .28 * hit;
+      body.rotation.z = .028 * step + .18 * wobble;
+      boots[0].position.set(-1.54, .34 * Math.max(0, step), .53 * step);
+      boots[1].position.set(1.54, .34 * Math.max(0, -step), -.53 * step);
+      head.position.y = 8.22 - run * .85 - throwUp * 1.86;
+      head.rotation.x = .18 + .28 * hit - .26 * roar;
+      beak.rotation.x = .14 + .72 * roar + .21 * raise;
+      cape.rotation.x = .24 + .21 * run + .06 * Math.sin(4 * t);
+      key.rotation.z = 1.5 * t + 2 * step;
+      lid.rotation.x = -1.38 - throwUp * .69 - .42 * stuck + .05 * Math.sin(t * 4);
+      toys.position.y = .54 * throwUp;
+      // 前板は箱の二重底へ引き込む。開いた上ぶたやハンマーとは重ねない。
+      hatch.scale.y = 1 - .94 * stuck;
+      hatch.position.y = 1.78 - .5 * stuck;
+      core.visible = !!stuck;
+      core.rotation.z = t * 2.7;
+      spark.scale.setScalar(1 + .23 * Math.sin(t * 9));
+      shield.position.set(4.04 - 2.4 * run, 4.35 + run * .42 - .55 * hit, 1.36 + 1.35 * run);
+      shield.rotation.set(.05, .52 * (1 - run), -.09 + .06 * step);
+      hammer.position.set((-4.94 + .49 * raise) * (1 - hit) - .48 * hit, 6.92 + .24 * step + 2.86 * raise - 4.72 * hit - .6 * stuck,
+        1.25 + .41 * raise + (MAP.boss.slam.reach - .4) * hit);
+      hammer.rotation.set(.12 - .4 * raise + 1.94 * hit, -.73 + 1.81 * hit, .32 * (1 - hit), 'YXZ');
+      reach(right, hammer, -3.68); reach(left, shield, 0);
+    }
+    pose(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    return { mesh, pose, body, hammer, shield, toys, lid, crown, core };
+  }
+
+  // 紹介の間は人形だけ。スキップでも最後まで見ても onEnd から同じ状態で戦い始める。
+  function buildBoss(G, rug) {
+    const b = MAP.boss, scale = b.scale, x = MAP.rug.x + b.x, z = MAP.rug.z + b.z;
+    const name = 'おもちゃ箱キング', sub = '子供部屋の王さま';
+    const yaw = Math.atan2(GATE.x - x, GATE.z - z), model = makeKing(G);
+    const stage = new G.THREE.Group();
+    stage.position.set(x, 0, z); stage.rotation.y = yaw; stage.visible = false;
+    stage.add(model.mesh); G.solo.root.add(stage);
+    const attack = kingAttacks(G, model);
+    let king, titled = false, downAt;
+    function start() {
+      if (!G.player.alive) return;
+      stage.visible = false;
+      rug.seal();
+      model.pose(0, 0, 0, 0, 0, 0, 0, 0, 0);
+      king = G.enemy.add({
+        name, x, z, yaw, mesh: model.mesh, hp: b.hp, r: 3 * scale, h: 10.8 * scale, // 見上げるカメラの基準は王冠の先
+        weight: 50, armor: true, bar: false, pose: false,
+        data: attack.data, update: attack.update,
+        onHit(h) { if (h.player && model.core.visible) h.dmg *= 2; },
+        onDie() {
+          downAt = G.clock;
+          attack.cancel();
+          G.fx.shake(.26);
+          return false;
+        },
+      });
+      G.boss.show(king, { sub, marks: [.5] });
+      G.fx.sfx('go');
+    }
+    function intro() {
+      rug.king.visible = false;
+      stage.visible = true;
+      G.solo.top = '';
+      G.cine.start({ face: { x, z }, onEnd: start });
+      // 門を動かしても正面に回りこむ。最初は足もとから、次に王冠まで見上げる。
+      const point = (u, h, v) => ({ x: x + scale * (u * Math.cos(yaw) + v * Math.sin(yaw)), y: h * scale,
+        z: z + scale * (v * Math.cos(yaw) - u * Math.sin(yaw)) });
+      G.cine.shot({ from: point(8, .7, 7), to: point(4, 1.5, 9), look: point(0, 2, 0),
+        lookTo: point(0, 7.1, 0), fov: 45, fovTo: 52, t: b.intro * .37 });
+      G.cine.shot({ from: point(-2.3, 2.45, 12.2), to: point(1.6, 3.1, 10), look: point(-.55, 7, 0),
+        lookTo: point(0, 7.2, 0), fov: 63, fovTo: 61, t: b.intro * .63 });
+    }
+    function retire() {
+      // 本体が敵を消した後も、回の片づけで形と材質が見つかるよう原型の置き場に戻す。
+      stage.visible = false; stage.add(model.mesh);
+    }
+    function update() {
+      if (G.cine.active) {
+        const t = 1 - G.cine.left / b.intro;
+        if (!titled && t >= .37) {
+          titled = true;
+          G.cine.title(name, sub, b.intro * .6);
+          G.fx.sfx('special');
+        }
+        const roar = G.util.ease(G.util.clamp(Math.min((t - .27) * 5, (1 - t) * 4), 0, 1));
+        model.pose(G.clock, 0, roar, 0, 0, 0, 0, roar * Math.sin(t * 27) * .28, roar);
+        return;
+      }
+      if (!king) return;
+      rug.pulse();
+      if (king.alive) return;
+      // 最後の一撃でふたが飛び、王冠と積み木が山なりに飛び出す。
+      const t = G.clock - downAt;
+      if (t < 1.5) {
+        const m = model;
+        m.lid.rotation.x = -1.5 - t * 3;
+        m.body.rotation.x = -t * .66;
+        m.crown.position.y = 1.28 + 9 * t - 5 * t * t;
+        m.crown.rotation.z = t * 4;
+        m.toys.position.y = 11 * t - 10 * t * t;
+        m.toys.position.z = t * 7;
+        m.toys.rotation.y = t * 3;
+        m.hammer.rotation.z = 2.8 * t;
+        m.shield.position.x = 4 + 3 * t;
+        m.mesh.scale.setScalar(scale * (1 - G.util.ease(Math.max(0, t - .5))));
+      } else if (model.mesh.parent !== stage) {
+        retire(); king.remove(); rug.release();
+        G.fx.sfx('equip');
+        G.solo.top = 'クリア！';
+      }
+      if (t >= 3.6) G.solo.end('clear', 'おもちゃ箱キングを たおした！');
+    }
+    return { intro, update, retire };
+  }
+
+  // 赤は予告だけ。どの攻撃も、光った瞬間にねらいを固定してから出す。
+  function kingAttacks(G, model) {
+    const T = G.THREE, { V3, clamp, ease, toonMat, BX } = G.util;
+    const b = MAP.boss, { scale, slam, rush, toss, triple } = b, rug = MAP.rug;
+    const fx = new T.Group(); G.solo.root.add(fx);
+    const warn = new T.MeshBasicMaterial({ color: 0xff362d, transparent: true, depthWrite: false });
+    const circle = new T.RingGeometry(.91, 1, 36).rotateX(-PI / 2);
+    const ring = part(G, fx, 'king-target', circle, warn, 0, 0, 0);
+    const stripe = part(G, fx, 'king-line', BX(1, .02, 1), warn, 0, 0, 0);
+    const wave = part(G, fx, 'king-shock', circle, new T.MeshBasicMaterial({
+      color: 0xffd954, transparent: true, depthWrite: false }), 0, 0, 0);
+    const toys = [new T.SphereGeometry(.5, 10, 6), BX(.84, .84, .84)].map((geo, i) => {
+      const target = part(G, fx, 'toy-target', circle, warn, 0, 0, 0);
+      target.scale.setScalar(.95 * scale);
+      const mesh = part(G, fx, 'toy-shot', geo, toonMat(i ? 0x53e2a7 : 0xffb22c), 0, 0, 0, true);
+      mesh.scale.setScalar(scale);
+      mesh.visible = target.visible = false;
+      return { target, mesh, shot: null, onEnd() { target.visible = mesh.visible = false; fx.add(mesh); } };
+    });
+    ring.visible = stripe.visible = wave.visible = false;
+    const d = { phase: 'walk', move: '', time: 0, count: 0 };
+    const point = V3(), from = V3(), velocity = V3();
+    const strike = { r: 3.35 * scale, arc: 160, dmg: rush.dmg, kb: 6, cd: 5 };
+    let waveTime = 0, stride = 0, sinceTriple = 0;
+    function cancel() {
+      for (const a of toys) {
+        if (a.shot?.alive) a.shot.end();
+        a.target.visible = false;
+      }
+      stripe.visible = ring.visible = wave.visible = model.core.visible = false;
+      G.solo.top = '';
+    }
+    function phase(e, next) {
+      d.phase = next; d.time = 0;
+      e.state = next === 'tell' || next === 'charge' ? 'attack' : 'idle';
+      e.vel.set(0, 0, 0);
+    }
+    function warnMove(e) {
+      phase(e, 'tell');
+      d.count++;
+      const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
+      point.copy(e.pos); point.y = .09;
+      if (d.move === 'rush') {
+        // 半直線と円の交点まで帯を伸ばす。
+        const x = point.x - rug.x, z = point.z - rug.z, dot = x * dx + z * dz;
+        const length = Math.sqrt(dot * dot + rug.r ** 2 - x * x - z * z) - dot;
+        stripe.position.set(point.x + dx * length / 2, .08, point.z + dz * length / 2);
+        stripe.scale.set(strike.r * 2, 1, length);
+        stripe.rotation.y = e.yaw; stripe.visible = true;
+        point.x += dx * e.r; point.z += dz * e.r;
+      } else if (d.move === 'toss') {
+        const p = G.player.pos, offset = (d.count % 2 ? 3 : -3) * scale;
+        for (let i = 0; i < toys.length; i++) {
+          const target = toys[i].target;
+          const x = p.x - rug.x + dz * offset * i, z = p.z - rug.z - dx * offset * i;
+          const k = Math.min(1, (rug.r - .6) / (Math.hypot(x, z) || 1));
+          target.position.set(rug.x + x * k, .09, rug.z + z * k);
+          target.visible = true;
+        }
+        point.copy(toys[0].target.position);
+      } else {
+        point.x += dx * slam.reach * scale; point.z += dz * slam.reach * scale;
+        ring.position.copy(point); ring.scale.setScalar(slam.radius * scale);
+        ring.visible = true;
+      }
+      // 頭が画面から切れていても、足もとの予告は見える高さにする。
+      point.y = 1;
+      G.enemy.tell(point, true);
+      G.fx.sfx('charge', e, .6);
+    }
+    function throwToys(e) {
+      // 着地点から初速を逆算。弾が消えるまで次を出さず、同時に2個まで。
+      const grav = 20 * scale, t = toss.flight;
+      from.set(e.pos.x + Math.sin(e.yaw) * 1.5 * scale, 6 * scale, e.pos.z + Math.cos(e.yaw) * 1.5 * scale);
+      for (const a of toys) {
+        velocity.copy(a.target.position).sub(from).divideScalar(t);
+        velocity.y += grav * t / 2;
+        a.mesh.visible = true;
+        a.shot = G.enemy.shot(e, { from, dir: velocity, spd: velocity.length(), grav, spin: 7,
+          r: .5 * scale, dmg: toss.dmg, kb: 3, mesh: a.mesh, life: t + .25, onEnd: a.onEnd });
+      }
+      G.fx.sfx('swing', e);
+      phase(e, 'flight');
+    }
+    function smash(e) {
+      const multi = d.move === 'triple';
+      ring.visible = false;
+      wave.position.copy(ring.position); wave.visible = true; waveTime = .43;
+      G.enemy.area(ring.position, slam.radius * scale, { from: e, dmg: multi ? triple.dmg : slam.dmg, kb: 5.5 });
+      G.fx.shake(.19); G.fx.sfx('slam', e);
+      G.fx.sparks(ring.position, 0xffc948, 12, 6);
+      if (!multi) phase(e, 'rest');
+      else if (d.count < 3) phase(e, 'gap');
+      else {
+        phase(e, 'stuck');
+        G.solo.top = 'いまだ！ ダメージ 2ばい';
+        G.fx.sfx('chargeFull', e);
+      }
+    }
+    function update(dt, e) {
+      const p = G.player.pos, x = p.x - e.pos.x, z = p.z - e.pos.z, dist = Math.hypot(x, z);
+      e.vel.set(0, 0, 0);
+      if (!G.player.alive || e.busy) { cancel(); phase(e, 'walk'); return; }
+      d.time += dt;
+      if (wave.visible) {
+        waveTime -= dt;
+        wave.visible = waveTime > 0;
+        wave.material.opacity = Math.max(0, waveTime / .43);
+        wave.scale.setScalar(scale * (.7 + 3.3 * (1 - wave.material.opacity)));
+      }
+      let step = 0, raise = 0, hit = 0, run = 0, throwUp = 0, stuck = 0, wobble = 0;
+      const t = d.time, move = d.move;
+      if (d.phase === 'walk') {
+        const angle = e.face(p.x, p.z, b.turn, dt);
+        if (dist > 4.4 * scale && angle < .55) {
+          e.vel.set(x, 0, z).setLength(b.walk * scale);
+          const before = Math.floor(stride / PI);
+          stride += dt * 5;
+          step = Math.sin(stride);
+          if (Math.floor(stride / PI) !== before) { G.fx.shake(.05); G.fx.sfx('slam', e, .28); }
+        }
+        if (t + 1e-6 >= b.wait && angle < .14) {
+          const close = dist <= (slam.reach + slam.radius * .84) * scale;
+          if (e.hp <= e.max / 2 && move !== 'triple' && (close || sinceTriple >= 2)) d.move = 'triple';
+          else if (close && move !== 'slam' && move !== 'triple') d.move = 'slam';
+          else if (move === 'rush' || move === 'slam') d.move = 'toss';
+          else d.move = 'rush';
+          sinceTriple = d.move === 'triple' ? 0 : sinceTriple + 1;
+          d.count = 0;
+          warnMove(e);
+        }
+      } else if (d.phase === 'tell') {
+        const k = Math.min(1, (t + 1e-6) / b[move].tell);
+        warn.opacity = .62 + .28 * Math.sin(k * 16);
+        if (move === 'rush') {
+          run = ease(k);
+          if (k === 1) { stripe.visible = false; phase(e, 'charge'); G.fx.sfx('go', e); }
+        } else if (move === 'toss') {
+          throwUp = ease(k);
+          wobble = Math.sin(t * 30) * .26;
+          if (k === 1) throwToys(e);
+        } else {
+          const swing = ease(clamp((k - .72) / .28, 0, 1));
+          raise = ease(Math.min(1, k * 1.8)) * (1 - swing);
+          hit = swing + (move === 'triple' && d.count > 1 ? 1 - ease(Math.min(1, k * 2)) : 0);
+          if (k === 1) { smash(e); stuck = +(d.phase === 'stuck'); }
+        }
+      } else if (d.phase === 'charge') {
+        const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
+        run = 1; step = Math.sin(t * 17);
+        G.enemy.strike(e, strike);
+        // 本体の押し合いは地形の判定より後。壁との間にいるペンペンを押し出さない。
+        const speed = rush.speed * scale, nx = e.pos.x - rug.x + dx * speed * dt, nz = e.pos.z - rug.z + dz * speed * dt;
+        const pinned = dist < e.r + 1.5 && x * dx + z * dz > 0 && nx * dx + nz * dz > 0 &&
+          Math.hypot(nx, nz) + e.r + 1 > rug.r;
+        if (pinned || (e.wall && e.wall.x * dx + e.wall.z * dz < 0)) {
+          phase(e, 'rest');
+          G.fx.shake(.24); G.fx.sfx('bash', e);
+          G.fx.puff(e.pos, 0x77ddff, 10);
+        } else e.vel.set(dx, 0, dz).multiplyScalar(speed);
+      } else if (d.phase === 'flight') {
+        throwUp = 1 - ease(Math.min(1, t / toss.flight));
+        if (!toys[0].shot.alive && !toys[1].shot.alive) {
+          if (d.count < 2) warnMove(e);
+          else phase(e, 'rest');
+        }
+      } else if (d.phase === 'gap') {
+        hit = 1;
+        e.face(p.x, p.z, 4, dt);
+        if (t + 1e-6 >= triple.gap) warnMove(e);
+      } else if (d.phase === 'stuck') {
+        hit = stuck = 1;
+        if (t + 1e-6 >= triple.stuck) {
+          G.solo.top = ''; stuck = 0;
+          phase(e, 'rest');
+        }
+      } else if (d.phase === 'rest') {
+        const k = Math.min(1, (t + 1e-6) / b[move].rest);
+        if (move === 'rush') {
+          run = 1 - ease(Math.min(1, k * 2));
+          wobble = Math.sin(t * 11) * (1 - k);
+          if (k < .42) e.vel.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)).multiplyScalar(2.2);
+        } else if (move !== 'toss') hit = 1 - ease(k);
+        if (k === 1) phase(e, 'walk');
+      }
+      model.pose(G.clock, step, raise, hit, run, throwUp, stuck, wobble, 0);
+    }
+    return { data: d, update, cancel };
   }
 
   // ----- ダンボール兵。+z が正面。顔とテープは箱の面に直接描く -----
@@ -1657,22 +2196,6 @@
   function makeKeshigomu(G, tex) {
     const T = G.THREE, { BX, toonMat } = G.util, model = new T.Group();
     const ink = toonMat(0xffffff, { vcol: true, shade: 0xa9aaca });
-    function painted(parts) {
-      const geo = new T.BufferGeometry(), points = [], normals = [], colors = [];
-      for (const [shape, color, x, y, z] of parts) {
-        const { position, normal } = (shape.index ? shape.toNonIndexed() : shape).attributes;
-        const c = new T.Color(color);
-        for (let i = 0; i < position.count; i++) {
-          points.push(x + position.getX(i), y + position.getY(i), z + position.getZ(i));
-          normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-          colors.push(c.r, c.g, c.b);
-        }
-      }
-      geo.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-      geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
-      geo.setAttribute('tcol', new T.Float32BufferAttribute(colors, 3));
-      return geo;
-    }
     // 作者の指定でこの敵は参考絵の白い消しゴムと、左右のチューリップにする。
     // 上半分に顔、下半分に紙のケースの前と後ろを描き、1枚に収める。
     const white = 0xf9f8f2, blue = 0x397fbd, gold = 0xffcf60;
@@ -1741,19 +2264,19 @@
     // 消しゴムの下端と、くちばし・しっぽ・肩の台を一緒に縁取る。台は弾には付けない。
     const tail = new T.LatheGeometry([[0, 0], [.105, .055], [.086, .136], [0, .227]]
       .map(([x, y]) => new T.Vector2(x, y)), 8).rotateX(-1.23);
-    const body = painted([
+    const body = painted(T, [
       [eraser(.59, .18, .42, .046, false), white, 0, .204, 0],
       [new T.CylinderGeometry(.009, .091, .132, 4).rotateX(PI / 2).scale(1, .76, 1), gold, 0, 1.022, .274],
       [tail, white, 0, .197, -.165],
       [BX(.085, .25, .102).rotateZ(.74), 0xc5965c, -.369, .868, .024],
     ]);
     part(G, model, 'body', body, ink, 0, 0, 0, true);
-    const wing = painted([
+    const wing = painted(T, [
       [BX(.104, .35, .197), 0x265d92, 0, -.148, 0],
       [BX(.109, .324, .192), blue, 0, -.143, .009],
       [BX(.088, .083, .18), white, 0, -.363, 0],
     ]);
-    const foot = painted([
+    const foot = painted(T, [
       [cut(T, [[-.085, -.085], [.085, -.085], [.115, .13], [.056, .105], [0, .17], [-.056, .105], [-.115, .13]], .044).rotateX(PI / 2), gold, 0, -.038, .025],
       [new T.CylinderGeometry(.046, .046, .128, 8), 0xecad47, 0, .024, 0],
     ]);
@@ -1762,7 +2285,7 @@
       part(G, model, 'foot' + side, foot, ink, side * .155, .06, .05);
     }
     // 六角の緑の軸、削り出した木と芯、真鍮の金具。弾にも同じ鉛筆を縮めて使う。
-    const pencil = painted([
+    const pencil = painted(T, [
       [new T.CylinderGeometry(.098, .098, .92, 6).rotateX(PI / 2), 0x548e57, 0, 0, .17],
       [new T.CylinderGeometry(.039, .098, .16, 6).rotateX(PI / 2), 0xeebf8d, 0, 0, .71],
       [new T.CylinderGeometry(.01, .039, .07, 6).rotateX(PI / 2), 0x302c34, 0, 0, .825],

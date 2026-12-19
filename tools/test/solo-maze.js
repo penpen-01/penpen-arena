@@ -322,7 +322,7 @@ const out = __dirname + '/out/';
       camera.position.set(81, 5.4, 68); camera.lookAt(58, 2.5, 70);
       __cost(camera);
       const king = G.solo.root.getObjectByName('toy-king');
-      const crown = king.localToWorld(new G.THREE.Vector3(0, 6, 0));
+      const crown = king.localToWorld(new G.THREE.Vector3(0, 9.35, 0));
       const visible = king.parent.visible && G.enemy.sees(camera.position, crown);
       return { visible, image: G.renderer.domElement.toDataURL() };
     });
@@ -336,7 +336,7 @@ const out = __dirname + '/out/';
         arrow: G.solo.root.getObjectByName('shelf-arrow').visible, x: G.player.pos.x };
     });
     ok(goal.top === 'かぎが かかっている' && goal.locked && goal.arrow && goal.x > 65,
-      '鍵なしでは門が開かず本棚へ案内（鍵を取ってクリアは solo-room.js）', goal);
+      '鍵なしでは門が開かず本棚へ案内（開錠は solo-room.js、クリアは solo-boss.js）', goal);
     await open(true);
     const shifted = await measure();
     ok(original[0] === 1 && original[1] === 1 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
