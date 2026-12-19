@@ -13,6 +13,13 @@
 
 - さわってよいファイル：`js/solo.js`・`tools/test/solo*.js`（新しく作ってよい）・`docs/solo.md` の「8. GPT のメモ」・`docs/solo-requests.md`（窓口のおねがい）
 - **それ以外はさわらない**：`js/game.js`・`index.html`・`game-data.json`・ほかのテスト・この `AGENTS.md`・`CLAUDE.md`・企画書。直してほしい所は `docs/solo-requests.md` か PR の説明に書く
+- **本体（`js/game.js`）を直す PR は出してよい**（2026-12-19 作者が決めた。ただし下の決まりを守る）：
+  - 1人用の仕事に要る所だけ（窓口を足す・1人用で見つけた本体のまちがいを直す）。対戦・通信・CPU・武器・技・画面の作りは変えない
+  - **1人用の PR とは分けて**、本体だけの PR を `main` へ出す（題に「本体：」とつける）。説明に、なぜ要るか・何を変えたか・回したテストを書く
+  - 名前を変えたり消したりしない（`window.PenGame` の窓口も）。窓口を足したら `PenGame.v` を1つ上げ、`docs/solo.md` に書く
+  - **末尾に足すだけの表**（`STATES`・`WLIST`・`MVLIST`・`CPUS`）は、途中に入れたり順番を変えたりしない（古い端末と番号がずれて通信対戦がこわれる）。`game-data.json` はさわらない
+  - テスト：`bash tools/test/run.sh terrain.js foe.js power.js` と自分の `solo*.js`。Claude が見て、ほかのテストも回してから入れる（入れないこともある。そのときは理由を書く）
+  - 迷ったら、今までどおり `docs/solo-requests.md` に書く（Claude が足す）
 - 本体の中のものは **`window.PenGame` からだけ** 使う。ペンペンの中身（`player.hp` など）を書きかえない。窓口が足りないときは、回り道をしないで `docs/solo-requests.md` に書く（Claude が足す）
 - ビルドなし・ライブラリを足さない（three.js r128 だけ。`PenGame.THREE` を使う）。1人用は **`js/solo.js` 1つ** に書く（`index.html` が読むのはこれだけ。`import`/`export` は使わない。外の画像・音のファイルも使わない）
 - **頼まれた仕事（仕様書の「今の仕事」）の範囲だけ** 作る。先の物（ほかの敵・ボス・クーラーボックスなど）は頼まれてから

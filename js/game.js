@@ -5109,7 +5109,8 @@ function openCard(k) {
     $('#jn').addEventListener('click', () => joinRoom(codeIn));
     showCode();
   } else if (k === 'solo' && SOLO.mod && SOLO.mod.card && soloCall(() => SOLO.mod.card(cb, PenGame), true)) {
-    // 1人用：solo.js が中身を作る（登録していなければ下の「準備中」）
+    // 1人用：solo.js が中身を作る（登録していなければ下の「準備中」）。下に「ためしの部屋」（js/trial.js。Claude のファイル）
+    trialBtn(cb);
   } else if (k === 'solo') {
     cb.innerHTML = `
       <p><b style="color:#ffd54a">ダンジョン（準備中）</b></p>
@@ -5118,6 +5119,7 @@ function openCard(k) {
       <p>持ち物は「クーラーボックス」に詰めて運びます（魚なども入る予定・1人用だけ）。</p>
       <button class="mb blue" id="prac2"><span>いまは「れんしゅう」で遊ぶ<small>攻撃してこない相手で技を試す</small></span></button>`;
     $('#prac2').addEventListener('click', startPractice);
+    trialBtn(cb);
   } else if (k === 'set') {
     cb.innerHTML = `
       <div class="tw">なまえ</div>
@@ -5180,6 +5182,8 @@ function renderCpuCard(cb) {
   }));
   $('#cpugo').addEventListener('click', startOffline);
 }
+// ためしの部屋のボタン（js/trial.js。地形の動きを試す部屋）。trial.js がこわれても、カードはそのまま
+function trialBtn(cb) { if (window.PenTrial) soloCall(() => window.PenTrial.button(cb, PenGame)); }
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
 $('#h-close').addEventListener('click', () => { if (cardK === 'join' || cardK === 'cpu') openCard('vs'); else closeCard(); });
 // 指で押したボタンを確実に反応させる（2026-12-16 作者「ボタンが押しにくい・何回押しても反応しづらい時がある」）。
