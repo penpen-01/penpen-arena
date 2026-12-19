@@ -187,7 +187,7 @@ const out = __dirname + '/out/';
     ok(roads.forks.every(ways => ways.filter(d => d > 3).length >= 3), '分かれ道3か所で3方向以上に歩ける', roads.forks);
     ok(roads.exit && roads.climb, '低い門をほふくで抜ける・2段よじ登って砲台へ', [roads.exit, roads.climb]);
     ok(roads.edges.every(([x, y, z], i) => y === 0 &&
-      Math.abs([x + 25.5, x - 69.5, x - 34.1, z - 85.9, x + 29.5, z - 99.5, x - 89.5][i]) < .08),
+      Math.abs([x + 29.5, x - 69.5, x - 34.1, z - 85.9, x + 29.5, z - 99.5, x - 89.5][i]) < .08),
       '本棚・ベッド・ラグ2面・部屋3面を跳びこせない', roads.edges);
 
     await ev(() => {
@@ -319,7 +319,7 @@ const out = __dirname + '/out/';
     ok(route.at(-1)[0] > 30.8, '入口からラグの前まで通しで歩ける', route);
     const gate = await ev(() => {
       const G = PenGame, camera = G.camera;
-      camera.position.set(19, 4.5, 69); camera.lookAt(40, 2.5, 70);
+      camera.position.set(81, 5.4, 68); camera.lookAt(58, 2.5, 70);
       __cost(camera);
       const king = G.solo.root.getObjectByName('toy-king');
       const crown = king.localToWorld(new G.THREE.Vector3(0, 6, 0));
@@ -329,17 +329,14 @@ const out = __dirname + '/out/';
     save('solo-rug', gate.image);
     ok(gate.visible, '奥から囲いの向こうに王冠が見える');
     const goal = await ev(() => {
-      __start(30, 70);
+      __start(69, 70);
       const G = PenGame;
-      __step(38, 1);
-      __dbg.freeze(false);
-      return { top: G.solo.top, clock: __dbg.clock, x: G.player.pos.x };
+      __step(48, -1); __step(150, -1, 0, true);
+      return { top: G.solo.top, locked: G.solo.root.getObjectByName('rug-door').visible,
+        arrow: G.solo.root.getObjectByName('shelf-arrow').visible, x: G.player.pos.x };
     });
-    ok(goal.top === 'ここから先は まだ（大ボスはつぎ）', '門の手前で案内', goal);
-    await p.waitForFunction(() => __dbg.gs === 'home', null, { timeout: 120000 });
-    const end = await ev(t => ({ dt: __dbg.clock - t, msg: document.querySelector('#h-cb #msg')?.textContent,
-      card: !!document.querySelector('#solo-go'), clean: !PenGame.solo.running && !PenGame.enemy.list.length }), goal.clock);
-    ok(end.dt >= 2 && end.msg === 'ラグの前まで来た！' && end.card && end.clean, '2秒後にホームの「ひとりで」に戻る', end);
+    ok(goal.top === 'かぎが かかっている' && goal.locked && goal.arrow && goal.x > 65,
+      '鍵なしでは門が開かず本棚へ案内（鍵を取ってクリアは solo-room.js）', goal);
     await open(true);
     const shifted = await measure();
     ok(original[0] === 1 && original[1] === 1 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
