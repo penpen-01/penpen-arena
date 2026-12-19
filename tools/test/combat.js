@@ -192,6 +192,9 @@ const SC = __dirname + '/out/';
   check('great quake', qk[0][0] === 40 && qk[0][1] === 12 && qk[1][1] === 0, qk);
   // 13) 双剣の連続攻撃：5回押すと a1→a5。武器ボタンの名前は「ステップ」
   await E(() => { const me = __dbg.player; me.setWeapon('twin_fang'); me.sta = 100; me.hp = me.max; me.state = 'idle'; me.iT = 0; me.pos.set(0, 0, 14); me.yaw = Math.PI; __dbg.setLock(null); });
+  // 持ちかえて最初の1回は、斬撃の見た目を初めて作るので1コマが長くなり、押した順がずれることがある（前からの不安定さ。2026-12-19 に調べた）→ 1回空振りしてから
+  await W(200); await p.keyboard.press('KeyJ'); await W(900);
+  await E(() => { const me = __dbg.player; me.sta = 100; me.state = 'idle'; me.pos.set(0, 0, 14); me.yaw = Math.PI; });
   await W(200);
   await E(() => { window.__mv = []; const me = __dbg.player; window.__iv = setInterval(() => { const k = me.state + ':' + me.mv; if (window.__mv[window.__mv.length - 1] !== k) window.__mv.push(k); }, 10); });
   for (let i = 0; i < 5; i++) { await p.keyboard.press('KeyJ'); await W(100); }   // 双剣は1段が短い（.3秒）。続けて押す

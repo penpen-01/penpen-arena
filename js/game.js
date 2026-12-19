@@ -2103,7 +2103,7 @@ const popScale = k => k >= 1 ? 1 : k < .6 ? .1 + 1.05 * ease(k / .6) : 1.15 - .1
 const ally = (a, b) => !!a && !!b && a !== b && a.team != null && a.team === b.team;
 function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) return null; return em === 'always' || Math.random() < E.p ? E.effect : null; }
 
-// 地形の動き（1人用。2026-12-18。当たりの形は Claude のおまかせ。モーションはまだ：作者に1つ見せてから作る）
+// 地形の動き（1人用。2026-12-18。当たりの形は Claude のおまかせ。モーション：お腹で滑る SLD・よじ登り CLB。ほかはまだ：作者に1つ見せてから作る）
 // crawl ほふくの速さ（倍）・reach よじ登れる縁の高さ（足もとから）・over よじ登って縁から入る長さ・climb よじ登りの秒
 // ladder はしごを登る速さ・ladFar はしごの前のどこまでで登り始めるか・ladTop 上の床まであとどれだけで上へ乗るか
 // slide0 滑り始めの速さ・slideA 坂を下る力（重さの何倍）・slideMax いちばん速い・slideSteer よこへ曲がる速さ・slideOut 坂を出てからも滑る秒
@@ -2113,9 +2113,9 @@ const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFa
 // fl ヒレの向き（体の座標：横・足の方・お腹の方）・rud 曲がるときにヒレを下げる量・bank 曲がるときに体をかたむける角
 // ft 足の位置（体の土台の座標。横・高さ・お腹の方）・fr 足の角（x：足の裏をうしろへ向ける・y：つま先の開き）・kick 足のぱたぱた・tail しっぽの向き（体の座標。足の方へ流す）
 const SLD = { lean: 1.22, in: 16, out: 18, up: .2, dsq: -.1, fl: [1, -.5, .28], rud: .35, bank: .3, ft: [.16, .02, .2], fr: [1.4, .22], kick: .12, tail: [0, -1, -.35] };
-// 体の前半分の表面の点（胴の座標。体の形 BODY_PROFILE と前後の厚み bodyDepth から1回だけ作る）。坂にいちばん近い点を探すのに使う
+// 体の前半分の表面の点（胴の座標。体の形 BODY_PROFILE と前後の厚み bodyDepth から1回だけ作る）。坂にいちばん近い点を探すのに使う（よじ登りの縁でも使う）
 let SLD_PTS = null;
-function slideLow(n, sx, sy) {
+function sldPts() {
   if (!SLD_PTS) {
     SLD_PTS = [];
     for (let y = 0; y <= 1.42; y += .05) for (let a = -100; a <= 100; a += 20) {
@@ -2123,10 +2123,33 @@ function slideLow(n, sx, sy) {
       SLD_PTS.push([r * Math.sin(a * Math.PI / 180), y, z * bodyDepth(y, z)]);
     }
   }
+  return SLD_PTS;
+}
+function slideLow(n, sx, sy) {
   let lo = 9;
-  for (const b of SLD_PTS) { const d = n.x * b[0] * sx + n.y * (PEN_LIFT + b[1] * sy) + n.z * b[2] * sx; if (d < lo) lo = d; }
+  for (const b of sldPts()) { const d = n.x * b[0] * sx + n.y * (PEN_LIFT + b[1] * sy) + n.z * b[2] * sx; if (d < lo) lo = d; }
   return lo;   // 体の土台の原点（足もと）を通る、向き n の面からの、いちばん近い点の高さ
 }
+// よじ登りのモーション（2026-12-19。企画書の Gemini の案「羽をパタパタさせて這い上がる」。数字は Claude が決めた）。時刻は よじ登りの秒（TERR.climb）を 1 とした割合：
+// a ヒレを縁へのばしてつく（ここから体が上がる）・b 足もとが縁の高さまで上がる（ここから前へ乗る）・fr ヒレを縁からはなし始める・land 立つ（着地）
+// crouch 始めのかがみ・str 上がる間の体の伸び・lean0 かがむときの前への倒れ・pull 上がりきったときの前への倒れ（お腹を縁にのせる）・back 倒れた分、体の下を壁からうしろへ逃がす長さ（いちばん大きく）
+// in ヒレをつく所（縁から内側へ）・w ヒレをつく所の幅（体のまん中から）・reach ヒレの付け根から先までの長さ・stretch ヒレをのばせる倍（両手持ちと同じ 1.45）
+// kick 足のパタパタ（1秒の回数・上げる高さ・つま先の角）・fl 縁をこえるときのヒレ（横・上・前。白い外側を上に）・tail しっぽをふる（1秒の回数・角）
+const CLB = { a: .16, b: .6, fr: .7, land: .9, crouch: -.12, str: .07, lean0: .1, pull: .9, back: .35, in: .05, w: .68, reach: .5, stretch: 1.45,
+  kick: [9, .08, .6], fl: [1, -.25, .2], tail: [8, .35] };
+// よじ登りの体と縁：体の前半分の点を前へ th 倒したとき、目の前の縁（前へ E より先・高さ T より下）にどれだけ入るか（前後の深さ）
+function clbIn(th, E, T, sx, sy) {
+  const c = Math.cos(th), s = Math.sin(th); let d = 0;
+  for (const b of sldPts()) { const y = PEN_LIFT + b[1] * sy, z = b[2] * sx, Y = y * c - z * s, Z = y * s + z * c; if (Y < T && Z - E > d) d = Z - E; }
+  return d;
+}
+// 縁の上（前へ E より先）に出た所が、縁の上の面（高さ 0）に入らないように体を上げる高さ
+function clbLift(th, E, sx, sy) {
+  const c = Math.cos(th), s = Math.sin(th); let u = 0;
+  for (const b of sldPts()) { const y = PEN_LIFT + b[1] * sy, z = b[2] * sx, Y = y * c - z * s, Z = y * s + z * c; if (Z > E && -Y > u) u = -Y; }
+  return u;
+}
+const _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _cI = new THREE.Quaternion(), _clv = new THREE.Vector3(), _cd = new THREE.Vector3();
 const _sTail = new THREE.Object3D(), _sv = new THREE.Vector3(), _sc = new THREE.Vector3(), _sUp = new THREE.Vector3(0, 1, 0), _sOne = new THREE.Vector3(1, 1, 1), _sE = new THREE.Euler();
 const _sq1 = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sm1 = new THREE.Matrix4(), _sm2 = new THREE.Matrix4();
 const _sa1 = new THREE.Vector3(), _sa2 = new THREE.Vector3(), _sa3 = new THREE.Vector3(), _sb1 = new THREE.Vector3(), _sb2 = new THREE.Vector3(), _sb3 = new THREE.Vector3();
@@ -2162,6 +2185,8 @@ class Fighter {
     Object.assign(this, { crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldDir: V3(0, 0, 1), sldT: 0, gc: null });
     // お腹で滑るモーション（SLD）：slOn 滑る姿勢を動かしている（武器をしまっている）、slK 起き上がりの残り、slN 坂の向き（自分の向きの座標）、sldNw 坂の向き（世界の座標）、slB 曲がる量
     Object.assign(this, { slOn: false, slK: 0, slN: V3(0, 1, 0), sldNw: V3(0, 1, 0), slB: 0 });
+    // よじ登りのモーション（CLB）：clOn よじ登る姿勢を動かしている（武器をしまっている）、clF 始めのヒレの形
+    Object.assign(this, { clOn: false, clF: null });
     // head / body：頭と体の装備。hidden：スタジオ表示（そうび・ずかん）で隠しているか
     this.head = okHead(o.head); this.body = okBody(o.body); this.hidden = false;
     this.p = buildPenguin({ head: this.head, body: this.body }); scene.add(this.p.root); this.setWeapon(o.weapon); this.sync();
@@ -2546,16 +2571,17 @@ class Fighter {
     if (!wall || !wall.ledge || -(mv.x * wnx + mv.z * wnz) / ml < .6) return;
     toLocal(wall, this.pos.x, this.pos.z); const top = topAt(wall, LZ), up = top - this.pos.y;
     if (up <= .4 || up > TERR.reach) return;
-    this.yaw = Math.atan2(-wnx, -wnz); this.climbTo(this.pos.x - wnx * TERR.over, top, this.pos.z - wnz * TERR.over);
+    this.yaw = Math.atan2(-wnx, -wnz); this.climbTo(this.pos.x - wnx * TERR.over, top, this.pos.z - wnz * TERR.over, .5);
   }
-  climbTo(x, y, z) { this.clb = { t: 0, x0: this.pos.x, y0: this.pos.y, z0: this.pos.z, x1: x, y1: y, z1: z }; this.vy = 0; this.sldT = 0; this.sqv += 1.2; sfx('jump', this, .5); }
-  // よじ登り・はしごの間の動き（モーションはまだ。作者に1つ見せてから作る）
+  // よじ登りを始める：x, y, z 乗る所・e 縁までの前への長さ（モーションで使う。縁は押し出しの半径 0.5 の先）
+  climbTo(x, y, z, e) { this.clb = { t: 0, x0: this.pos.x, y0: this.pos.y, z0: this.pos.z, x1: x, y1: y, z1: z, e, k0: 0 }; this.vy = 0; this.sldT = 0; this.sld = null; this.sqv += 1.2; sfx('jump', this, .5); }
+  // よじ登り・はしごの間の動き（よじ登りのモーションは climbAnim。はしごのモーションはまだ：作者に1つ見せてから作る）
   terrMove(dt, inp) {
     this.vel.set(0, 0, 0); this.kb.set(0, 0, 0); this.vy = 0; this.ground = false; this.dash = false; this.buf = this.sBuf = this.spBuf = 0; this.phase *= .85;
     const C = this.clb;
     if (C) {
-      // よじ登り：縁の高さまで上がってから（climb の前の 6割）、上へ乗る
-      const k = (C.t += dt) / TERR.climb, a = ease(clamp(k / .6, 0, 1)), b = ease(clamp((k - .6) / .4, 0, 1));
+      // よじ登り：ヒレを縁へのばしてから（CLB.a）、縁の高さまで上がり（CLB.b）、上へ乗る（モーションは climbAnim）
+      const k = (C.t += dt) / TERR.climb, a = ease(clamp((k - CLB.a) / (CLB.b - CLB.a), 0, 1)), b = ease(clamp((k - CLB.b) / (1 - CLB.b), 0, 1));
       this.pos.set(C.x0 + (C.x1 - C.x0) * b, C.y0 + (C.y1 - C.y0) * a, C.z0 + (C.z1 - C.z0) * b);
       if (k >= 1) { this.clb = null; this.pos.y = groundAt(this.pos.x, this.pos.z, C.y1); this.ground = true; }
       return;
@@ -2565,7 +2591,7 @@ class Fighter {
     this.yaw = c.yaw;
     if (inp.jump || inp.dodge) { this.lad = null; if (inp.jump) this.vy = 6; this.kb.set(-c.s * 5, 0, -c.c * 5); return; }
     if (Math.abs(push) > .3) this.pos.y += Math.sign(push) * TERR.ladder * dt;
-    if (this.pos.y >= c.h - TERR.ladTop) { this.lad = null; this.climbTo(this.pos.x + c.s * (TERR.over + .45 + 2 * c.hd), c.h, this.pos.z + c.c * (TERR.over + .45 + 2 * c.hd)); return; }
+    if (this.pos.y >= c.h - TERR.ladTop) { this.lad = null; this.climbTo(this.pos.x + c.s * (TERR.over + .45 + 2 * c.hd), c.h, this.pos.z + c.c * (TERR.over + .45 + 2 * c.hd), .45 + 2 * c.hd); return; }
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y);
     if (this.pos.y <= g) { this.pos.y = g; this.lad = null; this.ground = true; }
   }
@@ -2992,6 +3018,7 @@ class Fighter {
       crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldT: 0, gc: null });
     this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     if (this.slOn) this.slideEnd(true);
+    if (this.clOn) this.climbEnd(true);
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
     if (this.isPlayer) { if (!re) this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync(); sfx('revive', this, .7);
@@ -3205,6 +3232,7 @@ class Fighter {
   }
   anim(dt, spd) {
     if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
+    if (this.climbAnim(dt)) return;   // よじ登り（武器はしまってある）
     if (this.slideAnim(dt, spd)) return;   // お腹で滑る（武器はしまってある）
     const p = this.p, m = p.model, t = this.st;
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
@@ -3382,22 +3410,119 @@ class Fighter {
     this.sqv -= 1.4; sfx('dodge', this, .5);
   }
   // 起き上がり（滑り終わり）：体・足・ヒレの付け根を元にもどし、武器を持ち直す（持ち替えと同じポン。quiet なら音とポンなし）
-  slideEnd(quiet) {
-    const p = this.p, m = p.model; this.slOn = false; this.slK = 0; this.slB = 0;
+  slideEnd(quiet) { this.slOn = false; this.slK = 0; this.slB = 0; this.restPose(quiet); }
+  // 地形の動きのモーション（お腹で滑る・よじ登り）のあと：体・足・ヒレの付け根・しっぽを元にもどし、武器を持ち直す（持ち替えと同じポン。quiet なら音とポンなし）
+  restPose(quiet) {
+    const p = this.p, m = p.model;
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
     p.feet.forEach((f, i) => { const s = i ? 1 : -1; f.position.set(.26 * s, 0, .12); f.rotation.set(0, .5 * s, 0); });
-    for (const F of p.flips) F.pivot.rotation.set(0, 0, 0);
+    for (const F of p.flips) { F.pivot.rotation.set(0, 0, 0); F.pivot.scale.set(1, 1, 1); }
     p.tail.quaternion.copy(p.tail.userData.q0);
     setTwo(p, !!WT[this.wt].two);   // ヒレの付け根・開き・のび（両手持ちは柄をつかむ形へ）
     if (p.glove || p.dual) p.lf.children[0].rotation.z = p.flips[0].spread;   // 双剣・グローブの左のヒレの開きは右とそろえる（setWeapon と同じ）
     for (const w of [p.wpn, p.off]) if (w) w.visible = true;
     if (!quiet) { this.popAt = clock; this.sqv += 1.4; sfx('equip', this, .45); }
   }
+  // よじ登り（数字は CLB。位置の動きは terrMove）：両方のヒレを縁へのばしてつき、体を引き上げながら前へ倒して（縁に入らない分まで）お腹を縁にのせる。足は壁をパタパタける。
+  // 縁をこえるときは体を起こしながら（縁の上に出た所はめりこまない高さへ上げる）、ヒレを縁からはなして横へ広げ、足をそろえて立つ。
+  // 武器はしまい、立ったらポンと出す（お腹で滑るのと同じ）。途中で当たって落ちたら、すぐ元の姿にもどす。動かしている間は true を返す（ふだんの anim は動かさない）
+  climbAnim(dt) {
+    const C = this.clb;
+    if (!C || !this.alive) { if (this.clOn) this.climbEnd(); return false; }
+    if (!this.clOn) this.climbBegin();
+    const p = this.p, m = p.model, K = CLB, k = Math.min(1, C.t / TERR.climb);
+    for (const w of [p.wpn, p.off, p.cell, p.barrier, p.clip]) if (w) w.visible = false;
+    // 体の伸び縮み：かがむ → 引き上げる間は伸びる → 元にもどる（着地で少しつぶれる）
+    this.squash(dt, k < K.a ? K.crouch : k < K.b ? K.str : 0);
+    const ts = p.torso.scale, sx = ts.x, sy = ts.y, cy = Math.cos(this.yaw), sn = Math.sin(this.yaw);
+    // 縁：自分の前へ E の所に縁、自分の足もとから T 上に縁の上の面
+    const E = C.e - ((this.pos.x - C.x0) * sn + (this.pos.z - C.z0) * cy), T = C.y1 - this.pos.y;
+    // 体の前への倒れ：上がる間に前へ倒していく。お腹が壁に入る分は体をうしろへ逃がす（bk。ヒレでぶらさがって、足の方がうしろへふれる）。
+    // うしろへ逃がしきれない分は倒さない。縁をこえたら起こしていき、縁の上に出た所が上の面に入らないように上げる（lift）
+    let th, bk, lift = 0;
+    if (k < K.b) {
+      const want = K.lean0 + (K.pull - K.lean0) * ease(clamp((k - K.a) / (K.b - K.a), 0, 1));
+      let lo = 0, hi = want;
+      if (clbIn(hi, E, T, sx, sy) > K.back) for (let i = 0; i < 7; i++) { const md = (lo + hi) / 2; if (clbIn(md, E, T, sx, sy) <= K.back) lo = md; else hi = md; }
+      else lo = hi;
+      th = C.th = lo; bk = C.bk = clbIn(th, E, T, sx, sy);
+    } else {
+      const r = 1 - ease(clamp((k - K.b) / (K.land - K.b), 0, 1));
+      th = (C.th || 0) * r; bk = (C.bk || 0) * r; lift = clbLift(th, E + bk, sx, sy);
+    }
+    m.rotation.set(th, 0, 0); m.position.set(0, lift, -bk);
+    const c = Math.cos(th), s = Math.sin(th);
+    // ヒレ：始めの形 → 縁へのばしてつく（a）→ そのまま縁を押す（付け根から縁の点へ向け、届かなければ 1.45倍までのばす）→ はなして横へ広げる（fr〜land）→ 下ろす（立つ）
+    // 内側（ベージュ）は縁の面へ向ける。始めの形は武器ごとにちがうので、ふだんの付け根・開きへ寄せていく。立つときは武器を持つ前の形（両手持ちは柄を持つ所）へ
+    const two = !!WT[this.wt].two, wIn = ease(clamp(k / K.a, 0, 1)), wOut = ease(clamp((k - K.fr) / (K.land - K.fr), 0, 1)), wRest = ease(clamp((k - K.land) / (1 - K.land), 0, 1));
+    _cd.set(0, -c, s);   // 下の向き（体の座標）
+    p.flips.forEach((F, i) => {
+      const pv = F.pivot, sp = pv.children[0], fs = F.s, B = this.clF[i];
+      const z1 = two ? 0 : i && (p.glove || p.dual) ? p.flips[0].spread : F.spread * fs;   // 立ったときの開き（restPose と同じ）
+      _sv.set(.47 * fs, .9, .02);
+      if (k < K.a) pv.position.lerpVectors(B.p, _sv, wIn);
+      else if (k < K.land || !two) pv.position.copy(_sv);
+      else pv.position.lerp(_sc.set(G2.sh[0] * fs, G2.sh[1], G2.sh[2]), wRest);
+      sp.rotation.z = k < K.a ? B.z * (1 - wIn) : k < K.land ? 0 : z1 * wRest;
+      // 縁につく点（自分の座標 → 体の座標 → 胴の座標）。付け根からの向き b1 と長さ L
+      const py = T - lift, pz = E + K.in + bk;
+      _sb1.set(fs * K.w / sx, (py * c + pz * s - PEN_LIFT) / sy, (-py * s + pz * c) / sx).sub(pv.position);
+      const L = _sb1.length(); _sb1.divideScalar(L || 1);
+      const sIK = clamp(L / K.reach, .8, K.stretch);
+      // 今のヒレ（開き 0）：a1 手へ向かう向き・a2 内側（ベージュ）の向き → b1・b2（下の向き）へ
+      const ca = Math.cos(.55), sa = Math.sin(.55);
+      _sa1.set(0, -1, 0); _sa2.set(-fs * ca, 0, sa); _sa3.crossVectors(_sa1, _sa2); _sm2.makeBasis(_sa1, _sa2, _sa3).transpose();
+      const basis = (b1, q) => {
+        _sb2.copy(_cd).addScaledVector(b1, -_cd.dot(b1)); if (_sb2.lengthSq() < 1e-4) _sb2.set(-fs, 0, 0); _sb2.normalize(); _sb3.crossVectors(b1, _sb2);
+        return q.setFromRotationMatrix(_sm1.makeBasis(b1, _sb2, _sb3).multiply(_sm2));
+      };
+      basis(_sb1, _cq);
+      let q = _cq, sc = sIK;
+      if (k < K.a) { q = _cq2.copy(B.q).slerp(_cq, wIn); sc = B.sy + (sIK - B.sy) * wIn; }
+      else if (k >= K.fr) {
+        basis(_clv.set(fs * K.fl[0], K.fl[1], K.fl[2]).normalize(), _cq2);   // 横へ広げる（白い外側を上へ）
+        if (k < K.land) { q = _cq.slerp(_cq2, wOut); sc = sIK + (1 - sIK) * wOut; }
+        else { q = _cq2.slerp(_cI, wRest); sc = 1; }
+      }
+      pv.quaternion.copy(q); pv.scale.set(1, sc, 1);
+    });
+    // 足：上がる間は壁をパタパタける（かわりばんこに上げて、つま先を上下）。体が前へ倒れた分は少し起こす。縁をこえたら、そろえて立つ
+    const kw = ease(clamp((k - K.a * .5) / K.a, 0, 1)) * (1 - ease(clamp((k - K.b) / (K.land - K.b), 0, 1)));
+    p.feet.forEach((f, i) => {
+      const fs = i ? 1 : -1, ph = C.t * K.kick[0] * Math.PI * 2 + i * Math.PI, up = Math.max(0, Math.sin(ph)), rx = -th * (k < K.b ? .6 : 1) - K.kick[2] * Math.sin(ph) * kw;
+      let fy = K.kick[1] * up * kw; const fz = .12 + .06 * kw;
+      // 縁の上に出た足（つま先まで）は、上の面に入らないように上げる（体が前へ倒れている分）
+      if (k >= K.b && fz * c + fy * s + .25 - bk > E) { const lo = lift + fy * c - fz * s + footLow(i, th + rx); if (lo < 0) fy -= lo / c; }
+      f.position.set(.26 * fs, fy, fz); f.rotation.set(rx, .5 * fs, 0);
+    });
+    // しっぽ：上がる間は小さくふる
+    p.tail.quaternion.copy(p.tail.userData.q0).premultiply(_cq.setFromAxisAngle(_sUp, Math.sin(C.t * K.tail[0] * Math.PI * 2) * K.tail[1] * kw));
+    if (p.cape) p.cape.rotation.x += (.15 + .25 * kw + Math.sin(clock * 6 + this.yaw) * .05 - p.cape.rotation.x) * Math.min(1, dt * 14);
+    // ヒレが縁についた（パタン）・着地：小さな砂ぼこりと音
+    if (C.k0 < K.a && k >= K.a && !this.hidden) {
+      for (const fs of [-1, 1]) puff(_clv.set(this.pos.x + fs * K.w * cy + (E + K.in) * sn, C.y1 - .1, this.pos.z - fs * K.w * sn + (E + K.in) * cy), 0xe8d2ad, 2);
+      sfx('step', this, .6);
+    }
+    if (C.k0 < K.land && k >= K.land) { this.sqv -= 1.6; if (!this.hidden) puff(this.pos, 0xe8d2ad, 3); sfx('step', this, .5); }
+    C.k0 = k;
+    this.face(dt); beamFx(this); scopeFx(this); this.tint(dt);
+    return true;
+  }
+  // よじ登り始め：始めのヒレの形をおぼえる（そこから縁へのばす）。グローブで伸ばしたヒレは元の長さに。お腹で滑っている途中なら起こしてから
+  climbBegin() {
+    if (this.slOn) this.slideEnd(true);
+    this.clOn = true;
+    for (const F of this.p.flips) flipExt(F, 1);
+    this.clF = this.p.flips.map(F => ({ q: F.pivot.quaternion.clone(), p: F.pivot.position.clone(), sy: F.pivot.scale.y, z: F.pivot.children[0].rotation.z }));
+  }
+  // よじ登り終わり（立った・当たって落ちた）：元の形にもどして武器を持ち直す（ポン。quiet なら音とポンなし）
+  climbEnd(quiet) { this.clOn = false; this.clF = null; this.restPose(quiet); }
   // 勝利画面：武器と盾をしまう（見えなくする）。演出は全部の武器で同じ（武器が増えても作りなおさない。2026-12-17 作者）。
   // 両手持ち（大剣）のヒレの付け根と、左のヒレの開きを元にもどして右とそろえる（演出のヒレは左右の鏡うつしで動かす）
   stow() {
     const p = this.p;
     if (this.slOn) this.slideEnd(true);
+    if (this.clOn) this.climbEnd(true);
     for (const w of [p.wpn, p.off, p.cell, p.barrier]) if (w) w.visible = false;
     setTwo(p, false);
     p.lf.children[0].rotation.z = p.flips[0].spread;
@@ -3445,13 +3570,14 @@ class Fighter {
     else if (s === 'stun' && this.stunDur >= .5) e = 'dizzy';
     else if (this.flash > 0 || s === 'stun') e = 'hurt';
     else if (this.slOn && this.slK >= 1) e = 'happy';   // お腹で滑っている（わーい）
+    else if (this.clOn) e = 'angry';   // よじ登っている（うんしょ）
     else if (s === 'attack' || s === 'skill' || s === 'special' || s === 'charge' || s === 'rush' || s === 'guard') e = 'angry';
     else if (this.joyT > 0 || this.winT) e = 'happy';
     else if (this.loseT) e = 'sad';   // 試合に負けた（撃破数のルールの勝利画面）
     else if (this.hp < this.max * .3) e = 'sad';
     if ((e === 'normal' || e === 'sad') && this.blinkT < .12) { e = 'blink'; if (this.blinkT < 0) this.blinkT = rnd(1.8, 4.5); }
     if (this.cerA) mo = this.cerMo;
-    else if (e === 'angry') mo = s === 'attack' ? (this.mvD().hits.some(h => t >= h.t - .04 && t < h.t + .14) ? .5 : .1) : s === 'guard' ? .05 : .4;
+    else if (e === 'angry') mo = this.clOn ? .2 : s === 'attack' ? (this.mvD().hits.some(h => t >= h.t - .04 && t < h.t + .14) ? .5 : .1) : s === 'guard' ? .05 : .4;
     else mo = { hurt: .45, happy: .32, dizzy: .2, ko: .3 }[e] || 0;
     setExpr(p, e);
     p.jaw.rotation.x += (mo - p.jaw.rotation.x) * Math.min(1, dt * 18);
@@ -6348,7 +6474,7 @@ function frame(now) {
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock,
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
-  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, slideLow,
+  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, slideLow, CLB,
   step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
