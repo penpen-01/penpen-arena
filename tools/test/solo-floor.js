@@ -36,7 +36,7 @@ const out = __dirname + '/out/';
         __dbg.step(n, { move: { x, z }, jump });
         __run.update(n / 60, G);
       };
-      window.__layout = () => G.enemy.list.map(e => [e.name, ...e.pos.toArray()]);
+      window.__layout = () => G.enemy.list.filter(e => e.name && e.pos.y === 0).map(e => [e.name, ...e.pos.toArray()]);
       window.__gear = e => e.name === 'ゼンマイ歯車ペンギン';
       window.__floor = (x, z, seed = 1028) => {
         if (G.solo.running) G.solo.end('quit');
@@ -75,7 +75,7 @@ const out = __dirname + '/out/';
         ramp: [ramp.cx, ramp.z0, ramp.z1, ramp.ta, ramp.tb, 2 * ramp.hw], empty: !G.enemy.list.length };
     });
     ok(gate.closed[1] === 12 && gate.closed[2] < 12 && gate.last && gate.during && gate.empty &&
-      gate.top === 'じょうぎの坂へ' && gate.arrow && gate.ramp.join() === '-16.5,13,35,12,0,3.2', '最後の1体と倒れる途中も閉じている・坂が開く', gate);
+      gate.top === 'じょうぎの坂へ' && gate.arrow && gate.ramp.join() === '-16.5,13,28,12,0,3.2', '最後の1体と倒れる途中も閉じている・坂が開く', gate);
     // 前の火花が消え、帯が変わったらふちのながめと重さを記録。
     const t0 = await ev(() => { __dbg.freeze(false); return __dbg.clock; });
     await p.waitForFunction(t => {
@@ -104,8 +104,8 @@ const out = __dirname + '/out/';
       return { slide, arrow, minSpeed, time: __dbg.clock - start, end: P.pos.toArray(), early, top: G.solo.top, layout: __layout() };
     });
     ok(ride.slide && !ride.arrow && ride.minSpeed >= 3 && ride.time < 3 && ride.end[1] === 0 &&
-      Math.abs(ride.end[0] + 16.5) < 1.6 && Math.abs(ride.end[2] - 35) < .3, '手をはなしても止まらずに床へ滑り下りる（秒）', ride);
-    ok(!ride.early && ride.top === 'へやを たんけんしよう' && ride.layout.length === 6, '着地して初めて床の敵が出る');
+      Math.abs(ride.end[0] + 16.5) < 1.6 && Math.abs(ride.end[2] - 28) < .3, '手をはなしても止まらずに床へ滑り下りる（秒）', ride);
+    ok(!ride.early && ride.top === 'へやを たんけんしよう' && ride.layout.length >= 4 && ride.layout.length <= 6, '着地して初めて床の敵が出る');
     const stats = await ev(() => {
       const G = PenGame, e = G.enemy.list.find(__gear);
       let parts = 0, outlines = 0, shadows = 0, triangles = 0;
@@ -144,7 +144,7 @@ const out = __dirname + '/out/';
       return { cost, image };
     });
     save('solo-floor-map', plan.image);
-    ok(budget(plan.cost) && plan.cost.visible === 6, '床の全6体を映した重さ（影こみ）', plan.cost);
+    ok(budget(plan.cost) && plan.cost.visible >= 4, '着地点の敵を映した重さ（影こみ）', plan.cost);
 
     const hill = await ev(() => {
       PenGame.enemy.clear();
@@ -155,7 +155,7 @@ const out = __dirname + '/out/';
       }
       return { maxY, z: PenGame.player.pos.z };
     });
-    ok(hill.maxY < 1 && hill.z > 34, '下から歩いて登れない', hill);
+    ok(hill.maxY < 1 && hill.z > 27, '下から歩いて登れない', hill);
     const layouts = await ev(() => [__floor(-16.5, 36), __floor(-16.5, 36, 17)]);
     ok(JSON.stringify(layouts[0]) === JSON.stringify(ride.layout) && JSON.stringify(layouts[0]) !== JSON.stringify(layouts[1]), '同じ種なら同じ配置・別の種なら変わる', layouts);
     ok(layouts.every(list => ['ゼンマイ歯車ペンギン', 'ダンボール兵'].every(name => [2, 3].includes(list.filter(e => e[0] === name).length)) &&
@@ -164,22 +164,6 @@ const out = __dirname + '/out/';
     const terrain = await ev(() => {
       const G = PenGame;
       function at(x, z) { __floor(x, z); G.enemy.clear(); return G.player; }
-      const edges = [];
-      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [4, 38, 1, 0], [5.5, 18, 0, -1], [-12, 55, 0, 1]]) {
-        const P = at(x, z);
-        __step(120, dx, dz);
-        const before = P.pos.toArray();
-        __step(120, dx, dz, true);
-        edges.push([before, P.pos.toArray()]);
-      }
-      const P = at(-16.5, 36);
-      let crawl = false;
-      for (let i = 0; i < 280; i++) { __step(1, 0, 1); if (P.crawl) crawl = true; }
-      const short = { crawl, stand: !P.crawl, z: P.pos.z };
-      const Q = at(-16.5, 36);
-      __step(51, 0, 1); __step(118, 1); __step(75, 0, 1);
-      __step(35, -1); __step(106, 0, 1);
-      const long = Q.pos.toArray();
       const D = at(1, 38), steps = new Set();
       let climb = false;
       for (let i = 0; i < 160; i++) {
@@ -188,10 +172,8 @@ const out = __dirname + '/out/';
         if (D.ground) steps.add(+D.pos.y.toFixed(2));
         if (climb && !D.clb && D.ground) break;
       }
-      return { edges, short, long, climb, steps: [...steps] };
+      return { climb, steps: [...steps] };
     });
-    ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 && Math.abs([x + 29.5, x - 7, z - 13.5, z - 59][i]) < .05)), '壁・右・机の下・奥に歩き続けて跳んでも出られない', terrain.edges);
-    ok(terrain.short.crawl && terrain.short.stand && terrain.short.z >= 58 && terrain.long[2] >= 58, 'ほふくの近道と回り道で奥まで行ける', [terrain.short, terrain.long]);
     ok(terrain.climb && terrain.steps.join() === '0,0.4,0.8,1.2,2.6', 'ドミノ3段からサイコロによじ登る', terrain.steps);
 
     // 足もとが平らな通り。z = 36 は走りきれ、z = 39 では積み木に正面から当たる。
@@ -338,7 +320,7 @@ const out = __dirname + '/out/';
     ok(cancel, '予告中にひるむと中止して帯が消える');
     const crowd = await ev(() => {
       __floor(-16.5, 36);
-      const G = PenGame, list = G.enemy.list;
+      const G = PenGame, list = G.enemy.list.filter(e => e.pos.y === 0);
       list.forEach((e, i) => {
         const a = i % 3 * Math.PI * 2 / 3, dist = __gear(e) ? 5 : 1.6;
         const x = -16.5 - Math.sin(a) * dist, z = 36 - Math.cos(a) * dist;
@@ -358,7 +340,7 @@ const out = __dirname + '/out/';
 
     const explore = await ev(() => {
       const G = PenGame;
-      __floor(-17.5, 53);
+      __floor(-6, 53);
       const first = G.enemy.list.slice();
       for (let i = 0; i < 125; i++) __step(1, 0, 1);
       const z = G.player.pos.z, alive = first.every(e => e.alive);

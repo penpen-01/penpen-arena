@@ -46,6 +46,9 @@ const out = __dirname + '/out/';
     const initial = await ev(() => ({ p: PenGame.player.pos.toArray(), top: PenGame.solo.top,
       soldiers: PenGame.enemy.list.every(e => e.name === 'ダンボール兵' && e.r === .55 && e.h === 1.5 && e.hp === 30 && e.weight === 1 && e.grab) }));
     ok(initial.p[1] === 12 && initial.top === 'のこり ' + first.length && initial.soldiers, 'しゅっぱつで机の上に立つ・敵・残りの数', initial);
+    // 右の収納棚も定規と同時に開く。閉じている間は机のふちと同じ高さ。
+    const side = () => ev(() => PenGame.col.groundAt(22.5, 7));
+    ok(await side() === 15.8, '兵がいる間は壁ぞいへの道も閉じる');
     await quit();
     const other = await start(1247);
     // 鉛筆の奥から出る兵。20m 以上追ったあとは障害物で足止めされずに戻れるか。
@@ -260,6 +263,7 @@ const out = __dirname + '/out/';
       return { dt, arrow, running: G.solo.running, enemies: G.enemy.list.length, slide: !!G.player.sld };
     }, clear.clock);
     ok(open.dt >= 2 && open.arrow && open.running && !open.enemies && open.slide, '2秒後に坂が開いて同じ回のまま滑り出す', open);
+    ok(await side() === 12, '定規が開くと壁ぞいへの道も開く');
     await quit();
     ok(errors.length === 0, '最後までエラーなし', errors);
     console.log(ng.length ? 'NG ' + ng.length + '件' : 'ぜんぶOK');
