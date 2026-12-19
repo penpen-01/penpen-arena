@@ -35,6 +35,11 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     window.__crw = () => { const lo = [9, 9]; pts((m, v) => { const i = P.p.flips.findIndex(F => F.mesh === m); if (i >= 0) lo[i] = Math.min(lo[i], v.y - P.pos.y); });
       const u = P.p.up, a = new THREE.Vector3(0, .9, 0).applyMatrix4(u.matrixWorld), d = new THREE.Vector3(0, .9, .6).applyMatrix4(u.matrixWorld).sub(a);
       return { lo, face: Math.atan2(-d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI }; };
+    // 目（右・左）：絵の丸のふちの点（ほふくの目 p2 へ切り替えた分も入れる）の高さ÷横の幅と、目のいちばん下とくちばしのいちばん上の差（+ ですきま）
+    window.__eye = () => { upd(); let bk = -9; P.p.jaw.traverse(m => { if (m.isMesh && !m.userData.ol) { const b = new THREE.Box3().setFromObject(m); bk = Math.max(bk, b.max.y); } });
+      return P.p.eyes.map(e => { const g = e.geometry, A = g.attributes.position, B = g.attributes.p2, t = e.material.uniforms.uT.value, w = new THREE.Vector3(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+        for (let i = 129; i < 161; i++) { _v.fromBufferAttribute(A, i).lerp(w.fromBufferAttribute(B, i), t).applyMatrix4(e.matrixWorld); x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); y0 = Math.min(y0, _v.y); y1 = Math.max(y1, _v.y); }
+        return { asp: +((y1 - y0) / (x1 - x0)).toFixed(2), gap: +(y0 - bk).toFixed(3) }; }); };
     window.__at = z => { P.pos.set(0, 0, z); P.yaw = 0; P.vy = 0; P.ground = true; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); Object.assign(P, { state: 'idle', st: 0, clb: null, lad: null, sld: null, sldT: 0, gc: null, iT: 0, hp: P.max, flash: 0 }); };
     window.__go = (n, mv, stop) => { for (let i = 0; i < n; i++) { __dbg.step(1, { move: mv || { x: 0, z: 0 } }); __dbg.cam(1 / 60); __dbg.fx(1 / 60); if (stop && stop(P)) return i + 1; } return n; };
     window.__rest = () => { const p = P.p, r = a => a.map(v => +v.toFixed(3)), o = {};
@@ -63,6 +68,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   const UP = { x: 0, z: 1 };
   await ev(() => { __at(38); __go(60); });
   const r0 = await ev(() => __rest());
+  const eye0 = await ev(() => __eye());   // 立っているときの目（くらべる元）
 
   // ---- ほふく ----
   let n = await ev(() => __go(200, { x: 0, z: 1 }, P => P.crawl));
@@ -79,6 +85,9 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(s.top <= .8, 'ほふく：体がいちばん低い隙間（0.8）の天井に入らない（いちばん上 ' + s.top + '）');
   ok(s.face[0] > -15 && s.face[1] < 25, 'ほふく：顔が前を向く（下へ ' + s.face.join('〜') + '°）');
   ok(Object.keys(s.ex).every(e => /^(normal|blink)$/.test(e)), 'ほふく：進む間もふつうの丸い目 ' + JSON.stringify(s.ex));
+  // 体ごとつぶすと目が横長になる。目の部品だけ縦にのばすと浮いてツノとくちばしにかぶった（作者「目が浮いて見える」）→ 顔の面の上で縦長に貼って丸く見せる
+  const eye = await ev(() => __eye());
+  ok(eye.every((e, i) => e.asp > eye0[i].asp * .9 && e.asp < eye0[i].asp * 1.2 && e.gap > 0), 'ほふく：目が立っているときと同じくらい丸く見えて、くちばしにかぶらない ' + JSON.stringify({ eye, stand: eye0 }));
   ok(Math.max(...s.st) < .03 && s.dn > -.06, 'ほふく：ヒレが床についている間は床から浮かない・床に深く入らない ' + JSON.stringify({ st: s.st, dn: s.dn }));
   ok(Math.min(...s.sw) > .06 && s.both > 0, 'ほふく：ヒレを浮かせて前へもどす・両方ついている時がある（左右かわりばんこ） ' + JSON.stringify({ sw: s.sw, both: s.both }));
   s = await ev(() => { const P = PenGame.player, q0 = P.p.flips.map(F => F.pivot.quaternion.clone()), c0 = P.crP; __go(30, { x: 0, z: 0 }); const q1 = P.p.flips.map(F => F.pivot.quaternion.clone()); __go(20, { x: 0, z: 0 });

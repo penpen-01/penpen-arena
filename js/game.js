@@ -1026,10 +1026,10 @@ function makeEyeTex() {
 }
 const EYE_V = `
 #include <fog_pars_vertex>
-varying vec2 vUv;
+attribute vec3 p2; uniform float uT; varying vec2 vUv;
 void main() {
   vUv = uv;
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(mix(position, p2, uT), 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -1045,22 +1045,26 @@ void main() {
 function eyeMat() {
   if (!EYE_TEX) EYE_TEX = makeEyeTex();
   const m = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) }, uT: { value: 0 } }]),
     vertexShader: EYE_V, fragmentShader: EYE_F, fog: true, transparent: true, depthWrite: false,
   }), u = m.uniforms;
   u.tMap.value = EYE_TEX;   // 画像は全員で1枚（merge の後に入れないと1羽ごとに複製される）
   return m;
 }
 // 目のおわん：正面から見て丸く見えるように、正面の位置で絵を貼る
+// p2：ほふくの目（CRW.eye：横・縦の倍と上へずらす量）。体ごと低くつぶすと目が横長になるので、顔の上で細く縦長に貼っておき、つぶれて丸く見せる。
+// 目の部品だけ縦にのばすと顔の丸みから浮いた（作者「目が浮いて見える」）ので、どの点も顔の面の上に置く。uT（0〜1）で切り替える
 function eyeGeo(s) {
-  const cx = EYE_X * s, cy = EYE_Y, RS = [0, .02, .038, .052, .062, .069, .0745, .08, .086, EYE_R], NA = 32;
+  const cx = EYE_X * s, cy = EYE_Y, RS = [0, .02, .038, .052, .062, .069, .0745, .08, .086, EYE_R], NA = 32, [ex, ey, edy] = CRW.eye;
   const bump = q => q <= .0745 ? .012 + .02 * (1 - (q / .0745) ** 2) : .012 * Math.max(0, 1 - (q - .0745) / (EYE_R - .0745));
-  const pos = [], uv = [], idx = [];
+  const pos = [], p2 = [], uv = [], idx = [];
   RS.forEach((q, i) => {
     const n = i ? NA : 1;
     for (let j = 0; j < n; j++) {
       const a = j / NA * Math.PI * 2, x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q;
       pos.push(x, y, surfZ(x, y) + bump(q)); uv.push(.5 + Math.cos(a) * q / (2 * EYE_R), .5 + Math.sin(a) * q / (2 * EYE_R));
+      const x2 = cx + Math.cos(a) * q * ex, y2 = cy + edy + Math.sin(a) * q * ey;
+      p2.push(x2, y2, surfZ(x2, y2) + bump(q) * ex);
     }
   });
   for (let j = 0; j < NA; j++) idx.push(0, 1 + j, 1 + (j + 1) % NA);
@@ -1070,6 +1074,7 @@ function eyeGeo(s) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('p2', new THREE.Float32BufferAttribute(p2, 3));
   g.setIndex(idx); return g;
 }
 function setExpr(P, e) {
@@ -2205,9 +2210,9 @@ const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFa
 // ヒレは左右かわりばんこ：ななめ前・外へのばして床につき（中ほどの骨で先を床へ曲げる）、体が進む分だけうしろへ（床の上ですべらない）。うしろまで来たら浮かせて前へもどす。反対の足でける
 // sh ヒレの付け根（頭の骨の座標。ふだんは .47・.9・.02）・lean 前への倒れ・sq つぶし（横・高さ・前後）・dsq 体を少し縮める・bd 胸と頭の骨（- で起こす）・stride ヒレが1回ずつかく間に進む長さ・duty ヒレが床についている割合
 // w ヒレをつく所の幅（体のまん中から）・zf ヒレをつく所（前へ）・st ヒレをのばせる倍（体ごと低くつぶすので、見た目は よじ登りの 1.45 くらい）・ty ヒレの先をねらう高さ（中ほどを曲げて床にふれる）・lift ヒレを前へもどすときに上げる高さ・arc もどすときに外へ回す量・fb ヒレの中ほどの曲げ
-// roll 引いた方へ体をかたむける・yaw 引いた方へ頭を向ける・surge 引くたびに体が前後にのびちぢみ・kick 足でける角・cpx マントの角・eye 目を縦にもどす倍（つぶした分。丸く見せる）
+// roll 引いた方へ体をかたむける・yaw 引いた方へ頭を向ける・surge 引くたびに体が前後にのびちぢみ・kick 足でける角・cpx マントの角・eye ほふくの目（横の倍・縦の倍・上へずらす。eyeGeo の p2）
 const CRW = { sh: [.5, .65, .12], lean: 1.35, sq: [1.2, .43, 1.08], dsq: -.06, bd: [-.35, -.65], stride: 2, duty: .6, w: .95, zf: 1, st: 2.4, ty: 0, lift: .16, arc: .1, fb: .4,
-  roll: .07, yaw: .12, surge: .04, kick: .8, cpx: -.2, eye: 2.2 };
+  roll: .07, yaw: .12, surge: .04, kick: .8, cpx: -.2, eye: [.6, 1.5, .015] };
 const BNC = { minV: 8, flip: .6, c: .75 };
 // bd 胸と頭の骨を起こす角（- で背中の方へそらす。頭だけ少し起こして前を向く）・cape マントで起こした分をもどす割合・cpx 滑っている間のマントの角（平たい背中にそわせる）
 // お餅のつぶれ（2026-12-19 作り直し。作者「超斜めに不自然に落ちているようにしか見えない」→ Gemini の案「お餅のように平たくつぶれて滑る」）：
@@ -3525,9 +3530,8 @@ class Fighter {
     this.slBd += ((on ? 1 : 0) - this.slBd) * k;
     const BD = C ? CRW.bd : SLD.bd;
     if (this.slBd > 1e-3) bendBody(p, BD[0] * this.slBd, BD[1] * this.slBd, 0, C ? -sd * CRW.yaw * mk * this.slBd : 0);
-    // ほふく：体ごと低くつぶすと目が横長の楕円になるので、目だけ目のまん中で縦にもどす（CRW.eye 倍。作者「ふつうの丸い目」）
-    const ek = C ? 1 + (CRW.eye - 1) * this.slBd : 1;
-    for (const e of p.eyes) { e.scale.y = ek; e.position.y = EYE_Y * (1 - ek); }
+    // ほふく：体ごと低くつぶすと目が横長になるので、顔の面の上で縦長に貼った目（eyeGeo の p2）へ切り替える
+    for (const e of p.eyes) e.material.uniforms.uT.value = C ? this.slBd : 0;
     // 坂にいちばん近い体の点：点 v（sl の座標）の坂からの高さは N・(model の向き × つぶし × sl の向き × v) なので、N を sl の座標へもどして測る
     _sv.copy(N).applyQuaternion(_sq2.copy(m.quaternion).invert()).multiply(m.scale).applyQuaternion(_sq2.copy(p.sl.quaternion).invert());
     const lo = slideLow(_sv, ts.x, ts.y, ts.z, p);
@@ -3624,7 +3628,7 @@ class Fighter {
   restPose(quiet) {
     const p = this.p, m = p.model;
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); p.sl.quaternion.identity(); unbend(p);
-    for (const e of p.eyes) { e.scale.y = 1; e.position.y = 0; }   // ほふくで縦にもどした目
+    for (const e of p.eyes) e.material.uniforms.uT.value = 0;   // ほふくの目
     p.feet.forEach((f, i) => { const s = i ? 1 : -1; f.position.set(.26 * s, 0, .12); f.rotation.set(0, .5 * s, 0); });
     for (const F of p.flips) { F.pivot.rotation.set(0, 0, 0); F.pivot.scale.set(1, 1, 1); }
     p.tail.quaternion.copy(p.tail.userData.q0);
