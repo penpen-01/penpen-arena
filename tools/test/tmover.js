@@ -33,7 +33,7 @@ const SP = __dirname + '/out';
         C.box({ x: T.x, z: T.z, w: 4, d: 4, h: T.h });
         const sp = C.spiral({ x: SPc.x, z: SPc.z, r: 3.2, y1: T.h - .5, y0: .35, turns: 2, a0: -Math.PI / 2 });
         S.pts = [[T.x, T.h, T.z + 1.4], [T.x, T.h - .25, SPc.z - 2.2]].concat(sp, [[T.x, .12, SPc.z + 2.4], [T.x, 0, SPc.z + 5.6]]);
-        S.sl = C.slider({ pts: S.pts, w: 1.6, wall: .8 }); S.sl.mesh();
+        S.sl = C.slider({ pts: S.pts, w: 2.2, wall: .8 }); S.sl.mesh();
         S.path = C.path([[0, 0, 0], [4, 0, 0], [4, 0, 4], [0, 0, 4]], { loop: true });
       },
       update() { if (window.__u) window.__u(); },
@@ -148,7 +148,7 @@ const SP = __dirname + '/out';
   }, mv);
   for (const [mv, name] of [[{ x: 0, z: 0 }, 'スティックなし'], [{ x: 1, z: 0 }, 'スティック +x'], [{ x: -1, z: 0 }, 'スティック -x'], [{ x: 0, z: -1 }, 'スティック うしろ']]) {
     r = await slide(mv); console.log(name, JSON.stringify(r));
-    ok(r.end && r.lat < .4 && r.high < .25 && r.air < 12 && r.minV > 2.5, `らせんスライダー（${name}）：最後まで ${r.t}秒・道の中（よこ ${r.lat}m）・浮かない（${r.high}m・空中 ${r.air}コマ）・止まらない（いちばん遅くて ${r.minV}）`);
+    ok(r.end && r.lat < .7 && r.high < .25 && r.air < 12 && r.minV > 2.5, `らせんスライダー（${name}）：最後まで ${r.t}秒・道の中（よこ ${r.lat}m）・浮かない（${r.high}m・空中 ${r.air}コマ）・止まらない（いちばん遅くて ${r.minV}）`);
   }
   // 当たりを色で見る（動く床は水色。床といっしょに動く）
   await ev(() => { __u = null; PenGame.col.view(true); __S.lift.set(0, 2, 5, .4); const P = PenGame.player; P.pos.set(26, 0, 2); P.yaw = .6; __dbg.setCam(c => { c.position.set(18, 12, -4); c.lookAt(26, 2, 10); }); });

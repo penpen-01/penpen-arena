@@ -7030,7 +7030,7 @@ function spiralPts(o) {
 const SLIDER = { seg: .7, ww: .25, pad: .05 };
 function sliderMake(o) {
   o = o && typeof o === 'object' ? o : {};
-  const path = pathMake(o.pts, {}), w = o.w > 0 ? o.w : 1.6, wall = numOk(o.wall) ? Math.max(0, o.wall) : .8, thick = o.thick > 0 ? o.thick : .3, hw = w / 2, WW = SLIDER.ww;
+  const path = pathMake(o.pts, {}), w = o.w > 0 ? o.w : 2.2, wall = numOk(o.wall) ? Math.max(0, o.wall) : .8, thick = o.thick > 0 ? o.thick : .3, hw = w / 2, WW = SLIDER.ww;
   const n = Math.max(1, Math.round(path.len / SLIDER.seg)), Q = [];
   for (let i = 0; i <= n; i++) Q.push(path.at(path.len * i / n));
   // 点ごとの「右」（板の進む向きの右。曲がる所は前後の向きの間）とその広げ方

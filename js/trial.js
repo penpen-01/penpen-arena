@@ -73,7 +73,7 @@
     // らせんスライダー：塔の上から まっすぐ出て、2周して床へ
     const sp = C.spiral({ x: SPIRAL.x, z: SPIRAL.z, r: SPIRAL.r, y1: T.h - .5, y0: .35, turns: SPIRAL.turns, a0: -Math.PI / 2 });
     const pts = [[T.x, T.h, T.z + 1.4], [T.x, T.h - .25, SPIRAL.z - 2.2]].concat(sp, [[T.x, .12, SPIRAL.z + 2.4], [T.x, 0, SPIRAL.z + 5.6]]);
-    slider = C.slider({ pts, w: 1.6, wall: .8 });
+    slider = C.slider({ pts, w: 2.2, wall: .8 });   // 幅 2.2（2026-12-19 作者「もう少し広く」。1.6 では動きにくかった）
     slider.mesh(U.M(0xf29a2e));
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, T.h + .5, 12), U.M(0x8a8a8a)), SPIRAL.x, (T.h + .5) / 2, SPIRAL.z, root);   // まん中の柱（見た目だけ）
     sign(G, 'らせんスライダー（塔の上から）', T.z, T.h + 1.2, T.x - 2.9, .6);   // 塔の左に浮かせる（塔の前の面はリフトが通る・塔の上はカメラが通る）
