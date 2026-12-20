@@ -201,7 +201,8 @@ function rayCol(c, O, D, best) {
   }
   return t0 > 0 && t0 < best ? t0 : best;
 }
-function segHit(o, d, max) {
+// skip：道にそった滑り台（sl）を見ない（カメラ。らせんの上の周や壁で、カメラが寄りすぎないように）
+function segHit(o, d, max, skip) {
   let best = max; const q = ++colQ;
   let i = Math.floor(o.x / COL_CELL), j = Math.floor(o.z / COL_CELL);
   const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1, ax = Math.abs(d.x), az = Math.abs(d.z);
@@ -210,7 +211,7 @@ function segHit(o, d, max) {
   let tz = az > 1e-9 ? (d.z > 0 ? (j + 1) * COL_CELL - o.z : o.z - j * COL_CELL) / az : Infinity;
   for (let n = 0; n < 4096; n++) {
     const a = colGrid.get(cellKey(i, j));
-    if (a) for (const c of a) if (c.q !== q) { c.q = q; if (c.h >= 1) best = rayCol(c, o, d, best); }
+    if (a) for (const c of a) if (c.q !== q) { c.q = q; if (c.h >= 1 && !(skip && c.sl)) best = rayCol(c, o, d, best); }
     const tn = Math.min(tx, tz); if (tn > best) break;
     if (tx < tz) { i += si; tx += tdx; } else { j += sj; tz += tdz; }
   }
@@ -2307,6 +2308,8 @@ class Fighter {
     Object.assign(this, { sq: 0, sqv: 0, dsq: 0, blinkT: rnd(1, 4), joyT: 0, winT: 0, exprT: 0, exprF: '' });
     // 地形の動き（1人用の地形。TERR）：crawl ほふく中、clb よじ登り中、lad はしご中、sld 滑っている坂、sldV/sldDir 滑る速さと向き、sldT 坂を出てからも滑る残り、gc 立っている当たり
     Object.assign(this, { crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldDir: V3(0, 0, 1), sldT: 0, gc: null });
+    // 乗って動く床（MOVER）：cv 床から受けついだ速さ（空中の間だけ足す）・cvT 最後に床に運ばれた時刻
+    this.cv = V3(0, 0, 0); this.cvT = -1;
     // お腹で滑るモーション（SLD）：slOn 滑る姿勢を動かしている（武器をしまっている）、slK 起き上がりの残り、slN 坂の向き（自分の向きの座標）、sldNw 坂の向き（世界の座標）、slB 曲がる量
     Object.assign(this, { slOn: false, slK: 0, slN: V3(0, 1, 0), sldNw: V3(0, 1, 0), slB: 0, slM: 0, slMv: 0 });
     // よじ登りのモーション（CLB）：clOn よじ登る姿勢を動かしている（武器をしまっている）、clF 始めのヒレの形
@@ -2658,6 +2661,7 @@ class Fighter {
     if (this.state !== 'idle') this.dash = false;
     this.vel.add(this.kb); this.kb.multiplyScalar(Math.exp(-7 * dt));
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    if (!this.ground) { this.pos.x += this.cv.x * dt; this.pos.z += this.cv.z * dt; }   // 動く床から跳んだ・落ちた：床の速さを空中でも引きつぐ
     pushOut(this.pos, .5, this.pos.y);
     const wall = pushC, wnx = pushNx, wnz = pushNz;   // ぶつかった壁（よじ登れる縁を見る）
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y), gc = gHit, gc0 = this.gc;
@@ -2673,6 +2677,7 @@ class Fighter {
       else this.ground = false;
     }
     this.gc = this.ground ? gc : null; this.sld = this.gc && this.gc.slide ? this.gc : null;
+    if (this.ground && clock - this.cvT > MOVER.stale) this.cv.set(0, 0, 0);   // 動かない床に下りたら、受けついだ速さは消える
     // 頭の上：足もとから天井までが立っている高さより低ければ、ほふく。天井に頭が当たったら止める
     const cl = ceilAt(this.pos.x, this.pos.z, this.pos.y);
     this.crawl = cl - g < BODY_H;
@@ -3154,7 +3159,7 @@ class Fighter {
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: this.staMax,
       gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [],
       crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldT: 0, gc: null });
-    this.kb.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
+    this.kb.set(0, 0, 0); this.cv.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw;
     if (this.slOn) this.slideEnd(true);
     if (this.clOn) this.climbEnd(true);
     if (this.ldOn) this.ladderEnd(true);
@@ -4753,7 +4758,7 @@ function updateCamera(dt) {
   const right = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), fw = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
   // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる
   const base = cam.look.clone().add(V3(0, cam.up, 0)), off = dir.clone().multiplyScalar(cam.dist).addScaledVector(right, cam.side), ol = off.length();
-  let dist = ol; const hit = segHit(base, off.clone().divideScalar(ol), ol); if (hit < dist) dist = Math.max(1.2, hit - .35);
+  let dist = ol; const hit = segHit(base, off.clone().divideScalar(ol), ol, true); if (hit < dist) dist = Math.max(1.2, hit - .35);
   camera.position.copy(base).addScaledVector(off, dist / ol);
   let tgt = base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd);
   // 見上げてカメラが床にもぐるときは、床の少し上で止めて、見る向き（-dir）はそのまま（もぐり始めの瞬間は同じ向きなので、とばない）
@@ -4765,10 +4770,25 @@ function updateCamera(dt) {
     const c = Math.min(-pt, aH + camera.fov * Math.PI / 360 * .55);
     tgt = P.clone().add(V3(fw.x * Math.cos(c), Math.sin(c), fw.z * Math.cos(c)).multiplyScalar(10));
   }
+  slideCamera(dt, me, tgt);
   bossCamera(dt, me, C, fw, right, tgt);
   if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(tgt);
   cineBack(dt);
+}
+// ---------- 道にそった滑り台（らせんスライダー）のカメラ（2026-12-19） ----------
+// ふつうのカメラは「向きのうしろ」に置くので、らせんの曲がる所ではスライダーの外に出て、壁や上の周がペンペンの前にかぶる。
+// 滑り台の上では、カメラを滑り台の道の上（ペンペンの back 手前・高さ up）に置き、ペンペンの頭を見る。
+// 曲がる所でも、道の上どうしを結ぶ線は道の中を通るので（半径 3.2 で back 3.8 なら内へ 0.54m。道の半分の幅は 0.8）、壁がかぶらない。出たら rate でふつうのカメラへもどる
+const SLCAM = { back: 3.8, up: 1.4, look: .6, rate: 5 };
+function slideCamera(dt, me, tgt) {
+  const c = me.alive ? (me.sld && me.sld.sl ? me.sld : me.gc && me.gc.sl ? me.gc : null) : null;
+  if (c) { toLocal(c, me.pos.x, me.pos.z); const d = c.sd0 + LZ, q = c.sl.path.at(d - SLCAM.back); cam.slP = (cam.slP || V3()).set(q.x, q.y + SLCAM.up, q.z); cam.slY = c.sl.path.at(d).yaw; }
+  cam.sk = (cam.sk || 0) + ((c ? 1 : 0) - (cam.sk || 0)) * Math.min(1, dt * SLCAM.rate);
+  if (cam.sk < .001 || !cam.slP) return;
+  if (c) cam.yaw += angDiff(cam.yaw, cam.slY) * Math.min(1, dt * 8);   // 出たあとも、うしろから映すように
+  camera.position.lerp(cam.slP, cam.sk);
+  tgt.lerp(V3(me.pos.x, me.pos.y + SLCAM.look, me.pos.z), cam.sk);
 }
 // ---------- ボス戦の見上げるカメラ（2026-12-19。企画書「6. モード」の「大ボス」） ----------
 // 大ボスは高さ 約10m。ふつうのカメラは見下ろしたままなので顔が映らない。大きい敵にロックしている間
@@ -6420,7 +6440,7 @@ class Foe {
     const y = fnum(o.y, 0, -50, 1e4);
     this.pos = V3(fnum(o.x, 0, -1e5, 1e5), 0, fnum(o.z, 0, -1e5, 1e5)); this.yaw = fnum(o.yaw, 0, -1e3, 1e3);
     this.pos.y = this.fly ? Math.max(y, groundAt(this.pos.x, this.pos.z, y)) : groundAt(this.pos.x, this.pos.z, y);   // y は立つ高さの目安（そこから 0.4 までの床に立つ）。飛ぶ敵はその高さ
-    this.vel = V3(0, 0, 0); this.kb = V3(0, 0, 0);
+    this.vel = V3(0, 0, 0); this.kb = V3(0, 0, 0); this.cv = V3(0, 0, 0); this.cvT = -1;   // cv：動く床から受けついだ速さ（MOVER）
     Object.assign(this, { vy: 0, ground: !this.fly, wall: null, alive: true, state: 'idle', stun: 0, knock: false, iT: 0, hs: 0, combo: 0, comboT: 0, slowT: 0, burnT: 0, burnTick: 0, burner: null, blindT: 0,
       heldT: 0, heldT0: 0, heldBy: null, hitT: -99, lastBy: null, lastByT: -9, dealt: 0, kills: 0, assists: 0, sq: 0, lean0: 0, deadT: 0, dsc: 1, keep: false, upd: true, sndT: -9 });
     this.cdMap = new Map();   // 近接（strike）が当たった相手 → もう一度当たってよい時刻
@@ -6556,6 +6576,7 @@ class Foe {
     const vx = (free ? this.vel.x * sl : 0) + this.kb.x, vz = (free ? this.vel.z * sl : 0) + this.kb.z;
     this.kb.multiplyScalar(Math.exp(-FOE.fric * dt));
     this.pos.x += vx * dt; this.pos.z += vz * dt;
+    if (!this.ground && !this.fly) { this.pos.x += this.cv.x * dt; this.pos.z += this.cv.z * dt; }
     pushOut(this.pos, this.r, this.pos.y, this.h);
     this.wall = pushC ? { x: pushNx, z: pushNz } : null;
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y);
@@ -6565,6 +6586,7 @@ class Foe {
       if (this.pos.y <= g) { this.pos.y = g; this.vy = 0; this.ground = true; }
       else if (this.ground && this.vy <= 0 && this.pos.y - g < .45) { this.pos.y = g; this.vy = 0; }   // 坂・小さい段差を下りるときは足もとについていく
       else this.ground = false;
+      if (this.ground && clock - this.cvT > MOVER.stale) this.cv.set(0, 0, 0);
     }
     // 体の傾き：ひるむとうしろへ少し、ダウンで大きく（pose: false なら傾けない）
     const lt = !this.pose ? 0 : this.knock ? -FOE.knock : this.stun > 0 && !this.armor ? -FOE.lean : 0;
@@ -6768,8 +6790,9 @@ function soloTeardown() {
   SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; bossHide();
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
-  foeClear();
+  foeClear(); moverClear();
   if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
+  for (const m of movers) m.vg = null;
   if (SOLO.root) { scene.remove(SOLO.root); disposeTree(SOLO.root); SOLO.root = null; }
   if (SOLO.arena) { setCols(SOLO.arena[0], SOLO.arena[1]); SOLO.arena = null; }
   Object.assign(SOLO, { top: '', downAt: null, why: '' });
@@ -6848,15 +6871,228 @@ function colShape(c) {
   g.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
   return g;
 }
+// ---------- 乗って動く床（2026-12-19。1人用の列車・おもちゃ箱リフト。docs/solo.md「4. 地形の当たり」の「乗って動く床」） ----------
+// 床の形（parts）は今の箱・坂と同じ書き方で、床の中心（x, y, z）と向き（yaw）からの位置で書く。solo.js が毎コマ set で置き場所を決めると、
+// 本体は ①上に乗っている者（ペンペン・敵）を床と同じだけ運ぶ（平行に動く分と回る分。向きも回す）②形と当たりを動かす ③横からぶつかった者を押し出す。
+// 跳んだ・落ちたときは床の速さを空中で引きつぐ（cv）。数字は Claude が決めた：
+// stale 床に運ばれなくなってから受けついだ速さを消すまでの秒・vmax 受けつぐ速さの上限・on 乗っているとみなす足もとと床の上の面の差・edge 床の四角の外へのゆとり
+const MOVER = { stale: .06, vmax: 25, on: .08, edge: .15 };
+const movers = [];
+function moverPart(o) {
+  if (!o || typeof o !== 'object') throw new Error('mover：parts の形は { shape, x, z, w, d, h … } です');
+  const k = o.shape === 'ramp' || o.h1 != null ? 1 : 0, n = v => typeof v === 'number' && isFinite(v) ? v : 0;
+  if (!(o.w > 0) || !(o.d > 0) || !numOk(o.h)) throw new Error('mover：parts には w・d（0 より大きい）と h がいります');
+  return { k, o: Object.assign({}, o, { x: n(o.x), z: n(o.z), yaw: n(o.yaw), y0: n(o.y0), h: o.h, h1: k ? (numOk(o.h1) ? o.h1 : o.h) : undefined }) };
+}
+// 当たりの記録 c を、同じ記録のまま（ペンペンの gc が指している）新しい所へ置きなおす
+function colPlace(c, o, k) {
+  for (let i = Math.floor(c.x0 / COL_CELL); i <= Math.floor(c.x1 / COL_CELL); i++) for (let j = Math.floor(c.z0 / COL_CELL); j <= Math.floor(c.z1 / COL_CELL); j++) {
+    const a = colGrid.get(cellKey(i, j)), n = a ? a.indexOf(c) : -1; if (n >= 0) a.splice(n, 1);
+  }
+  const q = c.q; Object.assign(c, makeCol(o, k)); c.q = q; colGridAdd(c);
+}
+// 足もと（x, y, z）がこの当たりの上の面に乗っているか
+function onTop(c, x, y, z) {
+  toLocal(c, x, z); if (Math.abs(LX) > c.hw + MOVER.edge || Math.abs(LZ) > c.hd + MOVER.edge) return false;
+  return Math.abs(topAt(c, clamp(LZ, -c.hd, c.hd)) - y) < MOVER.on;
+}
+class Mover {
+  constructor(o) {
+    const parts = Array.isArray(o.parts) ? o.parts : [Object.assign({}, o, { x: 0, z: 0, yaw: 0, y0: 0 })];   // parts がなければ o そのものを1つの形にする
+    if (!parts.length) throw new Error('mover：parts が空です');
+    this.parts = parts.map(moverPart);
+    this.x = numOk(o.x) ? o.x : 0; this.y = numOk(o.y) ? o.y : 0; this.z = numOk(o.z) ? o.z : 0; this.yaw = numOk(o.yaw) ? o.yaw : 0;
+    this.t = clock; this.riders = []; this.mesh = o.mesh || null; this.vg = null;
+    this.cols = this.parts.map(P => { const c = makeCol(this.world(P), P.k); c.mv = this; colliders.push(c); colGridAdd(c); return c; });
+    if (this.mesh && !this.mesh.parent && SOLO.root) SOLO.root.add(this.mesh);
+    this.sync();
+  }
+  // 床の中の位置（部品 P）→ 世界の当たりの o
+  world(P) {
+    const o = P.o, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    return Object.assign({}, o, { x: this.x + o.x * c + o.z * s, z: this.z - o.x * s + o.z * c, yaw: this.yaw + o.yaw, h: o.h + this.y, h1: o.h1 == null ? undefined : o.h1 + this.y, y0: o.y0 + this.y });
+  }
+  sync() {
+    if (this.mesh) { this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.yaw; }
+    if (this.vg) { this.vg.position.set(this.x, this.y, this.z); this.vg.rotation.y = this.yaw; }
+  }
+  // 乗っている者：足もとが床の上の面にあって、上へ跳んでいない（ペンペンは立っている当たりがこの床でもよい）
+  ride(b, gc) {
+    if (gc && gc.mv === this) return true;
+    if (b.vy > .01) return false;
+    for (const c of this.cols) if (onTop(c, b.pos.x, b.pos.y, b.pos.z)) return true;
+    return false;
+  }
+  set(x, y, z, yaw, warp) {
+    if (![x, y, z].every(numOk)) return this;
+    if (!numOk(yaw)) yaw = this.yaw;
+    const x0 = this.x, y0 = this.y, z0 = this.z, da = yaw - this.yaw, dt = clock - this.t;
+    // ① 乗っている者を集める（動かす前の床で調べる）
+    const R = this.riders; R.length = 0;
+    if (!warp && SOLO.run) {
+      for (const f of fighters) if (f.owned && !f.clb && !f.lad && !(f.heldT > 0) && (f.ground || f.vy <= 0) && this.ride(f, f.ground ? f.gc : null)) R.push(f);
+      for (const e of foes) if (e.g && !e.fly && !(e.heldT > 0) && this.ride(e, null)) R.push(e);
+    }
+    // よじ登っている途中で、登る先がこの床の上（動いている列車に登る）：始めと登る先も床といっしょに動かす
+    const CL = [];
+    if (!warp && SOLO.run) for (const f of fighters) if (f.clb && !f.clb.rev && this.cols.some(c => onTop(c, f.clb.x1, f.clb.y1, f.clb.z1))) CL.push(f);
+    // ② 床を動かす
+    this.x = x; this.y = y; this.z = z; this.yaw = yaw;
+    this.parts.forEach((P, i) => colPlace(this.cols[i], this.world(P), P.k));
+    this.sync();
+    // ③ 運ぶ：床の中の同じ所へ（回る分も）。速さを残す（跳んだら引きつぐ）
+    const c = Math.cos(da), s = Math.sin(da);
+    for (const b of R) {
+      const dx = b.pos.x - x0, dz = b.pos.z - z0, nx = x + dx * c + dz * s, nz = z - dx * s + dz * c, ny = b.pos.y + (y - y0);
+      if (dt > 1e-4) { b.cv.set((nx - b.pos.x) / dt, 0, (nz - b.pos.z) / dt); if (b.cv.length() > MOVER.vmax) b.cv.setLength(MOVER.vmax); }
+      b.cvT = clock;
+      b.pos.set(nx, ny, nz); b.yaw += da;
+      b.vy = Math.min(b.vy, 0);
+      if (b.sync) b.sync();
+    }
+    for (const f of CL) {
+      const C = f.clb, mv = (px, pz) => { const dx = px - x0, dz = pz - z0; return [x + dx * c + dz * s, z - dx * s + dz * c]; };
+      [C.x0, C.z0] = mv(C.x0, C.z0); [C.x1, C.z1] = mv(C.x1, C.z1); C.y0 += y - y0; C.y1 += y - y0;
+      const q = mv(f.pos.x, f.pos.z); f.pos.set(q[0], f.pos.y + y - y0, q[1]); f.yaw += da; C.fy += da;
+      if (dt > 1e-4) f.cv.set(0, 0, 0); f.cvT = clock; f.sync();
+    }
+    // ④ 横からぶつかった者を押し出す（乗っている者は動かさない）
+    if (!warp && SOLO.run) {
+      let x0b = Infinity, z0b = Infinity, x1b = -Infinity, z1b = -Infinity;
+      for (const k of this.cols) { x0b = Math.min(x0b, k.x0); z0b = Math.min(z0b, k.z0); x1b = Math.max(x1b, k.x1); z1b = Math.max(z1b, k.z1); }
+      const near = (p, r) => p.x > x0b - r && p.x < x1b + r && p.z > z0b - r && p.z < z1b + r;
+      for (const f of fighters) if (f.owned && !R.includes(f) && !CL.includes(f) && !f.clb && !f.lad && near(f.pos, .5)) { pushOut(f.pos, .5, f.pos.y); f.sync(); }
+      for (const e of foes) if (e.g && !R.includes(e) && !(e.heldT > 0) && near(e.pos, e.r)) { pushOut(e.pos, e.r, e.pos.y, e.h); e.sync(); }
+    }
+    if (dt > 1e-4) this.t = clock;
+    return this;
+  }
+  remove() {
+    for (const c of this.cols) removeCol(c);
+    this.cols.length = 0; this.riders.length = 0;
+    const i = movers.indexOf(this); if (i >= 0) movers.splice(i, 1);
+    if (this.mesh && this.mesh.parent) this.mesh.parent.remove(this.mesh);
+    if (this.vg && this.vg.parent) this.vg.parent.remove(this.vg);
+  }
+}
+function moverAdd(o) {
+  const m = new Mover(o && typeof o === 'object' ? o : {}); movers.push(m);
+  if (SOLO.view) colView(true);   // 当たりを見せている間に足したら、見せなおす
+  // solo.js に渡す形（中身は書きかえさせない）
+  return { set: (x, y, z, yaw, warp) => { m.set(x, y, z, yaw, warp); }, remove: () => m.remove(),
+    get x() { return m.x; }, get y() { return m.y; }, get z() { return m.z; }, get yaw() { return m.yaw; },
+    get riders() { return m.riders.slice(); }, get cols() { return m.cols.slice(); }, get mesh() { return m.mesh; },
+    has: b => !!b && m.ride(b, b.ground ? b.gc : null) };
+}
+function moverClear() { for (const m of movers.slice()) m.remove(); movers.length = 0; }
+
+// ---------- 道（なめらかな曲線）：列車の線路・滑り台の道 ----------
+// pts：[[x, y, z], …]（{x, y, z} でもよい）。loop：輪にする。点と点の間をなめらかにつなぐ（Catmull-Rom）
+// 返す物：len 長さ・at(距離) → { x, y, z, yaw（進む向き）, dy（1m あたりの高さの変化） }。輪なら距離はぐるぐる回る
+function pathMake(pts, opt) {
+  const loop = !!(opt && opt.loop);
+  const P = (Array.isArray(pts) ? pts : []).map(p => Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : p).filter(vOk).map(p => V3(p.x, p.y, p.z));
+  if (P.length < 2) throw new Error('path：点が2つ以上いります');
+  const n = P.length, get = i => loop ? P[((i % n) + n) % n] : P[clamp(i, 0, n - 1)], spans = loop ? n : n - 1, SUB = 12;
+  const S = [];
+  for (let i = 0; i < spans; i++) {
+    const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+    for (let k = 0; k < SUB; k++) {
+      const t = k / SUB, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      S.push(V3(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z)));
+    }
+  }
+  S.push(loop ? S[0].clone() : P[n - 1].clone());
+  const L = [0]; for (let i = 1; i < S.length; i++) L.push(L[i - 1] + Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z, S[i].y - S[i - 1].y));
+  const len = L[L.length - 1];
+  return {
+    len, loop,
+    at(d) {
+      d = numOk(d) ? d : 0; d = loop ? ((d % len) + len) % len : clamp(d, 0, len);
+      let lo = 0, hi = L.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= d) lo = m; else hi = m; }
+      const a = S[lo], b = S[hi], k = L[hi] > L[lo] ? (d - L[lo]) / (L[hi] - L[lo]) : 0, h = Math.hypot(b.x - a.x, b.z - a.z);
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z), dy: h > 1e-6 ? (b.y - a.y) / h : 0 };
+    },
+  };
+}
+// らせんの点（上から下へ）：中心 x, z・半径 r・高さ y1（上）→ y0（下）・turns 回る数・a0 始めの角（0 で中心の +z の所。ラジアン）・cw 上から見て時計回り
+function spiralPts(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const r = o.r > 0 ? o.r : 3, turns = o.turns > 0 ? o.turns : 2, y1 = numOk(o.y1) ? o.y1 : 6, y0 = numOk(o.y0) ? o.y0 : 0, a0 = numOk(o.a0) ? o.a0 : 0, dir = o.cw === false ? -1 : 1;
+  const n = Math.max(8, Math.round(turns * 16)), out = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, a = a0 + dir * t * turns * 2 * Math.PI; out.push([(o.x || 0) + Math.sin(a) * r, y1 + (y0 - y1) * t, (o.z || 0) + Math.cos(a) * r]); }
+  return out;
+}
+// ---------- 道にそった滑り台（2026-12-19。らせんスライダー） ----------
+// 道を短い「滑る坂」（slide）の板に分け、両がわに ふちの壁をつける。曲がる所は板を少しのばして、外がわのすき間をふさぐ。
+// 滑る向きは板ごと（短いので、なめらかに曲がる）。数字は Claude が決めた：seg 板の長さの目安・ww ふちの壁の厚み・pad 板のつなぎ目の重ね
+const SLIDER = { seg: .7, ww: .25, pad: .05 };
+function sliderMake(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const path = pathMake(o.pts, {}), w = o.w > 0 ? o.w : 2.2, wall = numOk(o.wall) ? Math.max(0, o.wall) : .8, thick = o.thick > 0 ? o.thick : .3, hw = w / 2, WW = SLIDER.ww;
+  const n = Math.max(1, Math.round(path.len / SLIDER.seg)), Q = [];
+  for (let i = 0; i <= n; i++) Q.push(path.at(path.len * i / n));
+  // 点ごとの「右」（板の進む向きの右。曲がる所は前後の向きの間）とその広げ方
+  const segYaw = i => Math.atan2(Q[i + 1].x - Q[i].x, Q[i + 1].z - Q[i].z);
+  const turnAt = i => i <= 0 || i >= n ? 0 : angDiff(segYaw(i - 1), segYaw(i));
+  const cols = [], S = { path, w, wall, thick, cols };
+  const plank = (A, B, ta, tb, ww, th, lat, slide) => {   // A→B の板（lat：道の中心からよこへずらす量。右が +）
+    const yA = segYaw(A), L0 = Math.hypot(Q[B].x - Q[A].x, Q[B].z - Q[A].z); if (L0 < 1e-4) return;
+    // よこへずらした所の長さ：曲がる所では外がわほど長い。のばす量 = (|lat| + ww/2) × tan(曲がる角/2)
+    const eA = (Math.abs(lat) + ww / 2) * Math.tan(Math.abs(turnAt(A)) / 2) + SLIDER.pad, eB = (Math.abs(lat) + ww / 2) * Math.tan(Math.abs(turnAt(B)) / 2) + SLIDER.pad;
+    const k = (tb - ta) / L0, c = Math.cos(yA), s = Math.sin(yA), mx = (Q[A].x + Q[B].x) / 2, mz = (Q[A].z + Q[B].z) / 2, sh = (eB - eA) / 2;
+    // 右（+x がよこ。toLocal の lx）＝ 世界で (c, -s)
+    const x = mx + c * lat + s * sh, z = mz - s * lat + c * sh;
+    const r = { x, z, w: ww, d: L0 + eA + eB, yaw: yA, h: ta - k * eA, h1: tb + k * eB, thick: th, slide };
+    const cc = makeCol(r, 1); cc.sl = S; cc.sd0 = path.len * A / n + L0 / 2 + sh; colliders.push(cc); colGridAdd(cc); cols.push(cc);
+  };
+  for (let i = 0; i < n; i++) {
+    plank(i, i + 1, Q[i].y, Q[i + 1].y, w, thick, 0, true);
+    if (wall > 0) for (const sd of [-1, 1]) plank(i, i + 1, Q[i].y + wall, Q[i + 1].y + wall, WW, wall + thick, sd * (hw + WW / 2), false);
+  }
+  S.pts = Q.map(q => [q.x, q.y, q.z]);
+  return {
+    get len() { return path.len; }, get pts() { return S.pts.map(p => p.slice()); }, get cols() { return cols.slice(); }, at: d => path.at(d),
+    remove() { for (const c of cols) removeCol(c); cols.length = 0; },
+    mesh: mat => sliderMesh(S, Q, mat),
+  };
+}
+// 滑り台の見た目：道にそった半分の筒（底の板と両がわの壁。断面は角ばった U 字）。mat を省くとオレンジのプラスチック
+function sliderMesh(S, Q, mat) {
+  const hw = S.w / 2, W = S.wall, T = S.thick, WW = SLIDER.ww, n = Q.length - 1;
+  // 断面（u：右へ・v：上へ）。輪になった点の列。辺ごとに点を分けて、角をくっきりさせる
+  const F = W > 0 ? [[-hw - WW, W], [-hw - WW, -T], [hw + WW, -T], [hw + WW, W], [hw, W], [hw, 0], [-hw, 0], [-hw, W]] : [[-hw, 0], [-hw, -T], [hw, -T], [hw, 0]];
+  const pos = [], idx = [];
+  const frame = i => {   // 点 i の右向き（曲がる所は前後の間）と、角での広げ方
+    const a = i < n ? Math.atan2(Q[i + 1].x - Q[i].x, Q[i + 1].z - Q[i].z) : Math.atan2(Q[i].x - Q[i - 1].x, Q[i].z - Q[i - 1].z);
+    const b = i > 0 ? Math.atan2(Q[i].x - Q[i - 1].x, Q[i].z - Q[i - 1].z) : a, m = b + angDiff(b, a) / 2, k = 1 / Math.max(.3, Math.cos(angDiff(b, a) / 2));
+    return [Math.cos(m) * k, -Math.sin(m) * k];
+  };
+  const R = Q.map((q, i) => frame(i));
+  for (let e = 0; e < F.length; e++) {
+    const f0 = F[e], f1 = F[(e + 1) % F.length], base = pos.length / 3;
+    for (let i = 0; i <= n; i++) for (const f of [f0, f1]) pos.push(Q[i].x + R[i][0] * f[0], Q[i].y + f[1], Q[i].z + R[i][1] * f[0]);
+    for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = mat || M(0xf29a2e); m.side = THREE.DoubleSide;
+  const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true;
+  if (SOLO.root) SOLO.root.add(mesh);
+  return mesh;
+}
 function colView(on) {
   if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
   if (!on) return;
   const G = SOLO.view = new THREE.Group(); G.name = 'colview'; scene.add(G);
-  for (const c of colliders.concat(ladders)) {
-    const col = c.k === 2 ? 0xb04cff : c.bounce ? 0xff5fae : c.ledge ? 0xffd21a : c.k === 1 ? (c.slide ? 0xff8a1a : 0x2fbf4f) : 0x2f7dff, geo = colShape(c);
-    G.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .28, depthWrite: false })));
-    G.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: col })));
-  }
+  const one = (c, P) => {
+    const col = c.mvv ? 0x2fd8e8 : c.k === 2 ? 0xb04cff : c.bounce ? 0xff5fae : c.ledge ? 0xffd21a : c.k === 1 ? (c.slide ? 0xff8a1a : 0x2fbf4f) : 0x2f7dff, geo = colShape(c);
+    P.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .28, depthWrite: false })));
+    P.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: col })));
+  };
+  for (const c of colliders.concat(ladders)) if (!c.mv) one(c, G);
+  // 乗って動く床：床の中の形で作って、床といっしょに動かす（水色）
+  for (const m of movers) { const g = m.vg = new THREE.Group(); G.add(g); for (const P of m.parts) { const c = makeCol(P.o, P.k); c.mvv = true; one(c, g); } m.sync(); }
 }
 // ---------- 1人用のムービー（2026-12-19。ボス戦の紹介ムービーの窓口。企画書「1人用モードとGPTの分担」の「ボス戦の流れ」・docs/solo.md「6.5 ムービー」） ----------
 // ムービーの間：カメラは solo.js が決めたカット（shot）どおりに動く・自分のペンペンは操作できない（入力は全部 0。ロックも外す）・無敵・
@@ -6997,7 +7233,7 @@ function bossTick(dt) {
   }
 }
 const PenGame = {
-  v: 5,
+  v: 6,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -7006,6 +7242,12 @@ const PenGame = {
     box: soloOnly(o => addShape(o, 0)), ramp: soloOnly(o => addShape(o, 1)), ladder: soloOnly(o => addLadder(o)), remove: soloOnly(c => removeCol(c)),
     groundAt: (x, z, y) => groundAt(x, z, y == null ? 1e9 : y), ceilAt, segHit, view: colView,
     get list() { return colliders.concat(ladders); }, CELL: COL_CELL, BODY_H, CRAWL_H, TERR,
+    // 乗って動く床（列車・リフト。v6）：mover({ x, y, z, yaw, parts: [箱や坂の o（床の中心からの位置）], mesh }) → set(x, y, z, yaw) で動かす・riders 乗っている者・remove()
+    mover: soloOnly(o => moverAdd(o), '動く床を作れません'),
+    // なめらかな道（v6）：path(点の列, { loop }) → { len, at(距離) → {x, y, z, yaw, dy} }・spiral(o) らせんの点
+    path: (pts, o) => pathMake(pts, o), spiral: o => spiralPts(o),
+    // 道にそった滑り台（v6）：slider({ pts, w, wall, thick }) → { len, pts, at, cols, remove(), mesh(材質) }
+    slider: soloOnly(o => sliderMake(o), '滑り台を作れません'),
   },
   // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)
   fx: { sfx, toast, shake, puff, sparks, impact, particle },
@@ -7096,7 +7338,8 @@ let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, noDemo() { demoT = 1e9; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { const C = camC(); cam.pitch = clamp(v, C.pmin, C.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
-  step(n, inp) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); } } };
+  // solo：1人用の update（soloTick。動く床など）も呼ぶ
+  step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); } } };
 function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };

@@ -20,7 +20,7 @@ for a in "$@"; do
     motion) L+=("combat.js cb" snipe.js edge.js glove.js) ;;
     ui) L+=("screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" tap.js kobo.js) ;;
     net) L+=(net2.js net3.js) ;;
-    all) L+=(net2.js rules.js rocket.js sub.js cer.js snipe.js glove.js terrain.js foe.js power.js boss.js bcam.js beta.js solo-desk.js solo-floor.js solo-maze.js solo-room.js solo-boss.js trial.js tmotion.js tclimb.js tladder.js tcrawl.js tbone.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js tap.js kobo.js) ;;
+    all) L+=(net2.js rules.js rocket.js sub.js cer.js snipe.js glove.js terrain.js foe.js power.js boss.js bcam.js beta.js solo-desk.js solo-floor.js solo-maze.js solo-room.js solo-boss.js solo-map.js trial.js tmover.js tmotion.js tclimb.js tladder.js tcrawl.js tbone.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js tap.js kobo.js) ;;
     *) L+=("$a") ;;
   esac
 done
