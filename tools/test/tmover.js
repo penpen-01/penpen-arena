@@ -177,17 +177,19 @@ const SP = __dirname + '/out';
       P.pos.set(X + 2.5, 0, 4); P.vy = 0; __dbg.step(60, {}, true);   // 台の外（前の回の滑りが終わるまで）→ 台の上
       P.pos.set(X, 0, 4); __dbg.step(3, {}, true);
       const up = P.pos.y > 29.5, top = PenGame.solo.top; const fw = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) };   // 入口の向き（周の数で変わる。step の move は世界の向き）
-      let t = 0, maxY = 0, out = 0, k = 0;
+      let t = 0, maxY = 0, out = 0, k = 0, slow = 99, lx = P.pos.x, lz = P.pos.z;
       for (; k < 60 * 30; k++) {
         __dbg.step(1, { move: fw }, true);
         const rr = Math.hypot(P.pos.x + 13, P.pos.z - 20);
-        if (P.pos.y > 1 && P.pos.y < 29 && (rr > 6.5 + 1.15 || rr < 6.5 - 1.15)) out++;   // 道の外（半径 5.35〜7.65 の外）
+        if (P.pos.y > 1 && P.pos.y < 29 && (rr > 6.5 + 1.55 || rr < 6.5 - 1.55)) out++;   // 幅 3（2026-12-20）
+        if (k > 20 && P.pos.y > 1) { const sp = Math.hypot(P.pos.x - lx, P.pos.z - lz) * 60; if (sp < slow) slow = sp; }   // 引っかかり：いちばん遅い（よこの速さ）
+        lx = P.pos.x; lz = P.pos.z;   // 道の外（半径 5.35〜7.65 の外）
         if (P.pos.y < .2 && P.pos.x < -19) break;
       }
-      return { up, top, t: +(k / 60).toFixed(1), out, x: +P.pos.x.toFixed(1), slide: PenGame.col.list.filter(c => c.slide).length };
+      return { up, top, t: +(k / 60).toFixed(1), out, slow: +slow.toFixed(1), x: +P.pos.x.toFixed(1), slide: PenGame.col.list.filter(c => c.slide).length };
     }, [i, n]);
     console.log(n + '周', JSON.stringify(r));
-    ok(r.up && r.top.includes(n + '周') && r.out === 0 && r.t < 25, `高いらせん ${n}周：台で塔の上へ・下まで ${r.t}秒・道の外 ${r.out}コマ`);
+    ok(r.up && r.top.includes(n + '周') && r.out === 0 && r.t < 25 && r.slow > 2, `高いらせん ${n}周：台で入口へ・下まで ${r.t}秒・道の外 ${r.out}コマ・引っかからない（いちばん遅くて ${r.slow}m/秒）`);
   }
   await ev(() => { __dbg.freeze(false); PenGame.solo.end('quit'); });
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); console.log(ng.length ? 'NG ' + ng.length : 'ALL OK');
