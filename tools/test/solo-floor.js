@@ -165,7 +165,7 @@ const out = __dirname + '/out/';
       const G = PenGame;
       function at(x, z) { __floor(x, z); G.enemy.clear(); return G.player; }
       const edges = [];
-      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [4, 38, 1, 0], [5.5, 18, 0, -1], [-12, 55, 0, 1]]) {
+      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [4, 38, 1, 0], [-5.4, 18, 0, -1], [-12, 55, 0, 1]]) {
         const P = at(x, z);
         __step(120, dx, dz);
         const before = P.pos.toArray();
@@ -190,7 +190,7 @@ const out = __dirname + '/out/';
       }
       return { edges, short, long, climb, steps: [...steps] };
     });
-    ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 && Math.abs([x + 29.5, x - 7, z - 13.5, z - 59][i]) < .05)), '壁・右・机の下・奥に歩き続けて跳んでも出られない', terrain.edges);
+    ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 && Math.abs([x + 29.5, x - 7, z - 10.825, z - 59][i]) < .05)), '壁・右・机の下の段ボール・奥まで歩いて跳んでも越えない', terrain.edges);
     ok(terrain.short.crawl && terrain.short.stand && terrain.short.z >= 58 && terrain.long[2] >= 58, 'ほふくの近道と回り道で奥まで行ける', [terrain.short, terrain.long]);
     ok(terrain.climb && terrain.steps.join() === '0,0.4,0.8,1.2,2.6', 'ドミノ3段からサイコロによじ登る', terrain.steps);
 
