@@ -9,6 +9,11 @@
   // 乗って動く床とらせんスライダー（2026-12-19。道の右の広場）：リフトで塔へ上がって、らせんスライダーで下りる。その先に列車
   const TOWER = { x: 7.5, z: 8, w: 4, h: 6 }, LIFT = { x: 7.5, z: 4.85, w: 2.2, top: 5.7, wait: 1.5, move: 2.5 };
   const SPIRAL = { x: 10.7, z: 14.6, r: 3.2, turns: 2 }, TRAIN = { x: 11, z: 32, rx: 5.5, rz: 7, cars: 3, gap: 2.5, v: 2.4 };
+  // 高い らせんスライダー（2026-12-20。6c の前に周の数を決める）：高さ 30m・半径 6.5m を 1.5／2／3／4 周。道の左の広場。
+  // 台に乗ると、その周の数で作りなおして滑り台の入口へワープ（ためしの部屋だけ。コースではリフトで上がる）。出口はどの周でも -x へ（道から離れる向き）
+  // 2026-12-20 作者が試して「3周がいい」・「幅を広くして左右に少し動けると いい」「少し透明にすると景色が見られる」「最初だけ引っかかる」
+  //   → 幅 2.2 → 3・半透明（opacity）・入口を らせんの接線の向きの まっすぐ（lead）にした（前は まん中の塔の上から出て すぐ直角に曲がり、そこで止まっていた。塔の上に柵もなかった）
+  const BIG = { x: -13, z: 20, r: 6.5, h: 30, w: 3, lead: 3, opacity: .55, opts: [1.5, 2, 3, 4], first: 3, padZ: 4, padX: [-7, -10, -13, -16], pr: .8 };
   const BOSS = { x: 1.8, z: 2.4, r: .8, bx: 0, bz: -20, k: 3 };   // ボスの台（スタートの左わき）と、ためしのボスの出る所（スタートのうしろ）・大きさ（k 倍。3 で高さ 約10m＝大ボスと同じ）
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
@@ -25,8 +30,8 @@
     const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root;
     const wood = U.M(0xb98a5a), floor = U.M(0xc99b6b), wall = U.M(0x8f6a45), ruler = U.M(0xf2c94c), pad = U.M(0x4f9fd0), crate = U.M(0xc49a62);
     const box = (o, m) => { U.add(new THREE.Mesh(U.BX(o.w, o.h - (o.y0 || 0), o.d), m), o.x, (o.h + (o.y0 || 0)) / 2, o.z, root); return C.box(o); };
-    U.add(new THREE.Mesh(U.BX(46, .1, 96), floor), 7, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）                                   // 床（見た目だけ。当たりは高さ 0）
-    box({ x: -(LANE + .3), z: 24, w: .6, d: 56, h: 1.1 }, wall);            // 道の両わきの低い壁
+    U.add(new THREE.Mesh(U.BX(58, .1, 96), floor), 1, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）・左は高いらせんのために x -28 まで                                   // 床（見た目だけ。当たりは高さ 0）
+    box({ x: -(LANE + .3), z: 41, w: .6, d: 22, h: 1.1 }, wall);            // 道の両わきの低い壁。左はスタートから z 30 まで開けて、高いらせんの広場へ出られる
     box({ x: LANE + .3, z: 32, w: .6, d: 40, h: 1.1 }, wall);               // 右はスタートの近くを開けて、広場（リフト・スライダー・列車）へ出られる
     // 1 はしご → 滑り台（定規の坂。お腹で滑る）
     sign(G, 'はしご → すべり台', 5.97, 3.2, -1.25, .47);   // 箱の面の はしごの左（道の上に出すと、登る間カメラの前にかぶる）
@@ -54,6 +59,48 @@
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(BOSS.r, BOSS.r, .06, 24), U.M(0xd04a3a)), BOSS.x, .03, BOSS.z, root);
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
     moving(G);
+    big(G);
+  }
+  // 8 高いらせんスライダー（30m）。周の数を台で選ぶ
+  let bigSl = null, bigMesh = null, bigMat = null, bigN = 0;
+  function bigMake(G, turns) {
+    const C = G.col, B = BIG;
+    if (bigSl) { bigSl.remove(); bigSl = null; }
+    if (bigMesh) { bigMesh.parent && bigMesh.parent.remove(bigMesh); bigMesh.geometry.dispose(); bigMesh = null; }
+    const a0 = Math.atan2(Math.sin(Math.PI - turns * 2 * Math.PI), Math.cos(Math.PI - turns * 2 * Math.PI));   // 出口の角を π（-x へ出る）にそろえる（-π〜π になおす）
+    const sp = C.spiral({ x: B.x, z: B.z, r: B.r, y1: B.h - .6, y0: .35, turns, a0 });
+    const E = sp[sp.length - 1], S = sp[0], tx = Math.cos(a0), tz = -Math.sin(a0);   // らせんの始めの進む向き（上から見て時計回り）
+    const pts = [[S[0] - tx * B.lead, B.h, S[2] - tz * B.lead]].concat(sp, [[E[0] - 3, .12, E[2]], [E[0] - 6.5, 0, E[2]]]);
+    bigSl = C.slider({ pts, w: B.w, wall: .8 });
+    if (!bigMat) { bigMat = G.util.M(0x3fa7d6); bigMat.transparent = true; bigMat.opacity = B.opacity; bigMat.depthWrite = false; }
+    bigMesh = bigSl.mesh(bigMat);
+    bigN = turns;
+    const p = bigSl.at(.4); return { x: p.x, y: p.y + .05, z: p.z, yaw: p.yaw };   // ワープする所：入口の少し先（道の上）
+  }
+  function big(G) {
+    const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root, B = BIG;
+    bigSl = bigMesh = bigMat = null; bigN = 0;   // 前の回の物は本体が片づけてある（当たり・見た目）
+    U.add(new THREE.Mesh(U.BX(3, B.h, 3), U.M(0x9c7a52)), B.x, B.h / 2, B.z, root); C.box({ x: B.x, z: B.z, w: 3, d: 3, h: B.h });   // まん中の柱
+    bigMake(G, B.first); bigN = 0;   // 上の帯の「らせん ○周」は台に乗ってから出す
+    B.opts.forEach((n, i) => {
+      U.add(new THREE.Mesh(new THREE.CylinderGeometry(B.pr, B.pr, .06, 24), U.M(0x3fa7d6)), B.padX[i], .03, B.padZ, root);
+      sign(G, n + '周', B.padZ + 1.1, .7, B.padX[i], .4);
+    });
+    sign(G, 'らせん 30m（台に乗ると入口へワープ）', B.padZ + 2.2, 2.2, (B.padX[0] + B.padX[B.padX.length - 1]) / 2, .8);
+  }
+  // 台に乗ったら：その周の数で作りなおして、滑り台の入口へ（進む向きを向く）
+  function bigPads(G, run) {
+    const P = G.player, B = BIG; run.bigOk = run.bigOk || [];
+    B.opts.forEach((n, i) => {
+      const d = Math.hypot(P.pos.x - B.padX[i], P.pos.z - B.padZ);
+      if (d > B.pr + .7) run.bigOk[i] = true;
+      else if (d < B.pr && run.bigOk[i] !== false && P.ground) {
+        run.bigOk[i] = false;
+        const q = bigMake(G, n);
+        P.pos.set(q.x, q.y, q.z); P.vy = 0; P.vel && P.vel.set(0, 0, 0); P.yaw = q.yaw;
+      }
+    });
+    G.solo.top = 'ためしの部屋' + (bigN ? '（らせん ' + bigN + '周）' : '');
   }
   // 7 乗って動く床（G.col.mover）とらせんスライダー（G.col.slider）。v6。2026-12-19
   function moving(G) {
@@ -137,9 +184,9 @@
     return {
       sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
       update(dt, G) {
-        G.solo.top = 'ためしの部屋';
         tick(G);
         const P = G.player;
+        if (P) bigPads(G, this); else G.solo.top = 'ためしの部屋';
         if (P && P.pos.z > END && P.pos.y < .5) { P.pos.set(0, 0, 0); P.yaw = 0; }
         // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
         if (!P || !G.cine) return;
