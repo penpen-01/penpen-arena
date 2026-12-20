@@ -29,7 +29,7 @@ const out = __dirname + '/out/solo-boss-';
       window.__soloSeed = 3080;
       G.solo.start = run => {
         window.__run = run;
-        run.spawn = { x: 66.2, y: 0, z: 70, yaw: -Math.PI / 2 };
+        run.spawn = { x: -11.8, y: 0, z: 70, yaw: -Math.PI / 2 };
         return start(run);
       };
       window.__step = (n = 1, input) => {
@@ -42,10 +42,10 @@ const out = __dirname + '/out/solo-boss-';
         document.querySelector('#solo-go').click();
         for (const e of E.list) e.damage(100);
         __step(121);
-        G.player.pos.set(-32, 43.3, 40); // 鍵に上から触れる
+        G.player.pos.set(145, 36.5, 5); // 鍵に上から触れる
         __step();
         if (!document.querySelector('#solo-key')) throw new Error('鍵が取れない');
-        G.player.pos.set(66.2, 0, 70);
+        G.player.pos.set(-11.8, 0, 70);
         __step(); __step(65);
         for (let i = 0; i < 120 && !G.cine.active; i++) __step(1, { move: { x: -1, z: 0 } });
         if (!G.cine.active) throw new Error('門を通れない ' + G.player.pos.toArray() + G.solo.top);
@@ -113,8 +113,8 @@ const out = __dirname + '/out/solo-boss-';
     ok(skip.ok && skip.hp === 2700 && skip.r === 3 && Math.abs(skip.h - skip.height) < .3 && skip.eye >= 7.9 && skip.eye < 9 && skip.height >= 9.5 && skip.height < 11 &&
       skip.meshes <= 40 && skip.triangles <= 8000, 'スキップ・キングの大きさと部品（輪郭こみ）・棒・壁・門', skip);
     save('side', await ev(() => __picture(6.6, 5.3, -12, 3.7, 5, 0, 61).image));
-    for (const [name, x, z] of [['front', 13, 0], ['back', -13, 0]]) {
-      save(name, await ev(([x,z]) => __picture(x, 6, z, 0, 5, 0, 50).image, [x,z]));
+    for (const [name, x, z] of [['front', 13, 0], ['back', -8, 0]]) {
+      save(name, await ev(([x,z]) => __picture(x, 6, z, 0, 5, 0, x < 0 ? 82 : 50).image, [x,z]));
     }
     const walls = await ev(() => {
       const e = PenGame.boss.enemy, p = PenGame.player.pos;
@@ -124,9 +124,9 @@ const out = __dirname + '/out/solo-boss-';
       for (let i = -1; i < 36; i++) {
         const a = i < 0 ? 0 : (i + .5) * Math.PI / 18;
         const move = { x: Math.cos(a), z: Math.sin(a) };
-        p.set(50 + 10 * move.x, 0, 70 + 10 * move.z);
+        p.set(-28 + 10 * move.x, 0, 70 + 10 * move.z);
         __step(55, { move }); __step(100, { move, jump: true });
-        distances.push(Math.hypot(p.x - 50, p.z - 70));
+        distances.push(Math.hypot(p.x + 28, p.z - 70));
       }
       return [Math.min(...distances), Math.max(...distances)];
     });
@@ -162,7 +162,7 @@ const out = __dirname + '/out/solo-boss-';
         __step(1, { guard: action === 'guard' });
         if (e.yaw !== angle) straight = false;
         if (e.wall) wall = true;
-        max = Math.max(max, Math.hypot(P.pos.x - 50, P.pos.z - 70));
+        max = Math.max(max, Math.hypot(P.pos.x + 28, P.pos.z - 70));
       }
       return { warn, charge, straight, wall, max, rest: e.data.phase === 'rest', hp: P.hp, hits: __hits.length };
     }));
@@ -283,9 +283,9 @@ const out = __dirname + '/out/solo-boss-';
       __step(96, { move: { x: 1, z: 0 } });
       const x = G.player.pos.x;
       __dbg.freeze(false);
-      return { gone, x, top: G.solo.top };
+      return { gone, x, open: __object('exit-door').rotation.y > .3, top: G.solo.top };
     });
-    ok(end.gone && end.x > 65.5 && end.top === 'クリア！', '棒と壁が消えて門を出られる', end);
+    ok(end.gone && end.open && end.x > -12.5 && end.top === 'クリア！', '棒と壁が消え、出口が開いて門を出られる', end);
     await wait(() => __dbg.gs === 'home');
     ok(await ev(() => !PenGame.solo.running && document.querySelector('#solo-go') &&
       document.querySelector('#msg')?.textContent === 'おもちゃ箱キングを たおした！'), 'ひとりでのカードにクリア結果');
@@ -298,7 +298,7 @@ const out = __dirname + '/out/solo-boss-';
         const prev = e.data.phase;
         __step();
         if (prev === 'walk' && e.data.phase === 'tell') moves.push(e.data.move);
-        max = Math.max(max, Math.hypot(G.player.pos.x - 50, G.player.pos.z - 70));
+        max = Math.max(max, Math.hypot(G.player.pos.x + 28, G.player.pos.z - 70));
       }
       __dbg.freeze(false);
       return { dead: !G.player.alive, max, moves };
