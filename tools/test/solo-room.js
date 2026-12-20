@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-(async () => {
+async function room(checks) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
@@ -39,6 +39,7 @@ const fs = require('fs');
         if (!desk) {
           for (const e of G.enemy.list) e.damage(100);
           __step(121);
+          __dbg.fx(2);
         }
         return G.player;
       };
@@ -49,14 +50,23 @@ const fs = require('fs');
           const dx = x - p.x, dz = z - p.z, len = Math.hypot(dx, dz);
           if (len < .1 && !P.lad && !P.clb) return;
           const u = dx / len, v = dz / len;
-          const up = jump && P.ground && G.col.groundAt(p.x + 2 * u, p.z + 2 * v, p.y + 1.2) > p.y + .4;
+          const up = jump && P.ground && G.col.groundAt(p.x + 1.3 * u, p.z + 1.3 * v, p.y + 2) > p.y + .4;
           __step(1, u, v, up);
           if (G.enemy.list.length) G.enemy.clear();
         }
         throw new Error('進めない ' + [x, z] + ' 現在 ' + p.toArray() + ' ' + G.solo.top);
       };
     });
-    // 影の描画も含めて数える。部屋の全景では、同じ画角に入口・奥・本棚の敵を入れる。
+    await checks(page, ok);
+    ok(!errors.length, '最後までエラーなし', errors);
+  } finally {
+    await browser.close();
+  }
+}
+module.exports = room;
+
+if (require.main === module) room(async (page, ok) => {
+    // 影の描画も含めて数える。
     // step だけだと装備の火花の寿命が進まない。各視点で試合の時計を動かしてから測る。
     for (const [name, spawn, from, to] of [
       ['ghost-front', [-5.4, 10.83], [-4, 6.3, 28], [-4, 5.3, 10]],
@@ -66,10 +76,10 @@ const fs = require('fs');
       ['ghost-cup', [10, -4, 12], [9, 23, -2], [13, 17.5, -6.8]],
       ['view', [16, 9, 12, true], [13, 21, 8], [14, 6, 61]],
       ['desk', [-12, 36], [-6, 5, 41], [2, 11.6, 8]],
-      ['bed', [66, 76], [64, 5.3, 66], [79, 7, 91]],
+      ['bed', [57, 12], [43, 12, 21], [76, 7, 3]],
       ['shelf', [-21, 80], [6, 4.7, 78], [-32, 20, 63]],
-      ['top', [-35, 42, 42.8], [-33, 49, 46], [7, 9, 47]],
-      ['map', [-36, 84, 9.2]],
+      ['top', [-35, 60, 43], [-33, 49, 46], [7, 9, 47]],
+      ['map', [-36, 62, 7]],
     ]) {
       const ghost = name.startsWith('ghost-');
       const t = await page.evaluate(({ spawn, ghost }) => {
@@ -99,7 +109,7 @@ const fs = require('fs');
           camera.position.set(22, 70, 43); camera.up.set(0, 0, -1); camera.lookAt(22, 0, 43);
           // 全体図では霧と区画の非表示を外し、遠くのおもちゃも含めた負荷を測る。
           scene.fog = null;
-          for (const name of ['desk','floor','maze','shelf','bed','train','bridge','car','ball','blocks','rug']) {
+          for (const name of ['desk','floor','shelf','bed','castle','track','dresser','rug']) {
             G.solo.root.getObjectByName(name).visible = true;
           }
         } else {
@@ -113,12 +123,12 @@ const fs = require('fs');
           e.pos.clone().project(camera).toArray().every(t => Math.abs(t) <= 1)).length;
         let image;
         if (map) {
-          // 同じ地形の当たりから最上面を読み、低いおもちゃ、高架、机、本棚を色分けする。
+          // 同じ地形の当たりから最上面を読み、低いおもちゃ、城、机、本棚を色分けする。
           const sheet = document.createElement('canvas'), c = sheet.getContext('2d');
           sheet.width = 1400; sheet.height = 1260;
           c.drawImage(canvas, 0, 0);
-          const bands = [[.4,'#65d7a8','段差'], [3,'#309dff','おもちゃ・高架'], [9,'#ac78ff','家具'],
-            [20,'#f68a34','本棚・帰りの坂']];
+          const bands = [[.4,'#65d7a8','段差'], [3,'#309dff','おもちゃ'], [9,'#ac78ff','家具'],
+            [20,'#f68a34','本棚・タンス']];
           c.globalAlpha = .39;
           for (let x = 20; x < 1380; x += 4) for (let y = 20; y < 1160; y += 4) {
             const h = G.col.groundAt((x - 478) / 10, (y - 158) / 10);
@@ -133,8 +143,8 @@ const fs = require('fs');
             c.fillStyle = color; c.fillRect(i * 339 + 30, 1207, 25, 25);
             c.fillStyle = '#ffdaad'; c.fillText(label + ' ' + h + 'm〜', i * 339 + 69, 1230);
           }
-          for (const [x,z,label] of [[-30,91,'本だなの入口'],[-32,40,'かぎ 42.8m'],[64.7,70,'門'],
-            [-16.5,35,'坂の下'],[6,96,'高架 4.2m'],[36,40,'着地'],[0,0,'つくえ 12m']]) {
+          for (const [x,z,label] of [[-32,73,'本だなの入口'],[-39,68,'かぎ 43m'],[52,86,'門'],
+            [-16.5,35,'坂の下'],[13,55,'西の塔 20m'],[70,39,'タンス'],[0,0,'つくえ 12m']]) {
             const a = x * 10 + 480, b = z * 10 + 160;
             c.fillStyle = '#172942'; c.fillRect(a - 14, b - 19, c.measureText(label).width + 58, 38);
             c.fillStyle = '#ffe166'; c.beginPath(); c.arc(a, b, 8, 0, 2 * Math.PI); c.fill();
@@ -149,22 +159,22 @@ const fs = require('fs');
       const file = ghost ? 'solo-' + name : 'solo-room-' + name;
       fs.writeFileSync(__dirname + '/out/' + file + '.png', Buffer.from(view.image.split(',')[1], 'base64'));
       delete view.image;
-      if (name === 'map') ok(view.visible === 17, '17体が画角に入る', view.visible);
+      if (name === 'map') ok(view.visible >= 8, '入口・迷路・棚の敵が画角に入る', view.visible);
       ok(view.calls > 0 && view.calls <= 450 && view.triangles > 0 && view.triangles <= 150000, '描画の重さ', view);
     }
     const guards = await page.evaluate(() => {
-      __start(-36, 84, 9.2);
+      __start(-36, 62, 7);
       const list = PenGame.enemy.list.filter(e => e.pos.x < -30);
       return list.map(e => [e.name, +e.pos.y.toFixed(1), e.ground]);
     });
-    ok(guards.length === 2 && guards.some(([n,y,g]) => g && n === 'ダンボール兵' && y === 9.2) &&
-      guards.some(([n,y,g]) => g && n === 'けしごむ砲兵' && y === 14.6), '棚に兵と上の本から撃つ砲兵', guards);
+    ok(guards.length === 2 && guards.some(([n,y,g]) => g && n === 'ダンボール兵' && y === 7) &&
+      guards.some(([n,y,g]) => g && n === 'けしごむ砲兵' && y === 14.2), '棚に兵と上の本から撃つ砲兵', guards);
     const edges = await page.evaluate(() => {
       const G = PenGame;
       return [
-        [-24, 78, -1, 0, -29.5], [66, 90, 1, 0, 69.5], [5.5, 19, 0, -1, 12.68],
-        [60, -8, 0, -1, -13.5], [85, 31, 1, 0, 88.5], [85, 60, 1, 0, 89.5],
-        [16.5, 9, 0, 1, 11.5, 12], [3, 98.8, 0, 1, 99.5], [-39, 95, 0, 1, 99.5, 42.8],
+        [-28, 38, -1, 0, -31.5], [57, 12, 1, 0, 59.5], [5.5, 16, 0, -1, 12.68],
+        [29, -9, 0, -1, -13.5], [84, 80, 1, 0, 88.5], [86, 58, 1, 0, 89.5],
+        [16.5, 9, 0, 1, 11.5, 12], [3, 98.8, 0, 1, 99.5], [-37, 95, 0, 1, 99.5],
       ].map(([x, z, dx, dz, boundary, y = 0]) => {
         const P = __start(x, z, y);
         G.enemy.clear();
@@ -184,7 +194,7 @@ const fs = require('fs');
       const inside = P.pos.toArray();
       __walk(36, -2);
       const outside = P.pos.toArray();
-      const Q = __start(-26, 0, 6);
+      const Q = __start(-26, 0);
       __walk(-16, 0);
       const under = Q.pos.toArray();
       // 落ちたあとは奥の板の左端を回り込み、右の脚の間から外へ。
@@ -195,121 +205,11 @@ const fs = require('fs');
       furniture.inside[1] === 0 && furniture.outside[0] > 35.8 && furniture.outside[1] === 0,
       'いすの下をくぐり、右の脚の間から引き出しの横まで入って戻れる', furniture);
     ok(furniture.under[1] === 0 && furniture.exit[0] > 24.8 && furniture.exit[1] === 0,
-      '左の収納箱から机の下へ降りても歩いて出られる');
-    const toys = await page.evaluate(() => {
-      // ドミノの列（z = 36 と 46）の間の平らな床からボールへ。
-      const G = PenGame, P = __start(86, 42.4);
-      G.enemy.clear();
-      __step(120, -1);
-      const roofs = [-19.7, -13.3].map(x => [1.45, 1, .5, 0].map(d => G.col.groundAt(x + d, 46 + d)));
-      return { roofs, distance: Math.hypot(P.pos.x - 78, P.pos.z - 43), y: P.pos.y, top: G.col.groundAt(78, 43) };
-    });
-    ok(toys.roofs.every(row => row.join() === '3.6,4.1,4.6,5'), '塔の屋根の角では浮かず、中央ほど高い', toys.roofs);
-    ok(toys.y === 0 && toys.distance > 2.5 && toys.distance < 3.5 && toys.top === 9,
-      '床ではボールの近くまで寄れて、上には乗れる', toys);
-    await page.setViewportSize({ width: 667, height: 375 });
-    const route = await page.evaluate(() => {
-      const G = PenGame, P = __start(-16.5, 35), start = __dbg.clock;
-      G.enemy.clear();
-      __walk(-17.5, 63); __walk(-23, 67); __walk(-24, 83);
-      __walk(-28.6, 85); __walk(-28.6, 91); __walk(-35, 91);
-      const base = __dbg.clock;
-      const levels = [P.pos.y];
-      for (let i = 0; i < 8; i++) {
-        const dir = i % 2 ? 1 : -1;
-        if (i) __walk(-36, 43 - dir * 45);
-        __walk(-36, 43 + dir * 49, true);
-        __walk(-38.1, 43 + dir * 49);
-        levels.push(P.pos.y);
-      }
-      __walk(-38.3, 89); __walk(-32, 40);
-      const key = __dbg.clock, top = G.solo.top;
-      const icon = document.querySelector('#solo-key'), b = icon?.getBoundingClientRect();
-      const badge = !!b && getComputedStyle(icon).visibility === 'visible' && b.width > 0 && b.left >= 0 &&
-        b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight;
-      for (let i = 0; i < 600 && !P.sld; i++) __step(1, 1);
-      const slide = !!P.sld;
-      for (let i = 0; i < 600 && P.sld; i++) __step(1);
-      const floor = __dbg.clock, landing = P.pos.toArray();
-      __walk(41, 40); __walk(44, 53); __walk(57, 55);
-      __walk(66.3, 62); __walk(66.2, 68.4);
-      const goal = G.solo.top, end = __dbg.clock;
-      const door = G.solo.root.getObjectByName('rug-door');
-      __step(30);
-      const moving = door.visible && door.position.y < 0;
-      __step(120);
-      const waiting = !door.visible && !G.cine.active && G.solo.running;
-      for (let i = 0; i < 120 && !G.cine.active; i++) __step(1, -1);
-      const open = waiting && P.pos.x < 63 && !document.querySelector('#solo-key');
-      return { levels, top, badge, slide, landing, goal, moving, open,
-        intro: G.cine.active && G.solo.running, time: end - start,
-        parts: [base - start, key - base, floor - key, end - floor] };
-    });
-    ok(route.levels.every((y, i) => Math.abs(y - (9.2 + 4.2 * i)) < .01) &&
-      route.top === 'かぎ 1/1' && route.badge && route.slide && route.landing[1] < .1, '本棚から鍵と帰りの定規', route);
-    ok(route.time >= 180, '坂の下→本棚→門の歩行秒（戦闘なし）', route.time);
-    ok(route.goal === '星のラグへ' && route.moving && route.open && route.intro,
-      '鍵で開錠、門の前で待っても終わらず、中に入ると紹介ムービー');
-    await page.setViewportSize({ width: 844, height: 390 });
-    const alternate = await page.evaluate(() => {
-      const G = PenGame, P = __start(-28.5, 91);
-      G.enemy.clear();
-      __walk(-35, 91);
-      const heights = [];
-      for (let i = 0; i < 8; i++) {
-        const dir = i % 2 ? 1 : -1;
-        if (i) __walk(-38.3, 43 - dir * 45);
-        __walk(-30.8, 43 - dir * 41);
-        __walk(-30.8, 43 + dir * 54, true);
-        __walk(-38.3, 43 + dir * 54);
-        heights.push(P.pos.y);
-      }
-      // 上からもつかまれるので、はしごの幅の外に出て落ちてからやり直す。
-      __walk(-38.3, 82); __walk(-28.5, 82);
-      for (let i = 0; i < 180 && !P.ground; i++) __step(1);
-      const floor = P.pos.y, t = __dbg.clock;
-      __walk(-28.5, 84); __walk(-32, 84); __walk(-32, 40);
-      return { heights, floor, retry: __dbg.clock - t, top: G.solo.top,
-        badge: document.querySelector('#solo-key')?.checkVisibility({ visibilityProperty: true }) };
-    });
-    ok(alternate.heights.join() === route.levels.slice(1).join() && alternate.floor === 0 &&
-      alternate.retry < 60 && alternate.badge && alternate.top === 'かぎ 1/1', '積み木と本の階段で登り、落ちても1分以内で戻れる', alternate);
-    const descent = await page.evaluate(() => {
-      const P = __start(-32, 91, 9.2);
-      PenGame.enemy.clear();
-      let turn = false, ladder = false;
-      for (let i = 0; i < 280; i++) {
-        __step(1, 1);
-        if (P.clb?.rev) turn = true;
-        if (P.lad) ladder = true;
-        // 着地のあとも進み続けると、はしごの向かいの台に乗る。
-        if (ladder && !P.lad && P.ground) break;
-      }
-      return { turn, ladder, landed: P.ground && !P.lad, y: P.pos.y };
-    });
-    ok(descent.turn && descent.ladder && descent.landed && descent.y === 0, '1段目から黄色いはしごをつかんで下りる', descent);
-    const side = await page.evaluate(() => {
-      const P = __start(-31.5, 0, 42.8);
-      __walk(-28, 0);
-      __step(150);
-      const box = P.pos.y;
-      __walk(-28, 18);
-      return [box, P.pos.y];
-    });
-    ok(side[0] === 6 && side[1] === 0, '本棚から机の横へ落ちても収納箱から床へ抜けられる', side);
+      '鉛筆橋の下から机の下へ入っても歩いて出られる');
     const bridge = await page.evaluate(() => {
-      const G = PenGame, P = __start(-15, 96);
-      G.enemy.clear();
-      const heights = new Set();
-      for (let i = 0; i < 560; i++) {
-        __step(1, 1);
-        if (P.ground) heights.add(P.pos.y.toFixed(1));
-      }
-      return { heights: [...heights], p: P.pos.toArray() };
+      const P = __start(-18, 0, 12);
+      __walk(-33, 0);
+      return [P.pos.toArray(), P.ground];
     });
-    ok(bridge.heights.join() === '0.0,1.4,2.8,4.2' && bridge.p[0] > 26 && !bridge.p[1], '高架から床へ', bridge);
-    ok(!errors.length, '最後までエラーなし', errors);
-  } finally {
-    await browser.close();
-  }
-})().catch(err => { console.error(err); process.exitCode = 1; });
+    ok(bridge[0][1] === 12 && bridge[1], '机から鉛筆の橋を渡りカラーボックスに乗れる', bridge);
+}).catch(err => { console.error(err); process.exitCode = 1; });

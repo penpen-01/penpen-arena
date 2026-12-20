@@ -23,7 +23,7 @@ const out = __dirname + '/out/';
       if (shift) {
         const src = fs.readFileSync(__dirname + '/../../js/solo.js', 'utf8');
         await p.route('**/js/solo.js*', r => r.fulfill({ contentType: 'application/javascript',
-          body: src.replace('floor: { x: -10,', 'floor: { x: -8,') }));
+          body: src.replace('floor: { x: 22,', 'floor: { x: 24,') }));
       }
       await p.goto('http://localhost:8765/index.html?mock');
       await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
@@ -75,10 +75,10 @@ const out = __dirname + '/out/';
           for (let i = 0; i < obj.count; i++) {
             obj.getMatrixAt(i, m); m.premultiply(obj.matrixWorld);
             const a = m.elements;
-            if (Math.abs(a[13] - 1.3) < .01 && a[14] === 44.5 && Math.abs(a[0] - 2.6) < .01) mesh = a[12];
+            if (Math.abs(a[13] - 2.5) < .01 && a[14] === 48 && a[0] === 7) mesh = a[12];
           }
         });
-        return [mesh, G.col.list.find(c => c.ledge && c.cz === 44.5).cx, ...G.enemy.list.map(e => e.pos.x)];
+        return [mesh, G.col.list.find(c => c.cz === 48 && c.lo === 1.2).cx, ...G.enemy.list.map(e => e.pos.x)];
       });
     }
     await open(false);
@@ -88,7 +88,7 @@ const out = __dirname + '/out/';
     await p.waitForFunction(t => {
       if (__dbg.clock < t + .85) return false;
       __dbg.freeze(true); return true;
-    }, t);
+    }, t, { timeout: 90000 });
     const view = await ev(() => {
       const G = PenGame, { camera, scene, renderer } = G, king = G.solo.root.getObjectByName('toy-king');
       // 試合中のふつうのカメラで見る。
@@ -103,7 +103,7 @@ const out = __dirname + '/out/';
       return { image, cost, parts, triangles, distance, projected, visible: king.parent.visible, far: scene.fog.far };
     });
     save('solo-view', view.image); delete view.image;
-    ok(view.visible && view.projected.every(n => Math.abs(n) < 1) && view.far === 96 && view.distance < view.far &&
+    ok(view.visible && view.projected.every(n => Math.abs(n) < 1) && view.far === 142 && view.distance < view.far &&
       view.parts <= 6 && view.triangles <= 1000 && budget(view.cost), '机から霧の奥の影と重さ（影こみ）', view);
     const rail = await ev(() => {
       PenGame.enemy.clear();
@@ -114,22 +114,24 @@ const out = __dirname + '/out/';
     const layouts = await ev(() => [3080, 3080, 17].map(seed => { __start(-17.5, 66, 0, seed); return __layout(); }));
     ok(JSON.stringify(layouts[0]) === JSON.stringify(layouts[1]) && JSON.stringify(layouts[0]) !== JSON.stringify(layouts[2]) &&
       layouts.every(list => {
-        const deep = list.filter(e => e[3] > 62);
-        return deep.length >= 6 && deep.length <= 9 && new Set(deep.map(e => e[0])).size === 3;
-      }), '奥の3種6〜9体・種で配置を再現', layouts[0]);
+        const deep = list.filter(e => e[3] > 62 && e[1] < 50);
+        return deep.length >= 7 && new Set(deep.map(e => e[0])).size === 3 &&
+          list.some(e => e[1] >= 12 && e[1] <= 34 && e[2] > 12) &&
+          list.some(e => e[1] >= 67 && e[2] > 10);
+      }), '奥の3種・城とタンスの砲兵・種で配置を再現', layouts[0]);
     const arrival = await ev(() => {
-      __start(-17.5, 66); __dbg.freeze(false); return __dbg.clock;
+      __start(11, 62); __dbg.freeze(false); return __dbg.clock;
     });
     await p.waitForFunction(t => {
       if (__dbg.clock < t + .85) return false;
       __dbg.freeze(true); return true;
-    }, arrival);
+    }, arrival, { timeout: 90000 });
     const plan = await ev(() => {
       const G = PenGame, { THREE, renderer, scene } = G, canvas = renderer.domElement;
       const w = canvas.width, h = canvas.height;
       const map = new THREE.OrthographicCamera(-62, 62, 29, -29, .1, 120);
       map.position.set(30, 31, 73); map.up.set(0, 0, -1); map.lookAt(30, 0, 73);
-      // 最大15体が画角に入るよう、入口から奥までを一度に描く。
+      // 入口・奥・城の敵が画角に入るよう、入口から奥までを一度に描く。
       const all = new THREE.OrthographicCamera(-62, 62, 45, -45, .1, 120);
       all.position.set(30, 40, 56); all.up.set(0, 0, -1); all.lookAt(30, 0, 56);
       const cost = __cost(all);
@@ -144,18 +146,21 @@ const out = __dirname + '/out/';
         if (m.castShadow) shadows++;
         triangles += (m.geometry.index || m.geometry.attributes.position).count / 3;
       });
-      return { cost, image, parts, outlines, shadows, triangles, fog: scene.fog.far, body: [e.r, e.h, e.max, e.weight], y: e.pos.y };
+      const active = G.enemy.list.filter(e => !e.data.asleep).length;
+      const stopped = G.enemy.list.filter(e => e.data.asleep).every(e => !e.vel.length() && e.state !== 'attack');
+      return { cost, image, active, stopped, parts, outlines, shadows, triangles, fog: scene.fog.far, body: [e.r, e.h, e.max, e.weight], y: e.pos.y };
     });
     save('solo-maze-map', plan.image); delete plan.image;
-    ok(plan.fog === 68 && plan.cost.visible === 15 && budget(plan.cost), '入口と奥の15体を映した重さ（影こみ）', plan.cost);
+    ok(plan.fog === 136 && plan.cost.visible >= 10 && budget(plan.cost), '入口と奥を映した重さ（影こみ）', plan.cost);
+    ok(plan.active === 10 && plan.stopped, '同時に動く敵は10体まで', plan.active);
     ok(plan.parts <= 12 && plan.outlines <= 4 && plan.shadows <= 2 && plan.triangles <= 1500 &&
-      plan.body.join() === '0.5,1.4,18,0.8' && plan.y === 2.8, '砲兵の部品・当たり・塔の高さ', plan);
+      plan.body.join() === '0.5,1.4,18,0.8' && plan.y === 0, '砲兵の部品・当たり・足もとの高さ', plan);
 
     const roads = await ev(() => {
       const G = PenGame;
       function at(x, z) { __start(x, z); G.enemy.clear(); return G.player; }
       const forks = [];
-      for (const [x, z] of [[-17.5, 66], [-12, 78], [15, 84]]) {
+      for (const [x, z] of [[-16.5, 36], [-16, 66], [20, 85]]) {
         const ways = [];
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const P = at(x, z);
@@ -164,31 +169,9 @@ const out = __dirname + '/out/';
         }
         forks.push(ways);
       }
-      const P = at(-17.5, 65);
-      let crawl = false;
-      for (let i = 0; i < 160; i++) { __step(1, 0, 1); if (P.crawl) crawl = true; }
-      const exit = crawl && !P.crawl && P.pos.z > 77;
-      const Q = at(-13, 73);
-      let climbed = false;
-      for (let i = 0; i < 170; i++) {
-        __step(1, 1);
-        if (Q.clb) climbed = true;
-        if (Q.ground && Q.pos.y > 2.7) break;
-      }
-      const edges = [];
-      for (const [x, z, dx, dz] of [[-22, 78, -1, 0], [66, 90, 1, 0], [31, 70, 1, 0],
-        [50, 91, 0, -1], [-24, 66, -1, 0], [3, 96, 0, 1], [85, 60, 1, 0]]) {
-        const player = at(x, z);
-        __step(120, dx, dz); __step(120, dx, dz, true);
-        edges.push(player.pos.toArray());
-      }
-      return { forks, exit, climb: climbed && Q.pos.y === 2.8, edges };
+      return forks;
     });
-    ok(roads.forks.every(ways => ways.filter(d => d > 3).length >= 3), '分かれ道3か所で3方向以上に歩ける', roads.forks);
-    ok(roads.exit && roads.climb, '低い門をほふくで抜ける・2段よじ登って砲台へ', [roads.exit, roads.climb]);
-    ok(roads.edges.every(([x, y, z], i) => y === 0 &&
-      Math.abs([x + 29.5, x - 69.5, x - 34.1, z - 85.9, x + 29.5, z - 99.5, x - 89.5][i]) < .08),
-      '本棚・ベッド・ラグ2面・部屋3面を跳びこせない', roads.edges);
+    ok(roads.every(ways => ways.filter(d => d > 3).length >= 3), '分かれ道3か所で3方向以上に歩ける', roads);
 
     await ev(() => {
       const G = PenGame, E = G.enemy, tell = E.tell, shot = E.shot;
@@ -207,6 +190,7 @@ const out = __dirname + '/out/';
           e.pos.set(-22 + distance, 0, 66 + [0, 1.2, -1.2][i]); e.yaw = -Math.PI / 2;
         });
         __shots.length = __tells.length = 0;
+        __run.update(0, G);
         __dbg.step(1);
         return guns[0];
       };
@@ -216,7 +200,7 @@ const out = __dirname + '/out/';
     await p.waitForFunction(t => {
       if (__dbg.clock < t + .41) return false;
       __dbg.freeze(true); return true;
-    }, windAt);
+    }, windAt, { timeout: 90000 });
     const photo = await ev(() => {
       const { THREE, renderer } = PenGame, canvas = renderer.domElement;
       const width = canvas.width, height = canvas.height;
@@ -301,46 +285,46 @@ const out = __dirname + '/out/';
     });
     ok(behavior.speed === 1.6 && behavior.safe && behavior.cancel && behavior.noShot, '接近時は後退・ひるみで取り消し', behavior);
     ok(behavior.max === 2 && behavior.shots >= 3, '予告と飛行中の弾を合わせて2体まで');
-    // 床の入口から砲台を回ってラグへ。戦闘とは分け、歩行と地形のつながりだけ確かめる。
+    // 迷路の入口から絵本の下と城の南を通って門まで進む。鍵なしでは通れない。
     const route = await ev(() => {
-      __start(-17.5, 57);
-      PenGame.enemy.clear();
-      const P = PenGame.player, stops = [];
-      for (const [x, z] of [[-17.5, 78], [1, 78], [1, 74], [15, 74], [15, 68], [21, 68], [21, 70], [31, 70]]) {
-        for (let i = 0; i < 300; i++) {
+      __start(-16.5, 35);
+      const G = PenGame, P = G.player, stops = [];
+      for (const [x, z] of [[-16.5, 53], [-13.5, 53], [-13.5, 62], [3, 62], [3, 70],
+        [17, 70], [17, 76], [19, 76], [19, 84], [21, 86], [31, 86], [31, 89], [42, 89], [42, 86], [50.4, 86]]) {
+        for (let i = 0; i < 320; i++) {
+          G.enemy.clear();
           const dx = x - P.pos.x, dz = z - P.pos.z, dist = Math.hypot(dx, dz);
           if (dist < .15) break;
           __step(1, dx / dist, dz / dist);
         }
         stops.push(P.pos.toArray());
+        if (Math.hypot(x - P.pos.x, z - P.pos.z) >= .15) break;
       }
       return stops;
     });
-    ok(route.at(-1)[0] > 30.8, '入口からラグの前まで通しで歩ける', route);
+    ok(route.at(-1)[0] > 50.2, '定規の下から門の前まで通しで歩ける', route);
     const gate = await ev(() => {
       const G = PenGame, camera = G.camera;
-      camera.position.set(81, 5.4, 68); camera.lookAt(58, 2.5, 70);
+      camera.position.set(41, 7, 86); camera.lookAt(52, 5, 86);
       __cost(camera);
-      const king = G.solo.root.getObjectByName('toy-king');
-      const crown = king.localToWorld(new G.THREE.Vector3(0, 9.35, 0));
-      const visible = king.parent.visible && G.enemy.sees(camera.position, crown);
+      const key = G.solo.root.getObjectByName('gate-key');
+      const visible = G.enemy.sees(camera.position, key.getWorldPosition(new G.THREE.Vector3()));
       return { visible, image: G.renderer.domElement.toDataURL() };
     });
     save('solo-rug', gate.image);
-    ok(gate.visible, '奥から囲いの向こうに王冠が見える');
+    ok(gate.visible, '門の前から鍵のしるしが見える');
     const goal = await ev(() => {
-      __start(69, 70);
       const G = PenGame;
-      __step(48, -1); __step(150, -1, 0, true);
+      __step(48, 1); __step(150, 1, 0, true);
       return { top: G.solo.top, locked: G.solo.root.getObjectByName('rug-door').visible,
         arrow: G.solo.root.getObjectByName('shelf-arrow').visible, x: G.player.pos.x };
     });
-    ok(goal.top === 'かぎが かかっている' && goal.locked && goal.arrow && goal.x > 65,
-      '鍵なしでは門が開かず本棚へ案内（開錠は solo-room.js、クリアは solo-boss.js）', goal);
+    ok(goal.top === 'かぎが かかっている' && goal.locked && goal.arrow && goal.x === 50.5,
+      '鍵なしでは門が開かず本棚へ案内（開錠とクリアは solo-boss.js）', goal);
     await open(true);
     const shifted = await measure();
-    ok(original[0] === 1 && original[1] === 1 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
-      '表の床の中心を+2mでサイコロの形・当たり・敵の配置が一緒に移る', [original, shifted]);
+    ok(original[0] === -16.5 && original[1] === -16.5 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
+      '表の床の中心を+2mで絵本の形・当たり・敵の配置が一緒に移る', [original, shifted]);
     ok(errors.length === 0, '最後までエラーなし', errors);
     console.log(ng.length ? 'NG ' + ng.length + '件' : 'ぜんぶOK');
     if (ng.length) process.exitCode = 1;

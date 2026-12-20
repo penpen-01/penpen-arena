@@ -29,7 +29,7 @@ const out = __dirname + '/out/solo-boss-';
       window.__soloSeed = 3080;
       G.solo.start = run => {
         window.__run = run;
-        run.spawn = { x: 66.2, y: 0, z: 70, yaw: -Math.PI / 2 };
+        run.spawn = { x: 50.4, y: 0, z: 86, yaw: Math.PI / 2 };
         return start(run);
       };
       window.__step = (n = 1, input) => {
@@ -42,12 +42,12 @@ const out = __dirname + '/out/solo-boss-';
         document.querySelector('#solo-go').click();
         for (const e of E.list) e.damage(100);
         __step(121);
-        G.player.pos.set(-32, 43.3, 40); // 鍵に上から触れる
+        G.player.pos.set(-39, 43.3, 68); // 鍵に上から触れる
         __step();
         if (!document.querySelector('#solo-key')) throw new Error('鍵が取れない');
-        G.player.pos.set(66.2, 0, 70);
+        G.player.pos.set(50.4, 0, 86);
         __step(); __step(65);
-        for (let i = 0; i < 120 && !G.cine.active; i++) __step(1, { move: { x: -1, z: 0 } });
+        for (let i = 0; i < 200 && !G.cine.active; i++) __step(1, { move: { x: .95, z: -.3 } });
         if (!G.cine.active) throw new Error('門を通れない ' + G.player.pos.toArray() + G.solo.top);
         window.__t0 = __dbg.clock;
       };
@@ -64,7 +64,7 @@ const out = __dirname + '/out/solo-boss-';
         document.querySelector('#cine-skip').click();
         const e = G.boss.enemy;
         window.__origin = e.pos.clone();
-        G.player.pos.set(e.pos.x + distance, 0, e.pos.z);
+        G.player.pos.set(e.pos.x - distance, 0, e.pos.z);
         if (half) e.damage(e.max / 2 + 1, G.player);
         __tells.length = __hits.length = __shots.length = 0;
         return e;
@@ -86,7 +86,7 @@ const out = __dirname + '/out/solo-boss-';
       window.__picture = (x, y, z, tx, ty, tz, fov = 53) => {
         const { renderer, scene, THREE } = G, c = new THREE.PerspectiveCamera(fov, 1.8, .1, 200);
         // 構図はキングの登場位置からの相対座標。
-        c.position.set(x, y, z).add(__origin); c.lookAt(__origin.x + tx, ty, __origin.z + tz);
+        c.position.set(-x, y, -z).add(__origin); c.lookAt(__origin.x - tx, ty, __origin.z - tz);
         const { width, height } = renderer.domElement;
         renderer.setSize(1296, 720, false);
         const info = renderer.info;
@@ -124,9 +124,9 @@ const out = __dirname + '/out/solo-boss-';
       for (let i = -1; i < 36; i++) {
         const a = i < 0 ? 0 : (i + .5) * Math.PI / 18;
         const move = { x: Math.cos(a), z: Math.sin(a) };
-        p.set(50 + 10 * move.x, 0, 70 + 10 * move.z);
+        p.set(71 + 10 * move.x, 0, 80 + 10 * move.z);
         __step(55, { move }); __step(100, { move, jump: true });
-        distances.push(Math.hypot(p.x - 50, p.z - 70));
+        distances.push(Math.hypot(p.x - 71, p.z - 80));
       }
       return [Math.min(...distances), Math.max(...distances)];
     });
@@ -162,7 +162,7 @@ const out = __dirname + '/out/solo-boss-';
         __step(1, { guard: action === 'guard' });
         if (e.yaw !== angle) straight = false;
         if (e.wall) wall = true;
-        max = Math.max(max, Math.hypot(P.pos.x - 50, P.pos.z - 70));
+        max = Math.max(max, Math.hypot(P.pos.x - 71, P.pos.z - 80));
       }
       return { warn, charge, straight, wall, max, rest: e.data.phase === 'rest', hp: P.hp, hits: __hits.length };
     }));
@@ -220,7 +220,7 @@ const out = __dirname + '/out/solo-boss-';
       let hits = 0;
       for (let i = 0; i < 60 * 240 && e.alive; i++) {
         const hp = e.hp;
-        __dbg.step(1, { attack: true, move: { x: -1, z: 0 } });
+        __dbg.step(1, { attack: true, move: { x: 1, z: 0 } });
         if (e.hp < hp) hits++;
         if (i % 6 === 0) __dbg.fx(.1);
       }
@@ -280,12 +280,12 @@ const out = __dirname + '/out/solo-boss-';
       const G = PenGame;
       const gone = !G.boss.enemy && !document.body.hasAttribute('data-boss') && !__object('king-wall').visible &&
         !__object('rug-door').visible && !G.enemy.list.length;
-      __step(96, { move: { x: 1, z: 0 } });
+      for (let i = 0; i < 96; i++) __step(1, { move: { x: -.95, z: .3 }, dash: true });
       const x = G.player.pos.x;
       __dbg.freeze(false);
       return { gone, x, top: G.solo.top };
     });
-    ok(end.gone && end.x > 65.5 && end.top === 'クリア！', '棒と壁が消えて門を出られる', end);
+    ok(end.gone && end.x < 50.5 && end.top === 'クリア！', '棒と壁が消えて門を出られる', end);
     await wait(() => __dbg.gs === 'home');
     ok(await ev(() => !PenGame.solo.running && document.querySelector('#solo-go') &&
       document.querySelector('#msg')?.textContent === 'おもちゃ箱キングを たおした！'), 'ひとりでのカードにクリア結果');
@@ -298,7 +298,7 @@ const out = __dirname + '/out/solo-boss-';
         const prev = e.data.phase;
         __step();
         if (prev === 'walk' && e.data.phase === 'tell') moves.push(e.data.move);
-        max = Math.max(max, Math.hypot(G.player.pos.x - 50, G.player.pos.z - 70));
+        max = Math.max(max, Math.hypot(G.player.pos.x - 71, G.player.pos.z - 80));
       }
       __dbg.freeze(false);
       return { dead: !G.player.alive, max, moves };

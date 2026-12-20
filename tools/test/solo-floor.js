@@ -165,7 +165,7 @@ const out = __dirname + '/out/';
       const G = PenGame;
       function at(x, z) { __floor(x, z); G.enemy.clear(); return G.player; }
       const edges = [];
-      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [4, 38, 1, 0], [-5.4, 18, 0, -1], [-12, 55, 0, 1]]) {
+      for (const [x, z, dx, dz] of [[-26, 37, -1, 0], [-16.5, 41, -1, 0], [-5.4, 14, 0, -1], [-26, 58, 0, 1]]) {
         const P = at(x, z);
         __step(120, dx, dz);
         const before = P.pos.toArray();
@@ -174,27 +174,27 @@ const out = __dirname + '/out/';
       }
       const P = at(-16.5, 36);
       let crawl = false;
-      for (let i = 0; i < 280; i++) { __step(1, 0, 1); if (P.crawl) crawl = true; }
-      const short = { crawl, stand: !P.crawl, z: P.pos.z };
+      for (let i = 0; i < 260; i++) { __step(1, 0, 1); if (P.crawl) crawl = true; }
+      const short = { crawl, stand: !P.crawl, z: P.pos.z, ceiling: G.col.ceilAt(-16.5, 48, 0) };
       const Q = at(-16.5, 36);
-      __step(51, 0, 1); __step(118, 1); __step(75, 0, 1);
-      __step(35, -1); __step(106, 0, 1);
+      __step(60, 0, 1); __step(52, 1); __step(106, 0, 1); __step(50, -1);
       const long = Q.pos.toArray();
-      const D = at(1, 38), steps = new Set();
-      let climb = false;
-      for (let i = 0; i < 160; i++) {
-        __step(1, 0, 1);
-        if (D.clb) climb = true;
-        if (D.ground) steps.add(+D.pos.y.toFixed(2));
-        if (climb && !D.clb && D.ground) break;
-      }
-      return { edges, short, long, climb, steps: [...steps] };
+      const D = at(-11, 37);
+      __step(32, 1);
+      const blocked = D.pos.x;
+      __step(38, 1, 0, true);
+      const high = D.pos.y;
+      __step(65, 1);
+      return { edges, short, long, blocked, high, end: D.pos.toArray() };
     });
-    ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 && Math.abs([x + 29.5, x - 7, z - 10.825, z - 59][i]) < .05)), '壁・右・机の下の段ボール・奥まで歩いて跳んでも越えない', terrain.edges);
-    ok(terrain.short.crawl && terrain.short.stand && terrain.short.z >= 58 && terrain.long[2] >= 58, 'ほふくの近道と回り道で奥まで行ける', [terrain.short, terrain.long]);
-    ok(terrain.climb && terrain.steps.join() === '0,0.4,0.8,1.2,2.6', 'ドミノ3段からサイコロによじ登る', terrain.steps);
+    ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 &&
+      Math.abs([x + 31.5, x + 21.75, z - 10.825, z - 59.5][i]) < .05)), '本棚・積み木の壁・机の下の段ボール・箱は歩いて跳んでも越えない', terrain.edges);
+    ok(terrain.short.crawl && terrain.short.stand && terrain.short.ceiling === 1.2 && terrain.short.z >= 52 &&
+      terrain.long[2] >= 52 && Math.abs(terrain.long[0] + 16.5) < .5, '絵本のほふくの近道と回り道', [terrain.short, terrain.long]);
+    ok(terrain.blocked < -8 && terrain.high >= 1.8 && terrain.end[0] > -3 && terrain.end[1] === 0,
+      '本の段を跳び越える', [terrain.blocked, terrain.high, terrain.end]);
 
-    // 足もとが平らな通り。z = 36 は走りきれ、z = 39 では積み木に正面から当たる。
+    // z = 36 は走りきれ、z = 41 では積み木に正面から当たる。
     await ev(() => {
       const G = PenGame, E = G.enemy, tell = E.tell, strike = E.strike;
       window.__tells = []; window.__hits = [];
@@ -309,7 +309,7 @@ const out = __dirname + '/out/';
     ok(miss.rest && miss.before === 1 && miss.after === 2, '空振りの後は1秒休み、2秒たって次の予告', miss);
 
     const wall = await ev(() => {
-      const e = __duel(39);
+      const e = __duel(41);
       __dbg.step(30); __dbg.step(22, { move: { x: 0, z: 1 } });
       for (let i = 0; i < 80 && !e.stun; i++) __dbg.step(1);
       const stun = e.stun, stars = e.data.stars.visible, stop = !e.armor && !e.vel.length();
@@ -358,7 +358,7 @@ const out = __dirname + '/out/';
 
     const explore = await ev(() => {
       const G = PenGame;
-      __floor(-17.5, 53);
+      __floor(-13.5, 53);
       const first = G.enemy.list.slice();
       for (let i = 0; i < 125; i++) __step(1, 0, 1);
       const z = G.player.pos.z, alive = first.every(e => e.alive);
