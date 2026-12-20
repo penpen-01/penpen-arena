@@ -168,8 +168,28 @@ const SP = __dirname + '/out';
   await p.waitForFunction(c => __dbg.clock > c, c0 + 2.5, { timeout: 60000 });
   const a1 = await at();
   r = { n: a0.length, moved: a0.filter((q, i) => a1[i] && (q[0] !== a1[i][0] || q[1] !== a1[i][1] || q[2] !== a1[i][2])).length, slide: await ev(() => PenGame.col.list.filter(c => c.slide).length) };
-  ok(r.n === 4 && r.moved === 4 && r.slide > 40, 'ためしの部屋にリフトと列車（3両）が動いていて、らせんスライダーがある ' + JSON.stringify(r));
-  await ev(() => PenGame.solo.end('quit'));
+  ok(r.n === 4 && r.moved === 4 && r.slide > 200, 'ためしの部屋にリフトと列車（3両）が動いていて、らせんスライダーがある ' + JSON.stringify(r));
+  // 9 高いらせん（30m）：台に乗ると、その周の数に作りなおして塔の上へ。前へ倒したまま下まで滑る（外へ出ない・止まらない・秒）
+  await ev(() => __dbg.freeze(true));
+  for (const [i, n] of [[0, 1.5], [1, 2], [2, 3], [3, 4]]) {
+    r = await ev(([i, n]) => {
+      const P = PenGame.player, X = [-7, -10, -13, -16][i];
+      P.pos.set(X + 2.5, 0, 4); P.vy = 0; __dbg.step(60, {}, true);   // 台の外（前の回の滑りが終わるまで）→ 台の上
+      P.pos.set(X, 0, 4); __dbg.step(3, {}, true);
+      const up = P.pos.y > 29.5, top = PenGame.solo.top; const fw = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) };   // 入口の向き（周の数で変わる。step の move は世界の向き）
+      let t = 0, maxY = 0, out = 0, k = 0;
+      for (; k < 60 * 30; k++) {
+        __dbg.step(1, { move: fw }, true);
+        const rr = Math.hypot(P.pos.x + 13, P.pos.z - 20);
+        if (P.pos.y > 1 && P.pos.y < 29 && (rr > 6.5 + 1.15 || rr < 6.5 - 1.15)) out++;   // 道の外（半径 5.35〜7.65 の外）
+        if (P.pos.y < .2 && P.pos.x < -19) break;
+      }
+      return { up, top, t: +(k / 60).toFixed(1), out, x: +P.pos.x.toFixed(1), slide: PenGame.col.list.filter(c => c.slide).length };
+    }, [i, n]);
+    console.log(n + '周', JSON.stringify(r));
+    ok(r.up && r.top.includes(n + '周') && r.out === 0 && r.t < 25, `高いらせん ${n}周：台で塔の上へ・下まで ${r.t}秒・道の外 ${r.out}コマ`);
+  }
+  await ev(() => { __dbg.freeze(false); PenGame.solo.end('quit'); });
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); console.log(ng.length ? 'NG ' + ng.length : 'ALL OK');
   await b.close();
 })();
