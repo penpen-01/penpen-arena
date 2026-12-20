@@ -277,42 +277,44 @@
     place(BX(46, 1.2, 26), wood, 0, -.6, 0);
     DESK.box(G, { x: 0, z: 0, w: 46, d: 26, y0: TOP - 1.2, h: TOP });
 
-    // 天板を少し張り出し、引き出しの左に脚の間の暗い奥行きを残す。
+    // 机といすの部品は床からの高さで指定し、同じ寸法で見た目と当たりを作る。
+    function furniture(x, z, w, d, y0, h, color, shadow = false) {
+      box(x, (y0 + h) / 2 - TOP, z, w, h - y0, d, color, 0, plain, shadow);
+      DESK.box(G, { x, z, w, d, y0, h });
+    }
     const base = TOP - 1.2;
     box(0, -1.2, 0, 46.4, .32, 26.4, 0x764125);
     for (const x of [-20.8, 20.8]) for (const z of [-10.8, 10.8]) {
-      box(x, base / 2 - TOP, z, 2.1, base, 2.1, 0xa6693e, 0, plain, true);
+      furniture(x, z, 2.1, 2.1, 0, base, 0xa6693e, true);
       box(x, .45 - TOP, z, 2.18, .9, 2.18, 0x683821);
     }
-    box(0, -2.2, 10.8, 41, 1.8, 1.4, 0x93532d);
-    box(0, base / 2 - TOP, -6, 41, base, 1, 0x4d3026);
-    box(11, base / 2 - TOP, 3.2, 15, base, 17, 0x563126);
+    furniture(0, 10.8, 41, 1.4, TOP - 3.1, TOP - 1.3, 0x93532d);
+    furniture(0, -6, 41, 1, 0, base, 0x4d3026);
+    // 裏板は部屋の壁まで。奥の板との間は両脇から通り抜けられる。
+    furniture(0, -12.5, 46, 3, 0, base, 0x80502f);
+    furniture(11, 3.2, 15, 17, 0, base, 0x563126);
     for (let i = 0; i < 3; i++) {
-      const y = (i + .5) * base / 3 - TOP;
-      box(11, y, 11.9, 14.6, base / 3 - .22, .56, 0xb37540);
-      box(11, y, 12.24, 4, .56, .32, 0x74402a);
-      box(11, y + .15, 12.45, 3.7, .44, .25, 0xd29853);
+      const y = (i + .5) * base / 3;
+      furniture(11, 11.9, 14.6, .56, i * base / 3 + .11, (i + 1) * base / 3 - .11, 0xb37540);
+      furniture(11, 12.24, 4, .32, y - .28, y + .28, 0x74402a);
+      box(11, y + .15 - TOP, 12.45, 3.7, .44, .25, 0xd29853);
     }
-    DESK.box(G, { x: 0, z: 0, w: 46, d: 26, h: base });
-    // 脚の奥はたたんだ段ボールでふさぐ。引き出しを開けるのは後の仕事。
+    // たたんだ段ボールと幕板の間は空けておく。
     for (let i = 0; i < 4; i++) {
-      box(-17 + 5.8 * i, 3.2 - TOP, 10, 5.7, 6.4, .65, 0x805132);
+      furniture(-17 + 5.8 * i, 10, 5.7, .65, 0, 6.4, 0x805132);
       box(-17 + 5.8 * i, 5.3 - TOP, 10.34, .8, 2.2, .05, 0xaf8350);
     }
-    // いすは右横に。座面と背もたれを色分けし、脚と横棒は同じ木。
+    // いすの座面の下も、背もたれと座面の間も通れる。
     for (const x of [25, 33]) for (const z of [-6, 2]) {
-      box(x, 3.15 - TOP, z, 1, 6.3, 1, 0x80502f, 0, plain, true);
+      furniture(x, z, 1, 1, 0, 6.3, 0x80502f, true);
     }
-    for (const z of [-6, 2]) box(33, 10 - TOP, z, .95, 8, .95, 0x8f5b36);
+    for (const z of [-6, 2]) furniture(33, z, .95, .95, 6, 14, 0x8f5b36);
     box(29, 6.2 - TOP, -2, 10, 1, 10, 0xb57c45, 0, plain, true);
     box(29, 6.95 - TOP, -2, 9.8, .5, 9.8, 0x347f91);
     box(33, 12.3 - TOP, -2, 1, 4.2, 10, 0x287993, 0, plain, true);
     box(33, 14.3 - TOP, -2, 1.08, .36, 10, 0xe2aa48);
-    DESK.box(G, { x: 29, z: -2, w: 10, d: 10, h: 7.2 });
-    DESK.box(G, { x: 33, z: -2, w: 1, d: 10, h: 14.5 });
-    // 机の裏へはまだ回れない。
-    box(0, base / 2 - TOP, -12, 46, base, 2, 0x80502f);
-    DESK.box(G, { x: 0, z: -13.5, w: 46, d: 1, h: base });
+    DESK.box(G, { x: 29, z: -2, w: 10, d: 10, y0: 5.7, h: 7.2 });
+    DESK.box(G, { x: 33, z: -2, w: 1, d: 10, y0: 10.2, h: 14.5 });
     const gap = DESK.X(-23) - SHELF.X(16);
     if (gap > 0) {
       // 棚から机の左脇へ落ちても閉じ込めない。低い収納箱の上から手前の床へ降りられる。
@@ -398,6 +400,12 @@
     box(16.5, .13, 12.5, 13, .26, .65, 0x26516c);
     for (let i = 0; i <= 10; i++) box(10.2 + i * 1.26, .56, 12.5, .24, .68, .34, 0x287c72);
 
+    // 定規色の枠の中は透ける板にして、部屋を見渡せるようにする。
+    for (const x of [10.08, 22.92]) box(x, 2.38, 12.5, .16, 2.56, .54, 0xedb846);
+    box(16.5, 3.73, 12.5, 13, .14, .54, 0xedb846);
+    place(BX(12.68, 2.56, .5), M(0x83dafa, { transparent: true, opacity: .26, depthWrite: false }),
+      16.5, 2.38, 12.5, 0, false);
+
     // 3冊のノートをまとめて1つの登れる段差にする。
     solid(-9, -5, 5.6, 1.32, 6.6, 0, true);
     [0x2e63b8, 0xf2c230, 0xba4734].forEach((color, i) => {
@@ -466,6 +474,12 @@
     place(new T.CylinderGeometry(2.3, 2.1, 5.5, 12, 1, true), cup, 13, 2.75, -6.8);
     const hoop = new T.CylinderGeometry(2.37, 2.37, .24, 12, 1, true);
     for (const y of [4.88, 5.4]) place(hoop, band, 13, y, -6.8, 0, false);
+    // 鉛筆のすき間は口のすぐ下まで消しゴムのかすで埋める。
+    place(new T.CylinderGeometry(2.29, 2.27, .4, 12), M(0xd4ac85), 13, 5.15, -6.8, 0, false);
+    for (let i = 0; i < 12; i++) {
+      const a = i * PI / 6, r = i % 3 ? 1.86 : .64;
+      box(13 + r * Math.cos(a), 5.36, -6.8 + r * Math.sin(a), .44, .1, .2, i % 2 ? 0xe8d8b0 : 0xe18184, a + .6);
+    }
     // 交差する4つの箱で円柱に近い当たりを作る。
     for (const yaw of [0, PI / 4, PI / 2, -PI / 4]) solid(13, -6.8, 4.2, 5.5, 2);
     [0xd33a2c, 0x2e63b8, 0xf2c230, 0x2f9a57].forEach((color, i) => {
@@ -670,7 +684,10 @@
       carton(x, 46, 3, 3, 3.6);
       roofs.setMatrixAt(i, new T.Matrix4().makeTranslation(x, 4.35, 46));
       roofs.setColorAt(i, new T.Color(colors[i]));
-      FLOOR.box(G, { x, z: 46, w: 3, d: 3, h: 5.1, y0: 3.6 });
+      // 角は塔の上面、先端は頂点の0.1m下。斜面に沿って3段に絞る。
+      for (const [y0, h, w] of [[3.6, 4.1, 2.4], [4.1, 4.6, 1.4], [4.6, 5, .4]]) {
+        FLOOR.box(G, { x, z: 46, w, d: w, y0, h });
+      }
     }
     solid(-16.5, 46, 3.4, 2.5, 3.2, colors[3], plain, 1.2);
     box(-16.5, 3.2, 46, 3.4, .14, 2.52, colors[2]);
@@ -839,7 +856,15 @@
     }
     sphere.setAttribute('color', new T.Float32BufferAttribute(paint, 3));
     part(G, ball.group, 'ball', sphere, G.util.M(0xffffff, { vertexColors: true }), 0, 4.5, 0).rotation.z = .55;
-    for (let i = 0; i < 4; i++) ball.layout.box(G, { x: 0, z: 0, w: 8, d: 3.3, h: 8, yaw: i * PI / 4 });
+    // 球の緯度で区切ると、太さが急に変わる上下ほど段が薄くなる。
+    // 各段の中央の断面に内接する正十角形を、長方形5枚で作る。
+    const bands = 22, step = PI / bands;
+    for (let j = 0; j < bands; j++) {
+      const y0 = 4.5 * (1 - Math.cos(j * step)), h = 4.5 * (1 - Math.cos((j + 1) * step));
+      const r = 4.4 * Math.sin((j + .5) * step); // 面が平らな分、横の半径を少し内側に
+      const w = 2 * r * Math.cos(PI / 10), d = 2 * r * Math.sin(PI / 10);
+      for (let i = 0; i < 5; i++) ball.layout.box(G, { x: 0, z: 0, w, d, y0, h, yaw: i * PI / 5 });
+    }
     // 遊び場を横切るドミノの波。積み木の島を目印にする。
     const field = toy('blocks', 78, 76);
     for (const [x, z, n] of [[-30, 6, 2], [-22, 9, 3], [-12, -3, 2], [-31, 22, 3],

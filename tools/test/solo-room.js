@@ -59,6 +59,11 @@ const fs = require('fs');
     // 影の描画も含めて数える。部屋の全景では、同じ画角に入口・奥・本棚の敵を入れる。
     // step だけだと装備の火花の寿命が進まない。各視点で試合の時計を動かしてから測る。
     for (const [name, spawn, from, to] of [
+      ['ghost-front', [-5.4, 10.83], [-4, 6.3, 28], [-4, 5.3, 10]],
+      ['ghost-side', [20, -8], [31, 3.8, -8.6], [13, 4, -7.5]],
+      ['ghost-chair', [29, -2], [35, 6, 15], [29, 6.8, -2]],
+      ['ghost-rail', [16, 10, 12], [16.5, 15.4, 5], [16.5, 13.6, 13]],
+      ['ghost-cup', [10, -4, 12], [9, 23, -2], [13, 17.5, -6.8]],
       ['view', [16, 9, 12, true], [13, 21, 8], [14, 6, 61]],
       ['desk', [-12, 36], [-6, 5, 41], [2, 11.6, 8]],
       ['bed', [66, 76], [64, 5.3, 66], [79, 7, 91]],
@@ -66,11 +71,20 @@ const fs = require('fs');
       ['top', [-35, 42, 42.8], [-33, 49, 46], [7, 9, 47]],
       ['map', [-36, 84, 9.2]],
     ]) {
-      const t = await page.evaluate(spawn => {
+      const ghost = name.startsWith('ghost-');
+      const t = await page.evaluate(({ spawn, ghost }) => {
+        if (ghost) {
+          // 家具の確認は戦闘や火花を出さず、時計を止めたまま撮る。
+          __start(spawn[0], spawn[1], spawn[2], true);
+          PenGame.enemy.clear();
+          __step(1);
+          __dbg.camTick(1); // ホームの霧を、今いる高さの霧に更新する。
+          return;
+        }
         __start(...spawn); __dbg.freeze(false);
         return __dbg.clock;
-      }, spawn);
-      await page.waitForFunction(t => {
+      }, { spawn, ghost });
+      if (!ghost) await page.waitForFunction(t => {
         if (__dbg.clock - t < .8) return false;
         __dbg.freeze(true); return true;
       }, t, { timeout: 90000 });
@@ -132,7 +146,8 @@ const fs = require('fs');
         renderer.setSize(width, height, false);
         return { name, calls, triangles, visible, image };
       }, { name, from, to });
-      fs.writeFileSync(__dirname + '/out/solo-room-' + view.name + '.png', Buffer.from(view.image.split(',')[1], 'base64'));
+      const file = ghost ? 'solo-' + name : 'solo-room-' + name;
+      fs.writeFileSync(__dirname + '/out/' + file + '.png', Buffer.from(view.image.split(',')[1], 'base64'));
       delete view.image;
       if (name === 'map') ok(view.visible === 17, '17体が画角に入る', view.visible);
       ok(view.calls > 0 && view.calls <= 450 && view.triangles > 0 && view.triangles <= 150000, '描画の重さ', view);
@@ -147,9 +162,9 @@ const fs = require('fs');
     const edges = await page.evaluate(() => {
       const G = PenGame;
       return [
-        [-24, 78, -1, 0, -29.5], [66, 90, 1, 0, 69.5], [5.5, 19, 0, -1, 13.5],
+        [-24, 78, -1, 0, -29.5], [66, 90, 1, 0, 69.5], [5.5, 19, 0, -1, 12.68],
         [60, -8, 0, -1, -13.5], [85, 31, 1, 0, 88.5], [85, 60, 1, 0, 89.5],
-        [3, 98.8, 0, 1, 99.5], [-39, 95, 0, 1, 99.5, 42.8],
+        [16.5, 9, 0, 1, 11.5, 12], [3, 98.8, 0, 1, 99.5], [-39, 95, 0, 1, 99.5, 42.8],
       ].map(([x, z, dx, dz, boundary, y = 0]) => {
         const P = __start(x, z, y);
         G.enemy.clear();
@@ -158,7 +173,40 @@ const fs = require('fs');
       });
     });
     ok(edges.every(([a, b, y, h]) => Math.abs(a - b) < .05 && Math.abs(y - h) < .05),
-      '本棚・ベッド・机の下・窓・ドア・壁3か所を跳び越せない', edges);
+      '本棚・ベッド・引き出し・窓・ドア・見晴らし台の柵・壁3か所を跳び越せない', edges);
+    // 仕事6a。右からいすの下を通り、机の脚の間に入って同じ道を戻る。
+    const furniture = await page.evaluate(() => {
+      const G = PenGame, P = __start(36, -2);
+      G.enemy.clear();
+      __walk(29, -2);
+      const seat = G.col.ceilAt(P.pos.x, P.pos.z, P.pos.y);
+      __step(120, -1);
+      const inside = P.pos.toArray();
+      __walk(36, -2);
+      const outside = P.pos.toArray();
+      const Q = __start(-26, 0, 6);
+      __walk(-16, 0);
+      const under = Q.pos.toArray();
+      // 落ちたあとは奥の板の左端を回り込み、右の脚の間から外へ。
+      __walk(-21.7, 0); __walk(-21.7, -8.2); __walk(25, -8.2);
+      return { seat, back: G.col.ceilAt(33, -2, 7.2), inside, outside, under, exit: Q.pos.toArray() };
+    });
+    ok(furniture.seat === 5.7 && furniture.back === 10.2 && furniture.inside[0] === 19 &&
+      furniture.inside[1] === 0 && furniture.outside[0] > 35.8 && furniture.outside[1] === 0,
+      'いすの下をくぐり、右の脚の間から引き出しの横まで入って戻れる', furniture);
+    ok(furniture.under[1] === 0 && furniture.exit[0] > 24.8 && furniture.exit[1] === 0,
+      '左の収納箱から机の下へ降りても歩いて出られる');
+    const toys = await page.evaluate(() => {
+      // ドミノの列（z = 36 と 46）の間の平らな床からボールへ。
+      const G = PenGame, P = __start(86, 42.4);
+      G.enemy.clear();
+      __step(120, -1);
+      const roofs = [-19.7, -13.3].map(x => [1.45, 1, .5, 0].map(d => G.col.groundAt(x + d, 46 + d)));
+      return { roofs, distance: Math.hypot(P.pos.x - 78, P.pos.z - 43), y: P.pos.y, top: G.col.groundAt(78, 43) };
+    });
+    ok(toys.roofs.every(row => row.join() === '3.6,4.1,4.6,5'), '塔の屋根の角では浮かず、中央ほど高い', toys.roofs);
+    ok(toys.y === 0 && toys.distance > 2.5 && toys.distance < 3.5 && toys.top === 9,
+      '床ではボールの近くまで寄れて、上には乗れる', toys);
     await page.setViewportSize({ width: 667, height: 375 });
     const route = await page.evaluate(() => {
       const G = PenGame, P = __start(-16.5, 35), start = __dbg.clock;
