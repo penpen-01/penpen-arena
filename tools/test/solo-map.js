@@ -1,4 +1,4 @@
-// 仕事6b・6b2。ゲームの当たりを使って空き地を測り、移動は毎コマ入力する。
+// 仕事6b〜6b3。ゲームの当たりを使って空き地を測り、移動は毎コマ入力する。
 const fs = require('fs');
 const room = require('./solo-room.js');
 
@@ -40,15 +40,13 @@ room(async (page, ok) => {
       for (let i = 1; i <= w; i++) dist[k+i] = Math.min(dist[k+i], dist[k+i-1] + 1);
       for (let i = w - 1; i >= 0; i--) dist[k+i] = Math.min(dist[k+i], dist[k+i+1] + 1);
     }
-    // 木の葉が幹から少し出た角など、体（半径0.5m）が入らない所は通路ではない。
+    function gap(c,x,z) {
+      const dx = x-c.cx, dz = z-c.cz;
+      return Math.hypot(Math.max(0,Math.abs(dx*c.c-dz*c.s)-c.hw),Math.max(0,Math.abs(dx*c.s+dz*c.c)-c.hd));
+    }
+    // 体（半径0.5m）が入らない所は通路ではない。
     function roomToCrawl(x,z) {
-      return !G.col.list.some(c => {
-        if (c.lo >= .8 || c.k === 2) return false;
-        const dx = x-c.cx, dz = z-c.cz;
-        const u = Math.max(0,Math.abs(dx*c.c-dz*c.s)-c.hw);
-        const v = Math.max(0,Math.abs(dx*c.s+dz*c.c)-c.hd);
-        return u*u+v*v < .25;
-      });
+      return !G.col.list.some(c => c.lo < .8 && c.k !== 2 && gap(c,x,z) < .5);
     }
     const clearance = new Float32Array(dist.length), crawls = [];
     let diameter = 0, center, landing = Infinity;
@@ -93,19 +91,85 @@ room(async (page, ok) => {
       for (let z=z1; z>z0; z-=.5) edge.push(id(x0,z));
       return edge.filter((k,i) => seen.has(k) && !seen.has(edge.at(i-1))).length;
     }
-    const districts = Object.entries(root.getObjectByName('floor').userData.districts).map(([key, area]) => {
+    const floor = root.getObjectByName('floor'), areas = floor.userData.districts;
+    // 大木は葉に当たりがない。図面の数字と、実際に描く各段の寸法を照合する。
+    const T = G.THREE, matrix = new T.Matrix4(), size = new T.Vector3(), parts = [];
+    floor.updateMatrixWorld(true);
+    for (const mesh of floor.children) {
+      if (!mesh.isInstancedMesh) continue;
+      for (let i=0; i<mesh.count; i++) {
+        mesh.getMatrixAt(i,matrix);
+        matrix.premultiply(mesh.matrixWorld);
+        const [x,y,z] = matrix.elements.slice(12,15);
+        size.setFromMatrixScale(matrix);
+        parts.push({ x,z,w:size.x,d:size.z,low:y-size.y/2,high:y+size.y/2 });
+      }
+    }
+    const trees = areas.grove.items.filter(a => a[0]==='木').map(([,x,z,w,d,h,angle=0]) => {
+      const [trunk,...leaves] = parts.filter(p => Math.hypot(p.x-x,p.z-z)<.001).sort((a,b) => a.low-b.low);
+      const stem = G.col.list.find(c => c.cx===x && c.cz===z && c.lo===0);
+      const yaw = angle*Math.PI/180, s = Math.sin(yaw), c = Math.cos(yaw);
+      const u = trunk.w/2+.55, v = d/2-.1;
+      const eye = new T.Vector3(x+c*u-s*v,1.2,z-s*u-c*v), forward = new T.Vector3(s,0,c);
+      const ray = new T.Raycaster(eye,forward,0,2*v);
+      const clear = !ray.intersectObjects(floor.children,false).length && G.col.segHit(eye,forward,2*v)===2*v;
+      const shape = leaves.length===(h>6 ? 4 : 3) && trunk.w>=.6 && trunk.w<=1.201 &&
+        trunk.w<=.45*leaves[0].w && leaves[0].low>=2 && Math.abs(leaves[0].w-w)<.01 &&
+        Math.abs(leaves[0].d-d)<.01 && leaves.every((p,i) => !i || p.w<leaves[i-1].w && p.d<leaves[i-1].d);
+      const cols = G.col.list.filter(b => b.cx===x && b.cz===z && b.lo>0);
+      const solid = Math.abs(stem.hw*2-trunk.w)<.01 && Math.abs(stem.hd*2-trunk.d)<.01 &&
+        Math.abs(stem.h-leaves[0].low)<.01 &&
+        (h>3.2 ? !cols.length : leaves.every(p => cols.some(b => b.ledge && Math.abs(b.lo-p.low)<.01 &&
+          Math.abs(b.h-p.high)<.01 && Math.abs(b.hw*2-p.w)<.01 && Math.abs(b.hd*2-p.d)<.01)));
+      return { x,z,clear,shape,solid,height:leaves.at(-1).high };
+    });
+    // 広場と東の通り道から、正面に近い角度で小口の中央まで見通せるか。
+    const fronts = [areas.books.plaza,[2,87]].map(([x,z]) => {
+      const eye = new T.Vector3(x,1.2,z);
+      return areas.books.items.some(([kind,u,v,w,,h,angle]) => {
+        if (kind!=='山') return false;
+        const yaw = angle*Math.PI/180, nx = Math.cos(yaw), nz = -Math.sin(yaw);
+        const side = Math.sign((x-u)*nx+(z-v)*nz);
+        const dir = new T.Vector3(u+side*nx*w/2,h/2,v+side*nz*w/2).sub(eye);
+        const length = dir.length();
+        dir.normalize();
+        return Math.abs(dir.x*nx+dir.z*nz)>.9 && G.col.segHit(eye,dir,length)>=length-.2;
+      });
+    });
+    // 幅1mの帯で、道幅の上限（5m）より広く離れた物は別の列。
+    function rows(items) {
+      const rows = [];
+      for (const [,,z0] of items) {
+        let end = -Infinity, row = [];
+        const band = items.filter(a => a[2]>=z0 && a[2]<=z0+1).sort((a,b) => a[1]-b[1]);
+        for (const [kind,x,z,w,d,,angle=0] of band) {
+          const a = angle*Math.PI/180, r = (Math.abs(w*Math.cos(a))+Math.abs(d*Math.sin(a)))/2;
+          if (x-r-end>5) row = [];
+          row.push([kind,x,z]);
+          if (row.length===4) rows.push(row);
+          end = Math.max(end,x+r);
+        }
+      }
+      return rows;
+    }
+    const districts = Object.entries(areas).map(([key, area]) => {
       const {name,plaza,items} = area, [x,z] = plaza;
       const counts = [0,0,0,0], missing = [];
       for (const [kind,u,v,width,depth,h,angle=0] of items) {
         const n = [[1.2,2],[2.4,3.2],[3.5,5],[6,9]].findIndex(([lo,hi]) => lo<=h && h<=hi);
         // ダンプの荷台は低いので運転席で測る。
         const offset = kind === 'ダンプ' ? depth*.3 : 0;
-        const height = G.col.groundAt(u+offset*Math.sin(angle*Math.PI/180),v+offset*Math.cos(angle*Math.PI/180),9);
+        const height = kind==='木' ? trees.find(t => t.x===u && t.z===v).height :
+          G.col.groundAt(u+offset*Math.sin(angle*Math.PI/180),v+offset*Math.cos(angle*Math.PI/180),9);
         if (n < 0 || Math.abs(height-h) > .01) missing.push([kind,u,v,h,height]);
         else counts[n]++;
       }
       const guards = spawns.filter(e => Math.hypot(e.x-x,e.z-z)<4).map(e => e.name);
-      return { name, counts, missing, guards, width:2*clearance[(z+14)*2*(w+1)+(x+46)*2],
+      // 入口と空き地は歩ける床で、広場は跳んだ頭（3.3m）が低い葉にも当たらない範囲で測る。
+      const floorWidth = 2*clearance[(z+14)*2*(w+1)+(x+46)*2];
+      let width = floorWidth;
+      for (const c of G.col.list) if (c.k!==2 && c.lo>1.6 && c.lo<3.3) width = Math.min(width,2*gap(c,x,z));
+      return { key, name, counts, missing, guards, width, floorWidth, rows:rows(items),
         entrances:entrances(bounds[key],plaza) };
     });
     const gate = root.getObjectByName('rug-door').getWorldPosition(new G.THREE.Vector3());
@@ -116,11 +180,15 @@ room(async (page, ok) => {
       const p = new G.THREE.Vector3(-16.5, 3, 35), to = new G.THREE.Vector3(x,y,z);
       return [name, root.getObjectByName(name).visible, p.distanceTo(to), G.enemy.sees(p, to)];
     });
-    return { districts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
+    return { districts, trees, fronts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
       signs: ['gate-key','exit-crown'].every(name => root.getObjectByName(name).children[0].material.fog === false) };
   });
   ok(!survey.crawls.length, '床にほふくのくぐり道がない', survey.crawls.slice(0,10));
   ok(survey.districts.length === 5, '地区は5つ');
+  const bad = survey.trees.filter(t => !t.clear || !t.shape || !t.solid);
+  ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・低い木だけ葉に乗れる', bad);
+  ok(survey.fronts.every(Boolean), '広場と通り道から伏せた本の三角の面が正面に見える', survey.fronts);
+  ok(survey.districts.every(a => !a.rows.length), '全地区で同じz（±0.5m）に4個以上連ならない', survey.districts.flatMap(a => a.rows));
   ok(survey.respawns === 0, '広場の敵を倒しても補充されない', survey.respawns);
   for (const area of survey.districts) {
     const total = area.counts.reduce((a,b)=>a+b);
@@ -128,6 +196,8 @@ room(async (page, ok) => {
       area.counts[3]>=1 && area.counts[3]<=2 && area.guards.length && area.width>=8 && area.width<=12 &&
       area.entrances>=3, '小・中・大・目印の数と、広場の敵・直径・入口', area);
   }
+  ok(survey.districts.filter(a => a.key==='books' || a.key==='studio').every(a => a.entrances>=5),
+    '並びを変えた本の山と工場は6b2と同じ5つ以上の入口');
   ok(survey.diameter <= 15 && survey.landing, '空き地の最大直径15m以内・坂の下の半径6mは空ける', [survey.diameter,survey.center,survey.landing]);
   ok(survey.distance >= 80 && survey.signs, '定規の下から門まで80m以上・鍵と王冠は霧の外', survey.distance);
   ok(survey.views.every(([,visible,d,seen]) => visible && d < survey.far && seen), '本棚・城・タンスが見える', survey.views);
@@ -157,7 +227,7 @@ room(async (page, ok) => {
   const jumps = await page.evaluate(() => {
     const G = PenGame;
     // 床から縁をつかみ、同じ地区の次の台に跳び移る。
-    const upper = [[38,1,4,5,45],[-11,18,3.5,3,-4.5],[-16.5,72,5,4,-9],
+    const upper = [[38,1,4,5,45],[-11,18,3.5,3,-4.5],[-17.7,70.5,5,4,-9],
       [19,76,5,1.6,27],[49,29,4,4,56]].map(([x,z,w,d,to]) => {
       const dir = x<0 ? 1 : -1;
       const P = __start(x,z-dir*(d/2+1.5));
@@ -171,25 +241,64 @@ room(async (page, ok) => {
       const first = P.pos.y;
       if (!climb) return [x,false,first];
       __walk(x+w/2-.45,z);
+      // 葉の段を下りたときは、足が着いてから次の木へ跳ぶ。
+      for (let i=0; i<16 && !P.ground; i++) __step(1);
       __step(1,1,0,true); __step(47,1);
       return [x,climb,first,P.pos.x>=to-w/2 && P.ground,P.pos.y];
     });
-    // 大木と、伏せた本の両面。歩いて押し続けてからジャンプしても反対側へ抜けない。
-    const barriers = [[-12,36,1,0,2.6],[-4,85,0,1,5],[-4,93.75,0,-1,3.75]].map(([x,z,dx,dz,limit]) => {
-      const P = __start(x,z);
+    // 幹の横（葉の真下）を歩く。高い木では同じ所を跳んでも押し戻されない。
+    const passes = [[-12,43,false],[-8,36,false],[-8,36,true]].map(([x,z,jump]) => {
+      const P = __start(x-2.5,z-1.2);
       G.enemy.clear();
-      let far = 0, climb = false;
+      let high = 0, crawl = false;
+      for (let i=0; i<50; i++) {
+        __step(1,1,0,jump && i===3);
+        high = Math.max(high,P.pos.y);
+        if (P.crawl) crawl = true;
+      }
+      return { x,jump,high,crawl,travel:P.pos.x-x+2.5 };
+    });
+    // 目の前の仕切りに歩いて押し続けてから、2回ジャンプする。
+    function push(P,dx,dz,limit) {
+      const {x,z} = P.pos;
+      let far = 0, climb = false, high = 0;
       for (let i=0; i<180; i++) {
         __step(1,dx,dz,i===60 || i===120);
         far = Math.max(far,(P.pos.x-x)*dx+(P.pos.z-z)*dz);
+        high = Math.max(high,P.pos.y);
         if (P.clb) climb = true;
       }
-      return {far,climb,limit};
-    });
-    return { upper,barriers };
+      return {far,climb,limit,high};
+    }
+    const P = __start(-12,36);
+    G.enemy.clear();
+    const trunk = push(P,1,0,3.1);
+    const books = G.solo.root.getObjectByName('floor').userData.districts.books.items.filter(a => a[0]==='山');
+    const barriers = [];
+    for (const [,x,z,w,d,h,angle=0] of books) {
+      const yaw = angle*Math.PI/180;
+      for (const side of [-1,1]) {
+        const dx = side*Math.sin(yaw), dz = side*Math.cos(yaw), limit = d/2+2;
+        const Q = __start(x-limit*dx,z-limit*dz,0,true);
+        G.enemy.clear();
+        // 本のすぐ脇に別の本がある面でも、その坂だけで止まることを確かめる。
+        for (const c of G.col.list.slice()) {
+          if (c.k===0 && c.x0<x+6 && c.x1>x-6 && c.z0<z+6 && c.z1>z-6) G.col.remove(c);
+        }
+        const ramp = G.col.list.find(c => c.k===1 && Math.hypot(c.cx-x+dx*d/4,c.cz-z+dz*d/4)<.01);
+        const steep = ramp && !ramp.ledge && Math.abs(ramp.h-h)<.01 && h>=.8*w && h<=w && h>=.8*d &&
+          Math.atan2(Math.abs(ramp.tb-ramp.ta),2*ramp.hd)>=50*Math.PI/180;
+        barriers.push({x,z,side,steep,...push(Q,dx,dz,limit)});
+      }
+    }
+    return { upper,passes,trunk,barriers };
   });
   ok(jumps.upper.every(([,up,h,land,y]) => up && h>=2.4 && land && y>=2.4), '5地区でよじ登って隣の台へ跳べる', jumps.upper);
-  ok(jumps.barriers.every(b => b.far>0 && !b.climb && b.far<b.limit), '大木と伏せた本の両側は越えられない', jumps.barriers);
+  ok(jumps.passes.every(p => !p.crawl && p.travel>5 && (p.jump ? p.high>1.5 : !p.high)),
+    '葉の下を立って歩ける・大木の幹の横を跳んでも止まらない', jumps.passes);
+  ok(!jumps.trunk.climb && Math.abs(jumps.trunk.far-2.99)<.02, '大木の幹は跳んでも越えられない', jumps.trunk);
+  const failed = jumps.barriers.filter(b => !b.steep || b.far<1.5 || b.high<1.5 || b.climb || b.far>=b.limit);
+  ok(jumps.barriers.length===12 && !failed.length, '伏せた本は6冊・高さは幅の8割以上・両面50度以上で跳んでもよじ登っても越えられない', failed);
 
   for (const [name, spawn, from, to] of [
     ['top', [22, 43, 6]],

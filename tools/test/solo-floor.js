@@ -185,7 +185,7 @@ const out = __dirname + '/out/';
       return { edges, blocked, high, end: D.pos.toArray() };
     });
     ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 &&
-      Math.abs([x + 31.5, x + 21.93, z - 10.825, z - 55.88][i]) < .05)), '本棚・大木・机の下の段ボール・柱は歩いて跳んでも越えない', terrain.edges);
+      Math.abs([x + 31.5, x + 22.905, z - 10.825, z - 55.88][i]) < .05)), '本棚・大木の幹・机の下の段ボール・柱は歩いて跳んでも越えない', terrain.edges);
     ok(terrain.blocked < -9 && terrain.high >= 1.6 && terrain.end[0] > -4 && terrain.end[1] === 0,
       '切り株を跳び越える', [terrain.blocked, terrain.high, terrain.end]);
 
@@ -305,7 +305,8 @@ const out = __dirname + '/out/';
     ok(miss.rest && miss.before === 1 && miss.after === 2, '空振りの後は1秒休み、2秒たって次の予告', miss);
 
     const wall = await ev(() => {
-      const e = __duel(41);
+      // 細くなった幹（x=-24）までの距離を突進の12.1m以内にする。
+      const e = __duel(41, 5);
       __dbg.step(30); __dbg.step(22, { move: { x: 0, z: 1 } });
       for (let i = 0; i < 80 && !e.stun; i++) __dbg.step(1);
       const stun = e.stun, stars = e.data.stars.visible, stop = !e.armor && !e.vel.length();

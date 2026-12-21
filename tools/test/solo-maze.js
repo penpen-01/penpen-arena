@@ -75,7 +75,8 @@ const out = __dirname + '/out/';
           for (let i = 0; i < obj.count; i++) {
             obj.getMatrixAt(i, m); m.premultiply(obj.matrixWorld);
             const a = m.elements;
-            if (Math.abs(a[13] - 1.932) < .01 && a[14] === 43 && a[0] === 3.5) mesh = a[12];
+            // z=43 の木のいちばん下の葉。葉の厚みが変わっても同じ段を探す。
+            if (a[14] === 43 && a[0] === 3.5 && a[13] > 2) mesh = a[12];
           }
         });
         return [mesh, G.col.list.find(c => c.cz === 43 && c.ledge).cx, ...G.enemy.list.map(e => e.pos.x)];

@@ -9,7 +9,7 @@
     ramp: { x: -16.5, w: 3.2, length: 22, thick: .32 }, // 机の前端から。length は水平距離
     floor: { x: 22, z: 43, w: 136, d: 114, fog: [56, 136], gears: [2, 3], soldiers: [2, 3] },
     // 床の図面。広場の中心と、[種類, 中心x, 中心z, 幅, 奥行き, 高さ, 回転(度)]。
-    // 高さ 2.4〜3.2 の物にはよじ登れる縁を付ける。
+    // 高さ 2.4〜3.2 の物にはよじ登れる縁を付ける。山だけ末尾に表紙の色。
     districts: {
       town: { name: 'ミニカーの街', plaza: [44, 9], mat: [41, 6, 34, 38], items: [
         // いすの横の商店街と、バスの止まる交差点
@@ -26,7 +26,8 @@
         ['家',20,18,5,4,3.1], ['家',15,18,4.8,4,4.8], ['車',10.8,18,2.6,5,1.4,9],
         ['バス',4.7,21.5,3,6.6,2.8,94], ['車',0,20,2.3,4.5,1.7,-3],
       ] },
-      grove: { name: '積み木の森', plaza: [-11, 50], items: [
+      grove: { name: '積み木の森', plaza: [-11, 50],
+        tree: { trunkRatio: .34, minTrunk: .6, maxTrunk: 1.2, clearance: 2.05, tallClearance: 2.4, topRatio: .36 }, items: [
         // 定規の両側。倒木と木の列で道を曲げる。
         ['木',-11,18,3.5,3,2.9], ['木',-4.5,18,3.5,3,2.7], ['柱',-2,18,1.4,1.5,4.6],
         ['倒木',-11,22,1.6,5,1.5], ['木',-10,26,3,2.9,4.5,7],
@@ -48,18 +49,19 @@
         ['木',-27.5,60,3.8,4.5,4.3,-8], ['柱',-27.5,56.8,1.7,1.5,2.7],
       ] },
       books: { name: '本の山', plaza: [-6, 81], items: [
-        ['本',-16.5,72,5,4,2.8], ['本',-9,72,5,4,2.6], ['本',-4,72,4.8,4,1.5],
-        ['山',-24.5,73,7,6,4.8,90], ['本',-24.5,78,5,2.8,1.8],
-        ['本',0,63,5.6,3.5,4.4,8], ['本',4.8,63,3.5,3,2.5],
-        ['山',6,72,7.5,5,4.6,-6], ['本',9.3,76.2,4.8,2.5,1.4],
-        ['本',-15,81,6,5,7,-6], ['本',-16,86,6,4,4.6], ['本',-16,89.8,5.5,3.5,2.7],
+        // 北のふちは西の山と、広場へせり出す本の二組。間を本棚からの道にする。
+        ['本',-17.7,70.5,5,4,2.8,8], ['本',-9,70,5,4,2.6,-9], ['本',-4.55,73.5,4.8,4,1.5,-12],
+        ['山',-24.5,73,5.8,5.1,5,-22,0x1760cc], ['本',-24.5,78,5,2.8,1.8],
+        ['山',0,63,5.4,4.6,4.75,8,0xec4721], ['本',4.8,63,3.5,3,2.5],
+        ['山',6,72,5.8,5.4,5,36,0xffbd16], ['本',9.3,76.2,4.8,2.5,1.4],
+        ['本',-15,81,6,5,7,-6], ['山',-16,86,5.6,3.65,4.9,0,0xe32d39], ['本',-16,89.8,5.5,3.5,2.7],
         ['本',2,81,4.5,6,3.2], ['見開き',7.5,82,6,4,1.3],
-        ['山',-4,90,8,6,4.9], ['本',-5,95,5.5,4,2.4],
+        ['山',-4,90,5.4,5.2,5,90,0x205ed6], ['本',-5,95,5.5,4,2.4],
         ['本',7.5,92,5,6,4.7,7], ['見開き',5,97.5,8,4,1.4],
         ['見開き',-17,97,8,4,1.5,-7],
         // らせんの輪（中心 -30,88、半径5〜8）は空け、内側にだけ小さな本の山。
         ['本',-30,88,5,4,3.9,12], ['本',-29,97.8,6,3.5,2.9],
-        ['山',-42,85,7,5.8,4.5,90], ['本',-42,90.5,5.5,4,2.5],
+        ['山',-42,85,6,5.8,5,90,0xffa514], ['本',-42,90.5,5.5,4,2.5],
         ['見開き',-40,97,7.8,4,1.7],
       ] },
       studio: { name: 'お絵かき工場', plaza: [31, 85], items: [
@@ -69,8 +71,9 @@
         ['箱',17,84,4.5,7,4.5,3], ['クレヨン',20.8,82,2.4,2.4,6], ['画用紙',20.6,86,1.8,4.8,1.8],
         ['色鉛筆',25.4,86,6,1.5,2.5,90], ['画用紙',26.5,89.8,1.4,4.5,1.4,90],
         ['画用紙',40,89,1.7,6,1.7,86], ['色鉛筆',44,92,5,1.6,2.8,90],
-        ['箱',47,95,4.3,6.8,4.8,180], ['箱',36,95,7,5,4.2,-4], ['色鉛筆',31.4,95,6,1.5,3.1,90],
-        ['画用紙',26,96,2,8.9,2,90], ['箱',18,95,7,5,4.6,180], ['色鉛筆',13.7,95,5,1.3,2.6,90],
+        // 南のふちは三組。画用紙の東と、真ん中の箱の東に道を残す。
+        ['箱',47.45,93.5,4.3,6.8,4.8,186], ['箱',36.8,96.5,7,5,4.2,-10], ['色鉛筆',32.3,96.6,6,1.5,3.1,79],
+        ['画用紙',25.2,93.1,2,8.9,2,108], ['箱',17.45,96.6,7,5,4.6,189], ['色鉛筆',13.15,93.5,5,1.3,2.6,75],
       ] },
       site: { name: 'ブロックの工事現場', plaza: [55, 43], items: [
         ['ブロック',49,29,4,4,2.8], ['ブロック',56,29,4,4,2.6], ['ブロック',60,29,4,4,4.8],
@@ -706,7 +709,23 @@
         c.fillRect(78, 147 + 5*i, 9, 3);
       }
     }) });
-    return { colors, blocks, road };
+    // 伏せた本の小口。背から左右に開く紙の束と、真ん中の折り目の影。
+    const pages = M(0xffffff, { map: tex(256, 256, c => {
+      c.fillStyle = '#ffe9b6'; c.fillRect(0, 0, 256, 256);
+      for (const side of [-1,1]) {
+        for (let j = 1; j <= 14; j++) {
+          const x = side * j * 9;
+          c.beginPath(); c.moveTo(128, 0);
+          c.quadraticCurveTo(128 + x*.38, 163, 128 + x, 256);
+          c.strokeStyle = j % 3 ? '#e7bf89' : '#bc8049';
+          c.lineWidth = j % 3 ? 1 : 2; c.stroke();
+        }
+      }
+      c.fillStyle = '#92532e'; c.beginPath(); c.moveTo(128, 0);
+      c.quadraticCurveTo(126, 180, 96, 256); c.lineTo(160, 256);
+      c.quadraticCurveTo(130, 180, 128, 0); c.fill();
+    }) });
+    return { colors, blocks, road, pages };
   }
 
   function terrain(G, group, plan, materials) {
@@ -721,7 +740,7 @@
 
   // 物の中心からの距離 u,v を回して置く。形と当たりの向きは共通。
   // 地区をまたいでも箱・車輪・えんぴつの先など同じ形はまとめて描く。
-  function buildFloor(G, { colors, blocks, road }) {
+  function buildFloor(G, { colors, blocks, road, pages }) {
     const group = FLOOR.group(G, 'floor'), T = G.THREE;
     group.userData.districts = MAP.districts;
     const wide = Math.cos(PI/8), narrow = Math.sin(PI/8), diagonal = wide/Math.SQRT2;
@@ -729,7 +748,8 @@
     const wheels = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateZ(PI/2));
     const roundLog = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8).rotateX(PI/2).scale(1,1/wide,1));
     const tips = boxes(G, group, new T.CylinderGeometry(.3,.5,1,8).rotateY(PI/8));
-    const ridge = boxes(G, group, cut(T, [[-.5,0],[0,1],[.5,0]], 1).rotateY(PI/2));
+    // 切り口の座標がそのまま模様の座標になるよう、0〜1 で作ってから中央に寄せる。
+    const ridge = boxes(G, group, cut(T, [[0,0],[.5,1],[1,0]], 1).translate(-.5,0,0).rotateY(PI/2));
     // 八角形の内側に、縦長・横長・正方形の3つを重ねる。直径に対する幅と厚みの比。
     const octagon = [[wide,narrow],[narrow,wide],[diagonal,diagonal]];
     const [mx,mz,mw,md] = MAP.districts.town.mat;
@@ -739,7 +759,7 @@
     for (const batch of [cubes,round,wheels,roundLog,tips,ridge]) batch.finish();
     return group;
 
-    function build([kind,x,z,w,d,h,angle = 0], i) {
+    function build([kind,x,z,w,d,h,angle = 0,cover], i) {
       const yaw = angle * PI/180, c = Math.cos(yaw), s = Math.sin(yaw);
       const ink = colors[i%4], trim = colors[(i+1)%4], ledge = h >= 2.4 && h <= 3.2;
       const X = (u,v) => x + c*u + s*v, Z = (u,v) => z + c*v - s*u;
@@ -804,18 +824,27 @@
           }
           break;
         }
-        case '木': case '柱': {
-          // 木口を見せた角材を重ねる。大木は色の違う三段の枝。
-          const layers = h > 6 ? 3 : 1;
-          const green = [0x218273,0x479940,0x79a936,0x217057];
-          solid(0,0,0,h*.38,w-.36,d-.36,0x98562e);
+        case '木': {
+          const tree = MAP.districts.grove.tree;
+          const trunk = G.util.clamp(w*tree.trunkRatio,tree.minTrunk,tree.maxTrunk);
+          const base = ledge ? tree.clearance : Math.max(tree.tallClearance,h*.38);
+          const layers = h > 6 ? 4 : 3, t = (h-base)/layers;
+          const green = i%2 ? [0x137056,0x219659,0x50b84c,0x97ce44] : [0x246b3e,0x479940,0x82bc36,0xacd94e];
+          solid(0,0,0,base,trunk,trunk,0xaa612e);
           for (let j = 0; j < layers; j++) {
-            const low = h*(.38+.62*j/layers), high = j+1 === layers ? h : h*(.38+.62*(j+1)/layers);
-            solid(0,0,low,high,w-.35*j,d-.35*j,green[(i+j)%4],blocks);
-            part(0,0,low+.11,w+.08-.35*j,d+.08-.35*j,.22,0x206252);
+            const scale = 1-(1-tree.topRatio)*j/(layers-1);
+            const a = w*scale, b = d*scale, y = base+t*j;
+            part(0,0,y+t/2,a,b,t,green[j],blocks,cubes,0,Math.max(a,b)>1);
+            // 低い木だけ、各段を見た目と同じ大きさの足場にする。
+            if (ledge) FLOOR.box(G, { x,z,w:a,d:b,y0:y,h:y+t,yaw,ledge });
           }
           break;
         }
+        case '柱':
+          solid(0,0,0,h*.38,w-.36,d-.36,0x98562e);
+          solid(0,0,h*.38,h,w,d,[0x218273,0x479940,0x79a936,0x217057][i%4],blocks);
+          part(0,0,h*.38+.11,w+.08,d+.08,.22,0x206252);
+          break;
         case '倒木':
           solid(0,0,0,h,w,d,0xb77436,blocks);
           part(0,0,h*.5,w+.05,d*.68,h*.68,0xd49953);
@@ -844,15 +873,17 @@
         }
         case '山': {
           // 伏せた本。小口まで紙が詰まった三角柱の上に、左右の表紙を沿わせる。
-          part(0,0,0,w,d,h,paper,undefined,ridge,0,true);
+          part(0,0,0,w,d,h,0xffffff,pages,ridge,0,true);
+          part(0,0,h-.08,w+.26,.64,.5,cover);
+          for (const a of [-.39,.39]) part(w*a,0,h-.08,.26,.69,.54,gold);
           for (const side of [-1,1]) {
             const v = side*d/4, slope = side*Math.atan2(h,d/2);
             G.col.ramp({ x:FLOOR.X(X(0,v)), z:FLOOR.Z(Z(0,v)), w:w*FLOOR.sx, d:d/2*FLOOR.sz,
               yaw, h:side < 0 ? 0 : h, h1:side < 0 ? h : 0 });
             const b = Math.hypot(h,d/2);
-            part(0,v,h/2,w+.16,b,.22,ink,undefined,cubes,slope);
-            part(0,v,h/2,w*.5,b*.57,.24,trim,blocks,cubes,slope);
-            for (const a of [-.42,.42]) part(w*a,v,h/2,.11,b,.25,gold,undefined,cubes,slope);
+            part(0,v,h/2,w+.22,b,.34,cover,undefined,cubes,slope);
+            part(0,v,h/2,w*.52,b*.55,.37,0xffcf51,blocks,cubes,slope);
+            for (const a of [-.39,.39]) part(w*a,v,h/2,.14,b,.38,gold,undefined,cubes,slope);
           }
           break;
         }
