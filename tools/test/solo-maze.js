@@ -75,10 +75,10 @@ const out = __dirname + '/out/';
           for (let i = 0; i < obj.count; i++) {
             obj.getMatrixAt(i, m); m.premultiply(obj.matrixWorld);
             const a = m.elements;
-            if (Math.abs(a[13] - 2.5) < .01 && a[14] === 48 && a[0] === 7) mesh = a[12];
+            if (Math.abs(a[13] - 1.932) < .01 && a[14] === 43 && a[0] === 3.5) mesh = a[12];
           }
         });
-        return [mesh, G.col.list.find(c => c.cz === 48 && c.lo === 1.2).cx, ...G.enemy.list.map(e => e.pos.x)];
+        return [mesh, G.col.list.find(c => c.cz === 43 && c.ledge).cx, ...G.enemy.list.map(e => e.pos.x)];
       });
     }
     await open(false);
@@ -114,7 +114,7 @@ const out = __dirname + '/out/';
     const layouts = await ev(() => [3080, 3080, 17].map(seed => { __start(-17.5, 66, 0, seed); return __layout(); }));
     ok(JSON.stringify(layouts[0]) === JSON.stringify(layouts[1]) && JSON.stringify(layouts[0]) !== JSON.stringify(layouts[2]) &&
       layouts.every(list => {
-        const deep = list.filter(e => e[3] > 62 && e[1] < 50);
+        const deep = list.filter(e => e[3] > 62 || (e[1] > 36 && e[1] < 65));
         return deep.length >= 7 && new Set(deep.map(e => e[0])).size === 3 &&
           list.some(e => e[1] >= 12 && e[1] <= 34 && e[2] > 12) &&
           list.some(e => e[1] >= 67 && e[2] > 10);
@@ -160,7 +160,7 @@ const out = __dirname + '/out/';
       const G = PenGame;
       function at(x, z) { __start(x, z); G.enemy.clear(); return G.player; }
       const forks = [];
-      for (const [x, z] of [[-16.5, 36], [-16, 66], [20, 85]]) {
+      for (const [x, z] of [[-16.5, 36], [-6, 81], [31, 85]]) {
         const ways = [];
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const P = at(x, z);
@@ -285,12 +285,12 @@ const out = __dirname + '/out/';
     });
     ok(behavior.speed === 1.6 && behavior.safe && behavior.cancel && behavior.noShot, '接近時は後退・ひるみで取り消し', behavior);
     ok(behavior.max === 2 && behavior.shots >= 3, '予告と飛行中の弾を合わせて2体まで');
-    // 迷路の入口から絵本の下と城の南を通って門まで進む。鍵なしでは通れない。
+    // 迷路の入口から森と本の山、お絵かき工場を通って門まで進む。鍵なしでは通れない。
     const route = await ev(() => {
       __start(-16.5, 35);
       const G = PenGame, P = G.player, stops = [];
-      for (const [x, z] of [[-16.5, 53], [-13.5, 53], [-13.5, 62], [3, 62], [3, 70],
-        [17, 70], [17, 76], [19, 76], [19, 84], [21, 86], [31, 86], [31, 89], [42, 89], [42, 86], [50.4, 86]]) {
+      for (const [x, z] of [[-16, 44], [-15, 46], [-13.5, 50], [-13.5, 66], [-12.75, 68], [-12.75, 76],
+        [-6, 76], [-6, 81], [-2, 86], [12.5, 86], [12.5, 79], [30, 79], [31, 85], [42, 86], [50.4, 86]]) {
         for (let i = 0; i < 320; i++) {
           G.enemy.clear();
           const dx = x - P.pos.x, dz = z - P.pos.z, dist = Math.hypot(dx, dz);
@@ -323,8 +323,8 @@ const out = __dirname + '/out/';
       '鍵なしでは門が開かず本棚へ案内（開錠とクリアは solo-boss.js）', goal);
     await open(true);
     const shifted = await measure();
-    ok(original[0] === -16.5 && original[1] === -16.5 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
-      '表の床の中心を+2mで絵本の形・当たり・敵の配置が一緒に移る', [original, shifted]);
+    ok(original[0] === -12 && original[1] === -12 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
+      '表の床の中心を+2mで森の木の形・当たり・敵の配置が一緒に移る', [original, shifted]);
     ok(errors.length === 0, '最後までエラーなし', errors);
     console.log(ng.length ? 'NG ' + ng.length + '件' : 'ぜんぶOK');
     if (ng.length) process.exitCode = 1;

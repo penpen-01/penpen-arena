@@ -1,14 +1,22 @@
-// 仕事6b。ゲームの当たりを使って空き地を測り、移動は毎コマ入力する。
+// 仕事6b・6b2。ゲームの当たりを使って空き地を測り、移動は毎コマ入力する。
 const fs = require('fs');
 const room = require('./solo-room.js');
 
 room(async (page, ok) => {
   const survey = await page.evaluate(() => {
+    // 城の南まで進んだときの出現点を記録し、見通しと地形は定規の下から測る。
+    __start(11, 62);
+    const spawns = PenGame.enemy.list.map(e => ({name:e.name, x:e.pos.x, z:e.pos.z}));
+    for (const e of PenGame.enemy.list.slice()) e.damage(1e5);
+    for (let i=0; i<180; i++) __step(1);
+    const respawns = PenGame.enemy.list.filter(e => e.alive).length;
     __start(-16.5, 35);
     __dbg.camTick(1);
     const G = PenGame, root = G.solo.root;
     // 50cm方眼。棚の上の板や机の天板を、下の床を埋める物として数えない。
     const w = 272, d = 228, dist = new Float32Array((w + 1) * (d + 1)).fill(Infinity);
+    // 低い天井の下も「空き地」ではないが、通れる床かは別に調べる。
+    const low = new Uint8Array(dist.length), wall = new Uint8Array(dist.length);
     for (const c of G.col.list) {
       if (c.k === 2 || c.lo > 1.6) continue;
       for (let i = Math.max(0, Math.ceil(2 * (c.x0 + 46))); i <= Math.min(w, 2 * (c.x1 + 46)); i++) {
@@ -17,7 +25,12 @@ room(async (page, ok) => {
           const u = x*c.c - z*c.s, v = x*c.s + z*c.c;
           if (Math.abs(u) > c.hw || Math.abs(v) > c.hd) continue;
           const y = c.ba + (c.bb - c.ba) * (.5 + v / (2 * c.hd));
-          if (y <= 1.6) dist[j * (w + 1) + i] = 0;
+          const k = j*(w+1)+i;
+          if (y <= 1.6) {
+            dist[k] = 0;
+            if (c.h > .4) wall[k] = 1; // 線路と踏切の板は空き地ではないが、歩いて渡れる。
+          }
+          if (y >= .8 && y < 1.6 && !c.slide) low[k] = 1;
         }
       }
     }
@@ -27,21 +40,74 @@ room(async (page, ok) => {
       for (let i = 1; i <= w; i++) dist[k+i] = Math.min(dist[k+i], dist[k+i-1] + 1);
       for (let i = w - 1; i >= 0; i--) dist[k+i] = Math.min(dist[k+i], dist[k+i+1] + 1);
     }
+    // 木の葉が幹から少し出た角など、体（半径0.5m）が入らない所は通路ではない。
+    function roomToCrawl(x,z) {
+      return !G.col.list.some(c => {
+        if (c.lo >= .8 || c.k === 2) return false;
+        const dx = x-c.cx, dz = z-c.cz;
+        const u = Math.max(0,Math.abs(dx*c.c-dz*c.s)-c.hw);
+        const v = Math.max(0,Math.abs(dx*c.s+dz*c.c)-c.hd);
+        return u*u+v*v < .25;
+      });
+    }
+    const clearance = new Float32Array(dist.length), crawls = [];
     let diameter = 0, center, landing = Infinity;
     for (let i = 0; i <= w; i++) for (let j = 0; j <= d; j++) {
       const x = i / 2 - 46, z = j / 2 - 14, r = Math.hypot(x + 16.5, z - 35);
       if (x >= 51 && z >= 59) continue;
-      if (r < 6) {
-        if (dist[j * (w + 1) + i] === 0 && (z > 35 || Math.abs(x + 16.5) > 1.6)) landing = Math.min(landing, r);
-        continue;
-      }
-      let min = dist[j * (w + 1) + i] ** 2;
+      const k = j*(w+1)+i;
+      if (low[k] && roomToCrawl(x,z)) crawls.push([x,z]);
+      if (r < 6 && dist[k] === 0 && (z > 35 || Math.abs(x + 16.5) > 1.6)) landing = Math.min(landing, r);
+      let min = dist[k] ** 2;
       for (let k = 1; k*k < min && j >= k && j+k <= d; k++) {
         min = Math.min(min, k*k + Math.min(dist[(j-k)*(w+1)+i], dist[(j+k)*(w+1)+i]) ** 2);
       }
       // 半径（マス数）× 0.5m × 2
-      if (min > diameter ** 2) { diameter = Math.sqrt(min); center = [x,z]; }
+      clearance[k] = Math.sqrt(min)*.5;
+      if (r >= 6 && min > diameter ** 2) { diameter = Math.sqrt(min); center = [x,z]; }
     }
+    // 直径2.5mの円が通るマスを広場からたどる。地区の辺で連続した出口は1つと数える。
+    const bounds = {
+      town:[24,-13,58,26], grove:[-31,13,4,62], books:[-31,64,12,100],
+      studio:[14,69,50,100], site:[44,26,66,58],
+    };
+    const offsets = [];
+    for (let i=-2; i<=2; i++) for (let j=-2; j<=2; j++) {
+      if (Math.hypot(i,j)*.5 < 1.25) offsets.push(i+j*(w+1));
+    }
+    function entrances([x0,z0,x1,z1], start) {
+      const id = (x,z) => (z+14)*2*(w+1)+(x+46)*2;
+      const queue = [start], seen = new Set([id(...start)]);
+      for (const [x,z] of queue) {
+        for (const [u,v] of [[x+.5,z],[x-.5,z],[x,z+.5],[x,z-.5]]) {
+          if (u<x0 || u>x1 || v<z0 || v>z1) continue;
+          const k = id(u,v);
+          if (seen.has(k) || offsets.some(a => wall[k+a])) continue;
+          seen.add(k); queue.push([u,v]);
+        }
+      }
+      const edge = [];
+      for (let x=x0; x<x1; x+=.5) edge.push(id(x,z0));
+      for (let z=z0; z<z1; z+=.5) edge.push(id(x1,z));
+      for (let x=x1; x>x0; x-=.5) edge.push(id(x,z1));
+      for (let z=z1; z>z0; z-=.5) edge.push(id(x0,z));
+      return edge.filter((k,i) => seen.has(k) && !seen.has(edge.at(i-1))).length;
+    }
+    const districts = Object.entries(root.getObjectByName('floor').userData.districts).map(([key, area]) => {
+      const {name,plaza,items} = area, [x,z] = plaza;
+      const counts = [0,0,0,0], missing = [];
+      for (const [kind,u,v,width,depth,h,angle=0] of items) {
+        const n = [[1.2,2],[2.4,3.2],[3.5,5],[6,9]].findIndex(([lo,hi]) => lo<=h && h<=hi);
+        // ダンプの荷台は低いので運転席で測る。
+        const offset = kind === 'ダンプ' ? depth*.3 : 0;
+        const height = G.col.groundAt(u+offset*Math.sin(angle*Math.PI/180),v+offset*Math.cos(angle*Math.PI/180),9);
+        if (n < 0 || Math.abs(height-h) > .01) missing.push([kind,u,v,h,height]);
+        else counts[n]++;
+      }
+      const guards = spawns.filter(e => Math.hypot(e.x-x,e.z-z)<4).map(e => e.name);
+      return { name, counts, missing, guards, width:2*clearance[(z+14)*2*(w+1)+(x+46)*2],
+        entrances:entrances(bounds[key],plaza) };
+    });
     const gate = root.getObjectByName('rug-door').getWorldPosition(new G.THREE.Vector3());
     const ramp = G.col.list.find(c => c.slide);
     const distance = Math.hypot(gate.x - ramp.cx, gate.z - ramp.z1);
@@ -50,12 +116,80 @@ room(async (page, ok) => {
       const p = new G.THREE.Vector3(-16.5, 3, 35), to = new G.THREE.Vector3(x,y,z);
       return [name, root.getObjectByName(name).visible, p.distanceTo(to), G.enemy.sees(p, to)];
     });
-    return { diameter, center, landing: landing >= 6, distance, views, far: fog.far,
+    return { districts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
       signs: ['gate-key','exit-crown'].every(name => root.getObjectByName(name).children[0].material.fog === false) };
   });
-  ok(survey.diameter <= 15 && survey.landing, '空き地の最大直径15m以内・坂の下の半径6mは空ける', survey);
+  ok(!survey.crawls.length, '床にほふくのくぐり道がない', survey.crawls.slice(0,10));
+  ok(survey.districts.length === 5, '地区は5つ');
+  ok(survey.respawns === 0, '広場の敵を倒しても補充されない', survey.respawns);
+  for (const area of survey.districts) {
+    const total = area.counts.reduce((a,b)=>a+b);
+    ok(!area.missing.length && area.counts.slice(0,3).every(n => n/total>=.25 && n/total<=.4) &&
+      area.counts[3]>=1 && area.counts[3]<=2 && area.guards.length && area.width>=8 && area.width<=12 &&
+      area.entrances>=3, '小・中・大・目印の数と、広場の敵・直径・入口', area);
+  }
+  ok(survey.diameter <= 15 && survey.landing, '空き地の最大直径15m以内・坂の下の半径6mは空ける', [survey.diameter,survey.center,survey.landing]);
   ok(survey.distance >= 80 && survey.signs, '定規の下から門まで80m以上・鍵と王冠は霧の外', survey.distance);
   ok(survey.views.every(([,visible,d,seen]) => visible && d < survey.far && seen), '本棚・城・タンスが見える', survey.views);
+
+  const walks = await page.evaluate(() => {
+    // 戦闘を省き、定規の着地点から各広場へ別々に歩く。途中でジャンプは使わない。
+    const north = [[-10,32],[1.4,32],[1.4,24.8],[14,24.8]];
+    const forest = [[-16,44],[-15,46],[-13.5,50]];
+    const books = [...forest,[-13.5,66],[-12.75,68],[-12.75,76],[-6,76]];
+    const paths = {
+      town:[...north,[30,24.8],[44.4,24.5],[44.4,13]],
+      grove:forest,
+      books,
+      studio:[...books,[-6,81],[-2,86],[12.5,86],[12.5,79],[30,79]],
+      site:[...north,[38,24.8],[45,27],[45.5,32.5],[55,32.5]],
+    };
+    return Object.entries(paths).map(([key,path]) => {
+      const G = PenGame, P = __start(-16.5,35), t = __dbg.clock;
+      const { name,plaza } = G.solo.root.getObjectByName('floor').userData.districts[key];
+      G.enemy.clear();
+      for (const [x,z] of [...path,plaza]) __walk(x,z);
+      return [name,+(__dbg.clock-t).toFixed(2),P.pos.y,Math.hypot(P.pos.x-plaza[0],P.pos.z-plaza[1])];
+    });
+  });
+  ok(walks.length === 5 && walks.every(([,t,y,d]) => t>0 && !y && d<.1), '着地から5つの広場へ歩いた秒数', walks);
+
+  const jumps = await page.evaluate(() => {
+    const G = PenGame;
+    // 床から縁をつかみ、同じ地区の次の台に跳び移る。
+    const upper = [[38,1,4,5,45],[-11,18,3.5,3,-4.5],[-16.5,72,5,4,-9],
+      [19,76,5,1.6,27],[49,29,4,4,56]].map(([x,z,w,d,to]) => {
+      const dir = x<0 ? 1 : -1;
+      const P = __start(x,z-dir*(d/2+1.5));
+      G.enemy.clear();
+      let climb = false;
+      for (let i = 0; i < 85; i++) {
+        __step(1,0,dir,i===0);
+        if (P.clb) climb = true;
+        if (climb && !P.clb) break;
+      }
+      const first = P.pos.y;
+      if (!climb) return [x,false,first];
+      __walk(x+w/2-.45,z);
+      __step(1,1,0,true); __step(47,1);
+      return [x,climb,first,P.pos.x>=to-w/2 && P.ground,P.pos.y];
+    });
+    // 大木と、伏せた本の両面。歩いて押し続けてからジャンプしても反対側へ抜けない。
+    const barriers = [[-12,36,1,0,2.6],[-4,85,0,1,5],[-4,93.75,0,-1,3.75]].map(([x,z,dx,dz,limit]) => {
+      const P = __start(x,z);
+      G.enemy.clear();
+      let far = 0, climb = false;
+      for (let i=0; i<180; i++) {
+        __step(1,dx,dz,i===60 || i===120);
+        far = Math.max(far,(P.pos.x-x)*dx+(P.pos.z-z)*dz);
+        if (P.clb) climb = true;
+      }
+      return {far,climb,limit};
+    });
+    return { upper,barriers };
+  });
+  ok(jumps.upper.every(([,up,h,land,y]) => up && h>=2.4 && land && y>=2.4), '5地区でよじ登って隣の台へ跳べる', jumps.upper);
+  ok(jumps.barriers.every(b => b.far>0 && !b.climb && b.far<b.limit), '大木と伏せた本の両側は越えられない', jumps.barriers);
 
   for (const [name, spawn, from, to] of [
     ['top', [22, 43, 6]],
@@ -65,6 +199,11 @@ room(async (page, ok) => {
     ['arena', [49, 86], [31, 20, 95], [70, 4, 80]],
     ['castle', [13, 55, 20], [9, 25, 59], [28, 6, 37]],
     ['key', [-39, 65, 43], [-42, 48, 70], [9, 8, 45]],
+    ['d1',[42,12],[40,3.45,17],[45,2.3,5]],
+    ['d2',[-14,48],[-19,3.45,45],[-7,2.35,49]],
+    ['d3',[-3,83],[2,3.45,87],[-9,2.6,80]],
+    ['d4',[35,83],[40,3.45,82.8],[26,2,85]],
+    ['d5',[54.5,45],[55,3.45,50.8],[55,2.1,37]],
   ]) {
     const result = await page.evaluate(({name,spawn,from,to}) => {
       const G = PenGame, { THREE, renderer, scene } = G;
@@ -73,6 +212,11 @@ room(async (page, ok) => {
         const P = __start(-16.5,35);
         P.pos.set(spawn[0],spawn[2],spawn[1]);
       } else __start(...spawn);
+      const district = /^d[1-5]$/.test(name);
+      if (district) {
+        const a = Math.atan2(to[0]-from[0],to[2]-from[2]);
+        __step(6,Math.sin(a),Math.cos(a));
+      }
       __step(1); __step(2); __dbg.camTick(2); __dbg.fx(2);
       const { width, height } = renderer.domElement, fog = scene.fog, top = name === 'top';
       const camera = top ? new THREE.OrthographicCamera(-70,70,59,-59,.1,180) :
@@ -87,17 +231,26 @@ room(async (page, ok) => {
       const info = renderer.info;
       info.autoReset = false; info.reset(); renderer.render(scene, camera); info.autoReset = true;
       const { calls, triangles } = info.render, image = renderer.domElement.toDataURL();
+      let eye;
+      if (district) {
+        const [x,z] = Object.values(G.solo.root.getObjectByName('floor').userData.districts)[+name[1]-1].plaza;
+        camera.position.set(x,1.4,z); camera.lookAt(...to);
+        info.autoReset = false; info.reset(); renderer.render(scene,camera); info.autoReset = true;
+        eye = [info.render.calls,info.render.triangles];
+      }
       renderer.setSize(width, height, false); scene.fog = fog;
-      return { name, calls, triangles, image };
+      return { name, calls, triangles, image, eye };
     }, {name, spawn, from, to});
     fs.writeFileSync(__dirname + '/out/solo-map-' + name + '.png', Buffer.from(result.image.split(',')[1], 'base64'));
     delete result.image;
+    if (result.eye) ok(result.eye[0]>0 && result.eye[0]<=450 && result.eye[1]>0 && result.eye[1]<=150000,
+      name+' 広場の目の高さでの描画', result.eye);
     ok(result.calls > 0 && result.calls <= 450 && result.triangles > 0 && result.triangles <= 150000, '影込みの描画', result);
   }
 
   const walls = await page.evaluate(() => {
     const samples = [];
-    for (const [x,z,dx,dz,y] of [[48,86,1,0,0],[48,63,1,0,0],[48,97,1,0,0],[62,57,0,1,0],
+    for (const [x,z,dx,dz,y] of [[48,86,1,0,0],[50.2,63,1,0,0],[50,97,1,0,0],[62,57,0,1,0],
       [85,57,0,1,0],[78,52,0,1,26],[69,52,0,1,24]]) {
       const P = __start(x,z,y);
       PenGame.enemy.clear();
@@ -162,8 +315,8 @@ room(async (page, ok) => {
     }
     const floor = P.pos.toArray();
     // 帰りのはしごから続けて歩く。門の前で待っても戦闘にはならない。
-    for (const [x,z] of [[-30,66],[-14,66],[-14,62],[3,62],[3,70],[17,70],[17,76],[19,76],
-      [19,84],[21,86],[31,86],[31,89],[42,89],[42,86],[50.4,86]]) __walk(x,z);
+    for (const [x,z] of [[-30,66],[-12.75,66],[-12.75,76],[-6,76],[-6,81],[-2,86],[12.5,86],
+      [12.5,79],[30,79],[31,85],[42,86],[50.4,86]]) __walk(x,z);
     const door = G.solo.root.getObjectByName('rug-door');
     __step(22);
     const moving = door.visible && door.position.y < 0;

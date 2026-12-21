@@ -7,29 +7,80 @@
     desk: { x: 0, z: 0, scale: 1, top: 12, fog: [62, 142], soldiersPerGroup: [2, 3] }, // 46×26 を等倍で伸縮、兵は2組
     spawn: { x: -15, z: 1, yaw: 1.64 }, // 天板の図面上
     ramp: { x: -16.5, w: 3.2, length: 22, thick: .32 }, // 机の前端から。length は水平距離
-    floor: { x: 22, z: 43, w: 136, d: 114, fog: [56, 136], gears: [2, 3], soldiers: [2, 3],
-      // 床の図面。中心 x,z・種類・向き（90度ずつ）。本は低い段、絵本はくぐり道。
-      wall: 3.8, step: 1.8, crawl: 1.2, length: 7, depth: 1.5,
-      clusters: [
-        // 机の左右と、飾り棚の前
-        [-33.5,15,'本',1], [-24,19,'Ｌ',2], [-29.5,29,'車'], [-10,16.5,'本'],
-        [1,18,'Ｌ'], [13,20,'箱'], [23,18,'Ｔ',2], [29,10,'車',1],
-        [41,-8,'Ｌ',1], [52,-7,'色',1], [44,3,'本',1], [54,5,'Ｔ',3],
-        [39,14,'箱'], [50,15,'絵本',1], [34,22,'本'],
-        // 定規の両側、本棚の踊り場・テラスの下
-        [-6,26,'Ｌ',1], [-6,37,'本',1], [-25.75,39.5,'Ｌ',2], [-16.5,48,'絵本'],
-        [-5.5,48.5,'車',1], [-27.5,50,'色'], [-7,58.5,'Ｔ'], [-18,58.5,'本'],
-        [-27.5,62,'箱'], [-1.5,67,'車',1], [-13,72,'Ｌ',2], [-23,71.5,'Ｔ',1],
-        // タンスの前
-        [47,26,'本',1], [60,25,'Ｌ',1], [54,36,'絵本',1], [62,44.5,'本',1],
-        [50,46,'Ｔ',1], [56,54,'色'], [46.5,57,'車'], [43,68,'箱'],
-        // 本棚の南から門へ
-        [-39,84,'本'], [-28,83,'Ｌ',3], [-42,94,'車',1], [-31,94,'色'],
-        [-19,91,'絵本',1], [-10,83,'Ｔ'], [-7,95,'本'], [2,77,'色',1],
-        [3,88,'Ｌ',3], [12,74,'本'], [15,84,'車'], [13,94,'絵本'],
-        [23.5,78,'Ｌ',1], [26,90,'Ｔ',2], [33,73,'車',1], [36,83,'絵本',1],
-        [38,94,'本',1], [46,77,'Ｌ',2], [47,93,'箱'],
-      ],
+    floor: { x: 22, z: 43, w: 136, d: 114, fog: [56, 136], gears: [2, 3], soldiers: [2, 3] },
+    // 床の図面。広場の中心と、[種類, 中心x, 中心z, 幅, 奥行き, 高さ, 回転(度)]。
+    // 高さ 2.4〜3.2 の物にはよじ登れる縁を付ける。
+    districts: {
+      town: { name: 'ミニカーの街', plaza: [44, 9], mat: [41, 6, 34, 38], items: [
+        // いすの横の商店街と、バスの止まる交差点
+        ['家',38,1,4,5,2.8], ['家',45,1,4,5,2.6], ['ビル',49.5,1,5,6,7],
+        ['家',39,-9,6,5,4.8,5], ['車',44,-9,2.8,5,1.6,-4],
+        ['家',53,-10,7,4,4.2,180], ['バス',53.6,-4,3,7.8,3],
+        ['家',55,6,4,6,4.7,90], ['信号',51.6,7.5,.7,.7,3.8,90],
+        ['車',35,8,2.4,4.6,1.5,82], ['信号',38,7.3,.7,.7,3.6],
+        ['家',26,7,4,4,4.5,-90], ['車',26,11.7,2.5,5,1.7],
+        ['バス',34,15,3.2,7,2.9,90], ['家',36,19,4,4.8,4.4,180],
+        ['家',48,17,6,5,4.3,180], ['車',52.7,17,2.8,5,1.8,180],
+        ['車',41.1,21,2.7,5.6,1.9,93], ['バス',26.4,21,3.2,7.6,2.7,88],
+        // 机と線路の間は車庫の列。西は森につながる。
+        ['家',20,18,5,4,3.1], ['家',15,18,4.8,4,4.8], ['車',10.8,18,2.6,5,1.4,9],
+        ['バス',4.7,21.5,3,6.6,2.8,94], ['車',0,20,2.3,4.5,1.7,-3],
+      ] },
+      grove: { name: '積み木の森', plaza: [-11, 50], items: [
+        // 定規の両側。倒木と木の列で道を曲げる。
+        ['木',-11,18,3.5,3,2.9], ['木',-4.5,18,3.5,3,2.7], ['柱',-2,18,1.4,1.5,4.6],
+        ['倒木',-11,22,1.6,5,1.5], ['木',-10,26,3,2.9,4.5,7],
+        ['柱',-4,26,1.4,2,3.8], ['木',-1.6,27,3.3,3,4.9], ['切株',-2,29.5,2,2,1.6],
+        ['木',-33,17,3.2,4,4.1,6], ['倒木',-30,17,2.5,1.5,1.4],
+        ['柱',-23,16,1.3,1.6,4.9], ['木',-23,19,3.2,4.3,2.8], ['切株',-25.7,20,2,2,1.9],
+        ['倒木',-32,24.6,6,1.7,1.6,-12], ['木',-29,28,3.4,3.4,4.8], ['柱',-29,30.4,1,1.3,3],
+        ['木',-22,27,3.5,3.5,2.6], ['柱',-22,24.5,1.3,1.4,3.9],
+        // 着地の円を空ける。西へ抜ける小道と東の踏切。
+        ['木',-8,36,3,4,4.2], ['切株',-8,39.2,2.4,2.4,1.6], ['倒木',-4,37,4.8,1.6,1.5,3],
+        ['木',-24,41,3.5,4,4.5], ['倒木',-27.5,42,3.5,1.8,1.7],
+        ['木',-12,43,3.5,3.4,2.8], ['柱',-9.5,43,1.5,1.5,4.1],
+        ['木',-3,46,3,5,8], ['柱',-5,45,1,1,3.1], ['切株',-3,42.3,2.2,2.2,1.7],
+        ['木',-26,49,4.2,3.4,3], ['柱',-28.8,49,1.2,1.5,4.7], ['倒木',-25,52,1.7,2.5,1.6],
+        ['木',-18.5,51,3.4,5,4.9], ['切株',-18.5,47,2.8,2.8,1.9],
+        ['木',-5,54,3,4,2.6,7], ['倒木',-3,57.1,5,1.7,1.4,-3],
+        ['柱',-10,57,1.6,1.6,4.6], ['木',-10,60,3.6,4.3,3], ['切株',-7,61,2.4,2.4,1.8],
+        ['木',-20,60,4.5,3.8,2.5], ['倒木',-18,56.9,5.8,1.9,1.8,4],
+        ['木',-27.5,60,3.8,4.5,4.3,-8], ['柱',-27.5,56.8,1.7,1.5,2.7],
+      ] },
+      books: { name: '本の山', plaza: [-6, 81], items: [
+        ['本',-16.5,72,5,4,2.8], ['本',-9,72,5,4,2.6], ['本',-4,72,4.8,4,1.5],
+        ['山',-24.5,73,7,6,4.8,90], ['本',-24.5,78,5,2.8,1.8],
+        ['本',0,63,5.6,3.5,4.4,8], ['本',4.8,63,3.5,3,2.5],
+        ['山',6,72,7.5,5,4.6,-6], ['本',9.3,76.2,4.8,2.5,1.4],
+        ['本',-15,81,6,5,7,-6], ['本',-16,86,6,4,4.6], ['本',-16,89.8,5.5,3.5,2.7],
+        ['本',2,81,4.5,6,3.2], ['見開き',7.5,82,6,4,1.3],
+        ['山',-4,90,8,6,4.9], ['本',-5,95,5.5,4,2.4],
+        ['本',7.5,92,5,6,4.7,7], ['見開き',5,97.5,8,4,1.4],
+        ['見開き',-17,97,8,4,1.5,-7],
+        // らせんの輪（中心 -30,88、半径5〜8）は空け、内側にだけ小さな本の山。
+        ['本',-30,88,5,4,3.9,12], ['本',-29,97.8,6,3.5,2.9],
+        ['山',-42,85,7,5.8,4.5,90], ['本',-42,90.5,5.5,4,2.5],
+        ['見開き',-40,97,7.8,4,1.7],
+      ] },
+      studio: { name: 'お絵かき工場', plaza: [31, 85], items: [
+        ['色鉛筆',19,76,5,1.6,2.9], ['色鉛筆',27,76,5,1.6,2.7], ['箱',32,75,5,6,4.8],
+        ['画用紙',17,72,1.6,5.8,1.6], ['箱',44,71,7.5,4,4.3,6], ['画用紙',43,74.2,1.8,6,1.8,93],
+        ['色鉛筆',47,80.7,6,1.5,3,90], ['箱',42.5,80,7,4,4.7,180],
+        ['箱',17,84,4.5,7,4.5,3], ['クレヨン',20.8,82,2.4,2.4,6], ['画用紙',20.6,86,1.8,4.8,1.8],
+        ['色鉛筆',25.4,86,6,1.5,2.5,90], ['画用紙',26.5,89.8,1.4,4.5,1.4,90],
+        ['画用紙',40,89,1.7,6,1.7,86], ['色鉛筆',44,92,5,1.6,2.8,90],
+        ['箱',47,95,4.3,6.8,4.8,180], ['箱',36,95,7,5,4.2,-4], ['色鉛筆',31.4,95,6,1.5,3.1,90],
+        ['画用紙',26,96,2,8.9,2,90], ['箱',18,95,7,5,4.6,180], ['色鉛筆',13.7,95,5,1.3,2.6,90],
+      ] },
+      site: { name: 'ブロックの工事現場', plaza: [55, 43], items: [
+        ['ブロック',49,29,4,4,2.8], ['ブロック',56,29,4,4,2.6], ['ブロック',60,29,4,4,4.8],
+        ['ダンプ',49.5,24.5,3,4.8,1.9], ['ブロック',62,25.1,6,3,1.6,6],
+        ['ブロック',48,36.5,3,4,4.5], ['ブロック',51,36.5,3,4,1.4], ['ブロック',48,40,3,3,2.5],
+        ['クレーン',61.5,37,3,3,9,-90], ['ブロック',61.5,40,3,3,3], ['ブロック',61.5,43,3,3,1.6],
+        ['ダンプ',62,49,3.6,7,3.1,85], ['ブロック',63,54,5,5,4.2],
+        ['ブロック',52,51,4,4,4.5], ['ブロック',48,51,4,4,2.9], ['ブロック',48,55,4,4,1.4],
+        ['ダンプ',54.7,57.5,3,5,2,90], ['ブロック',48,62.5,3,6,4.1], ['ブロック',45,62.5,3,3,1.7],
+      ] },
     },
     maze: { gears: [2, 3], soldiers: [2, 3], gunners: [3, 3], active: 10, range: 45 },
     shelf: { x: -39, z: 56, w: 14, d: 44, base: 7, h: 43, levels: 5, fog: [72, 155],
@@ -259,10 +310,10 @@
     c.closePath(); c.fill();
   }
 
-  // 同じ区画の箱を模様と影の有無ごとにまとめる。
-  function boxes(G, parent) {
+  // 同じ区画の箱（または指定した単位形）を模様と影の有無ごとにまとめる。
+  function boxes(G, parent, geometry) {
     const T = G.THREE, { M, BX } = G.util;
-    const plain = M(0xffffff), cube = BX(1, 1, 1), batches = new Map();
+    const plain = M(0xffffff), cube = geometry || BX(1, 1, 1), batches = new Map();
     const stamp = new T.Object3D();
     function box(x, y, z, w, h, d, color, yaw = 0, mat = plain, shadow = false, tilt = 0) {
       if (!batches.has(mat)) batches.set(mat, [[], []]);
@@ -637,19 +688,25 @@
       c.strokeStyle = '#ffeac9'; c.lineWidth = 3; c.strokeRect(9, 9, 110, 110);
       star(c, 64, 64, 34, '#d4c2af');
     }) });
-    const kraft = M(0xffffff, { map: tex(128, 128, c => {
-      c.fillStyle = '#b98a52'; c.fillRect(0, 0, 128, 128);
-      c.strokeStyle = '#784525'; c.lineWidth = 3; c.strokeRect(0, 0, 128, 128);
-      c.fillStyle = '#d4a36c'; c.fillRect(2, 2, 124, 4);
-      c.fillStyle = '#86512e'; c.fillRect(0, 116, 128, 2);
-      for (let x = 6; x < 128; x += 6) c.fillRect(x, 119, 2, 6);
+    // 道路マット。広場の十字路とバス通りに横断歩道を描く。
+    const road = M(0xffffff, { map: tex(256, 256, c => {
+      c.fillStyle = '#58957c'; c.fillRect(0, 0, 256, 256);
+      c.strokeStyle = '#edbb62'; c.lineWidth = 6; c.strokeRect(0, 0, 256, 256);
+      c.beginPath(); c.rect(53, 52, 155, 142);
+      c.moveTo(0, 148); c.lineTo(256, 148);
+      c.moveTo(143, 0); c.lineTo(143, 256);
+      for (const [width, color] of [[34, '#cca477'], [29, '#49566a'], [2, '#f4cd77']]) {
+        if (width === 2) c.setLineDash([7, 6]);
+        c.lineWidth = width; c.strokeStyle = color; c.stroke();
+      }
+      c.fillStyle = '#e9d6a3';
+      for (let i = -2; i <= 2; i++) {
+        c.fillRect(165, 147 + 5*i, 9, 3);
+        c.fillRect(142 + 5*i, 119, 3, 9);
+        c.fillRect(78, 147 + 5*i, 9, 3);
+      }
     }) });
-    const sign = M(0xffffff, { map: tex(128, 64, c => {
-      c.fillStyle = '#1d5865'; c.fillRect(0, 0, 128, 64);
-      c.fillStyle = '#ffd362'; c.font = 'bold 26px ' + FONT; c.textAlign = 'center'; c.fillText('くぐる', 64, 32);
-      c.beginPath(); c.moveTo(42, 40); c.lineTo(86, 40); c.lineTo(64, 58); c.fill();
-    }) });
-    return { colors, blocks, kraft, sign };
+    return { colors, blocks, road };
   }
 
   function terrain(G, group, plan, materials) {
@@ -662,81 +719,202 @@
     return { box, plain, finish, solid };
   }
 
-  // 1組ずつ向きを変えて散らす。箱を回すときは寸法も入れ替え、通り抜けられる部分を残す。
-  function buildFloor(G, materials) {
-    const group = FLOOR.group(G, 'floor');
-    const { box, solid, finish } = terrain(G, group, FLOOR, materials);
-    const { wall, step, crawl, length, depth, clusters } = MAP.floor;
-    const { colors, blocks, kraft, sign } = materials;
-    const tires = [], T = G.THREE;
-    clusters.forEach(([x, z, type, turn = 0], index) => {
-      const c = [1,0,-1,0][turn], s = [0,1,0,-1][turn];
-      const ink = colors[index % 4], trim = colors[(index + 1) % 4];
-      function piece(u, v, w, d, y, h, color, mat) {
-        solid(x + c*u + s*v, z + c*v - s*u, s ? d : w, s ? w : d, h, color, mat, y);
+  // 物の中心からの距離 u,v を回して置く。形と当たりの向きは共通。
+  // 地区をまたいでも箱・車輪・えんぴつの先など同じ形はまとめて描く。
+  function buildFloor(G, { colors, blocks, road }) {
+    const group = FLOOR.group(G, 'floor'), T = G.THREE;
+    group.userData.districts = MAP.districts;
+    const wide = Math.cos(PI/8), narrow = Math.sin(PI/8), diagonal = wide/Math.SQRT2;
+    const cubes = boxes(G, group), round = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8));
+    const wheels = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateZ(PI/2));
+    const roundLog = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8).rotateX(PI/2).scale(1,1/wide,1));
+    const tips = boxes(G, group, new T.CylinderGeometry(.3,.5,1,8).rotateY(PI/8));
+    const ridge = boxes(G, group, cut(T, [[-.5,0],[0,1],[.5,0]], 1).rotateY(PI/2));
+    // 八角形の内側に、縦長・横長・正方形の3つを重ねる。直径に対する幅と厚みの比。
+    const octagon = [[wide,narrow],[narrow,wide],[diagonal,diagonal]];
+    const [mx,mz,mw,md] = MAP.districts.town.mat;
+    cubes.box(mx,.018,mz,mw,.035,md,0xffffff,0,road);
+    const gold = 0xf4b637, dark = 0x283858, glass = 0x5698ad, paper = 0xe1bd83;
+    for (const district of Object.values(MAP.districts)) district.items.forEach(build);
+    for (const batch of [cubes,round,wheels,roundLog,tips,ridge]) batch.finish();
+    return group;
+
+    function build([kind,x,z,w,d,h,angle = 0], i) {
+      const yaw = angle * PI/180, c = Math.cos(yaw), s = Math.sin(yaw);
+      const ink = colors[i%4], trim = colors[(i+1)%4], ledge = h >= 2.4 && h <= 3.2;
+      const X = (u,v) => x + c*u + s*v, Z = (u,v) => z + c*v - s*u;
+      function part(u,v,y,a,b,t,color, mat, shape = cubes, tilt = 0, shadow = false) {
+        shape.box(X(u,v), y, Z(u,v), a,t,b, color, yaw, mat, shadow, tilt);
       }
-      function detail(u, v, w, d, y, h, color, mat) {
-        box(x + c*u + s*v, y, z + c*v - s*u, w, h, d, color, turn * PI / 2, mat);
+      function collider(u,v,low,high,a,b) {
+        FLOOR.box(G, { x:X(u,v), z:Z(u,v), w:a, d:b, y0:low, h:high, yaw, ledge:ledge && high === h });
       }
-      function bricks(u, v, n, along) {
-        for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
-          const a = (i - (n - 1) / 2) * length / 5;
-          piece(u + (along ? a : 0), v + (along ? 0 : a), along ? length / 5 : depth,
-            along ? depth : length / 5, j * wall / 3, (j + 1) * wall / 3, colors[(index + i + j) % 4], blocks);
+      function solid(u,v,low,high,a,b,color,mat,shape) {
+        const mid = (low+high)/2, height = high-low;
+        part(u,v,mid,a,b,height,color,mat,shape,0,Math.max(a,b,height)>1);
+        if (shape === roundLog) {
+          for (const [p,q] of octagon) {
+            const half = height*q/(2*wide);
+            collider(u,v,mid-half,mid+half,a*p,b);
+          }
+        } else if (shape === round) {
+          for (const [p,q] of octagon) collider(u,v,low,high,a*p,b*q);
+        } else collider(u,v,low,high,a,b);
+      }
+      switch (kind) {
+        case '家': case 'ビル': {
+          const tower = kind === 'ビル', n = tower ? 3 : 1;
+          solid(0,0,0,h,w,d,tower ? 0x2a6796 : [0xcf6338,0xf0ad43,0x499f94][i%3]);
+          for (let j = 0; j < n; j++) {
+            const y = h*(j+.55)/n;
+            part(0,0,y,w+.05,d*.65,h*.31/n,glass);
+            for (const side of [-1,1]) part(side*w*.29,0,y,w*.2,d+.05,h*.31/n,0xffcf76);
+          }
+          part(0,d/2,.32*h/n,w*.24,.1,.64*h/n,dark);
+          part(0,0,h-.17,w+.32,d+.32,.37,tower ? gold : dark);
+          if (tower) {
+            part(0,0,h-.92,2,d+.12,1.6,gold,blocks);
+            part(0,0,h+.055,3,3,.06,trim,blocks);
+          }
+          break;
         }
-      }
-      // 表紙と背、紙の束。絵本は左右の本で支える。
-      function book(y, h, width, color) {
-        piece(0, 0, length, width, y, h, color);
-        detail(0, .07, length + .04, width - .1, (y + h) / 2, (h - y) * .72, 0xe0bd84);
-        detail(0, -width / 2, length * .52, .05, (y + h) / 2, .23, 0xe8ad52);
-      }
-      switch (type) {
-        case 'Ｌ': case 'Ｔ':
-          bricks(0, -1.4, 5, true);
-          bricks(type === 'Ｔ' ? 0 : (depth - length) / 2, -1.4 + depth / 2 + length / 5, 2, false);
+        case '信号':
+          solid(0,0,0,h-1.65,w*.55,d*.55,dark);
+          solid(0,0,h-1.65,h,w,d,0x293348);
+          for (let j = 0; j < 3; j++) part(0,d/2,h-.33-j*.5,.38,.1,.38,[0x92392b,gold,0x43bf72][j]);
           break;
-        case '本':
-          book(0, step / 2, 3.6, ink); book(step / 2, step, 3.5, trim);
-          detail(0, 0, 2.6, 2.6, step + .02, .04, ink, blocks);
-          break;
-        case '絵本':
-          for (const side of [-1, 1]) piece(side * (length + 3) / 4, 0, (length - 3) / 2, 4, 0, crawl, trim, blocks);
-          book(crawl, wall, 4, ink);
-          detail(0, 0, 3, 4.32, (crawl + wall) / 2, 1.5, 0xffffff, sign);
-          break;
-        case '車':
-          piece(0, 0, 3.4, length, 0, step, ink);
-          piece(0, -.35, 3, length * .52, step, wall - .28, 0x408198);
-          piece(0, -.35, 3.25, length * .56, wall - .28, wall, ink);
-          detail(0, -.65, 3.08, .26, (step + wall - .28) / 2, wall - step - .28, ink);
-          for (const a of [-1, 1]) {
-            detail(a, length / 2, .65, .1, 1.25, .46, 0xffcf57);
-            for (const b of [-2.2, 2.2]) {
-              const m = new T.Matrix4().makeRotationY(turn * PI / 2).multiply(new T.Matrix4().makeRotationZ(PI / 2));
-              tires.push(m.setPosition(x + c*a*1.7 + s*b, .78, z + c*b - s*a*1.7));
-              detail(a * 1.94, b, .06, .52, .78, .52, 0xe7ac41);
+        case 'バス': case '車': case 'ダンプ': {
+          const bus = kind === 'バス', dump = kind === 'ダンプ';
+          const paint = dump ? gold : bus ? 0xdf5838 : ink, r = h*.21;
+          solid(0,0,0,h*.53,w,d,paint);
+          const len = d*(bus ? .98 : dump ? .4 : .61), v = dump ? d*.3 : 0;
+          solid(0,v,h*.53,h,w-.18,len,glass);
+          part(0,v,h-.09,w+.06,len+.06,.22,paint);
+          for (let j = -1; j <= 1; j++) part(0,v+len*.45*j,h*.75,w,.14,.44*h,paint);
+          if (dump) {
+            solid(0,-d*.21,h*.53,h*.92,w,d*.58,0xeb7028);
+            part(0,-d*.21,h*.92,w*.85,d*.48,.04,dark);
+          }
+          for (const side of [-1,1]) {
+            part(side*w*.31,d/2,h*.37,w*.2,.08,.14*h,0xffd579);
+            for (const b of [-.31,.31]) {
+              part(side*w/2,d*b,r,.42,2*r,2*r,dark,undefined,wheels);
+              part(side*(w/2+.22),d*b,r,.06,r,r,paper,undefined,wheels);
             }
           }
           break;
-        case '色': // クレヨンの箱。ふたをずらして色とりどりの先を見せる。
-          piece(0, 0, length, 4, 0, step - .37, 0x2c6981);
-          piece(0, -.7, length, 2.6, step - .37, step, 0xe9ad38);
-          for (let i = 0; i < 9; i++) detail((i - 4) * .73, 1.3, .6, 1.32, step - .22, .3, colors[i % 4]);
-          detail(0, -.7, 2.3, 2.3, step + .02, .04, ink, blocks);
+        }
+        case '木': case '柱': {
+          // 木口を見せた角材を重ねる。大木は色の違う三段の枝。
+          const layers = h > 6 ? 3 : 1;
+          const green = [0x218273,0x479940,0x79a936,0x217057];
+          solid(0,0,0,h*.38,w-.36,d-.36,0x98562e);
+          for (let j = 0; j < layers; j++) {
+            const low = h*(.38+.62*j/layers), high = j+1 === layers ? h : h*(.38+.62*(j+1)/layers);
+            solid(0,0,low,high,w-.35*j,d-.35*j,green[(i+j)%4],blocks);
+            part(0,0,low+.11,w+.08-.35*j,d+.08-.35*j,.22,0x206252);
+          }
           break;
+        }
+        case '倒木':
+          solid(0,0,0,h,w,d,0xb77436,blocks);
+          part(0,0,h*.5,w+.05,d*.68,h*.68,0xd49953);
+          break;
+        case '切株':
+          solid(0,0,0,h,w,d,0x9f532c,undefined,round);
+          for (let j = 0; j < 3; j++) part(0,0,h+.02*j,w*(.89-.23*j),d*(.89-.23*j),.035,
+            j === 1 ? 0xb57239 : paper,undefined,round);
+          break;
+        case '本': case '見開き': {
+          const open = kind === '見開き', n = open ? 1 : Math.max(1, Math.round(h/1.25));
+          const jackets = [0x8a2a1e,0x245486,0x26715d,0x90365b];
+          for (let j = 0; j < n; j++) {
+            const t = h/n, y = (j+.5)*t, a = w-.12*(j%3);
+            solid(0,0,j*t,j === n-1 ? h : (j+1)*t,a,d,jackets[(i+j)%4]);
+            part(0,.09,y,a+.04,d-.12,t*.69,paper);
+            part(0,-d/2,y,a*.42,.06,t*.18,gold);
+            if (open) {
+              for (const side of [-1,1]) {
+                part(side*w/4,0,h,a*.47,d-.24,.08,paper);
+                part(side*w/4,0,h+.05,2.2,2.2,.04,side > 0 ? ink : trim,blocks);
+              }
+            }
+          }
+          break;
+        }
+        case '山': {
+          // 伏せた本。小口まで紙が詰まった三角柱の上に、左右の表紙を沿わせる。
+          part(0,0,0,w,d,h,paper,undefined,ridge,0,true);
+          for (const side of [-1,1]) {
+            const v = side*d/4, slope = side*Math.atan2(h,d/2);
+            G.col.ramp({ x:FLOOR.X(X(0,v)), z:FLOOR.Z(Z(0,v)), w:w*FLOOR.sx, d:d/2*FLOOR.sz,
+              yaw, h:side < 0 ? 0 : h, h1:side < 0 ? h : 0 });
+            const b = Math.hypot(h,d/2);
+            part(0,v,h/2,w+.16,b,.22,ink,undefined,cubes,slope);
+            part(0,v,h/2,w*.5,b*.57,.24,trim,blocks,cubes,slope);
+            for (const a of [-.42,.42]) part(w*a,v,h/2,.11,b,.25,gold,undefined,cubes,slope);
+          }
+          break;
+        }
         case '箱':
-          piece(0, 0, 4, 4, 0, wall, 0xffffff, kraft);
-          detail(0, 0, .7, 4.04, wall - .35, .74, 0xe0b778);
-          detail(0, 0, 1.4, 4.05, wall * .58, .25, 0x593b29);
+          solid(0,0,0,h,w,d,[0x285589,0x287f78,0x914b85][i%3]);
+          part(0,0,h*.75,w+.06,d+.06,h*.45,gold);
+          part(0,0,h*.74,w*.36,d+.1,h*.37,ink,blocks);
+          for (let j = 0; j < 7; j++) {
+            const a = w*(j-3)/8;
+            part(a,0,h*.29,w*.1,d+.08,h*.35,colors[j%4]);
+            part(a,0,h,w*.1,d*.85,.06,colors[j%4]);
+          }
+          break;
+        case 'クレヨン': case '色鉛筆': {
+          const wax = kind === 'クレヨン', n = wax ? 1 : Math.round(w/d);
+          for (let j = 0; j < n; j++) {
+            const a = w/n, u = a*(j-(n-1)/2), paint = wax ? 0xd94a78 : colors[(i+j)%4];
+            // 軸より細い先に合わせて縁を内側に取る。隣の先とのすき間は足場の許容幅（両側で0.3m）以内。
+            part(u,0,h*.4,a,d,h*.8,paint,undefined,round,0,true);
+            part(u,0,h*.9,a,d,h*.2,wax ? paint : paper,undefined,tips);
+            part(u,0,h*.96,a*.75,d*.75,h*.1,paint,undefined,tips);
+            for (const [p,q] of octagon) {
+              if (wax) {
+                collider(u,0,0,h*.8,a*p,d*q);
+                collider(u,0,h*.8,h,a*p*.78,d*q*.78);
+              } else collider(u,0,0,h,a*p*.93,d*q*.86);
+            }
+            for (const y of [.16,.72]) part(u,0,h*y,a+.04,d+.04,.13,dark,undefined,round);
+            if (wax) part(u,0,h*.44,a+.05,d+.05,h*.46,0xf08188,blocks,round);
+          }
+          break;
+        }
+        case '画用紙':
+          solid(0,0,0,h,w,d,paper,undefined,roundLog);
+          part(0,0,h/2,w+.04,d*.27,h+.04,trim,undefined,roundLog);
+          part(0,0,h/2,w*.6,d+.05,h*.6,0x975031,undefined,roundLog);
+          break;
+        case 'ブロック': {
+          const n = Math.round(h/1.5), studs = Math.round(d/1.6);
+          for (let j = 0; j < n; j++) solid(0,0,h*j/n,h*(j+1)/n,w,d,colors[(i+j)%4]);
+          for (const u of [-.24,.24]) for (let j = 0; j < studs; j++) {
+            part(w*u,d*((j+.5)/studs-.5),h,.84,.84,.32,colors[(i+n-1)%4],undefined,round);
+          }
+          break;
+        }
+        case 'クレーン':
+          solid(0,0,0,1.4,w,d,dark);
+          solid(0,0,1.4,h-2,1.6,1.6,gold);
+          for (let j = 0; j < 4; j++) {
+            part(0,0,2.1+j*1.4,1.65,1.96,.26,dark,undefined,cubes,j%2 ? -.76 : .76);
+          }
+          solid(0,.38,h-2,h-1,2.1,2.45,glass);
+          solid(0,1.9,h-1,h,1.6,10,gold);
+          solid(0,-2.3,h-2.4,h-1,1.8,1.55,0x40526a);
+          for (let j = 0; j < 9; j++) part(0,j-2,h-.5,1.66,1.18,.19,dark,undefined,cubes,j%2 ? -.76 : .76);
+          solid(0,6.2,4.6,h-1,.09,.09,dark);
+          solid(0,6.2,3.8,4.6,.65,.78,gold);
+          part(0,6.2,3.58,.22,.2,.49,dark);
+          part(0,6.4,3.42,.22,.58,.18,dark);
           break;
       }
-    });
-    const wheels = new T.InstancedMesh(new T.CylinderGeometry(.78, .78, .44, 10), G.util.M(0x26344b), tires.length);
-    tires.forEach((m, i) => wheels.setMatrixAt(i, m));
-    group.add(wheels);
-    finish();
-    return group;
+    }
   }
 
   function buildWest(G, materials) {
@@ -2091,30 +2269,36 @@
     };
   }
 
+  // 各広場の先頭の組は必ず出る。広場の中で回ごとに立ち位置を変える。
+  function plaza({ plaza: [x,z] }, offset = 0) {
+    return [[x-1,z+offset],[x+1,z+offset]];
+  }
+
   function floorEnemies(G, soldier, gear, rand, squads) {
     const deploy = deployment(G, FLOOR, MAP.floor, rand, squads);
     deploy([
-      [[-28, 36], [-4, 32], [-26.5, 32]],
-      [[-14, 53], [-3, 51], [-20, 51]],
-      [[-26, 26], [-13, 23], [0, 29]],
+      plaza(MAP.districts.grove),
+      [[-27, 35], [-5, 32], [-27, 32]],
+      [[-24, 23], [-13.5, 23], [0, 31]],
     ], gear, addZenmai, 'gears');
     deploy([
-      [[-27, 47], [-2, 37], [-2, 30]],
-      [[-27, 57], [-15, 55], [-4, 44]],
-      [[-5, 16], [2, 23], [-21, 25]],
+      [[-24, 46], [-23, 55], [-22, 49]],
+      [[-15, 60], [-2, 51], [-9, 54]],
+      [[-6, 23], [2, 16], [-20, 22]],
     ], soldier, addDanboru, 'soldiers');
   }
 
   function mazeEnemies(G, soldier, gear, gunner, rand, squads) {
     const deploy = deployment(G, FLOOR, MAP.maze, rand, squads);
+    const { town, books, studio, site } = MAP.districts;
     deploy([
-      [[-24, 78], [-12, 67]], [[46, 86], [44, 83]], [[41, 21], [55, 22]],
+      plaza(books,-1), plaza(town), [[44, 86], [39, 84]],
     ], soldier, addDanboru, 'soldiers');
     deploy([
-      [[-26, 68], [-17, 80]], [[21, 86], [30, 82]], [[60, 38], [53, 30]],
+      plaza(studio), plaza(site), [[-19, 66], [-23, 83]],
     ], gear, addZenmai, 'gears');
     deploy([
-      [[-20, 76], [-16, 81]], [[5, 78], [9, 84]], [[32, 86], [31, 77]],
+      plaza(books,2), [[9, 87], [4, 77]], [[35, 90], [31, 80]],
     ], gunner, addKeshigomu, 'gunners');
     for (const [layout, area, positions] of [
       [CASTLE, MAP.castle, [[21, 55], [20, 44]]],
