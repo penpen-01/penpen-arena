@@ -92,7 +92,7 @@ room(async (page, ok) => {
       return edge.filter((k,i) => seen.has(k) && !seen.has(edge.at(i-1))).length;
     }
     const floor = root.getObjectByName('floor'), areas = floor.userData.districts;
-    // 大木は葉に当たりがない。図面の数字と、実際に描く各段の寸法を照合する。
+    // 図面の数字と、実際に描く各段の寸法を照合する。
     const T = G.THREE, matrix = new T.Matrix4(), size = new T.Vector3(), parts = [];
     floor.updateMatrixWorld(true);
     for (const mesh of floor.children) {
@@ -119,9 +119,10 @@ room(async (page, ok) => {
       const cols = G.col.list.filter(b => b.cx===x && b.cz===z && b.lo>0);
       const solid = Math.abs(stem.hw*2-trunk.w)<.01 && Math.abs(stem.hd*2-trunk.d)<.01 &&
         Math.abs(stem.h-leaves[0].low)<.01 &&
-        (h>3.2 ? !cols.length : leaves.every(p => cols.some(b => b.ledge && Math.abs(b.lo-p.low)<.01 &&
-          Math.abs(b.h-p.high)<.01 && Math.abs(b.hw*2-p.w)<.01 && Math.abs(b.hd*2-p.d)<.01)));
-      return { x,z,clear,shape,solid,height:leaves.at(-1).high };
+        cols.length===leaves.length && leaves.every(p => cols.some(b => !!b.ledge===(h<=3.2) &&
+          Math.abs(b.yaw-yaw)<.001 && Math.abs(b.lo-p.low)<.01 &&
+          Math.abs(b.h-p.high)<.01 && Math.abs(b.hw*2-p.w)<.01 && Math.abs(b.hd*2-p.d)<.01));
+      return { x,z,c,s,leaves,clear,shape,solid,height:leaves.at(-1).high };
     });
     // 広場と東の通り道から、正面に近い角度で小口の中央まで見通せるか。
     const fronts = [areas.books.plaza,[2,87]].map(([x,z]) => {
@@ -186,7 +187,24 @@ room(async (page, ok) => {
   ok(!survey.crawls.length, '床にほふくのくぐり道がない', survey.crawls.slice(0,10));
   ok(survey.districts.length === 5, '地区は5つ');
   const bad = survey.trees.filter(t => !t.clear || !t.shape || !t.solid);
-  ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・低い木だけ葉に乗れる', bad);
+  ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・全段が見た目と同じ当たり', bad);
+  const buried = await page.evaluate(trees => {
+    const failures = [];
+    for (const {x,z,c,s,leaves,height} of trees) {
+      for (const start of [leaves[0].low,height]) {
+        const P = __start(x,z,start,true);
+        PenGame.enemy.clear();
+        __step(90);
+        const dx = P.pos.x-x, dz = P.pos.z-z, y = P.pos.y;
+        const inside = leaves.some(p => y<p.high-.001 && y+1.6>p.low+.001 &&
+          Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.w/2),Math.max(0,Math.abs(dx*s+dz*c)-p.d/2))<.499);
+        if (!P.ground || inside || (start===height && Math.abs(y-height)>.001))
+          failures.push({x,z,start,at:P.pos.toArray()});
+      }
+    }
+    return failures;
+  }, survey.trees);
+  ok(!buried.length, '18本の幹と一番上の葉から着地し、足から頭まで葉に埋まらない', buried);
   ok(survey.fronts.every(Boolean), '広場と通り道から伏せた本の三角の面が正面に見える', survey.fronts);
   ok(survey.districts.every(a => !a.rows.length), '全地区で同じz（±0.5m）に4個以上連ならない', survey.districts.flatMap(a => a.rows));
   ok(survey.respawns === 0, '広場の敵を倒しても補充されない', survey.respawns);
@@ -246,7 +264,7 @@ room(async (page, ok) => {
       __step(1,1,0,true); __step(47,1);
       return [x,climb,first,P.pos.x>=to-w/2 && P.ground,P.pos.y];
     });
-    // 幹の横（葉の真下）を歩く。高い木では同じ所を跳んでも押し戻されない。
+    // 幹の横（葉の真下）を歩く。跳ぶと下の葉が天井になる。
     const passes = [[-12,43,false],[-8,36,false],[-8,36,true]].map(([x,z,jump]) => {
       const P = __start(x-2.5,z-1.2);
       G.enemy.clear();
@@ -294,8 +312,8 @@ room(async (page, ok) => {
     return { upper,passes,trunk,barriers };
   });
   ok(jumps.upper.every(([,up,h,land,y]) => up && h>=2.4 && land && y>=2.4), '5地区でよじ登って隣の台へ跳べる', jumps.upper);
-  ok(jumps.passes.every(p => !p.crawl && p.travel>5 && (p.jump ? p.high>1.5 : !p.high)),
-    '葉の下を立って歩ける・大木の幹の横を跳んでも止まらない', jumps.passes);
+  ok(jumps.passes.every(p => !p.crawl && p.travel>5 && (p.jump ? p.high>0 && p.high<=.801 : !p.high)),
+    '葉の下を立って歩ける・大木の下で跳ぶと葉の下で頭が止まる', jumps.passes);
   ok(!jumps.trunk.climb && Math.abs(jumps.trunk.far-2.99)<.02, '大木の幹は跳んでも越えられない', jumps.trunk);
   const failed = jumps.barriers.filter(b => !b.steep || b.far<1.5 || b.high<1.5 || b.climb || b.far>=b.limit);
   ok(jumps.barriers.length===12 && !failed.length, '伏せた本は6冊・高さは幅の8割以上・両面50度以上で跳んでもよじ登っても越えられない', failed);

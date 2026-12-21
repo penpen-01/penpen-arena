@@ -835,8 +835,8 @@
             const scale = 1-(1-tree.topRatio)*j/(layers-1);
             const a = w*scale, b = d*scale, y = base+t*j;
             part(0,0,y+t/2,a,b,t,green[j],blocks,cubes,0,Math.max(a,b)>1);
-            // 低い木だけ、各段を見た目と同じ大きさの足場にする。
-            if (ledge) FLOOR.box(G, { x,z,w:a,d:b,y0:y,h:y+t,yaw,ledge });
+            // 幹の上に乗っても葉に埋まらないよう、どの木も各段を同じ形でふさぐ。
+            FLOOR.box(G, { x,z,w:a,d:b,y0:y,h:y+t,yaw,ledge });
           }
           break;
         }
