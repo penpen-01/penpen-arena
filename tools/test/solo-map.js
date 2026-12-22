@@ -1,4 +1,4 @@
-// 仕事6b〜6b3。ゲームの当たりを使って空き地を測り、移動は毎コマ入力する。
+// 仕事6b〜6c。ゲームの当たりを使って空き地を測り、移動は毎コマ入力する。
 const fs = require('fs');
 const room = require('./solo-room.js');
 
@@ -30,7 +30,8 @@ room(async (page, ok) => {
             dist[k] = 0;
             if (c.h > .4) wall[k] = 1; // 線路と踏切の板は空き地ではないが、歩いて渡れる。
           }
-          if (y >= .8 && y < 1.6 && !c.slide) low[k] = 1;
+          // 滑る坂と、その両端を一緒に下るスライダーのふちは除く。
+          if (y >= .8 && y < 1.6 && !c.slide && !c.sl) low[k] = 1;
         }
       }
     }
@@ -177,14 +178,14 @@ room(async (page, ok) => {
     const ramp = G.col.list.find(c => c.slide);
     const distance = Math.hypot(gate.x - ramp.cx, gate.z - ramp.z1);
     const fog = G.scene.fog;
-    const views = [['shelf',-31.8,35,34.5], ['castle',11.8,19.5,54], ['dresser',72,26,24]].map(([name,x,y,z]) => {
+    const views = [['shelf',-31.8,19,34.5], ['castle',11.8,19.5,54], ['dresser',72,26,24]].map(([name,x,y,z]) => {
       const p = new G.THREE.Vector3(-16.5, 3, 35), to = new G.THREE.Vector3(x,y,z);
       return [name, root.getObjectByName(name).visible, p.distanceTo(to), G.enemy.sees(p, to)];
     });
     return { districts, trees, fronts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
       signs: ['gate-key','exit-crown'].every(name => root.getObjectByName(name).children[0].material.fog === false) };
   });
-  ok(!survey.crawls.length, '床にほふくのくぐり道がない', survey.crawls.slice(0,10));
+  ok(!survey.crawls.length, '床の迷路にほふくのくぐり道がない', survey.crawls.slice(0,10));
   ok(survey.districts.length === 5, '地区は5つ');
   const bad = survey.trees.filter(t => !t.clear || !t.shape || !t.solid);
   ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・全段が見た目と同じ当たり', bad);
@@ -412,24 +413,12 @@ room(async (page, ok) => {
   ok(climb.join() === '6,12,20,26', '城壁→2段目→西塔、引き出し→天板', climb);
 
   await page.setViewportSize({ width: 667, height: 375 });
+  await page.evaluate(require('./solo-climb.js'));
   const route = await page.evaluate(() => {
     const G = PenGame, P = __start(-16.5,35);
     G.enemy.clear();
-    for (const [x,z] of [[-21,35],[-21,44],[-22.75,44],[-22.75,66],[-30,66],[-30,73]]) __walk(x,z);
-    const start = __dbg.clock;
-    __walk(-35,73);
-    const levels = [P.pos.y];
-    for (let i = 0; i < 5; i++) {
-      const z = i % 2 ? 74 : 38;
-      __walk(-35,z); __walk(-38.4,z);
-      levels.push(P.pos.y);
-      if (i < 4) {
-        const next = i % 2 ? 69 : 43;
-        __walk(-38.4,next); __walk(-35,next);
-      }
-    }
-    __walk(-38.4,68); __walk(-39,68);
-    const time = __dbg.clock - start, top = G.solo.top;
+    for (const [x,z] of [[-21,35],[-21,44],[-22.75,44],[-22.75,66],[-30,66],[-30,76.1]]) __walk(x,z);
+    const { levels,time } = __climb(), top = G.solo.top;
     const b = document.querySelector('#solo-key')?.getBoundingClientRect();
     const badge = !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
     __walk(-39,69.4);
@@ -454,7 +443,7 @@ room(async (page, ok) => {
     if (intro) document.querySelector('#cine-skip').click();
     return { levels,time,top,badge,turn,ladder,floor,moving,open,intro,boss:G.boss.enemy?.name };
   });
-  ok(route.levels.every((h,i) => Math.abs(h - (7 + 7.2*i)) < .01) && route.badge &&
+  ok(route.levels.join() === '7,14.2,21.4,26,30,35.8,43' && route.badge &&
     route.top === 'かぎ 1/1' && route.turn && route.ladder && route.floor[1] === 0, '床から鍵までの秒数と帰りのはしご', route);
   ok(route.moving && route.open && route.intro && route.boss === 'おもちゃ箱キング',
     '鍵を持って門へ歩き、開錠して星のラグに入ると紹介ムービーからボス戦へ');

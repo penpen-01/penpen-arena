@@ -54,13 +54,13 @@
         ['山',-24.5,73,5.8,5.1,5,-22,0x1760cc], ['本',-24.5,78,5,2.8,1.8],
         ['山',0,63,5.4,4.6,4.75,8,0xec4721], ['本',4.8,63,3.5,3,2.5],
         ['山',6,72,5.8,5.4,5,36,0xffbd16], ['本',9.3,76.2,4.8,2.5,1.4],
-        ['本',-15,81,6,5,7,-6], ['山',-16,86,5.6,3.65,4.9,0,0xe32d39], ['本',-16,89.8,5.5,3.5,2.7],
+        ['本',-15,81,6,5,7,-6], ['山',-16,86,5.6,3.65,4.9,0,0xe32d39],
+        // 出口の半径6mに角が出ないよう、中心を動かさず横幅を詰めた。
+        ['本',-16,89.8,3.9,3.5,2.7],
         ['本',2,81,4.5,6,3.2], ['見開き',7.5,82,6,4,1.3],
         ['山',-4,90,5.4,5.2,5,90,0x205ed6], ['本',-5,95,5.5,4,2.4],
         ['本',7.5,92,5,6,4.7,7], ['見開き',5,97.5,8,4,1.4],
-        ['見開き',-17,97,8,4,1.5,-7],
-        // らせんの輪（中心 -30,88、半径5〜8）は空け、内側にだけ小さな本の山。
-        ['本',-30,88,5,4,3.9,12], ['本',-29,97.8,6,3.5,2.9],
+        // らせんの柱と、滑り出した先の床は空ける。
         ['山',-42,85,6,5.8,5,90,0xffa514], ['本',-42,90.5,5.5,4,2.5],
         ['見開き',-40,97,7.8,4,1.7],
       ] },
@@ -88,10 +88,22 @@
     maze: { gears: [2, 3], soldiers: [2, 3], gunners: [3, 3], active: 10, range: 45 },
     shelf: { x: -39, z: 56, w: 14, d: 44, base: 7, h: 43, levels: 5, fog: [72, 155],
       landing: { w: 12, d: 16, z: -10, h: 26 }, terrace: { w: 8, d: 10, z: 7, h: 30 },
-      entrance: 17, retry: 13.4, soldiers: [1, 1], gunners: [1, 1] },
+      // 棚の左端・奥行きの中央から。登る順に、段とすき間の寸法をまとめる。
+      entrance: { x: 10.6, z: 19.5, w: 3.2, angle: 26, step: 1.5, depth: 3 },
+      crawl: { z: 4, length: 4.5, h: 1.2 }, chest: { x: 8.6, z: -2.5, heal: 30, radius: 1.7 },
+      ledges: { z: -7, d: 3, rise: 2.7 }, outside: { z: -14, w: 3, d: 3.5, gap: 1.5, h: 17 },
+      pad: { x: 11.6, z: -9, size: 3, speed: 16.4 },
+      steps: { x: 18, w: 4, heights: [27.3, 28.6, 30] },
+      last: { x: 16, z: 4, w: 4, d: 3, ladder: 9, end: 9 },
+      retry: 13.4, unfold: .7, guards: { soldiers: [[11.5,-4],[18,-13],[23,-6]], gear: [20,-9], gunner: [12.7,-11] } },
     keys: { need: 1, shelf: { x: 7, z: 12, radius: 1.5 } }, // 棚の左端と奥行きの中央から
-    cubby: { x: -36.5, z: -2, w: 19, d: 22, h: 12, bridge: 3 },
+    cubby: { x: -36.5, z: -2, w: 19, d: 22, h: 12, bridge: 3, bridgeZ: 3.5 },
     displays: [{ x: -42, z: 16.5, w: 8, d: 11, h: 17 }, { x: -42, z: 27.5, w: 8, d: 11, h: 22 }],
+    west: { ladderZ: 0, board: 4, books: [18.8,20.6], depth: 3, corner: { x: -26, z: 33.5, d: 5.5, h: 24 },
+      arm: { x: -28, w: 6 }, guard: [-42,26] },
+    lift: { tower: [10.2,54.5], terrace: [-22.2,63], size: 3, rail: 1.1, thick: .36, wait: 2, speed: 2.5 },
+    slider: { x: -30, z: 88, r: 6.5, turns: 3, w: 3, wall: .8, opacity: .55, lead: 3, exit: 3,
+      pillar: 3, supports: [68.7,81], rail: 1.1 },
     bed: { x: 74.5, z: 3.5, w: 29, d: 33, h: 10 },
     dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, drawers: 13, pull: 5, guards: [1, 2] },
     castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, keep: 12, tower: 20, guards: [1, 2] },
@@ -133,11 +145,14 @@
       },
     };
   }
+  // 複数の区画を結ぶ道は部屋の座標をそのまま使う。
+  const WORLD = { sx:1, sz:1, X:x => x, Z:z => z, box:(G,o) => G.col.box(o) };
   const DESK = plan(MAP.desk, 0, 0, 46, 26), FLOOR = plan(MAP.floor, 22, 43, 136, 114);
   const SPAWN = { x: DESK.X(MAP.spawn.x), z: DESK.Z(MAP.spawn.z), y: TOP, yaw: MAP.spawn.yaw };
   const RAMP = { x: DESK.X(MAP.ramp.x), z: DESK.Z(13), end: DESK.Z(13) + MAP.ramp.length, w: MAP.ramp.w * DESK.sx };
   const SHELF = plan(MAP.shelf, 7, 0, 14, 44), PEAK = MAP.shelf.h;
   const CASTLE = plan(MAP.castle, 23, 47, 22, 22), DRESSER = plan(MAP.dresser, 81, 39, 18, 34);
+  const ENTRY = { x: SHELF.X(MAP.shelf.entrance.x), z: SHELF.Z(MAP.shelf.entrance.z) };
   const KEY = { x: SHELF.X(MAP.keys.shelf.x), z: SHELF.Z(MAP.keys.shelf.z) };
   const GATE = { x: MAP.arena.x - (MAP.arena.w - MAP.arena.thick) / 2, z: MAP.arena.z + MAP.arena.gate };
 
@@ -159,7 +174,7 @@
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
     let left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
-    let area = 'desk', deployed = false, onShelf = false, keys = 0, badge, shelf, bed;
+    let area = 'desk', deployed = false, onShelf = false, west, lift, slider, keys = 0, badge, shelf, bed;
     let roster = [];
     function onDie(e, by, G) {
       if (--left) G.solo.top = 'のこり ' + left;
@@ -181,7 +196,9 @@
         buildRoom(G, tex);
         const materials = floorMaterials(G, tex);
         floor = buildFloor(G, materials);
-        buildWest(G, materials);
+        west = buildWest(G, materials);
+        lift = buildLift(G);
+        slider = buildSlider(G, materials);
         shelf = buildShelf(G, materials);
         bed = buildBed(G, materials);
         castle = buildCastle(G, materials);
@@ -216,6 +233,10 @@
         rug.group.visible = Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) <= far + MAP.rug.r + 1;
         bed.group.visible = bed.layout.near(p, far);
         shelf.group.visible = SHELF.near(p, far);
+        west.visible = p.x - MAP.west.corner.x <= far;
+        slider.visible = Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) <= far + MAP.slider.z - SHELF.Z(MAP.shelf.terrace.z);
+        lift();
+        shelf.update();
         shelf.key.rotation.y = G.clock * 1.6;
         shelf.key.position.y = PEAK + 1.25 + .12 * Math.sin(G.clock * 3);
         shelf.glint.scale.setScalar((1.3 + Math.sin(5 * G.clock)) * Math.max(.3, (PEAK - p.y) / 24));
@@ -239,7 +260,10 @@
         if (area === 'ramp') {
           marker.position.y = 2.8 + .24 * Math.sin(G.clock * 5);
           if (G.player.sld || p.y < TOP - .5) marker.visible = false;
-          if (!G.player.ground || G.player.sld || p.y >= TOP - .5) return;
+          // 鉛筆橋からも探索を始められる。机と橋の上ではまだ床の敵を出さない。
+          const viaWest = p.x <= MAP.cubby.x + MAP.cubby.w / 2 || shelf.contains(p);
+          if (!G.player.ground || G.player.sld || (!viaWest && p.y >= TOP - .5)) return;
+          marker.visible = false;
           area = 'floor';
           floorEnemies(G, soldier, gear, random(seed ^ 0x51f0), squads);
           G.solo.top = 'へやを たんけんしよう';
@@ -249,14 +273,12 @@
             deployed = true;
             mazeEnemies(G, soldier, gear, gunner, random(seed ^ 0x39ab), squads);
           }
-          const climbing = p.x < SHELF.X(14) && Math.abs(p.z - MAP.shelf.z) <= MAP.shelf.d / 2 && p.y >= MAP.shelf.base;
-          if (climbing && G.player.ground) {
-            if (!onShelf) {
-              onShelf = true;
-              shelfEnemies(G, soldier, gunner, random(seed ^ 0x57ef), squads);
-            }
-            shelf.checkpoint(p);
+          const climbing = shelf.contains(p);
+          if (!onShelf && (climbing || (p.x <= MAP.cubby.x + MAP.cubby.w / 2 && p.y >= MAP.cubby.h))) {
+            onShelf = true;
+            shelfEnemies(G, soldier, gear, gunner, random(seed ^ 0x57ef), squads);
           }
+          if (climbing && G.player.ground) shelf.checkpoint(p);
           if (roster.length !== squads.gears.length + squads.soldiers.length + squads.gunners.length) {
             roster = squads.gears.concat(squads.soldiers, squads.gunners);
           }
@@ -282,7 +304,7 @@
           } else if (atGate) G.solo.top = 'かぎが かかっている';
           else if (keys) G.solo.top = 'かぎ ' + keys + '/' + MAP.keys.need;
           else if (climbing) G.solo.top = shelf.hint(p);
-          else if (Math.hypot(p.x - SHELF.X(14), p.z - SHELF.Z(MAP.shelf.entrance)) < 12) G.solo.top = '本だなを のぼろう';
+          else if (Math.hypot(p.x - ENTRY.x, p.z - ENTRY.z) < 12) G.solo.top = '本だなを のぼろう';
           else G.solo.top = 'へやを たんけんしよう';
         } else if (area === 'gate') {
           const elapsed = G.clock - clearAt;
@@ -403,11 +425,11 @@
     box(33, 14.3 - TOP, -2, 1.08, .36, 10, 0xe2aa48);
     DESK.box(G, { x: 29, z: -2, w: 10, d: 10, y0: 5.7, h: 7.2 });
     DESK.box(G, { x: 33, z: -2, w: 1, d: 10, y0: 10.2, h: 14.5 });
-    // 西側のすき間に3本の短い色鉛筆を渡す。床からも下を通れる。
+    // 床からのはしご（z=0）の真上を避けて、机の出口と鉛筆の橋をそろえる。
     const gap = (DESK.X(-23) - (MAP.cubby.x + MAP.cubby.w / 2)) / DESK.sx;
-    const bridge = MAP.cubby.bridge, width = bridge / 3;
+    const { bridge, bridgeZ } = MAP.cubby, width = bridge / 3;
     for (let i = -1; i <= 1; i++) {
-      DESK.box(G, { x: -23 - gap / 2, z: i * width, w: gap, d: width, h: TOP, y0: TOP - .8 });
+      DESK.box(G, { x: -23 - gap / 2, z: bridgeZ + i * width, w: gap, d: width, h: TOP, y0: TOP - .8 });
     }
 
     // 教科書。星と惑星の絵、背の金の帯、紙の重なり。
@@ -462,14 +484,14 @@
     rim(7, -12.5, 10, 0, 0x347880);
     rim(17.5, -12.5, 11, 0, 0x28456a);
     const sideLength = 12 - bridge / 2;
-    rim(-22.5, -12 + sideLength / 2, sideLength, PI / 2, 0x28456a);
-    rim(-22.5, 12 - sideLength / 2, sideLength, PI / 2);
+    rim(-22.5, -12 + (sideLength + bridgeZ) / 2, sideLength + bridgeZ, PI / 2, 0x28456a);
+    rim(-22.5, 12 - (sideLength - bridgeZ) / 2, sideLength - bridgeZ, PI / 2);
     rim(22.5, 4.5, 15, PI / 2, 0x347880);
     // この定規だけは根元から倒せるよう、独立させる。両端の台は坂への案内に残す。
     const ramp = MAP.ramp;
     const gate = { mesh: new T.Group(), col: solid(-16.5, 12.5, 13, 3.8, 1) };
-    gate.stop = solid(-22.5, 0, 1, 3.8, bridge);
-    gate.west = place(BX(1, 3.8, bridge), M(0x28456a), -22.5, 1.9, 0);
+    gate.stop = solid(-22.5, bridgeZ, 1, 3.8, bridge);
+    gate.west = place(BX(1, 3.8, bridge), M(0x28456a), -22.5, 1.9, bridgeZ);
     desk.add(gate.mesh); gate.mesh.position.set(-16.5, 0, 12.5);
     const upright = BX(13, 1.6, .28);
     for (const y of [1.4, 3]) add(new T.Mesh(upright, ruler), 0, y, 0, gate.mesh);
@@ -555,7 +577,7 @@
     solid(2, -4.25, 11, .9, .9, -.26);
     const scale = gap / 11;
     [0x2e63b8, 0xf2c230, 0x2f9a57].forEach((color, i) => {
-      pencil(-23 - 5.4 * scale, -.39, (i - 1) * width, PI / 2, 0, color, scale, width);
+      pencil(-23 - 5.4 * scale, -.39, bridgeZ + (i - 1) * width, PI / 2, 0, color, scale, width);
     });
     const cup = M(0x287993, { side: T.DoubleSide, roughness: .45 }), band = M(0xf2b744);
     // ふちの外に留めた読書灯。電球は明るい色だけで光源は足さない。
@@ -948,23 +970,135 @@
     }
   }
 
-  function buildWest(G, materials) {
-    const { colors, blocks } = materials;
-    for (const [i, area] of [MAP.cubby, ...MAP.displays].entries()) {
-      const { w, h, d } = area, layout = plan(area, 0, 0, w, d);
-      const { solid, box, finish } = terrain(G, layout.group(G, 'west-' + i), layout, materials);
-      const rows = i ? 4 : 2, cols = i ? 2 : 3;
-      solid(0, 0, w, d, h, i ? 0x854a31 : 0x994868);
-      for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) {
-        const z = ((b + .5) / cols - .5) * d, y = (a + .5) * h / rows;
-        const color = colors[(a + b + i) % 4];
-        box(w / 2, y, z, .16, h / rows - .6, d / cols - .6, i ? 0x412d3c : color);
-        if (i) {
-          for (const side of [-1, 1]) box(w / 2 + .13, y - .45, z + side, .14, 2.4, 1.9, side < 0 ? color : 0xe69936, 0, blocks);
-        } else box(w / 2 + .12, y + 1.35, z, .15, .6, 2.5, 0x452e38);
+  // 棚と西の道で共用。金色のはしごは登り口、みどりの山形は次の足場を指す。
+  function climbingTools(G, group, layout, materials) {
+    const kit = terrain(G, group, layout, materials), { box, plain } = kit;
+    function ladder(x, z, low, high, west = true) {
+      const yaw = west ? -PI / 2 : 0;
+      G.col.ladder({ x: layout.X(x) + (west ? .1 : 0), z: layout.Z(z) - (west ? 0 : .1),
+        w: 2 * (west ? layout.sz : layout.sx), y0: low, h: high, yaw });
+      function bar(u, y, w, h) {
+        box(x + (west ? .15 : u), y, z + (west ? u : -.15), w, h, .16, 0xf5bd43, yaw);
       }
-      finish();
+      for (const u of [-1,1]) bar(u, (low + high) / 2, .16, high - low);
+      for (let y = low + .35; y < high; y += .55) bar(0, y, 2, .13);
     }
+    function arrow(x, y, z, yaw = 0) {
+      for (const s of [-1,1]) box(x + s*.32*Math.cos(yaw), y+.025, z - s*.32*Math.sin(yaw),
+        .23, .04, 1.12, 0x5fffd2, yaw - s*.68);
+    }
+    // 表紙と裏表紙、背の帯、紙の束で1冊。足場になる外寸がそのまま当たり。
+    function book(x, z, w, d, low, high, color, ledge = false) {
+      const t = high - low, y = (low + high) / 2;
+      layout.box(G, { x, z, w, d, y0: low, h: high, ledge });
+      box(x, y, z, w-.12, t-.2, d-.1, 0xe2bf88, 0, plain, true);
+      for (const h of [low+.06, high-.06]) box(x,h,z,w,.12,d,color);
+      box(x-w/2+.08,y,z,.16,t,d,color);
+      for (const sign of [-1,1]) box(x+w/2-.05,y,z+sign*d*.32,.08,t,.12,color);
+    }
+    return { ...kit, ladder, arrow, book };
+  }
+
+  function buildWest(G, materials) {
+    const { colors, blocks } = materials, { cubby, west, displays: [a,b] } = MAP;
+    const group = new G.THREE.Group();
+    group.name = 'west'; G.solo.root.add(group);
+    const { box, solid, finish, ladder, arrow, book, plain } = climbingTools(G, group, WORLD, materials);
+    for (const [i, area] of [cubby,a,b].entries()) {
+      const { x, z, w, h, d } = area, face = x + w / 2;
+      const rows = i ? 4 : 2, cols = i ? 2 : 3;
+      solid(x, z, w, d, h, i ? 0x854a31 : 0x994868);
+      for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
+        const v = z + ((k + .5) / cols - .5) * d, y = (j + .5) * h / rows;
+        const color = colors[(j + k + i) % 4];
+        box(face, y, v, .16, h / rows - .6, d / cols - .6, i ? 0x412d3c : color);
+        if (i) {
+          for (const side of [-1, 1]) box(face + .13, y - .45, v + side, .14, 2.4, 1.9, side < 0 ? color : 0xe69936, 0, blocks);
+        } else box(face + .12, y + 1.35, v, .15, .6, 2.5, 0x452e38);
+      }
+    }
+    const start = cubby.z + cubby.d/2, end = a.z - a.d/2, seam = b.z - b.d/2;
+    ladder(cubby.x + cubby.w/2,west.ladderZ,0,cubby.h);
+    solid(a.x,(start+end)/2,west.board,end-start,cubby.h,0xc48a49,plain,cubby.h-.45);
+    arrow(a.x,cubby.h,start-1);
+    ladder(a.x,end,cubby.h,a.h,false);
+    for (let i = 0; i < west.books.length; i++) {
+      const d = (west.books.length-i)*west.depth;
+      book(a.x,seam-d/2,a.w*.75,d,i ? west.books[i-1] : a.h,west.books[i],i ? 0x216455 : 0x234d81);
+    }
+    const { corner: c, arm } = west, edge = b.x+b.w/2;
+    const north = SHELF.Z(MAP.shelf.landing.z - MAP.shelf.landing.d/2);
+    solid((edge+c.x)/2,c.z-c.d/2,c.x-edge,c.d,c.h,0xae7043,plain,c.h-.55);
+    solid(arm.x,(north+c.z)/2,arm.w,north-c.z,c.h,0xae7043,plain,c.h-.55);
+    arrow(b.x,b.h,c.z-c.d/2,PI/2);
+    arrow(arm.x,c.h,c.z-1);
+    arrow(arm.x,c.h,north-1);
+    finish();
+    return group;
+  }
+
+  // 板と左右の柵を一つの動く床にする。両端で乗り移る面は塔・テラスと平行。
+  function buildLift(G) {
+    const { tower:[x,z], terrace:[u,v], size, rail, thick, wait, speed } = MAP.lift;
+    const low = MAP.castle.tower, high = MAP.shelf.terrace.h;
+    const travel = Math.hypot(u-x,v-z,high-low)/speed, half = wait+travel, start = G.clock;
+    // リフトが反対岸にいる間も乗り場がわかるよう、両端を同じ色で縁取る。
+    const dock = boxes(G,G.solo.root);
+    for (const [a,b,y,dir] of [[x,z,low,1],[u,v,high,-1]]) {
+      const edge = a + dir*(size/2+.3);
+      dock.box(edge+dir*.25,y+.013,b,.48,.025,size,0x176681);
+      for (let i = -3; i<=3; i++) dock.box(edge+dir*.25,y+.032,b+i*.4,.38,.02,.18,0xffbd25,-.35);
+    }
+    dock.finish();
+    const mesh = new G.THREE.Group(), { box, finish } = boxes(G,mesh);
+    mesh.name = 'high-lift';
+    const parts = [{ w:size, d:size, h:thick }];
+    box(0,thick/2,0,size,thick,size,0x176681,0,undefined,true);
+    for (let i = -2; i <= 2; i++) box(i*size/5,thick,0,size/5-.04,.02,size-.3,0xcb8b49);
+    for (const sign of [-1,1]) {
+      const side = sign*(size/2-.1);
+      parts.push({ z:side, w:size, d:.2, y0:thick, h:thick+rail });
+      box(0,thick+rail-.09,side,size,.18,.2,0xffbd25);
+      box(0,thick+rail/2,side,size,.12,.16,0x329898);
+      for (const dx of [-1,0,1]) box(dx*(size/2-.1),thick+rail/2,side,.16,rail,.16,0x21938b);
+    }
+    finish();
+    const lift = G.col.mover({ x,z,y:low-thick,parts,mesh });
+    return function update() {
+      const t = (G.clock-start) % (2*half);
+      const k = t < half ? Math.max(0,(t-wait)/travel) : Math.min(1,(2*half-t)/travel);
+      lift.set(x+(u-x)*k,low+(high-low)*k-thick,z+(v-z)*k,0);
+    };
+  }
+
+  function buildSlider(G, materials) {
+    const { x,z,r,turns,w,wall,opacity,lead,exit,pillar,supports,rail } = MAP.slider;
+    const { terrace } = MAP.shelf, h = terrace.h, east = x+r;
+    const start = SHELF.Z(terrace.z+terrace.d/2), end = z-lead;
+    const group = new G.THREE.Group();
+    group.name = 'spiral'; G.solo.root.add(group);
+    const { solid, box, plain, arrow, finish } = climbingTools(G,group,WORLD,materials);
+    solid(x,z,pillar,pillar,h,0xb17439);
+    for (let i = 0; i < turns; i++) box(x,h*(i+.5)/turns,z,pillar+.06,.45,pillar+.06,0x25658f);
+    solid(east,(start+end)/2,w,end-start,h,0x17799c,plain,h-.4);
+    for (const v of supports) solid(east,v,1,1,h-.4,0x975f34);
+    for (const side of [-1,1]) {
+      const edge = east + side*w/2;
+      solid(edge,(start+end)/2,.2,end-start,h+rail,0x368cb2,plain,h);
+      box(edge,h+rail-.07,(start+end)/2,.24,.16,end-start,0xf4b633);
+    }
+    for (let v = start+2; v < end; v += 4) arrow(east,h,v);
+    finish();
+    // 東端の接線は +z。水平な通路の最後の3mから傾けて、出口で床へなだらかに戻す。
+    const pts = G.col.spiral({ x,z,r,turns,y1:h-.6,y0:.35,a0:PI/2,cw:false });
+    pts.unshift([east,h,end]);
+    pts.push([east,0,z+exit]);
+    const slide = G.col.slider({ pts,w,wall });
+    const mat = G.util.M(0x38a9df,{ transparent:true,opacity,depthWrite:false });
+    const mesh = slide.mesh(mat);
+    mesh.name = 'spiral-slide';
+    group.add(mesh);
+    return group;
   }
 
   function buildBed(G, materials) {
@@ -1133,45 +1267,34 @@
     return { group, layout };
   }
 
-  // 手前の通路の端を交互に切り欠く。帰りは到達した棚まで外のはしごを伸ばす。
   function buildShelf(G, materials) {
-    const T = G.THREE, { base, levels, landing, terrace, entrance, retry } = MAP.shelf;
-    const rise = (PEAK - base) / levels;
+    const { base, levels, landing, terrace, entrance, crawl, ledges, outside, pad, steps, last, retry } = MAP.shelf;
+    const rise = (PEAK - base) / levels, second = base + rise, third = second + rise, upper = PEAK - rise;
     const group = SHELF.group(G, 'shelf');
-    const { box, solid, plain, finish } = terrain(G, group, SHELF, materials);
+    const { box, solid, plain, finish, ladder, book, arrow } = climbingTools(G, group, SHELF, materials);
     const binding = [0x873f38, 0x24476c, 0x246654, 0xb47532, 0x694776];
     const gold = 0xe3ac53, timber = 0x95592f;
-    function ladderCols(x, z, y0, h) {
-      return [-1, 0, 1].map(i => G.col.ladder({
-        x: SHELF.X(x) + .1, z: SHELF.Z(z + i), y0, h, w: SHELF.sz, yaw: -PI / 2,
-      }));
-    }
-    function ladder(x, z, y0, h) {
-      ladderCols(x, z, y0, h);
-      for (const offset of [-1.5, -.5, .5, 1.5]) box(x + .15, (y0 + h) / 2, z + offset, .16, h - y0, .14, gold);
-      for (let y = y0 + .4; y < h; y += .6) box(x + .15, y, z, .16, .12, 3, 0xf3c764);
-    }
-    ladder(14, entrance, 0, base);
-    // 最下段は低い収納引き出し。外のはしごの後ろにも板を通す。
-    solid(11.5, 0, 5, 42, base - .65, 0x663a25);
-    for (let i = -2; i <= 2; i++) {
-      box(14, (base - .65) / 2, i * 8.4, .16, base - 1.3, 8, timber);
-      box(14.12, base * .45, i * 8.4, .2, .62, 2.9, gold);
-    }
+    const angle = entrance.angle * PI/180, rampH = base - 2*entrance.step;
+    const run = rampH / Math.tan(angle), crest = entrance.z - run, first = crest - entrance.depth;
+    const end = ledges.z - 2*ledges.d;
     for (const { w, d, h, z } of [landing, terrace]) {
       solid(14 + w / 2, z, w, d, h, timber, plain, h - .65);
       box(14 + w, h - .32, z, .1, .22, d, gold);
     }
-    // 太い外枠、背板、棚を仕切る縦板。手前は両端まで通り抜けられる。
+    // 棚板の奥は通し、手前の5mだけ、登り口と跳ね台の上を抜く。
     for (const z of [-21.5, 21.5]) solid(7, z, 14, 1, PEAK, 0x663a25);
     solid(.5, 0, 1, 42, PEAK, 0x553222);
+    const holes = [[first-entrance.depth,21],[end,ledges.z+1],null,[pad.z-2,pad.z+2],null,[last.end-1.6,last.end+1.6]];
+    function board(a,b,h) {
+      solid(11.5,(a+b)/2,5,b-a,h,timber,plain,h-.65);
+      box(14,h-.32,(a+b)/2,.1,.16,b-a,gold);
+    }
     for (let i = 0; i <= levels; i++) {
-      const h = base + i * rise, y = i ? h - rise : 0, dir = i % 2 ? -1 : 1;
-      const gap = i ? 6 : 0;
+      const h = base + i * rise, y = i ? h - rise : 0;
       solid(5, 0, 8, 42, h, timber, plain, h - .65);
-      solid(11.5, -gap / 2 * dir, 5, 42 - gap, h, timber, plain, h - .65);
-      box(14, h - .32, -gap / 2 * dir, .1, .16, 42 - gap, gold);
-      if (i) ladder(9, dir * 18, y, h);
+      const gap = holes[i];
+      board(-21,gap ? gap[0] : 21,h);
+      if (gap && gap[1]<21) board(gap[1],21,h);
       for (let j = 0; j < 5; j++) {
         const start = -21 + 8.55 * j;
         if (j) solid(4, start - .375, 6, .75, h - .65, 0x794427, plain, y);
@@ -1183,36 +1306,158 @@
           box(1 + w, y + 1.12, z, .08, .86, .78, 0xe2b876);
         }
       }
-      if (i < levels) {
-        for (const z of [-11, 0, 11]) for (const side of [-1,1]) {
-          box(11 + side * .34, h + .025, z, .26, .04, 1.16, 0x54efd0, side * dir * .7);
-        }
-      }
     }
+
+    // 1段目。引き出しの横に図鑑を立てかけ、坂と同じ断面の紙の束に表紙をかぶせる。
+    solid(11.5,(first-21)/2,5,first+21,base-.65,0x663a25);
+    const drawer = (first+21)/4;
+    for (let i = 0; i < 4; i++) {
+      const z = -21 + (i+.5)*drawer;
+      box(14,(base-.65)/2,z,.16,base-1.3,drawer-.4,timber);
+      box(14.12,base*.45,z,.2,.62,2.9,gold);
+    }
+    const x = entrance.x, w = entrance.w, z = crest + run/2;
+    G.col.ramp({ x: ENTRY.x, z: SHELF.Z(z), w: w*SHELF.sx, d: run*SHELF.sz, h: rampH, h1: 0 });
+    const pages = cut(G.THREE,[[-run/2,0],[run/2,0],[run/2,rampH]],w-.06).rotateY(PI/2);
+    G.util.add(new G.THREE.Mesh(pages,G.util.M(0xd9ae70)),x,0,z,group);
+    box(x,rampH/2,z,w,.1,Math.hypot(run,rampH),0x19518b,0,plain,false,angle);
+    for (const u of [-1,1]) box(x+u*(w/2-.17),rampH/2+.06,z,.09,.04,Math.hypot(run,rampH),gold,0,plain,false,angle);
+    arrow(x,0,entrance.z+.7,PI);
+    for (let i = 0; i < 4; i++) book(x,(crest+first)/2,w,entrance.depth,i*(base-entrance.step)/4,
+      (i+1)*(base-entrance.step)/4,binding[i]);
+    book(x,first-entrance.depth/2,w,entrance.depth,base-.65,base,binding[1]);
+    // 入口の横には、もどりのはしごから降り立つ細い板を残す。
+    const edge = x+w/2;
+    solid((14+edge)/2,(first-entrance.depth+21)/2,14-edge,21-first+entrance.depth,base,timber,plain,base-.65);
+
+    // 2段目。背表紙が並ぶ抜け穴の先に宝箱。2回よじ登り、最後は棚板へ跳ぶ。
+    const roof = base+crawl.h;
+    for (let i = 0; i < 3; i++) {
+      const v = crawl.z - crawl.length*(i+.5)/3;
+      solid(10.6,v,6.8,crawl.length/3,second-.65,binding[i+1],plain,roof);
+      for (const y of [roof+.25,second-1.3]) box(14,y,v,.08,.15,crawl.length/3,gold);
+    }
+    arrow(11,base,crawl.z+.9,PI);
+    for (let i = 0; i < 2; i++) {
+      const v = ledges.z - ledges.d*(i+.5);
+      if (i) book(11.5,v,5,ledges.d,base,base+ledges.rise,binding[4]);
+      book(11.5,v,5,ledges.d,base+i*ledges.rise,base+(i+1)*ledges.rise,binding[i+1],true);
+      arrow(11.5,base+(i+1)*ledges.rise,v,PI);
+    }
+    const chest = shelfChest(G,group,box);
+
+    // 3段目。外へ出て1冊目の背にはしごで上がり、すき間を2つ跳び越える。
+    const ox = 14+outside.w/2, oz = outside.z;
+    solid(ox,oz-2,outside.w,4,second,timber,plain,second-.65);
+    ladder(ox,oz,second,outside.h,false);
+    arrow(12,second,oz-2,PI/2);
+    for (let i = 0; i < 3; i++) {
+      const z = oz + outside.d/2 + i*(outside.d+outside.gap);
+      const h = outside.h + (third-outside.h)*i/3;
+      book(ox,z,outside.w,outside.d,i ? h-1 : second,h,binding[i]);
+      arrow(ox,h,z,i===2 ? -PI/2 : 0);
+    }
+
+    // 4段目。金の縁の青いクッション。上の棚を抜いて頭と角の分も空ける。
+    const top = third+.4;
+    SHELF.box(G,{ x:pad.x, z:pad.z, w:pad.size, d:pad.size, y0:third, h:top, bounce:pad.speed });
+    box(pad.x,third+.2,pad.z,pad.size,.4,pad.size,0x1f8ca8);
+    for (const side of [-1,1]) box(pad.x,top-.12,pad.z+side*(pad.size/2-.12),pad.size,.27,.25,0xffbc27);
+    arrow(pad.x,top,pad.z,PI/2);
+
+    // 5段目。踊り場からテラスへ。棚の中には、落ちたときに同じ高さまで戻れる板。
+    const start = landing.z + landing.d/2, stop = terrace.z - terrace.d/2;
+    steps.heights.forEach((h,i) => {
+      const d = (stop-start)*(1-i/steps.heights.length);
+      book(steps.x,stop-d/2,steps.w,d,i ? steps.heights[i-1] : landing.h-.6,h,binding[i]);
+    });
+    arrow(steps.x,landing.h,start-1);
+    solid(12.5,(start+retry)/2,3,retry+4-start,landing.h,timber,plain,landing.h-.5);
+    solid(12.5,retry-.5,3,5,terrace.h,timber,plain,terrace.h-.5);
+
+    // 6段目。段ちがいの本2冊から、3歩目で棚へ。抜け穴の奥のはしごが最後。
+    for (let i = 0; i < 2; i++) {
+      const z = last.z + (i+.5)*last.d, rise = (upper-terrace.h)/3, h = terrace.h+rise*(i+1);
+      const d = (2-i)*last.d;
+      book(last.x,last.z+2*last.d-d/2,last.w,d,terrace.h+rise*i,h,binding[2-i]);
+      arrow(last.x,h,z,i ? -PI/2 : 0);
+    }
+    ladder(last.ladder,last.end,upper,PEAK);
+    arrow(12,upper,last.end,-PI/2);
     box(MAP.keys.shelf.x, PEAK + .02, MAP.keys.shelf.z, 4, .04, 4, 0x326680, 0, materials.blocks);
     finish();
-    const rope = new T.Group();
-    group.add(rope);
-    const rails = boxes(G, rope);
-    for (const offset of [-1.5, -.5, .5, 1.5]) rails.box(14.15, .5, retry + offset, .16, 1, .14, 0x2ac6ae);
-    for (let j = 0; j < 64; j++) rails.box(14.15, (j + .5) / 64, retry, .16, .004, 3, 0x56dcc7);
-    rails.finish(); rope.visible = false;
-    let reached = 0, cols = [];
+    const rope = returnLadder(G,group);
+    const heights = [base,second,third,landing.h,terrace.h,upper,PEAK];
+    function contains(p) {
+      return p.y >= base-.01 && p.x <= SHELF.X(14+landing.w) && Math.abs(p.z-MAP.shelf.z) <= MAP.shelf.d/2;
+    }
     function checkpoint(p) {
-      const level = Math.min(levels, Math.floor((p.y - base + .01) / rise));
-      if (level <= reached) return;
-      reached = level;
-      for (const col of cols) G.col.remove(col);
-      const h = base + reached * rise;
-      cols = ladderCols(14, retry, 0, h);
-      rope.scale.y = h; rope.visible = true;
-      G.fx.toast('もどりの はしごを おろした！');
+      for (const h of heights) if (Math.abs(p.y-h)<.01) rope.lower(h);
+      chest.check(p);
     }
     function hint(p) {
-      const level = Math.floor((p.y - base + .01) / rise);
-      return level >= levels ? 'てっぺん！' : '本だな ' + (level + 1) + 'だんめ';
+      if (G.clock < chest.until) return 'たからばこを あけた！';
+      if (p.y >= PEAK-.01) return 'てっぺん！';
+      const i = heights.findIndex(h => h>p.y+.01);
+      return '本だな ' + Math.min(6,i+1) + 'だんめ';
     }
-    return { group, checkpoint, hint, ...buildKey(G) };
+    return { group, contains, checkpoint, hint, update:rope.update, ...buildKey(G) };
+  }
+
+  function shelfChest(G,group,box) {
+    const { x,z,radius,heal } = MAP.shelf.chest, y = MAP.shelf.base;
+    const lid = new G.THREE.Group(), batch = boxes(G,lid);
+    lid.name = 'shelf-lid'; lid.position.set(x-.5,y+.56,z); group.add(lid);
+    box(x,y+.28,z,1,.56,1.45,0x8a4327);
+    batch.box(.5,.15,0,1,.3,1.45,0xb1662f);
+    for (const side of [-1,1]) {
+      box(x,y+.28,z+side*.54,1.05,.57,.14,0xeeba45);
+      batch.box(.5,.15,side*.54,1.05,.32,.14,0xeeba45);
+    }
+    batch.box(1,.01,0,.16,.3,.25,0xffcc42);
+    batch.finish();
+    SHELF.box(G,{x,z,w:1,d:1.45,y0:y,h:y+.56});
+    return {
+      until: 0,
+      check(p) {
+        if (this.until || Math.abs(p.y-y)>.7 || Math.hypot(p.x-SHELF.X(x),p.z-SHELF.Z(z))>radius) return;
+        this.until = G.clock+2;
+        lid.rotation.z = 1.7;
+        G.heal(heal);
+        G.fx.sfx('equip',G.player);
+      },
+    };
+  }
+
+  function returnLadder(G, group) {
+    const { retry, unfold } = MAP.shelf;
+    const rope = new G.THREE.Group(), rails = boxes(G,rope);
+    rope.name = 'shelf-retry'; group.add(rope);
+    // 左右の柱は伸縮。横棒は高さに合わせて本数を変え、どの段でも同じ間隔で並べる。
+    const pitch = .6, bars = boxes(G,rope);
+    for (let j = 0; j < PEAK/pitch; j++) bars.box(14.15,-(j+.5)*pitch,retry,.16,.13,1.8,0x56dcc7);
+    bars.finish();
+    const rungs = rope.children[0];
+    for (const u of [-.9,.9]) rails.box(14.15,-.5,retry+u,.16,1,.14,0x2ac6ae);
+    rails.finish(); rope.visible = false;
+    let reached = 0, since = 0, col;
+    return {
+      lower(h) {
+        if (h<=reached) return;
+        reached = h; since = G.clock;
+        rope.position.y = h; rope.visible = true; rope.scale.y = .5;
+        rungs.count = Math.round(h/pitch);
+        rungs.scale.y = 1/h;
+        if (col) { G.col.remove(col); col = null; }
+        G.fx.toast('もどりの はしごを おろした！');
+      },
+      update() {
+        if (!reached || col) return;
+        const t = Math.min(1,(G.clock-since)/unfold);
+        rope.scale.y = .5+(reached-.5)*G.util.ease(t);
+        if (t===1) col = G.col.ladder({ x:SHELF.X(14)+.1, z:SHELF.Z(retry), w:1.8*SHELF.sz, y0:0, h:reached, yaw:-PI/2 });
+      },
+    };
   }
 
   function buildKey(G) {
@@ -1237,15 +1482,19 @@
     return badge;
   }
 
-  function shelfEnemies(G, soldier, gunner, rand, squads) {
-    const { base, levels, soldiers, gunners } = MAP.shelf;
-    const rise = (PEAK - base) / levels;
-    for (let i = 0, n = count(rand, soldiers); i < n; i++) {
-      squads.soldiers.push(addDanboru(G, soldier, SHELF.X(10 + rand() * 2), SHELF.Z(0), rand, squads.soldiers, undefined, base));
-    }
-    for (let i = 0, n = count(rand, gunners); i < n; i++) {
-      squads.gunners.push(addKeshigomu(G, gunner, SHELF.X(10 + rand() * 2), SHELF.Z(10), rand, squads.gunners, base + rise));
-    }
+  function shelfEnemies(G, soldier, gear, gunner, rand, squads) {
+    const { guards, base, landing, levels } = MAP.shelf;
+    const vary = () => .8 * (rand() - .5);
+    guards.soldiers.forEach(([x,z], i) => {
+      squads.soldiers.push(addDanboru(G, soldier, SHELF.X(x + vary()), SHELF.Z(z), rand, squads.soldiers,
+        undefined, i ? landing.h : base));
+    });
+    const [x,z] = guards.gunner;
+    squads.gunners.push(addKeshigomu(G, gunner, SHELF.X(x), SHELF.Z(z + vary()), rand, squads.gunners,
+      base + 2 * (PEAK - base) / levels));
+    const [u,v] = guards.gear, [a,b] = MAP.west.guard;
+    squads.gears.push(addZenmai(G, gear, SHELF.X(u + vary()), SHELF.Z(v), rand, squads.gears, landing.h));
+    squads.gears.push(addZenmai(G, gear, a + vary(), b, rand, squads.gears, MAP.displays[1].h));
   }
 
   // 四角い闘技場。西の門以外に切れ目を作らず、東は部屋の壁と出口を使う。
@@ -1351,7 +1600,7 @@
     const arrow = new T.Group();
     arrow.name = 'shelf-arrow'; arrow.visible = false;
     arrow.position.set(GATE.x - 2, 3, GATE.z);
-    arrow.rotation.y = Math.atan2(SHELF.X(14) - arrow.position.x, SHELF.Z(MAP.shelf.entrance) - arrow.position.z);
+    arrow.rotation.y = Math.atan2(ENTRY.x - arrow.position.x, ENTRY.z - arrow.position.z);
     const pointer = cut(T, [[-.24,-1],[.24,-1],[.24,0],[.72,0],[0,1.2],[-.72,0],[-.24,0]], .25);
     part(G, arrow, 'point', pointer, new T.MeshBasicMaterial({ color: 0x54efd0 }), 0, 0, 0).rotation.x = PI / 2;
     G.solo.root.add(arrow);
@@ -2344,7 +2593,7 @@
     }
   }
 
-  function addZenmai(G, model, x, z, rand, squad) {
+  function addZenmai(G, model, x, z, rand, squad, y = 0) {
     const mesh = enemyMesh(model);
     const data = { x, z, rand, squad, step: 0, wait: .4 + rand(), tx: x, tz: z, returning: false, detour: 0,
       wind: 0, rush: 0, dizzy: 0, rest: 0, cool: 0 };
@@ -2352,7 +2601,7 @@
       data[name] = mesh.getObjectByName(name);
     }
     return G.enemy.add({
-      name: 'ゼンマイ歯車ペンギン', x, z, yaw: Math.atan2(RAMP.x - x, RAMP.end - z),
+      name: 'ゼンマイ歯車ペンギン', x, z, y, yaw: Math.atan2(RAMP.x - x, RAMP.end - z),
       r: .5, h: 1.35, hp: 24, weight: 1, mesh, data, update: updateZenmai,
       onHit(h, e) {
         if (data.dizzy > 0) h.dmg *= 1.5;

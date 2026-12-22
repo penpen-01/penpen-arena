@@ -143,7 +143,7 @@ if (require.main === module) room(async (page, ok) => {
             c.fillStyle = color; c.fillRect(i * 339 + 30, 1207, 25, 25);
             c.fillStyle = '#ffdaad'; c.fillText(label + ' ' + h + 'm〜', i * 339 + 69, 1230);
           }
-          for (const [x,z,label] of [[-32,73,'本だなの入口'],[-39,68,'かぎ 43m'],[52,86,'門'],
+          for (const [x,z,label] of [[-35.4,75.5,'本だなの入口'],[-39,68,'かぎ 43m'],[52,86,'門'],
             [-16.5,35,'坂の下'],[13,55,'西の塔 20m'],[70,39,'タンス'],[0,0,'つくえ 12m']]) {
             const a = x * 10 + 480, b = z * 10 + 160;
             c.fillStyle = '#172942'; c.fillRect(a - 14, b - 19, c.measureText(label).width + 58, 38);
@@ -164,11 +164,11 @@ if (require.main === module) room(async (page, ok) => {
     }
     const guards = await page.evaluate(() => {
       __start(-36, 62, 7);
-      const list = PenGame.enemy.list.filter(e => e.pos.x < -30);
+      const list = PenGame.enemy.list.filter(e => e.pos.x < -30 && e.pos.z > 35);
       return list.map(e => [e.name, +e.pos.y.toFixed(1), e.ground]);
     });
     ok(guards.length === 2 && guards.some(([n,y,g]) => g && n === 'ダンボール兵' && y === 7) &&
-      guards.some(([n,y,g]) => g && n === 'けしごむ砲兵' && y === 14.2), '棚に兵と上の本から撃つ砲兵', guards);
+      guards.some(([n,y,g]) => g && n === 'けしごむ砲兵' && y === 21.4), '棚に兵と上の本から撃つ砲兵', guards);
     const edges = await page.evaluate(() => {
       const G = PenGame;
       return [
@@ -194,8 +194,8 @@ if (require.main === module) room(async (page, ok) => {
       const inside = P.pos.toArray();
       __walk(36, -2);
       const outside = P.pos.toArray();
-      const Q = __start(-26, 0);
-      __walk(-16, 0);
+      const Q = __start(-26, 3.5);
+      __walk(-16, 3.5);
       const under = Q.pos.toArray();
       // 落ちたあとは奥の板の左端を回り込み、右の脚の間から外へ。
       __walk(-21.7, 0); __walk(-21.7, -8.2); __walk(25, -8.2);
@@ -207,8 +207,8 @@ if (require.main === module) room(async (page, ok) => {
     ok(furniture.under[1] === 0 && furniture.exit[0] > 24.8 && furniture.exit[1] === 0,
       '鉛筆橋の下から机の下へ入っても歩いて出られる');
     const bridge = await page.evaluate(() => {
-      const P = __start(-18, 0, 12);
-      __walk(-33, 0);
+      const P = __start(-18, 3.5, 12);
+      __walk(-33, 3.5);
       return [P.pos.toArray(), P.ground];
     });
     ok(bridge[0][1] === 12 && bridge[1], '机から鉛筆の橋を渡りカラーボックスに乗れる', bridge);
