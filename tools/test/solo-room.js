@@ -18,7 +18,7 @@ async function room(checks) {
     await require('./font.js')(page);
     await page.goto('http://localhost:8765/index.html?mock');
     await page.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
-    await page.click('#title'); await page.click('#h-solo');
+    await page.click('#title'); await page.click('#h-solo'); await page.waitForSelector('#solo-go');
     await page.evaluate(() => {
       const G = PenGame, start = G.solo.start;
       __dbg.freeze(true);

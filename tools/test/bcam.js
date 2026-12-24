@@ -1,7 +1,7 @@
 // ボス戦の見上げるカメラ（js/game.js の BCAM・bossCamera）：ためしの部屋のボスの台で高さ 約10m のためしのボスを出し、
-// ① ロック中は見上げる（ボスのてっぺんとペンペンの足が両方画面に入る。遠く・近く。ふつうと肩ごし）② ロックを外すと体力の棒が出ていても元のカメラ
+// ① ロック中は見上げる（ボスのてっぺんとペンペンの足が両方画面に入る。遠く・近く）② ロックを外すと体力の棒が出ていても元のカメラ
 // ③ ロックなしでは上下を広く動かせる（見上げても床にもぐらない）④ 倒すと元にもどる ⑤ 回す速さのせってい
-// 画像：out/bcam-far.png・out/bcam-near.png（ふつう）・out/bcam-tps.png（肩ごし）・out/bcam-free-up.png（ロックなしで見上げた所）
+// 画像：out/bcam-far.png・out/bcam-near.png・out/bcam-free-up.png（ロックなしで見上げた所）
 const THREE_JS = __dirname + '/.cache/three.min.js';
 const { chromium } = require('playwright'); const fs = require('fs');
 const SP = __dirname + '/out';
@@ -37,38 +37,37 @@ const SP = __dirname + '/out';
   });
   const fits = f => f.top < .5 && f.top > .1 && f.feet > -.6 && f.head < f.top;   // 上の体力の棒より下・下のアイテムの欄より上
   // ペンペンをボスの前（+z）に置いて、ボスの方（-z）を向かせる。カメラはペンペンのうしろ
-  const place = (z, cm) => ev(([z, cm]) => {
-    __dbg.save.opt.cam = cm; const P = PenGame.player; P.pos.set(0, 0, z); P.yaw = Math.PI; P.vel && P.vel.set(0, 0, 0);
-  }, [z, cm]);
+  const place = z => ev(z => {
+    const P = PenGame.player; P.pos.set(0, 0, z); P.yaw = Math.PI; P.vel && P.vel.set(0, 0, 0);
+  }, z);
   // ロックする（2026-12-19 作者：見上げるのはロック中だけ）
   await ev(() => __dbg.setLock(__dbg.foes[0]));
-  for (const cm of ['std', 'tps']) {
+  {
     // 遠く（ボスの前の面から 約12m）
-    await place(boss.z + boss.r + 12, cm); await wait(1.6);
+    await place(boss.z + boss.r + 12); await wait(1.6);
     let f = await frame();
-    ok(f.k > .95 && fits(f), `[${cm}] ロック・遠く：見上げて、ボスのてっぺんとペンペンの足が両方入る ` + JSON.stringify(f));
-    if (cm === 'std') await p.screenshot({ path: `${SP}/bcam-far.png` });
+    ok(f.k > .95 && fits(f), `ロック・遠く：見上げて、ボスのてっぺんとペンペンの足が両方入る ` + JSON.stringify(f));
+    await p.screenshot({ path: `${SP}/bcam-far.png` });
     // 近く（3m）
-    await place(boss.z + boss.r + 3, cm); await wait(1.6);
+    await place(boss.z + boss.r + 3); await wait(1.6);
     f = await frame();
-    ok(f.k > .95 && fits(f) && f.camY > .3, `[${cm}] ロック・近く（3m）：入る・カメラは床より上 ` + JSON.stringify(f));
-    await p.screenshot({ path: `${SP}/${cm === 'std' ? 'bcam-near' : 'bcam-tps'}.png` });
+    ok(f.k > .95 && fits(f) && f.camY > .3, `ロック・近く（3m）：入る・カメラは床より上 ` + JSON.stringify(f));
+    await p.screenshot({ path: `${SP}/bcam-near.png` });
   }
-  await ev(() => { __dbg.save.opt.cam = 'std'; });
   // ロックを外す（体力の棒は出したまま）→ 元のカメラ。上下は好きに動かせる：いちばん上まで見上げるとボスのてっぺんが見え、カメラは床の上
-  await place(boss.z + boss.r + 6, 'std');
+  await place(boss.z + boss.r + 6);
   await ev(() => { __dbg.setLock(null); __dbg.setCamYaw(Math.PI); });
   await wait(1.6);
   let f = await frame();
-  ok(f.k < .05 && Math.abs(f.fov - 55) < .2, 'ロックを外すと（体力の棒が出ていても）元のカメラにもどる ' + JSON.stringify(f));
+  ok(f.k < .05 && Math.abs(f.fov - 60) < .2, 'ロックを外すと（体力の棒が出ていても）元のカメラにもどる ' + JSON.stringify(f));
   await ev(() => __dbg.setCamPitch(-5)); await wait(.6);
   f = await frame(); const pu = await ev(() => +__dbg.camPitch.toFixed(2));
   ok(pu <= -.85 && f.top < 1 && f.top > -1 && f.camY >= .29 && f.head > -.75, 'ロックなし：いちばん上まで見上げられる（ボスのてっぺんが映る・カメラは床の上・ペンペンの頭は画面に残る） ' + JSON.stringify({ pu, ...f }));
   await p.screenshot({ path: `${SP}/bcam-free-up.png` });
   await ev(() => __dbg.setCamPitch(5)); await wait(.6);
   const pd = await ev(() => +__dbg.camPitch.toFixed(2));
-  ok(pd >= 1.15, 'ロックなし：見下ろす方も広い ' + pd);
-  await ev(() => __dbg.setCamPitch(.38));
+  ok(pd >= 1.08, 'ロックなし：見下ろす方も広い ' + pd);
+  await ev(() => __dbg.setCamPitch(.27));
   // ロックして、倒す → もどる
   await ev(() => __dbg.setLock(__dbg.foes[0])); await wait(1.6);
   const kb = (await frame()).k;

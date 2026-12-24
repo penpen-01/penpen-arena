@@ -185,12 +185,10 @@ body[data-re] #toast{top:76px}
 .chk input{width:20px;height:20px;vertical-align:-4px;min-height:0}
 #rot{display:none}
 /* 試合中だけ使うもの（HUD）は、タイトル・ロビー・部屋の画面では隠す */
-body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=end] #quit,body[data-gs=end] #camb,body[data-online] #quit{display:none!important}
+body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=end] #quit,body[data-online] #quit{display:none!important}
 body[data-gs=equip] #toast,body[data-gs=zukan] #toast{top:calc(var(--st) + var(--k,1) * 50px)}
 #quit{position:absolute;right:calc(10px + var(--sr));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
 #quit.arm{background:#d33a2c}
-#camb{position:absolute;right:calc(96px + var(--sr));top:8px;z-index:3;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:900;min-height:32px;white-space:nowrap}
-body[data-online] #camb{right:calc(10px + var(--sr))}
 .help{background:#0f2748;border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.55;text-align:left}
 .help .keys{margin:0 0 6px;padding:0;background:none;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px}
 .help .keys b{display:block;min-width:0;line-height:1.3}
@@ -429,7 +427,7 @@ body[data-cine] #cine{display:block}
 #cine-t.on{animation:ctitle 2.5s ease-out both}
 @keyframes ctitle{0%{opacity:0;transform:translateY(10px) scale(1.06)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #cine-skip{position:absolute;right:calc(14px + var(--sr));bottom:calc(11% + 8px);pointer-events:auto;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
-body[data-cine] #hp,body[data-cine] #top,body[data-cine] #score,body[data-cine] #joy,body[data-cine] .btn,body[data-cine] #slots,body[data-cine] #map,body[data-cine] #camb,body[data-cine] #quit,body[data-cine] #labels,body[data-cine] #scope,body[data-cine] #boss{display:none!important}
+body[data-cine] #hp,body[data-cine] #top,body[data-cine] #score,body[data-cine] #joy,body[data-cine] .btn,body[data-cine] #slots,body[data-cine] #map,body[data-cine] #quit,body[data-cine] #labels,body[data-cine] #scope,body[data-cine] #boss{display:none!important}
 /* 1人用のボスの体力の棒（2026-12-19）：画面の上のまん中に名前と体力。減った分は白く残ってから少しおくれて減る（ボスの頭の上の札は出さない） */
 #boss{left:50%;top:46px;transform:translateX(-50%);width:min(46vw,480px);display:none;pointer-events:none;font-family:"M PLUS Rounded 1c",sans-serif}
 body[data-boss] #boss{display:block;animation:bossin .5s ease-out both}
@@ -450,7 +448,7 @@ body[data-boss] #toast{top:92px}
 html.lsm #boss{top:34px}html.lsm #boss .bn b{font-size:13px}html.lsm #boss .bb{height:9px}html.lsm body[data-boss] #toast{top:72px}
 html.pnarrow #boss{top:190px;width:calc(100vw - 28px)}html.pnarrow body[data-boss] #rot{display:none}html.pnarrow body[data-boss] #toast{top:232px}
 /* 勝利画面（撃破数のルール）：操作のボタン・アイテム欄・地図は隠す */
-body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] #score,body[data-cer] #joy,body[data-cer] .btn,body[data-cer] #slots,body[data-cer] #map,body[data-cer] #camb,body[data-cer] #quit,body[data-cer] #lock{display:none!important}
+body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] #score,body[data-cer] #joy,body[data-cer] .btn,body[data-cer] #slots,body[data-cer] #map,body[data-cer] #quit,body[data-cer] #lock{display:none!important}
 .cbody .gobar{position:sticky;bottom:-10px;margin:2px -10px -10px;padding:6px 10px 10px;background:linear-gradient(#17335d00,#17335d 30%)}
 .news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .news li{background:#0f2748;border:2px solid #4b6fa3;border-radius:10px;padding:6px 10px}
@@ -576,7 +574,6 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   <button class="btn hud" id="b-atk" data-act="atk">攻撃<small>J</small></button>
   <div class="ui hud" id="slots"></div>
   <button class="hud" id="quit">やめる</button>
-  <button class="hud" id="camb" aria-label="試合の視点を切りかえる">視点：ふつう</button>
   <div class="hud" id="cine"><i class="cbar"></i><i class="cbar b"></i><div class="ui" id="cine-t"><small></small><b></b></div><button id="cine-skip">スキップ ▶</button></div>
 
   <!-- タイトル：左にロゴ、右にペンペン（#t-area の中にカメラを合わせる） -->

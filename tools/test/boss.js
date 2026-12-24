@@ -75,7 +75,7 @@ const SP = __dirname + '/out';
   ok(!r.attr && r.log === 'cine:false' && r.hp && Math.abs(r.yaw) < .05, 'ひとりでに終わる（onEnd(false)・HUD がもどる・ボスの方を向く） ' + JSON.stringify(r));
   await wait(1);
   r = await ev(() => { const P = PenGame.player, c = __dbg.camera, h = P.pos.clone(); h.y += 1.5; return { d: +c.position.distanceTo(h).toFixed(2), behind: +(P.pos.z - c.position.z).toFixed(2), fov: +c.fov.toFixed(1) }; });
-  ok(r.d > 4 && r.d < 8 && r.behind > 3 && r.fov === 55, 'カメラはペンペンのうしろへもどる ' + JSON.stringify(r));
+  ok(r.d > 4 && r.d < 8 && r.behind > 3 && r.fov === 60, 'カメラはペンペンのうしろへもどる ' + JSON.stringify(r));
   await p.keyboard.down('KeyW'); await wait(.5); await p.keyboard.up('KeyW');
   r = await ev(() => +PenGame.player.pos.distanceTo(__pos0).toFixed(2));
   ok(r > .5, '終わると動ける ' + r);
