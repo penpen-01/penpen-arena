@@ -39,7 +39,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     const st = () => ev(() => [__dbg.clock, document.querySelector('#top').textContent, __dbg.player.pos.x, __dbg.player.hp].join());
     let a = await st(); await p.waitForTimeout(1300); let c = await st();
     ok(a === c && await p.isVisible('#pause'), `${name} ポーズ中は止まる ${a}`);
-    r = await ev(() => { const q = document.querySelector('.pzp').getBoundingClientRect(); return q.top >= 0 && q.bottom <= innerHeight && [...document.querySelectorAll('.pbt')].every(e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width <= e.getBoundingClientRect().width - 8; }); });
+    r = await ev(() => { const q = document.querySelector('.pzp').getBoundingClientRect(); return q.top >= 0 && q.bottom <= innerHeight && [...document.querySelectorAll('#pause .pbt')].every(e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width <= e.getBoundingClientRect().width - 8; }); });
     ok(r, `${name} 窓が画面に入る・ボタンの文字が入る`);
     await tap('#pz-set'); await p.waitForTimeout(200); await shot('set');
     await tap('#st-ctl'); const cs = await ev(() => __dbg.save.opt.camSpd); await tap(`#pause [data-k=camSpd][data-v="${cs === 4 ? 3 : 4}"]`);

@@ -656,6 +656,7 @@ const save = (() => {
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
   s.solo = s.solo && typeof s.solo === 'object' && s.solo.n > 0 && s.solo.best > 0 ? { n: s.solo.n | 0, best: +s.solo.best } : { n: 0, best: 0 };   // 1人用（子供部屋）：クリアした回数と、いちばん早いタイム（秒）
   { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
+  { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
   s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
@@ -5713,6 +5714,7 @@ function syncGs() {
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (!VIEW() && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') setPause(false);
+  if (gs === 'play') layApply();   // ボタンが出たので、画面の外へ出ていないか測る
 }
 
 // ----- タイトル -----
@@ -5819,7 +5821,7 @@ function openCard(k) {
   } else if (k === 'set') {
     cb.innerHTML = '<div class="vbody"><div class="sets" id="sets"></div></div><button class="setrs" id="set-rs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.500-5.800" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M21 2v6h-6z" fill="currentColor"/></svg>リセット</button>';
     renderSet($('#sets'), true);
-    $('#set-rs').addEventListener('click', () => { Object.assign(save.opt, OPT0); writeSave(); applyOpt(); renderSet($('#sets'), true); toast('せってい を始めの値にもどしました'); });
+    $('#set-rs').addEventListener('click', () => { Object.assign(save.opt, OPT0); save.lay = {}; writeSave(); applyOpt(); renderSet($('#sets'), true); toast('せってい を始めの値にもどしました'); });
   } else if (k === 'help') {
     cb.innerHTML = '<div class="vbody"><div class="sets" id="helps"></div></div>'; renderHelp($('#helps'));
   } else if (k === 'news') {
@@ -5913,7 +5915,7 @@ const VOL = ['なし', '小', '中', '大'], QUAL = [1, 1.5, 2], BTNZ = [.87, 1,
 const SETS = {
   snd: ['おと', [['BGM', 'seg', 'bgm', VOL], ['効果音', 'seg', 'se', VOL], ['ぜんぶ消す', 'tog', [['mute', '']]]], '<path class="f" d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'],
   scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['画面のゆれ', 'tog', [['shk', '']]], ['ダメージの数字', 'tog', [['dmg', '']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
-  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']], ['ボタンの文字', 'tog', [['lab', '']]]], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
+  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']], ['ボタンの文字', 'tog', [['lab', '']]], ['ボタンの配置', 'btn', 'lay-go', '動かす']], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
   data: ['データ', null, '<path d="M3 3h14l4 4v14H3z"/><path class="f" d="M7 3h8v5H7zM7 13h10v8H7z"/>'],
 };
 const HELPT = {
@@ -5925,12 +5927,74 @@ function applyOpt() {
   for (const k of ['bgm', 'se']) Snd.setVol(k, o.mute ? 0 : o[k]);
   renderer.setPixelRatio(Math.min(devicePixelRatio, QUAL[o.q] || 1.5)); sun.castShadow = !!o.sh;
   document.documentElement.style.setProperty('--bz', BTNZ[o.btn] || 1); document.documentElement.classList.toggle('nolab', !o.lab);
+  layApply();
 }
+// ---------- ボタンの配置（2026-12-24 作者「配置を自分で動かせるように」） ----------
+// save.lay：元の位置（CSS）からずらした量 { atk: [x, y], … }（px。「ボタンの大きさ」が中のとき）。動かしていない物は入れない。
+// 画面の大きさが変わって外へ出るときは、出すときだけ中へ寄せる（保存した数字は変えない）
+const LAY = { joy: '#joy', atk: '#b-atk', skl: '#b-skl', dodge: '#b-dodge', jump: '#b-jump', lock: '#b-lock', wpn: '#b-wpn', slots: '#slots' };
+const LAYE = {}; for (const k in LAY) LAYE[k] = $(LAY[k]);
+let lay = null, layD = null;   // lay：動かしている間の下書き（null なら試合）、layD：いま動かしている物
+const layZ = k => k === 'joy' || k === 'slots' ? 1 : BTNZ[save.opt.btn] || 1;
+// 動かせる範囲：内カメラと画面のふちをよける
+function layBox() { const c = getComputedStyle(vpEl), p = a => parseFloat(c[a]) || 0; return [p('paddingLeft') + 4, p('paddingTop') + 4, game.clientWidth - p('paddingRight') - 4, game.clientHeight - 6]; }
+function layPut(k, v) {
+  const e = LAYE[k], z = layZ(k); let x = v ? v[0] * z : 0, y = v ? v[1] * z : 0;
+  const set = () => { e.style.translate = x || y ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : ''; }; set();
+  if (!v) return null;
+  const r = grect(e); if (!r.width) return v;   // 出ていないときは測れない（試合が始まるときにもう一度）
+  const [L, T, R, B] = layBox(), dx = r.left < L ? L - r.left : r.right > R ? R - r.right : 0, dy = r.top < T ? T - r.top : r.bottom > B ? B - r.bottom : 0;
+  if (dx || dy) { x += dx; y += dy; set(); }
+  return [x / z, y / z];
+}
+function layApply() { const S = lay || save.lay; for (const k in LAY) layPut(k, S[k]); }
+// 重なり：丸（ボタン・スティック・ポーズ）と四角（下のマス・左上の表示・上のまん中〔試合では時間と点数。ここでは「決定」の列〕）。少し（3px）ならよい
+function layHit(k) {
+  const sh = (e, rect) => { const r = grect(e); return { rect, l: r.left, t: r.top, r: r.right, b: r.bottom, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, R: r.width / 2 }; };
+  const hit = (a, b) => {
+    if (a.rect && b.rect) return a.l < b.r - 3 && b.l < a.r - 3 && a.t < b.b - 3 && b.t < a.b - 3;
+    if (a.rect) [a, b] = [b, a];
+    if (b.rect) return Math.hypot(a.x - clamp(a.x, b.l, b.r), a.y - clamp(a.y, b.t, b.b)) < a.R - 3;
+    return Math.hypot(a.x - b.x, a.y - b.y) < a.R + b.R - 3;
+  };
+  const me = sh(LAYE[k], k === 'slots');
+  return Object.keys(LAY).some(o => o !== k && hit(me, sh(LAYE[o], o === 'slots'))) || hit(me, sh($('#hp .hpb'), true)) || hit(me, sh($('#pausebtn'), false)) || hit(me, sh($('#ledb .lb'), true));
+}
+const layMsg = (t = '指で動かせます') => { $('#led-t').textContent = t; };
+function layOpen() {
+  lay = JSON.parse(JSON.stringify(save.lay)); layD = null; document.body.setAttribute('data-led', ''); $('#led').hidden = $('#ledb').hidden = false; layMsg(); layApply();
+}
+function layClose(ok) {
+  if (ok) { save.lay = lay; writeSave(); }
+  if (layD) LAYE[layD.k].classList.remove('mv', 'ng');
+  lay = layD = null; document.body.removeAttribute('data-led'); $('#led').hidden = $('#ledb').hidden = true; layApply();
+}
+$('#led-ok').addEventListener('click', () => layClose(true)); $('#led-x').addEventListener('click', () => layClose(false));
+$('#led-rs').addEventListener('click', () => { lay = {}; layApply(); layMsg('もとの位置にもどしました'); });
+// 動かしている間は、ボタンの本当のはたらき（攻撃など）に届く前に止める
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) document.addEventListener(t, e => {
+  if (!lay || (e.target.closest && e.target.closest('#ledb button'))) return;
+  e.stopPropagation(); if (e.cancelable) e.preventDefault();
+  if (t === 'pointerdown') {
+    const k = !layD && Object.keys(LAY).find(q => LAYE[q].contains(e.target)); if (!k) return;
+    const q = gpt(e); layD = { k, id: e.pointerId, x: q.x, y: q.y, v: (lay[k] || [0, 0]).slice(), old: lay[k] }; LAYE[k].classList.add('mv'); layMsg();
+  } else if (layD && e.pointerId === layD.id) {
+    const D = layD, el = LAYE[D.k];
+    if (t === 'pointermove') {
+      const q = gpt(e), z = layZ(D.k); lay[D.k] = layPut(D.k, [D.v[0] + (q.x - D.x) / z, D.v[1] + (q.y - D.y) / z]); el.classList.toggle('ng', layHit(D.k)); return;
+    }
+    // はなした所がほかの物と重なっていたら、動かす前の所へもどす（重なると押しまちがえるため）
+    if (t === 'pointercancel' || el.classList.contains('ng')) { if (D.old) lay[D.k] = D.old; else delete lay[D.k]; layPut(D.k, D.old); if (t === 'pointerup') { layMsg('重なるので、もどしました'); sfx('back'); } }
+    el.classList.remove('mv', 'ng'); layD = null;
+  }
+}, { capture: true, passive: false });
+document.addEventListener('keydown', e => { if (!lay) return; e.stopImmediatePropagation(); if (e.code === 'Escape') layClose(false); }, true);
+new ResizeObserver(() => { if (!layD) layApply(); }).observe(vpEl); new ResizeObserver(() => { if (!layD) layApply(); }).observe(game);
 applyOpt();
 function renderSet(el, all) {
   if (!all && setTab === 'data') setTab = 'snd';
   const o = save.opt, on = b => ` aria-pressed="${!!b}"${b ? ' class="on"' : ''}`;
-  const row = ([n, t, k, v]) => `<div class="snd"><b>${n}</b>${t === 'seg' ? `<div class="seg" role="group" aria-label="${n}">${v.map((x, i) => `<button data-k="${k}" data-v="${i}"${on(o[k] === i)}>${x}</button>`).join('')}</div>`
+  const row = ([n, t, k, v]) => `<div class="snd"><b>${n}</b>${t === 'btn' ? `<button class="ybtn" id="${k}">${v}</button></div>` : t === 'seg' ? `<div class="seg" role="group" aria-label="${n}">${v.map((x, i) => `<button data-k="${k}" data-v="${i}"${on(o[k] === i)}>${x}</button>`).join('')}</div>`
     : k.map(([q, lab]) => `${lab ? `<em>${lab}</em>` : ''}<button data-k="${q}" data-v="${o[q] ? 0 : 1}" aria-label="${n}${lab}" aria-pressed="${!!o[q]}" class="tog${o[q] ? ' on' : ''}"><span>${o[q] ? 'ON' : 'OFF'}</span></button>`).join('')}</div>`;
   const data = () => `<div class="snd"><b>なまえ</b><em>${esc(myName())}</em><button class="ybtn" id="nm-edit">変える</button></div>
     <div class="snd"><b>セーブを写す</b><button class="ybtn" id="dt-out">コピー</button><button class="ybtn" id="dt-in">読みこむ</button></div>
@@ -5941,6 +6005,7 @@ function renderSet(el, all) {
   el.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { setTab = b.dataset.st; renderSet(el, all); }));
   el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { o[b.dataset.k] = +b.dataset.v; writeSave(); applyOpt(); renderSet(el, all); }));
   if (setTab === 'data') bindData();
+  const lg = el.querySelector('#lay-go'); if (lg) lg.addEventListener('click', layOpen);
 }
 // データ：書き出しは文字（save と なまえ。合言葉は入れない）。読みこむ・消すは2回押し
 function bindData() {

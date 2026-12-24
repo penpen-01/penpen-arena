@@ -107,22 +107,23 @@ body[data-re] #toast{top:76px}
 #joy svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:#dfe9f8b0}
 #knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:radial-gradient(circle,#fff 35%,#e4edfb);box-shadow:0 0 0 2px #fff,0 0 14px 3px #fff8,0 3px 6px #0006;pointer-events:none}
 #joy span{position:absolute;bottom:-22px;width:100%;text-align:center;font-weight:900;font-size:12px;color:#fff;text-shadow:0 1px 2px #000c}
-.btn{position:absolute;width:68px;height:68px;border-radius:50%;border:2.5px solid #8fa9d6;background:radial-gradient(circle at 50% 30%,#24478ae0,#0f2147e0 75%);box-shadow:0 0 0 2px #0b1a3acc,0 4px 0 1px #08112799;color:#fff;font-weight:900;font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:none;padding:0;white-space:nowrap;text-shadow:0 0 2px var(--ui-line),0 1px 2px var(--ui-line);--cd:0%}
-.btn svg{order:-1;flex:none;width:27px;height:27px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.btn svg .f{fill:#fff}
-.btn{zoom:var(--bz,1)}   /* せってい の「ボタンの大きさ」。right・bottom もいっしょに大きくなるので、並びはくずれない */
+.btn{--w:68px;--iw:27px;--fs:12px;position:absolute;right:calc(var(--r)*var(--bz,1) + var(--sr));bottom:calc(var(--b)*var(--bz,1));width:calc(var(--w)*var(--bz,1));height:calc(var(--w)*var(--bz,1));border-radius:50%;border:2.5px solid #8fa9d6;background:radial-gradient(circle at 50% 30%,#24478ae0,#0f2147e0 75%);box-shadow:0 0 0 2px #0b1a3acc,0 4px 0 1px #08112799;color:#fff;font-weight:900;font-size:calc(var(--fs)*var(--bz,1));line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:none;padding:0;white-space:nowrap;text-shadow:0 0 2px var(--ui-line),0 1px 2px var(--ui-line);--cd:0%}
+.btn svg{order:-1;flex:none;width:calc(var(--iw)*var(--bz,1));height:calc(var(--iw)*var(--bz,1));fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.btn svg .f{fill:#fff}
+/* 大きさと位置：--w 大きさ・--r 右から・--b 下から・--iw しるし・--fs 文字。せってい の「ボタンの大きさ」--bz を全部に掛けるので、並びはくずれない（zoom は iPhone で位置を正しく測れないので使わない）。
+   自分で動かした分は translate（js の layApply） */
 .btn,.slot{transition:transform .1s}.btn.dn,.slot.dn{transform:translateY(3px) scale(.92);transition-duration:0s}   /* 押している間：少し沈んで白くふちどる（filter は使わない＝軽い） */
 .btn.dn{border-color:#fff;box-shadow:0 0 0 2px #0b1a3acc,0 0 0 5px #ffffff80}
-html.nolab .btn[data-act]{font-size:0!important}html.nolab .btn svg{width:34px;height:34px}html.nolab #b-atk svg{width:54px;height:54px}   /* せってい「ボタンの文字」OFF：しるしだけを大きく */
+html.nolab .btn[data-act]{font-size:0!important}html.nolab .btn{--iw:34px}html.nolab #b-atk{--iw:54px}   /* せってい「ボタンの文字」OFF：しるしだけを大きく */
 .btn:focus-visible,.slot:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn small{display:block;font-size:10px;line-height:1;opacity:.75;font-weight:800}
 .btn.on,#b-skl{background:radial-gradient(circle at 50% 30%,#ffe98a,#ffc814 75%);border-color:#fff3b8;color:var(--ui-line);text-shadow:none}.btn.on svg,#b-skl svg{stroke:var(--ui-line)}.btn.on svg .f,#b-skl svg .f{fill:var(--ui-line)}
 .btn::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000b var(--cd),#0000 0);pointer-events:none}
-#b-atk{right:28px;bottom:34px;width:100px;height:100px;font-size:18px;border:3px solid var(--ui-y);background:radial-gradient(circle at 50% 28%,#ff6a55,#d9282f 75%)}#b-atk svg{width:44px;height:44px;stroke:var(--ui-line);stroke-width:1.4}
-#b-skl{right:138px;bottom:28px}
-#b-dodge{right:124px;bottom:110px}
-#b-jump{right:44px;bottom:146px}
-#b-lock{right:30px;bottom:222px}
-#b-wpn{right:206px;bottom:96px}
+#b-atk{--r:28px;--b:34px;--w:100px;--fs:18px;--iw:44px;border:3px solid var(--ui-y);background:radial-gradient(circle at 50% 28%,#ff6a55,#d9282f 75%)}#b-atk svg{stroke:var(--ui-line);stroke-width:1.4}
+#b-skl{--r:138px;--b:28px}
+#b-dodge{--r:124px;--b:110px}
+#b-jump{--r:44px;--b:146px}
+#b-lock{--r:30px;--b:222px}
+#b-wpn{--r:206px;--b:96px}
 #b-wpn[hidden]{display:none}
 #b-wpn.gun i{display:block;background:var(--ui-line);color:#bfe9ff;border:1px solid var(--ui-cyan)}
 #b-wpn.gun.empty i{background:#d9342b;color:#fff;border-color:#fff}
@@ -215,15 +216,15 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   html.lsm #joy{left:calc(18px + var(--sl));bottom:18px;width:112px;height:112px}
   html.lsm #knob{width:50px;height:50px;margin:-25px}
   html.lsm #joy span{display:none}
-  html.lsm .btn{width:56px;height:56px;font-size:10px}html.lsm .btn svg{width:23px;height:23px}
-  html.lsm.nolab .btn svg{width:30px;height:30px}html.lsm.nolab #b-atk svg{width:46px;height:46px}
+  html.lsm .btn{--w:56px;--fs:10px;--iw:23px}
+  html.lsm.nolab .btn{--iw:30px}
   html.lsm .btn small{display:none}
-  html.lsm #b-atk{right:calc(18px + var(--sr));bottom:18px;width:82px;height:82px;font-size:15px}html.lsm #b-atk svg{width:36px;height:36px}
-  html.lsm #b-skl{right:calc(108px + var(--sr));bottom:12px}
-  html.lsm #b-dodge{right:calc(98px + var(--sr));bottom:77px}
-  html.lsm #b-jump{right:calc(30px + var(--sr));bottom:110px}
-  html.lsm #b-lock{right:calc(160px + var(--sr));bottom:126px}
-  html.lsm #b-wpn{right:calc(172px + var(--sr));bottom:60px}
+  html.lsm #b-atk{--r:18px;--b:18px;--w:82px;--fs:15px;--iw:36px}html.lsm.nolab #b-atk{--iw:46px}
+  html.lsm #b-skl{--r:108px;--b:12px}
+  html.lsm #b-dodge{--r:98px;--b:77px}
+  html.lsm #b-jump{--r:30px;--b:110px}
+  html.lsm #b-lock{--r:160px;--b:126px}
+  html.lsm #b-wpn{--r:172px;--b:60px}
   html.lsm #slots{bottom:8px;gap:4px}
   html.lsm .slot{width:50px;height:54px;font-size:9px}
   html.lsm .slot svg{width:24px;height:24px}
@@ -535,6 +536,14 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 .znum{position:absolute;left:14px;top:68px;margin:0;padding:0 13px;border-radius:13px;background:#0b1a3a;font-size:12.5px;font-weight:900;line-height:26px;color:#cfe0fa;z-index:2}.znum b{color:#fff;font-size:15px;margin-left:4px}
 #z-pick .cell.wip{filter:grayscale(.7);opacity:.75}#z-pick .einf p{overflow:hidden;text-overflow:ellipsis}#z-pick .einf .w2{white-space:normal;font-size:12px;line-height:17px;margin:3px 0}
 .einf .tg i{font-style:normal;font-size:11px;border-radius:4px;padding:2px 7px;margin-left:8px;color:#fff;background:#e04b8a;vertical-align:2px}.einf .tg .box{background:#b87a08}
+/* ボタンの配置（2026-12-24）：せってい・ポーズから。本物のボタンをそのまま出して、指で動かす（body[data-led]。js の LAY） */
+#led{position:absolute;inset:0;z-index:20;background:radial-gradient(ellipse at 50% 45%,#224a85d9,#0f2147e6 75%);touch-action:none}
+body[data-led][data-led] .btn,body[data-led][data-led] #slots,body[data-led][data-led] #hp{display:flex!important}body[data-led][data-led] #joy{display:block!important}body[data-led][data-led] #pausebtn{display:grid!important}body[data-led][data-led] .slot{display:flex;pointer-events:none}
+body[data-led] .btn,body[data-led] #joy,body[data-led] #slots{z-index:21;cursor:grab;touch-action:none;opacity:1;filter:none}
+body[data-led] #hp,body[data-led] #pausebtn{z-index:21;opacity:.4;pointer-events:none}body[data-led] #home,body[data-led] #pause,body[data-led] #toast{visibility:hidden}
+body[data-led] .mv{z-index:23;box-shadow:0 0 0 3px var(--ui-line),0 0 0 7px var(--ui-y)!important;border-radius:50%}body[data-led] #slots.mv{border-radius:12px}body[data-led] .mv.ng{box-shadow:0 0 0 3px var(--ui-line),0 0 0 8px #ff4a3a!important}
+.scale.ledb{z-index:22;font-family:var(--uf)}.ledb>div{position:absolute;left:54%;top:8px;translate:-50% 0;width:330px;text-align:center}.ledb p{margin:12px 0 0;font-size:17px;font-weight:900;-webkit-text-stroke:5px var(--ui-line);paint-order:stroke fill}
+.ledb .lb{display:flex;gap:14px}.ledb .pbt{flex:1;pointer-events:auto;font-size:15px}.scale .ledb-ok{flex:1.1}.ledb .pbt.go1{height:46px;font-size:18px}
 /* 結果（スーパーUI。2026-12-24）：左は3D（表彰）、右にななめの紺の面。#panel に .scale.rsl を付けて使うを付けて使う（部屋は .scale.rm） */
 #ov:has(.rsl){padding:0;overflow:hidden;background:none}
 .rsl{font-family:var(--uf);color:#fff}
@@ -632,6 +641,10 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   <!-- ポーズ：中身は js の renderPause -->
   <div class="scale" id="pause" role="dialog" aria-label="ポーズ" hidden></div>
   <div class="hud" id="cine"><i class="cbar"></i><i class="cbar b"></i><div class="ui" id="cine-t"><small></small><b></b></div><button id="cine-skip">スキップ ▶</button></div>
+
+  <!-- ボタンの配置を変える画面（動かすのは上の本物のボタン） -->
+  <div id="led" hidden></div>
+  <div class="scale ledb" id="ledb" role="dialog" aria-label="ボタンの配置" hidden><div><div class="lb"><button class="pbt" id="led-x">やめる</button><button class="pbt" id="led-rs">もとの位置</button><button class="pbt go1" id="led-ok">決定</button></div><p id="led-t">指で動かせます</p></div></div>
 
   <!-- タイトル：1枚絵（#game の背景）の上にボタンだけ -->
   <div class="scale" id="title" hidden>
