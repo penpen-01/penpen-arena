@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const { ex
 const VIEW = { front: 0, side: Math.PI / 2, back: Math.PI, diag: .55, bdiag: Math.PI - .55 }, SH = { side: .24, diag: .1, bdiag: -.1 }, // 横は、うしろへ広がる物が切れないように少しずらす
   W = 840, H = 840, CY = .93, HH = 2.16;
 const SHOTS = [['none', 'none', 'front'], ['none', 'none', 'side'], ['none', 'none', 'back'], ['none', 'none', 'diag'], ['crown', 'cape', 'front'], ['crown', 'cape', 'side'], ['crown', 'cape', 'back'], ['crown', 'cape', 'diag'],
-  ...['crown', 'wizard', 'valkyrie', 'viking', 'goggle', 'silk', 'explorer', 'knight', 'box', 'robo'].map(h => [h, 'none', 'diag']), ['none', 'kcape', 'diag'], ['none', 'kcape', 'bdiag']];
+  ...['crown', 'wizard', 'valkyrie', 'viking', 'goggle', 'silk', 'explorer', 'knight', 'box', 'robo'].map(h => [h, 'none', 'diag']), ['none', 'kcape', 'diag'], ...['kcape', 'pack', 'zenmai', 'jet', 'wings'].map(b => ['none', b, 'bdiag'])];
 // 場所の図で使う点（体の座標。y 0 が体の底・1.42 が頭のてっぺん）
 const PT = { top: [0, 1.42, 0], horn: [.395, 1.564, 0], hat: [0, 1.93, 0], hatL: [-.68, 1.3, 0], hatR: [.68, 1.3, 0], hatB: [0, 1.13, 0], neck: [0, .97, 0], bot: [0, .1, 0], bodL: [-.6, .5, 0], bodR: [.6, .5, 0], back: [0, .5, -.42], back2: [0, .5, -1], fr: [0, .5, .62], eye: [.19, 1.01, .4], beak: [0, .87, .52], face0: [-.42, 1.1, .3], face1: [.42, .76, .3], fin: [.62, .5, 0], foot: [.24, -.1, .2] };
 (async () => {
