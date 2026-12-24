@@ -18,7 +18,7 @@ const fs=require('fs');
  await h.click('#cpuf'); await h.waitForTimeout(300);
  console.log('H room:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,200));
  await h.click('#go'); await h.waitForTimeout(4000);
- const hud=p=>p.evaluate(()=>[document.querySelector('#top').textContent,document.querySelector('#hpnum').textContent,document.querySelector('#toast').textContent].join(' / '));
+ const hud=p=>p.evaluate(()=>[document.querySelector('#top').textContent,document.querySelector('#hpbar').getAttribute('aria-label'),document.querySelector('#toast').textContent].join(' / '));
  console.log('play H',await hud(h),' G',await hud(g));
  const gear=p=>p.evaluate(()=>__dbg.fighters.map(f=>f.name+':'+[f.weapon,f.head,f.body].join('/')).join(' '));
  await h.waitForTimeout(500); console.log('gear seen by H:',await gear(h),' by G:',await gear(g));

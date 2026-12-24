@@ -15,5 +15,5 @@ const fs=require('fs');
  await h.click('#leave'); await h.waitForTimeout(300);
  await h.click('#cpu'); await h.waitForSelector('#cpugo'); await h.click('#cpugo'); await h.waitForTimeout(500);
  await h.waitForTimeout(25000);
- console.log(await h.evaluate(()=>[document.querySelector('#top').textContent,document.querySelector('#hpnum').textContent,getComputedStyle(document.querySelector('#ov')).display,document.querySelector('#panel').innerText.slice(0,40)].join(' / ')));
+ console.log(await h.evaluate(()=>[document.querySelector('#top').textContent,document.querySelector('#hpbar').getAttribute('aria-label'),getComputedStyle(document.querySelector('#ov')).display,document.querySelector('#panel').innerText.slice(0,40)].join(' / ')));
  console.log(errs.join('\n')||'NO ERRORS'); await b.close();})();

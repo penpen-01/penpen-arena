@@ -88,7 +88,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 技・モーション・武器の形 → `motion`（形を変えたら `"play.js q"` で重さも）。`MVLIST` に足したら `net` も
   - サブ武器 → `sub.js`。ロケラン・宝箱・4つ目のマス → `rocket.js`。グローブ → `glove.js`
   - 当たり・地形の動き・`PenGame` → `terrain.js`（当たりは全部の動きに効くので、変えたら `motion` も）。敵（`Foe`・`hitList`・敵の攻撃）→ `foe.js`（相手を探す所を変えたら `motion` も）。強さの倍率（`POW`・`applyHit`・弾）→ `power.js`。ムービー・ボス戦の窓口（`CINE`・`PenGame.cine`・`BOSS`・`PenGame.boss`）→ `boss.js`。ボス戦の見上げるカメラ（`BCAM`・`bossCamera`）→ `bcam.js`（カメラを変えたら `motion`・`cer.js` も）。地形の動きのモーション（`SLD`・`slideAnim`。滑る間は `model` の大きさと組 `sl` を使う）→ `tmotion.js`、よじ登り（`CLB`・`climbAnim`）→ `tclimb.js`、はしご（`LAD`・`ladderAnim`）→ `tladder.js`、ほふく・はねる（`CRW`・`BNC`）→ `tcrawl.js`（`restPose` を変えたら4つとも）。ペンペンの骨（`BONE`・`buildPenguin`・シェーダー）→ `tbone.js`（形や骨を変えたら `cer.js`・地形の動きの4つも）。ためしの部屋 → `trial.js`。乗って動く床・道にそった滑り台・滑り台のカメラ（`Mover`・`sliderMake`・`SLCAM`）→ `tmover.js`（当たりと Fighter の動きなので `terrain.js`・`motion`・`cer.js` も）。ベータの鍵（`BKEY`）→ `beta.js`。GPT の PR は `terrain.js`・`foe.js`・`power.js` と GPT の `solo*.js` を回す（ボス戦は `boss.js`・`bcam.js` も。マップを変えたら見えない壁の `ghost.js` も）
-  - **勝利画面・`cerAnim`・Fighter の共通の動きを変えたら `cer.js`**（モーションのテストだけでは勝利画面のこわれは見つからない。2026-12-18 生き残りの勝利画面が固まった）
+  - 歩く・止まる動き（`phase`・`calm`）→ `stop.js`。**勝利画面・`cerAnim`・Fighter の共通の動きを変えたら `cer.js`**（モーションのテストだけでは勝利画面のこわれは見つからない。2026-12-18 生き残りの勝利画面が固まった）
   - ルール・HUD・結果 → `rules.js`。HUD・ポーズ → `pause.js`（`"pause.js ph"` で端末1つ）。せってい → `set.js`。ずかん・あそびかた → `zukan.js`。タイトル → `title.js`。**画面を変えたら `phone.js 13`（iPhone の内カメラの余白・はみ出し・指のスライド）も**。画面・ボタン・文字 → `ui`。工房 → `kobo.js`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
   - `all`（約3分）は変えた所が広いとき（保存・HUD・`index.html`・`STATES` など）だけ。`all`・`cpu.js` はプッシュの前に1回だけ
   - 形やモーションを直している間は `edge.js` と `pose.js` だけで回す

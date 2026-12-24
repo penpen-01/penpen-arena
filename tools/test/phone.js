@@ -60,7 +60,7 @@ const D = { 13: [844, 390, 47, 21], 15: [852, 393, 59, 21], lt: [740, 360, 0, 0]
   await tap('#equip [data-back]', 400);
   for (const lab of [1, 0]) {
     if (!lab) { await tap('#h-set'); await tap('#st-ctl'); await tap('[data-k=lab]'); await tap('#h-close'); }
-    await tap('#h-vs'); await tap('[data-k="rule:score"]'); await tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); await ev(() => { for (const f of __dbg.fighters) if (!f.isPlayer) f.dummy = true; }); await p.waitForTimeout(2600); await ev(() => { const P = __dbg.player; P.hp = 72; P.sta = 60; P.gauge = 1.6; }); await p.waitForTimeout(200);
+    await tap('#h-vs'); await tap('[data-k="rule:score"]'); await tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); await ev(() => { for (const f of __dbg.fighters) if (!f.isPlayer) f.dummy = true; }); await p.waitForTimeout(2600); await ev(lab_ => { const P = __dbg.player; P.hp = lab_ ? 72 : 22; P.sta = 60; P.gauge = 1.6; }, lab); await p.waitForTimeout(200);
     await look(lab ? 'play' : 'play-nolab'); if (!lab) ok(await ev(() => [...document.querySelectorAll('.btn')].filter(e => e.offsetWidth).every(e => getComputedStyle(e).fontSize === '0px')), 'ボタンの文字 OFF：全部しるしだけ');
     const q = await ev(() => { const r = document.querySelector('#b-dodge').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: q[0], y: q[1] }] }); await p.waitForTimeout(120); if (lab) await p.screenshot({ path: `${__dirname}/out/phone-${k}-press.png` });

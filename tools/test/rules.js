@@ -86,8 +86,8 @@ const SP = __dirname + '/out';
   await ev(() => { const F = __dbg.fighters; F[0].hp = 40; F[0].inv.potion = 0; });
   await kill(1, 0);
   await p.waitForFunction(() => __dbg.gs === 'play' && /ラウンド2/.test(document.querySelector('#top').textContent), null, { timeout: 60000 });
-  r = await ev(() => { const F = __dbg.fighters; return [F[0].rw, F[1].rw, F[0].hp, F[1].alive, F[1].hp, F[0].inv.potion, Math.hypot(F[1].pos.x - F[1].home.x, F[1].pos.z - F[1].home.z) < 3, document.querySelector('#mysc').textContent]; });
-  ok(r.join() === '1,0,100,true,100,1,true,1勝', 'ラウンド2：HP・アイテム・場所がもどる ' + r);
+  r = await ev(() => { const F = __dbg.fighters; return [F[0].rw, F[1].rw, F[0].hp, F[1].alive, F[1].hp, F[0].inv.potion, Math.hypot(F[1].pos.x - F[1].home.x, F[1].pos.z - F[1].home.z) < 3, document.querySelector('#score .me b').textContent]; });
+  ok(r.join() === '1,0,100,true,100,1,true,●○', 'ラウンド2：HP・アイテム・場所がもどる ' + r);
   await shot('duel-r2');
   // ラウンド2：時間切れでHPの多い相手の勝ち（1−1）→ ラウンド3：自分の勝ちで2本先取
   await ev(() => { __dbg.fighters[0].hp = 30; __dbg.setTime(.3); });
@@ -122,8 +122,8 @@ const SP = __dirname + '/out';
   await ev(() => { __dbg.setLock(null); __dbg.fighters.forEach(f => f.pos.copy(f.home)); });
   await kill(1, 2); await kill(3, 2);
   await p.waitForTimeout(300);
-  r = await ev(() => [document.querySelector('#score').textContent, document.querySelector('#mysc').textContent, getComputedStyle(document.querySelector('#mysc')).display]);
-  ok(/^1.*4/.test(r[0]) && r[1] === '0点' && r[2] !== 'none', '点数の帯（1位が先頭）・名前の横の自分の点数 ' + r);
+  r = await ev(() => [document.querySelector('#score').textContent, document.querySelector('#score .me b').textContent]);
+  ok(/^1.*4/.test(r[0]) && r[1] === '0', '点数の帯（1位が先頭）・自分の点数 ' + r);
   await shot('play-score');
   // アシスト：倒れる前の8秒以内に10ダメージ以上（合計）与えていたら1点。足りなければなし
   r = await ev(() => { const F = __dbg.fighters, o = F[2]; Object.assign(o, { iT: 0, spawnT: 0, state: 'idle', hits: [] }); const a1 = F[1].assists, a3 = F[3].assists, s0 = __dbg.score(F[0]);

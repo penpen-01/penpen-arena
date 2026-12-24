@@ -2693,9 +2693,12 @@ class Fighter {
     if (this.state === 'idle' && !this.swapT && !this.crawl && ml > .3) this.terrStart(mv, ml, wall, wnx, wnz);
     const spd = Math.hypot(this.vel.x, this.vel.z);
     if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge' || this.state === 'reload' || (this.state === 'attack' && this.mvD().walk)) && spd > .5 && this.ground) this.phase += dt * (this.dash ? 17 : 13);
-    else this.phase *= .85;
+    else this.calm(dt);
     this.anim(dt, spd); this.sync();
   }
+  // 止まったとき：歩きのゆれ（phase。歩いた分だけ増えつづける）を、いちばん近い「まっすぐ立った形」へもどす。
+  // そのまま 0 へ減らすと、長く歩いたあとほど sin が何十回も行き来して、ふるえながら止まって見えた（2026-12-24 作者）。sin の値は変えずに -90°〜90° へ直してから減らす
+  calm(dt) { const n = Math.round(this.phase / Math.PI), r = this.phase - n * Math.PI; this.phase = (n % 2 ? -r : r) * Math.exp(-10 * dt); }
   // 地形の動きを始める（1人用の地形。ボタンは使わず、ふれると自動で出る）：はしごの前でそちらへ進む → はしご、よじ登れる縁へ押す → よじ登り
   terrStart(mv, ml, wall, wnx, wnz) {
     for (const c of ladders) {
@@ -2724,7 +2727,7 @@ class Fighter {
   }
   // よじ登り・はしごの間の動き（モーションは climbAnim・ladderAnim）。clbK：よじ登りの今の割合（上から下りるときは 1 → 0）
   terrMove(dt, inp) {
-    this.vel.set(0, 0, 0); this.kb.set(0, 0, 0); this.vy = 0; this.ground = false; this.dash = false; this.buf = this.sBuf = this.spBuf = 0; this.phase *= .85;
+    this.vel.set(0, 0, 0); this.kb.set(0, 0, 0); this.vy = 0; this.ground = false; this.dash = false; this.buf = this.sBuf = this.spBuf = 0; this.calm(dt);
     const C = this.clb;
     if (C) {
       // よじ登り：ヒレを縁へのばしてから（CLB.a）、縁の高さまで上がり（CLB.b）、上へ乗る（モーションは climbAnim）。上から下りるときは、ふり返ってから逆にたどる
@@ -3222,7 +3225,7 @@ class Fighter {
     if (this.state === 'charge' && this.st >= (WT[this.wt].chargeT || .9) && !this.chargeFull) { this.chargeFull = true; sfx('chargeFull', this); }
     this.aimY = this.yaw;   // スナイパーのねらいの線（向きは届いた向き、上下は aimP）
     const spd = Math.hypot(this.vel.x, this.vel.z);
-    if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge') && spd > .5) this.phase += dt * 13; else this.phase *= .85;
+    if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge') && spd > .5) this.phase += dt * 13; else this.calm(dt);
     this.anim(dt, spd); this.sync();
   }
   // 通信で届いた状態 [x, y, z, 向き, 状態, 状態の経過秒, HP, 武器, フラグ, 攻撃番号, 頭, 体, 技, 技の強さ, ねらいの上下] を反映する
@@ -4865,15 +4868,15 @@ function scopeCamera(dt) {
 }
 
 // ---------- HUD ----------
-const hpFill = $('#hpfill'), hpNum = $('#hpnum'), stEl = $('#st'), topEl = $('#top'), sklBtn = $('#b-skl'), wpnBtn = $('#b-wpn'), ammoEl = wpnBtn.querySelector('i');
+const hpFill = $('#hpfill'), hpBar = $('#hpbar'), hpLag = $('#hplag'), stEl = $('#st'), topEl = $('#top'), sklBtn = $('#b-skl'), wpnBtn = $('#b-wpn'), ammoEl = wpnBtn.querySelector('i');
 const staEl = $('#sta'), staFill = $('#stafill'), gauEl = $('#gau');
 // 技ゲージ：ペンペンマーク（お腹のチューリップ）を3つ並べる。1つが1ストック
 const PM_D = 'M' + TULIP.concat(TULIP.slice(1, -1).reverse().map(([x, y]) => [-x, y])).map(([x, y]) => ((x + .17) * 100).toFixed(1) + ' ' + ((.53 - y) * 100).toFixed(1)).join('L') + 'Z';
 gauEl.innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 34 30" aria-hidden="true">${i ? '' : '<defs><linearGradient id="pm-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#2f7fd8"/></linearGradient><linearGradient id="pm-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".55" stop-color="#ffd54a"/><stop offset="1" stop-color="#e09a10"/></linearGradient></defs>'}<clipPath id="pmc${i}"><path d="${PM_D}"/></clipPath><g clip-path="url(#pmc${i})"><rect class="bg" width="34" height="30"/><rect class="pf" width="34" y="30" height="0"/></g><path class="ol" d="${PM_D}"/></svg>`).join('');
 const pmEls = [...gauEl.children], pmFill = pmEls.map(e => e.querySelector('.pf')), pmLast = [-1, -1, -1];
 const mapC = $('#map'), mx = mapC.getContext('2d');
-let timeLeft = 150, stStr = '', scStr = '';
-const scoreEl = $('#score'), myScEl = $('#mysc');
+let timeLeft = 150, hpStr = '', stStr = '', scStr = '';
+const scoreEl = $('#score');
 // 技のボタンのしるし（文字の上に出す。.f は塗る所）。武器ボタンは武器の技で変わる
 const HIC = {
   lock: '<circle cx="12" cy="12" r="7"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/><circle class="f" cx="12" cy="12" r="1"/>',
@@ -4892,9 +4895,9 @@ const hic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HIC[k]}</svg>`;
 document.querySelectorAll('.btn').forEach(b => b.insertAdjacentHTML('beforeend', hic(b.dataset.act === 'wpn' ? 'guard' : b.dataset.act)));
 function updateHud() {
   if (!player) return;
-  hpFill.style.width = (player.hp / player.max * 100) + '%';
-  hpFill.style.background = player.hp < 30 ? 'linear-gradient(#ff8a6a,#d33a2c)' : '';
-  hpNum.textContent = `${Math.ceil(player.hp)} / ${player.max}`;
+  // 体力：数字は出さない（読み上げ用の名前にだけ入れる）。3割を切ったら赤くなって光る
+  const hs = `体力 ${Math.ceil(player.hp)} / ${player.max}`;
+  if (hs !== hpStr) { hpStr = hs; hpBar.setAttribute('aria-label', hs); hpFill.style.width = hpLag.style.width = (player.hp / player.max * 100) + '%'; const lo = player.hp < player.max * .3; hpBar.classList.toggle('low', lo && player.hp > 0); hpFill.style.background = lo ? 'linear-gradient(#ff8a6a,#d33a2c)' : ''; }
   // スタミナと技ゲージ。足りなくて使えなかったときは赤く光る
   staFill.style.width = (player.sta / player.staMax * 100) + '%'; staEl.classList.toggle('fail', player.staFail > 0);
   for (let i = 0; i < 3; i++) {
@@ -4921,15 +4924,13 @@ function updateHud() {
     const h = rule.team ? `<span class="t0">みかた <b>${teamPts(player.team)}</b></span><span class="t1">てき <b>${teamPts(1 - player.team)}</b></span>`
       : ranking().map(f => `<span${f === player ? ' class="me"' : ''}><i>${f.place}</i>${nm(f.name)}<b>${score(f)}</b></span>`).join('');
     if (h !== scStr) { scoreEl.innerHTML = h; scStr = h; }
-    const m = score(player) + '点'; if (myScEl.textContent !== m) myScEl.textContent = m;
   }
   else if (!online && rule.bo) {
-    // 1対1：ラウンドと時間。下の帯に、勝ったラウンドの数（●）。名前の横にも
+    // 1対1：ラウンドと時間。下の帯に、勝ったラウンドの数（●）
     topEl.textContent = `ラウンド${round}　${mmss(tl)}`;
     const dots = f => '●'.repeat(f.rw) + '○'.repeat(Math.max(0, RULE_N.duelWins - f.rw));
     const h = fighters.map(f => `<span${f === player ? ' class="me"' : ''}>${esc(f.name.length > 5 ? f.name.slice(0, 5) + '…' : f.name)}<b>${dots(f)}</b></span>`).join('');
     if (h !== scStr) { scoreEl.innerHTML = h; scStr = h; }
-    const m = player.rw + '勝'; if (myScEl.textContent !== m) myScEl.textContent = m;
   }
   // 勝利画面では倒れた羽も並べるために起こすので、残りの数はそのまま（数えなおすと「残り 4人」になる）
   else if (!cer) topEl.textContent = `${spect && !online ? '観戦中　' : ''}残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
@@ -5139,7 +5140,6 @@ function spawnRoster(list) {
   fighters = list.map(o => new Fighter(o)); player = fighters.find(f => f.isPlayer) || fighters[0];
   for (const c of chests) { c.active = true; c.g.visible = scenery === 'full'; c.lid.rotation.x = 0; c.open = c.respawn = 0; }
   setLock(null); refreshSlots(); spect = false; cer = null; watchF = null; round = 1; roundBrk = false;
-  $('#hp b').textContent = player.name;
   for (const f of fighters) if (f.tag) f.tag.classList.toggle('ally', ally(f, player));   // チーム戦の味方は青い札
 }
 function beginCam() { const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }

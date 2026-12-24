@@ -59,19 +59,19 @@ body[data-scope] #lock{border-color:#ff4d3d66;box-shadow:none}
 /* プレイ中（スーパーUI。2026-12-24）：紺の斜めの枠＋黄。文字は Noto Sans JP（--uf）。斜めの枠は ::before だけ傾けて、中の文字はまっすぐ */
 .hud,#toast,.tag,.dmg{font-family:var(--uf)}
 #hp{left:12px;top:8px;display:flex;align-items:flex-start}
-/* 左上：体力（緑）・スタミナ（黄）・技ゲージを、しるしつきの3段で（2026-12-24 作者：顔はいらない・スタミナを太く） */
-.hpb{position:relative;z-index:0;margin-top:2px;padding:4px 20px 8px 18px}
-.hr{position:relative;display:flex;align-items:center;gap:7px;margin-top:4px}.hr>svg{flex:none;width:18px;height:18px;stroke:var(--ui-line);stroke-width:2.500;paint-order:stroke;overflow:visible}
+/* 左上：体力（緑）・スタミナ（黄）・技ゲージを、しるしつきの3段で（2026-12-24 作者：顔・名前・数字はいらない・太く分かりやすく） */
+.hpb{position:relative;z-index:0;margin-top:2px;padding:5px 20px 10px 18px}
+.hr{position:relative;display:flex;align-items:center;gap:9px;margin-top:6px}.hr>svg{flex:none;width:22px;height:22px;stroke:var(--ui-line);stroke-width:2.500;paint-order:stroke;overflow:visible}
 .h1>svg{fill:#ff6b6b}.h2>svg{fill:var(--ui-y)}.h3>svg{fill:#7fd0ff}
-#hp .bar{width:200px;height:17px;border:2px solid var(--ui-line);border-radius:5px;background:#050d20;box-shadow:0 0 0 1px #8fa9d6}#hp #sta{height:13px}
+#hp .bar{position:relative;width:230px;height:22px;border:2px solid var(--ui-line);border-radius:6px;background:#050d20;box-shadow:0 0 0 1px #8fa9d6}#hp #sta{height:16px}
 .hpb::before,#top::before,#score span::before,.slot::before{content:"";position:absolute;z-index:-1;inset:0;transform:skewX(-10deg);border-radius:7px;background:#0f2147e0;border:2px solid #5f86c4;box-shadow:0 0 0 2px #0b1a3acc,0 3px 0 1px #08112799}
-#hp b{font-size:15px;font-weight:900;line-height:20px}
-#hpnum{position:absolute;right:8px;top:0;bottom:0;display:flex;align-items:center;font-size:13px;font-weight:900;color:#fff;-webkit-text-stroke:3px var(--ui-line);paint-order:stroke fill}
+#hpbar i{position:absolute;left:0;top:0;border-radius:3px}#hplag{background:#fff!important;transition:width .45s .3s ease-out!important}   /* 減った分は白く残って、少しおくれて縮む */
+#hpbar.low{animation:hplow .5s ease-in-out infinite alternate}@keyframes hplow{to{box-shadow:0 0 0 2px #ff5a4a,0 0 10px 2px #ff5a4a}}
 #st{position:absolute;left:24px;top:calc(100% + 5px);display:flex;gap:4px}
 /* スタミナ（黄）と技ゲージ（ペンペンマーク3つ＝ストック）。たまりかけのマークは下から青くたまり、たまったマークは金色。3つで光る（スキル長押しで必殺技） */
 #sta i{background:linear-gradient(#ffe98a,var(--ui-y));transition:width .08s}
 #sta.fail{border-color:#ff5a4a;box-shadow:0 0 6px #ff5a4a}
-#gau{display:flex;gap:9px;height:25px}
+#gau{display:flex;gap:13px;height:30px}
 #gau svg{height:100%;width:auto;overflow:visible}
 #gau .bg{fill:#050d20}
 #gau .pf{fill:url(#pm-blue)}
@@ -97,8 +97,6 @@ body[data-re] #score{display:flex}
 #score span b{color:var(--ui-y);font-size:14px;margin-left:2px}
 #score span.me::before{border-color:var(--ui-y);background:#24478ae6}
 #score .t0,#score .t1{padding:1px 14px;font-size:13px}#score .t0::before{background:#1d5fb4e6}#score .t1::before{background:#c22f34e6}#score .t0 b,#score .t1 b{font-size:16px;color:#fff}
-#mysc{display:none;margin-left:6px;font-size:12px;font-weight:900;font-style:normal;color:var(--ui-line);background:var(--ui-y);border-radius:4px;padding:0 6px;text-shadow:none}
-body[data-re] #mysc{display:inline}
 body[data-re] #toast{top:76px}
 .tag b{margin-left:5px;color:#ffd54a}
 .tag.ally span{color:#9fd4ff}.tag.ally .bar i{background:linear-gradient(#8fd0ff,#2e7fd3)}
@@ -208,8 +206,8 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 
   html.lsm #map{display:none}
   html.lsm #hp{left:calc(8px + var(--sl));top:5px}
-  html.lsm .hpb{margin-top:0;padding:2px 15px 5px 14px}html.lsm #hp b{font-size:12.5px;line-height:16px}html.lsm .hr{margin-top:3px;gap:6px}html.lsm .hr>svg{width:16px;height:16px}html.lsm #hpnum{font-size:11.5px}html.lsm #gau{height:22px}html.lsm #st{left:16px}
-  html.lsm #hp .bar{width:158px;height:14px}html.lsm #hp #sta{height:11px}html.lsm .tag .bar{width:64px;height:6px}html.lsm .tag.foe .bar{width:48px;height:5px}
+  html.lsm .hpb{margin-top:0;padding:4px 14px 7px 13px}html.lsm .hr{margin-top:4px;gap:6px}html.lsm .hr>svg{width:18px;height:18px}html.lsm #gau{height:25px}html.lsm #st{left:16px}
+  html.lsm #hp .bar{width:158px;height:19px}html.lsm #hp #sta{height:14px}html.lsm .tag .bar{width:64px;height:6px}html.lsm .tag.foe .bar{width:48px;height:5px}
   html.lsm #top{top:6px;font-size:14px;line-height:20px;padding:2px 18px}html.lsm #pausebtn{right:calc(10px + var(--sr));top:7px;width:42px;height:42px}html.lsm #tores{right:calc(64px + var(--sr));top:10px}
   html.lsm #toast{top:38px}
   html.lsm #score{top:32px}html.lsm #score{gap:5px}html.lsm #score span{font-size:11px;padding:0 7px 0 4px;gap:3px}html.lsm #score:has(span:nth-of-type(4)){left:max(50%,calc(420px + var(--sl)))}html.lsm body[data-re] #toast{top:58px}
@@ -584,7 +582,7 @@ body[data-gs=room] #c{visibility:hidden}
 .wipbig i{display:block;width:120px;height:120px;margin:0 auto 10px;opacity:.55;filter:grayscale(1)}.wipbig i>*{width:100%;height:100%;object-fit:contain}.wipbig span{display:inline-block;font-size:13px;font-weight:900;color:#fff;background:#e04b8acc;border-radius:12px;padding:3px 14px}
 /* タッチ操作の端末ではキーボードの説明とキー表示を隠す */
 @media (pointer:coarse){.keys,.btn small,.slot kbd{display:none}}
-@media (prefers-reduced-motion:reduce){#lock,.ttap span,.rsl::before,.res,.rank tr{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#lock,#hpbar.low,.ttap span,.rsl::before,.res,.rank tr{animation:none!important}}
 /* 工房のプレビュー（?prev）：ペンペンと武器だけ見せる */
 body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.prev .ui { visibility: hidden !important; }
 </style>
@@ -597,8 +595,8 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   <div class="hud" id="scope" aria-hidden="true"><svg viewBox="-100 -100 200 200"><circle class="rim" r="99"/><path class="ch" d="M-99 0H-12M12 0H99M0 -99V-12M0 12V99M-40 4V-4M40 4V-4M4 40H-4M4 -40H-4"/><circle class="dot" r="1.8"/><circle class="chg" r="91" pathLength="100"/></svg></div>
 
   <div class="ui hud" id="hp">
-    <div class="hpb"><b>ペンピン</b><em id="mysc"></em>
-      <div class="hr h1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 11.500 2 8a5.300 5.300 0 0 1 10-2.500A5.300 5.300 0 0 1 22 8c0 3.500-2 7-10 13z"/></svg><div class="bar" role="img" aria-label="体力"><i id="hpfill"></i></div><span id="hpnum">100 / 100</span></div>
+    <div class="hpb">
+      <div class="hr h1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 11.500 2 8a5.300 5.300 0 0 1 10-2.500A5.300 5.300 0 0 1 22 8c0 3.500-2 7-10 13z"/></svg><div class="bar" id="hpbar" role="img" aria-label="体力 100 / 100"><i id="hplag"></i><i id="hpfill"></i></div></div>
       <div class="hr h2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L4 14h6l-1 9 11-14h-7z"/></svg><div class="bar" id="sta" title="スタミナ"><i id="stafill"></i></div></div>
       <div class="hr h3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c1.200 6.500 4 9.500 11 11-7 1.500-9.800 4.500-11 11-1.200-6.500-4-9.500-11-11 7-1.500 9.800-4.500 11-11z"/></svg><div id="gau" title="技ゲージ（ストック）" aria-label="技ゲージ"></div></div><div id="st"></div></div>
   </div>
