@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.gs==='title',{timeout:20000});
  await p.keyboard.press('Enter'); await p.waitForTimeout(400); console.log('enter ->', await p.evaluate(()=>__dbg.gs));
  await p.tap('#h-set'); await p.waitForTimeout(200);
- await p.tap('#nm-edit'); await p.waitForTimeout(200); await p.fill('#nm','テスト'); await p.keyboard.press('KeyJ'); await p.tap('#nb-ok'); await p.waitForTimeout(300);
+ await p.tap('#st-data'); await p.tap('#nm-edit'); await p.waitForTimeout(200); await p.fill('#nm','テスト'); await p.keyboard.press('KeyJ'); await p.tap('#nb-ok'); await p.waitForTimeout(300);
  console.log('name label', await p.textContent('#h-name'), '| J in input attacked?', await p.evaluate(()=>__dbg.fighters[0].state));
  await p.tap('#h-close'); await p.tap('#h-vs'); await p.tap('#cpu'); await p.waitForSelector('#cpugo'); await p.tap('#cpugo'); await p.waitForTimeout(600);
  console.log('player name in match', await p.evaluate(()=>__dbg.player.name));

@@ -5,7 +5,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let ng = 0; const errs = [], ok = (c, t) => { console.log(c ? 'OK' : 'NG', t); if (!c) ng++; };
-  for (const [name, w, h, touch] of [['ph', 844, 390, true], ['se', 667, 375, true], ['pc', 1280, 720, false], ['pt', 1024, 768, true]]) {
+  for (const [name, w, h, touch] of [['ph', 844, 390, true], ['se', 667, 375, true], ['pc', 1280, 720, false], ['pt', 1024, 768, true]].filter(d => !process.argv[2] || d[0] === process.argv[2])) {
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: S, hasTouch: touch, isMobile: touch });
     p.on('pageerror', e => errs.push(name + ' PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errs.push(name + ' ' + m.text().slice(0, 300)); });
     await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE_JS, 'utf8') }));
@@ -42,7 +42,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     r = await ev(() => { const q = document.querySelector('.pzp').getBoundingClientRect(); return q.top >= 0 && q.bottom <= innerHeight && [...document.querySelectorAll('.pbt')].every(e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width <= e.getBoundingClientRect().width - 8; }); });
     ok(r, `${name} 窓が画面に入る・ボタンの文字が入る`);
     await tap('#pz-set'); await p.waitForTimeout(200); await shot('set');
-    const cs = await ev(() => __dbg.save.opt.camSpd); await tap(`#pause [data-cs="${cs === 4 ? 3 : 4}"]`);
+    await tap('#st-ctl'); const cs = await ev(() => __dbg.save.opt.camSpd); await tap(`#pause [data-k=camSpd][data-v="${cs === 4 ? 3 : 4}"]`);
     ok(await ev(() => __dbg.save.opt.camSpd) !== cs, `${name} ポーズの中で せってい を変えられる`);
     await tap('#pz-b'); await tap('#pz-help'); await p.waitForTimeout(200); await shot('help');
     ok(await ev(() => { const e = document.querySelector('#pause .cbody'); return e.scrollHeight > 200 && e.getBoundingClientRect().bottom <= innerHeight; }), `${name} あそびかた`);

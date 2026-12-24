@@ -81,7 +81,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
     if (k === 'pc') {
       // れんしゅう → やめる、CPU戦
       await click('#h-set'); await p.waitForTimeout(200);
-      await click('#nm-edit'); await p.waitForTimeout(200); await p.fill('#nm', 'テスト'); await click('#nb-ok'); await p.waitForTimeout(200);
+      await click('#st-data'); await click('#nm-edit'); await p.waitForTimeout(200); await p.fill('#nm', 'テスト'); await click('#nb-ok'); await p.waitForTimeout(200);
       console.log('name', await p.evaluate(() => document.querySelector('#h-name').textContent + ' / ' + __dbg.player.name));
       await click('#h-close'); await click('#h-vs'); await p.waitForTimeout(200); await shot('vs-cpu');
       await click('#t-fri'); await p.waitForTimeout(200); await shot('vs-fri');

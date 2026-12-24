@@ -639,6 +639,8 @@ function lookName(o) { const a = [HEADS[o.head], BODIES[o.body]].filter(x => x &
 // 持っている装備と、いまの装備の保存（このブラウザの中だけ）
 const BETA = true;   // ベータ版の間は、まだ手に入れていない装備も全部使える
 const SAVE_KEY = 'penpen-save';
+// せってい の始めの値（リセットでもどる）。bgm・se：0 なし・1 小・2 中・3 大、mute 消音、q 画質（QUAL の番号）、sh 影、fps 1なら60・0なら30、shk 画面のゆれ、dmg ダメージの数字、camSpd カメラの速さ（CAM_SPD の番号）、ix・iy カメラの反転、btn ボタンの大きさ（BTNZ の番号）
+const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1 };
 const save = (() => {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   if (!s || typeof s !== 'object') s = {};
@@ -648,7 +650,7 @@ const save = (() => {
   if (s.eq.sub === s.eq.weapon) s.eq.sub = 'none';
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
-  s.opt = Object.assign({ bgm: 2, se: 2, camSpd: 2 }, s.opt); delete s.opt.cam;   // 音の大きさ（0：なし・1：小・2：中・3：大）、camSpd：カメラを回す速さ（CAM_SPD の番号）
+  { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
   s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
@@ -1617,6 +1619,7 @@ const pv = new THREE.Vector3();
 function toScreen(v) { pv.copy(v).project(camera); return { x: (pv.x + 1) / 2 * GW, y: (1 - pv.y) / 2 * GH, ok: pv.z < 1 && pv.z > -1 }; }
 const pops = [];
 function dmgText(f, v, color) {
+  if (!save.opt.dmg) return;
   const el = document.createElement('div'); el.className = 'dmg';
   el.textContent = typeof v === 'number' ? Math.max(1, Math.round(v)) : v; el.style.color = color;
   labels.appendChild(el);
@@ -4723,8 +4726,8 @@ function updateCamera(dt) {
   setFov(C.fov); if (mode === 'solo') setFog(SOLO.fog[0], SOLO.fog[1]); else setFog(48, 100);
   if (!lockT) {
     const sp = camSpd();
-    cam.yaw -= camDX * .006 * sp + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt * sp;
-    cam.pitch = clamp(cam.pitch + camDY * .004 * sp, C.pmin, C.pmax);
+    cam.yaw -= camDX * .006 * sp * (save.opt.ix ? -1 : 1) + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 2.2 * dt * sp;
+    cam.pitch = clamp(cam.pitch + camDY * .004 * sp * (save.opt.iy ? -1 : 1), C.pmin, C.pmax);
   }
   // 対人戦で自分が倒れたら、生き残っている誰かを映す（観戦）
   // 自分が倒れたら、生き残っている誰かを映す（観戦。対人戦と、CPU戦の生き残り・1対1）。倒した相手を先に
@@ -4763,7 +4766,7 @@ function updateCamera(dt) {
   }
   slideCamera(dt, me, tgt);
   bossCamera(dt, me, C, fw, right, tgt);
-  if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
+  if (shakeT > 0) { shakeT -= dt; if (!reduce && save.opt.shk) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(tgt);
   cineBack(dt);
 }
@@ -5162,8 +5165,8 @@ function renderPause(v) {
   const x = `<button class="pzx" id="pz-x" aria-label="試合にもどる">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button><i class="c1"></i><i class="c2"></i><i class="c3"></i>`;
   if (v) {
     pauseEl.innerHTML = `<div class="pzp wide"><div class="pzh"><button class="pzb" id="pz-b" aria-label="ポーズにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#0d1c3c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${v === 'set' ? 'せってい' : 'あそびかた'}</b></div>
-      <div class="cbody scroll">${v === 'set' ? '<div id="pz-snd"></div><div id="pz-cam"></div>' : helpHtml()}</div>${x}</div>`;
-    if (v === 'set') { renderSound($('#pz-snd')); renderCamSet($('#pz-cam')); }
+      <div class="cbody scroll">${v === 'set' ? '<div class="sets" id="pz-sets"></div>' : helpHtml()}</div>${x}</div>`;
+    if (v === 'set') renderSet($('#pz-sets'), false);
     $('#pz-b').addEventListener('click', () => renderPause(''));
   } else {
     const [name, info] = mode === 'solo' ? ['ひとりで', SOLO.top] : mode === 'practice' ? ['れんしゅう', ''] : [rule.name, topEl.textContent];
@@ -5722,6 +5725,7 @@ function renderHome() {
 // 右側のカード：メニューの場所に開く。k：vs（たいせん）・solo（ひとりで）・set（せってい）・help（遊び方）・news（おしらせ）
 let cardK = '';
 // たいせん：全画面（.full）。タブ cpu（CPUと対戦）・fri（ともだちと対戦。中に join＝番号で入る）・prac（れんしゅう）。'vs' は cpu と同じ
+let setTab = 'snd';   // せってい で開いているタブ
 const VTAB = { cpu: 'cpu', fri: 'fri', join: 'fri', prac: 'prac' };
 const PH = {   // 絵がまだないカードの仮のしるし（作者が絵を作ったら img/ui にかえる）
   mk: '<svg viewBox="0 0 48 48"><g fill="#fff" stroke="#0d1c3c" stroke-width="2.5" stroke-linejoin="round"><path d="M6 24L24 8l18 16v18H6z"/><path d="M19 42V28h10v14z" fill="#ffd426"/></g></svg>',
@@ -5757,9 +5761,9 @@ function helpHtml() {
 }
 function openCard(k) {
   if (k === 'vs') k = 'cpu';
-  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k];
+  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k] || k === 'set';
   const T = { solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
-  $('#h-ct').textContent = full ? 'たいせん' : T[k];
+  $('#h-ct').textContent = VTAB[k] ? 'たいせん' : T[k];
   $('#h-card').classList.toggle('full', full);
   if (k === 'cpu') {
     cpuOpen = -1; cpuPop = false; renderCpuCard(cb);
@@ -5814,16 +5818,9 @@ function openCard(k) {
     $('#prac2').addEventListener('click', startPractice);
     trialBtn(cb);
   } else if (k === 'set') {
-    cb.innerHTML = `
-      <div class="tw">なまえ</div>
-      <button class="mb blue" id="nm-edit"><span>${esc(myName())}<small>押すと変えられます（8文字まで）</small></span></button>
-      <div id="sndset"></div>
-      <div id="camset"></div>
-      <p style="font-size:12px;color:#cfe6ff">なまえ・そうび・勝った数・音の大きさは、このブラウザの中だけに保存されます。</p>
-      <div class="tw">このゲームについて</div>
-      <p>ベータ版（試作）です。<a href="about.html">このゲームについて</a></p>`;
-    $('#nm-edit').addEventListener('click', openName);
-    renderSound($('#sndset')); renderCamSet($('#camset'));
+    cb.innerHTML = '<div class="vbody"><div class="sets" id="sets"></div></div><button class="setrs" id="set-rs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.500-5.800" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M21 2v6h-6z" fill="currentColor"/></svg>リセット</button>';
+    renderSet($('#sets'), true);
+    $('#set-rs').addEventListener('click', () => { Object.assign(save.opt, OPT0); writeSave(); applyOpt(); renderSet($('#sets'), true); toast('せってい を始めの値にもどしました'); });
   } else if (k === 'help') {
     cb.innerHTML = helpHtml();
   } else if (k === 'news') {
@@ -5891,25 +5888,54 @@ document.addEventListener('click', e => {
   if (!b || b.disabled || b.closest('[data-act],.slot,#e-acts,.pad') || (gs === 'equip' && b.closest('.grid'))) return;
   sfx(b.matches('[data-back],#h-close,#nb-cancel') ? 'back' : 'tap');
 }, true);
-// せってい：音の大きさ（スライダーより押しやすいボタンで4段階）
-const VOL = ['なし', '小', '中', '大'];
-function renderSound(el) {
-  if (!el) return;
-  el.innerHTML = `<div class="tw">音</div>${[['bgm', 'BGM'], ['se', '効果音']].map(([k, n]) => `
-    <div class="snd"><b>${n}</b><div class="seg" role="group" aria-label="${n}の大きさ">${VOL.map((t, i) => `<button data-k="${k}" data-v="${i}" aria-pressed="${save.opt[k] === i}"${save.opt[k] === i ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`).join('')}
-    <p class="note">${Snd.ok === false ? 'このブラウザでは音を出せません' : 'iPhone は、マナーモード（横の消音スイッチ）のあいだは鳴りません'}</p>`;
-  el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
-    save.opt[b.dataset.k] = +b.dataset.v; writeSave(); Snd.setVol(b.dataset.k, +b.dataset.v); renderSound(el);
-  }));
+// ----- せってい（スーパーUI。2026-12-24）：左にタブ、右に項目。ホームとポーズで同じもの（ポーズでは データ のタブを出さない） -----
+// 項目：[名前, 種類, save.opt の名前, えらぶ物]。種類 seg：ならんだボタン（スライダーより押しやすい）、tog：ON/OFF（いくつか並べられる）
+const VOL = ['なし', '小', '中', '大'], QUAL = [1, 1.5, 2], BTNZ = [.87, 1, 1.15];
+const SETS = {
+  snd: ['おと', [['BGM', 'seg', 'bgm', VOL], ['効果音', 'seg', 'se', VOL], ['ぜんぶ消す', 'tog', [['mute', '']]]], '<path class="f" d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'],
+  scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['画面のゆれ', 'tog', [['shk', '']]], ['ダメージの数字', 'tog', [['dmg', '']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
+  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']]], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
+  data: ['データ', null, '<path d="M3 3h14l4 4v14H3z"/><path class="f" d="M7 3h8v5H7zM7 13h10v8H7z"/>'],
+};
+function applyOpt() {
+  const o = save.opt;
+  for (const k of ['bgm', 'se']) Snd.setVol(k, o.mute ? 0 : o[k]);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, QUAL[o.q] || 1.5)); sun.castShadow = !!o.sh;
+  document.documentElement.style.setProperty('--bz', BTNZ[o.btn] || 1);
 }
-Snd.setVol('bgm', save.opt.bgm); Snd.setVol('se', save.opt.se);
-// せってい：カメラ
-function renderCamSet(el) {
-  if (!el) return;
-  el.innerHTML = `<div class="tw">カメラ</div>
-    <div class="snd"><b>回す速さ</b><div class="seg" role="group" aria-label="カメラを回す速さ">${CAM_SPD.map((v, i) => `<button data-cs="${i}" aria-pressed="${save.opt.camSpd === i}"${save.opt.camSpd === i ? ' class="on"' : ''}>${i + 1}</button>`).join('')}</div></div>
-    <p class="note">画面をなぞったときに回る速さ。3 がふつう（1 がいちばんゆっくり）</p>`;
-  el.querySelectorAll('[data-cs]').forEach(b => b.addEventListener('click', () => { save.opt.camSpd = +b.dataset.cs; writeSave(); sfx('tap'); renderCamSet(el); }));
+applyOpt();
+function renderSet(el, all) {
+  if (!all && setTab === 'data') setTab = 'snd';
+  const o = save.opt, on = b => ` aria-pressed="${!!b}"${b ? ' class="on"' : ''}`;
+  const row = ([n, t, k, v]) => `<div class="snd"><b>${n}</b>${t === 'seg' ? `<div class="seg" role="group" aria-label="${n}">${v.map((x, i) => `<button data-k="${k}" data-v="${i}"${on(o[k] === i)}>${x}</button>`).join('')}</div>`
+    : k.map(([q, lab]) => `${lab ? `<em>${lab}</em>` : ''}<button data-k="${q}" data-v="${o[q] ? 0 : 1}" aria-label="${n}${lab}" aria-pressed="${!!o[q]}" class="tog${o[q] ? ' on' : ''}"><span>${o[q] ? 'ON' : 'OFF'}</span></button>`).join('')}</div>`;
+  const data = () => `<div class="snd"><b>なまえ</b><em>${esc(myName())}</em><button class="ybtn" id="nm-edit">変える</button></div>
+    <div class="snd"><b>セーブを写す</b><button class="ybtn" id="dt-out">コピー</button><button class="ybtn" id="dt-in">読みこむ</button></div>
+    <div class="snd"><b>全部消す</b><button class="ybtn red" id="dt-del">消す</button></div>
+    <div class="snd"><b>ベータ版</b><a href="about.html">このゲームについて</a></div>
+    <p class="note">データは このブラウザの中だけにあります。機種を変えるときは「コピー」した文字を、新しいほうで「読みこむ」</p>`;
+  el.innerHTML = `<div class="stabs">${Object.keys(SETS).filter(k => all || k !== 'data').map(k => `<button id="st-${k}" data-st="${k}"${on(k === setTab)}><svg viewBox="0 0 24 24" aria-hidden="true">${SETS[k][2]}</svg>${SETS[k][0]}</button>`).join('')}</div>
+    <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${setTab === 'data' ? data() : SETS[setTab][1].map(row).join('')}${setTab === 'snd' ? `<p class="note">${Snd.ok === false ? 'このブラウザでは音を出せません' : 'iPhone は、消音スイッチが入っていると鳴りません'}</p>` : ''}</div>`;
+  el.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { setTab = b.dataset.st; renderSet(el, all); }));
+  el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { o[b.dataset.k] = +b.dataset.v; writeSave(); applyOpt(); renderSet(el, all); }));
+  if (setTab === 'data') bindData();
+}
+// データ：書き出しは文字（save と なまえ。合言葉は入れない）。読みこむ・消すは2回押し
+function bindData() {
+  $('#nm-edit').addEventListener('click', openName);
+  $('#dt-out').addEventListener('click', async () => {
+    const t = 'PENPEN1:' + btoa(unescape(encodeURIComponent(JSON.stringify({ save, name: myName() }))));
+    try { await navigator.clipboard.writeText(t); toast('コピーしました。メモなどに貼っておこう'); } catch (e) { prompt('この文字を全部コピーしてください', t); }
+  });
+  const twice = (id, msg, fn) => { const b = $(id); let t = 0; b.addEventListener('click', () => { if (t) { clearTimeout(t); t = 0; fn(); return; } const was = b.textContent; b.textContent = msg; t = setTimeout(() => { t = 0; b.textContent = was; }, 3500); }); };
+  twice('#dt-in', '今のデータは消えます', () => {
+    const v = prompt('コピーした文字を貼ってください'); if (!v) { renderSet($('#sets'), true); return; }
+    let d = null; try { d = JSON.parse(decodeURIComponent(escape(atob(v.trim().replace(/^PENPEN1:/, ''))))); } catch (e) {}
+    if (!/^PENPEN1:/.test(v.trim()) || !d || !d.save || typeof d.save !== 'object') { toast('読みこめない文字です。データはそのままです'); renderSet($('#sets'), true); return; }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(d.save)); localStorage.setItem('penpen-name', String(d.name || '').slice(0, 8)); } catch (e) { toast('保存できませんでした'); return; }
+    location.reload();
+  });
+  twice('#dt-del', '本当に消す', () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('penpen-name'); } catch (e) {} location.reload(); });
 }
 // 部屋番号のテンキー
 let codeIn = '';
@@ -5945,8 +5971,8 @@ press('#h-vs', () => openCard('vs'));
 press('#h-solo', () => openCard('solo'));
 press('#h-news', () => openCard('news'));
 press('#h-help', () => openCard('help'));
-press('#h-set', () => openCard('set'));
-press('#h-plate', () => openCard('set'));
+press('#h-set', () => { setTab = 'snd'; openCard('set'); });
+press('#h-plate', () => { setTab = 'data'; openCard('set'); });
 press('#h-eq', goEquip);
 press('#h-zukan', goZukan);
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', backHome));
@@ -7249,7 +7275,7 @@ function cineCamera(dt) {
   if (!CINE.on) return false;
   setFov(CINE.fov); setFog(SOLO.fog[0], SOLO.fog[1]);
   camera.position.copy(CINE.p);
-  if (shakeT > 0) { shakeT -= dt; if (!reduce) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
+  if (shakeT > 0) { shakeT -= dt; if (!reduce && save.opt.shk) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(CINE.l);
   return true;
 }
@@ -7368,6 +7394,7 @@ window.PenGame = PenGame;
 let last = performance.now(), clock = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!save.opt.fps && now - last < 30) return;   // せってい：30コマ（電池がもつ）
   if (dbgFreeze) { last = now; renderer.render(scene, camera); return; }   // テスト用：時間を止めて、その瞬間を撮る
   if (paused) { last = now; renderer.render(scene, camera); return; }   // ポーズ：試合もゲームの時計も止める
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
