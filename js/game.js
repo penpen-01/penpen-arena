@@ -4545,7 +4545,8 @@ addEventListener('keydown', e => {
   if (gs === 'title') { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); goHome(); } return; }
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { menuKey(e); return; }
   if (CINE.on && gs === 'play' && (e.code === 'Escape' || e.code === 'Enter') && !(CINE.o && CINE.o.skip === false)) { cineStop(true); return; }   // ムービーをスキップ
-  if (e.code === 'Escape' && gs === 'play' && !online) { quitMatch(); return; }
+  if (paused) { if (e.code === 'Escape') { if (pauseV) renderPause(''); else setPause(false); } return; }
+  if (e.code === 'Escape' && canPause()) { setPause(true); return; }
   if (gs !== 'play') return;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed.add(e.code); keys[e.code] = true;
@@ -4863,7 +4864,21 @@ gauEl.innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 34 30" aria-hidden="true
 const pmEls = [...gauEl.children], pmFill = pmEls.map(e => e.querySelector('.pf')), pmLast = [-1, -1, -1];
 const mapC = $('#map'), mx = mapC.getContext('2d');
 let timeLeft = 150, stStr = '', scStr = '';
-const scoreEl = $('#score'), myScEl = $('#mysc'), quitEl = $('#quit');
+const scoreEl = $('#score'), myScEl = $('#mysc');
+// 技のボタンのしるし（文字の上に出す。.f は塗る所）。武器ボタンは武器の技で変わる
+const HIC = {
+  lock: '<circle cx="12" cy="12" r="7"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/><circle class="f" cx="12" cy="12" r="1"/>',
+  jump: '<path class="f" d="M12 2.500l7 7.500h-4v5H9v-5H5z"/><path d="M9 18.500h6M9 22h6"/>',
+  dodge: '<path d="M4 5l7 7-7 7M12.500 5l7 7-7 7" stroke-width="3.600"/>',
+  skl: '<path class="f" d="M12 2c1 6 3 8.500 9 10-6 1.500-8 4-9 10-1-6-3-8.500-9-10 6-1.500 8-4 9-10z"/><path d="M20 2v4M18 4h4"/>',
+  atk: '<path d="M3 3l1 4 10.500 10.500 3-3L7 4z" fill="#fff"/><path d="M21 3l-1 4L9.500 17.500l-3-3L17 4z" fill="#fff"/><path d="M4 13l7 7-1.500 1.500L6.500 19l-3 3-1.500-1.500 3-3L2.500 14.500zM20 13l-7 7 1.500 1.500 3-2.500 3 3 1.500-1.500-3-3 2.500-3z" fill="#ffd426"/>',
+  guard: '<path class="f" d="M12 2l8.500 3v6c0 5.500-3.500 9-8.500 11-5-2-8.500-5.500-8.500-11V5z"/>',
+  step: '<path d="M2 7h7M1 12h6M3 17h6"/><path class="f" d="M12 6h6a5 6 0 0 1 0 12h-6l2-6z"/>',
+  reload: '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>',
+  grab: '<path class="f" d="M6 12V7a1.500 1.500 0 0 1 3 0V4.500a1.500 1.500 0 0 1 3 0V4a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 0v8c0 5-2.500 7.500-6.500 7.500S6 19 4 15.500L2.500 13a1.500 1.500 0 0 1 2.500-1.500z"/>',
+};
+const hic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HIC[k]}</svg>`;
+document.querySelectorAll('.btn').forEach(b => b.insertAdjacentHTML('beforeend', hic(b.dataset.act === 'wpn' ? 'guard' : b.dataset.act)));
 function updateHud() {
   if (!player) return;
   hpFill.style.width = (player.hp / player.max * 100) + '%';
@@ -4886,7 +4901,6 @@ function updateHud() {
   const ws = slotsEl.firstChild, bs = slotsEl.lastChild, swp = player.swapT > 0, rkw = player.wt === 'rocket';
   if (ws.classList.contains('swapping') !== (swp && !rkw)) ws.classList.toggle('swapping', swp && !rkw);
   if (bs.classList.contains('swapping') !== (swp && rkw)) bs.classList.toggle('swapping', swp && rkw);
-  const ql = spect && !online && gs === 'play' ? '結果へ' : 'やめる'; if (quitEl.textContent !== ql) quitEl.textContent = ql;   // CPU戦の観戦中は、すぐ結果へ
   if (mode === 'solo') { if (topEl.textContent !== SOLO.top) topEl.textContent = SOLO.top; }   // 1人用：solo.js が決める（PenGame.solo.top）
   else if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
@@ -4915,7 +4929,7 @@ function updateHud() {
   const act = WT[player.wt].act;
   if (wpnBtn.hidden !== !act) wpnBtn.hidden = !act;
   // 武器ボタンの名前は武器の技で変わる（盾・大剣：ガード、双剣：ステップ、銃：リロード、グローブ：つかむ）。見切りのあと反撃できる間も光らせる
-  const wl = act === 'step' ? 'ステップ' : act === 'reload' ? 'リロード' : act === 'grab' ? 'つかむ' : 'ガード'; if (wpnBtn.firstChild.textContent !== wl) wpnBtn.firstChild.textContent = wl;
+  const wl = act === 'step' ? 'ステップ' : act === 'reload' ? 'リロード' : act === 'grab' ? 'つかむ' : 'ガード'; if (wpnBtn.firstChild.textContent !== wl) { wpnBtn.firstChild.textContent = wl; wpnBtn.querySelector('svg').innerHTML = HIC[HIC[act] ? act : 'guard']; }
   wpnBtn.classList.toggle('on', player.state === 'guard' || player.mkT > 0 || player.state === 'reload');
   // 銃：上に残りの弾の数。空なら赤く、リロード中はボタンが時計まわりに明るくなる
   const gn = act === 'reload'; wpnBtn.classList.toggle('gun', gn);
@@ -5072,7 +5086,7 @@ let online = false, room = null, match = null, spect = false, countN = 0;
 let mode = 'cpu';
 // 1人用：mod（js/solo.js が登録したもの）・run（いま遊んでいる回）・root（1人用の世界の形を入れる箱）・arena（しまっておく試合の舞台の当たり）
 // sky/fog 空の色と霧・top 上の帯の文字・map ミニマップに映す広さ（まん中から端まで m）・downAt 自分が倒れた時刻・why 終わった訳
-const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null };   // pw・pwRaw：強さの倍率（powSet）
+const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null, btn: '' };   // pw・pwRaw：強さの倍率（powSet）
 const subs = [], matchSubs = [];
 const unsub = a => { while (a.length) a.pop()(); };
 const byId = id => fighters.find(f => f.id === id);
@@ -5121,22 +5135,61 @@ function beginCam() { const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; 
 function startLocal(m) {
   online = false; match = null; mode = m; GD.use();
   rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150;
-  spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); gs = 'play'; timeLeft = matchLen; quitArm = 0;
+  spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); gs = 'play'; timeLeft = matchLen;
   syncGs();
-  toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう（右上の「やめる」でホームへ）' : rule === RULES.duel ? '1対1：相手を倒せ！'
+  toast(m === 'practice' ? 'れんしゅう：好きなだけ試そう' : rule === RULES.duel ? '1対1：相手を倒せ！'
     : rule.team ? 'チーム戦：みかたと協力して、たくさん倒せ！' : rule.re ? '撃破数：たくさん倒して、倒されるな！' : '最後の1羽になれ！'); sfx('go');
   cv.focus?.();
 }
 const startOffline = () => startLocal('cpu'), startPractice = () => startLocal('practice');
-// 右上の「やめる」：れんしゅうはすぐホームへ。CPU戦はうっかり押しても大丈夫なように2回押しで戻る
-let quitArm = 0;
-function quitMatch() {
-  if (online || (gs !== 'play' && gs !== 'ending')) return;
-  if (spect && gs === 'play') { timeUp(true); return; }   // CPU戦の観戦中：「結果へ」で、残っている羽をHPで並べて終わる
-  if (mode === 'practice' || quitArm > 0) { if (mode === 'solo') soloEnd('quit'); else goHome(); return; }
-  quitArm = 2.5; $('#quit').classList.add('arm'); toast('もう一度押すとホームに戻ります');
+// ----- ポーズ（スーパーUI。2026-12-24）：右上の黄色いボタンか Esc。止まっている間は frame が試合を進めない -----
+// 通信対戦は止められないので出さない。ムービーと勝利画面の間も出さない
+let paused = false, pauseV = '';   // pauseV：'' メニュー・'set' せってい・'help' あそびかた
+const pauseEl = $('#pause');
+const canPause = () => !online && !paused && !cer && !CINE.on && (gs === 'play' || gs === 'ending');
+function setPause(on) {
+  if (on === paused || (on && !canPause())) return;
+  paused = on;
+  // 押したままのボタン・スティックをはなす（もどったときに勝手に動かない）
+  for (const k in keys) keys[k] = false; held.clear(); pressed.clear(); Object.assign(HOLD, { atk: -1, skl: -1, dodge: -1, lock: -1, sp: false });
+  joyId = null; jx = jy = 0; knob.style.transform = ''; camId = aimPid = null;
+  pauseEl.hidden = !on;
+  if (on) renderPause(''); else { pauseEl.innerHTML = ''; cv.focus?.(); }
 }
-$('#quit').addEventListener('click', quitMatch);
+function renderPause(v) {
+  pauseV = v;
+  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const x = `<button class="pzx" id="pz-x" aria-label="試合にもどる">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button><i class="c1"></i><i class="c2"></i><i class="c3"></i>`;
+  if (v) {
+    pauseEl.innerHTML = `<div class="pzp wide"><div class="pzh"><button class="pzb" id="pz-b" aria-label="ポーズにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#0d1c3c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${v === 'set' ? 'せってい' : 'あそびかた'}</b></div>
+      <div class="cbody scroll">${v === 'set' ? '<div id="pz-snd"></div><div id="pz-cam"></div>' : helpHtml()}</div>${x}</div>`;
+    if (v === 'set') { renderSound($('#pz-snd')); renderCamSet($('#pz-cam')); }
+    $('#pz-b').addEventListener('click', () => renderPause(''));
+  } else {
+    const [name, info] = mode === 'solo' ? ['ひとりで', SOLO.top] : mode === 'practice' ? ['れんしゅう', ''] : [rule.name, topEl.textContent];
+    const bt = (id, c, t, p) => `<button class="pbt ${c}" id="${id}">${svg(p)}${t}</button>`;
+    pauseEl.innerHTML = `<div class="pzp"><div class="pzh">${svg('<path d="M4 3h6v18H4zM14 3h6v18h-6z"/>')}<b>ポーズ</b></div>
+      <div class="pzs">${esc(name)}<span>${esc(info)}</span></div>
+      <div class="pzg">${bt('pz-go', 'go1', 'つづける', '<path class="f" d="M6 4l14 8-14 8z"/>')}
+      ${bt('pz-set', '', 'せってい', '<circle cx="12" cy="12" r="5.500" stroke-width="4"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2 2M17.400 17.400l2 2M4.600 19.400l2-2M17.400 6.600l2-2" stroke-width="3.500"/>')}${bt('pz-help', '', 'あそびかた', '<circle cx="12" cy="12" r="10"/><path d="M9 9.500a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.100-1.500 2.200M12 17.600v.1"/>')}
+      ${bt('pz-re', '', 'やりなおす', '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>')}${bt('pz-home', 'red', 'ホームへ', '<path class="f" d="M12 3L2.500 11.500H5V20h5v-5.500h4V20h5v-8.500h2.500z"/>')}</div>${x}</div>`;
+    const on = (id, f) => $(id).addEventListener('click', f);
+    on('#pz-go', () => setPause(false)); on('#pz-set', () => renderPause('set')); on('#pz-help', () => renderPause('help'));
+    on('#pz-re', restartMatch); on('#pz-home', leaveMatch);
+    if (mode === 'solo' && !SOLO.btn) $('#pz-re').remove();
+  }
+  $('#pz-x').addEventListener('click', () => setPause(false));
+  if (!coarse) (v ? $('#pz-b') : $('#pz-go')).focus({ preventScroll: true });
+}
+function leaveMatch() { setPause(false); if (mode === 'solo') soloEnd('quit'); else goHome(); }
+// やりなおす：1人用は、いったん終わってから、始めたときのカードのボタンをもう一度押す（回の中身は solo.js・trial.js がそのたびに作るため）
+function restartMatch() {
+  if (mode !== 'solo') { setPause(false); startLocal(mode); return; }
+  const id = SOLO.btn; leaveMatch(); const b = document.getElementById(id); if (b) b.click();
+}
+$('#pausebtn').addEventListener('click', () => setPause(true));
+$('#tores').addEventListener('click', () => { if (spect && !online && gs === 'play') timeUp(true); });   // CPU戦の観戦中：残っている羽をHPで並べて終わる
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });   // 電話やほかのアプリに切りかえたら止める
 function checkEnd() {
   if (gs !== 'play' || mode === 'practice' || mode === 'solo' || (!online && rule.re)) return;   // 1人用は solo.js が決める（soloTick）   // 撃破数のルールは、倒されても復活するので時間まで続く
   const alive = fighters.filter(f => f.alive);
@@ -5638,7 +5691,7 @@ function syncGs() {
   const bg = gs === 'home' ? '#0f2147' : studioOn ? '#17335d' : '#f1dfc2';
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (gs !== 'home' && gs !== 'equip' && gs !== 'zukan' && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
-  if (gs !== 'play' && gs !== 'ending') { quitArm = 0; $('#quit').classList.remove('arm'); }
+  if (gs !== 'play' && gs !== 'ending') setPause(false);
 }
 
 // ----- タイトル -----
@@ -5678,6 +5731,30 @@ const PH = {   // 絵がまだないカードの仮のしるし（作者が絵�
 const phCard = (id, ph, cls, name, tags) => `<button class="vc wide" id="${id}"><span class="fr"><span class="ph ${cls}">${PH[ph]}</span></span><span class="tx"><b class="nm">${name}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
 const vsTabs = k => `<div class="vtabs">${[['cpu', 'cpu', 'CPUと対戦'], ['fri', 't-fri', 'ともだちと対戦'], ['prac', 't-prac', 'れんしゅう']].map(([t, id, n]) => `<button id="${id}" data-tab="${t}" class="${VTAB[k] === t ? 'on' : ''}" aria-pressed="${VTAB[k] === t}">${n}</button>`).join('')}</div>`;
 const bindTabs = cb => cb.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== cardK) openCard(b.dataset.tab); }));
+// 遊び方の文（ホームの「？」と、ポーズの「あそびかた」）
+function helpHtml() {
+  return `<div class="help">
+      <div class="keys kb-only">
+        <div><b>WASD</b>移動</div><div><b>ドラッグ</b>視点（Q/E）</div>
+        <div><b>J・クリック</b>攻撃（J長押しでため）</div><div><b>K</b>スキル（長押しで必殺技）</div>
+        <div><b>Shift</b>回避（押したままでダッシュ）</div><div><b>Space</b>ジャンプ</div>
+        <div><b>I・右クリック</b>武器ボタン（ガード・ステップ・リロード・つかむ）</div><div><b>L・Tab</b>ロックオン（長押しで外す）</div>
+        <div><b>1</b>サブ武器に持ち替え</div><div><b>2・3</b>回復薬・爆弾</div><div><b>4</b>ロケランに持ち替え（宝箱から出たとき）</div><div><b>Esc</b>ポーズ</div>
+      </div>
+      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のいちばん左のマス（武器）でサブ武器に持ち替え、ほかのアイコンで回復薬・爆弾を使います。宝箱からロケットランチャーが出たら、4つ目のマスで持ち替えます。</p>
+      <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。ロックボタンを長押しするとロックが外れます。</p>
+      <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
+      <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
+      <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
+      <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
+      <p>グローブは両手にはめる大きな拳。リーチはいちばん短いですが、当てると相手が長めにのけぞり、ガードも早く崩せます。ジャブ→ストレート→フック→ボディ→連打→アッパー（打ち上げてダウン）の6段。ためている間はひるまず、はなすと踏みこんで大ぶりのストレート（ガードを一撃で崩す。ためきると遠くまで届く）。ジャンプ攻撃は真下へ落ちて両手をたたきつけます。ロック中のダッシュ攻撃は、ほかの武器より遠くから走りこみます。武器ボタンは<b>つかみ投げ</b>（ガードしている相手もつかんで、前へ投げてダウン）。スキルは左右のグローブを順に飛ばして相手を手前へ引きよせる「ロケットパンチ」、必殺技は20発の連打からアッパーととどめのストレートの「百裂パンチ」です。</p>
+      <p>スナイパーは両手で持つ長い銃。押すたびに1発撃ってボルトを引きます（約0.8秒は次を撃てません）。スコープなしの弾はばらけて弱め。攻撃の長押しでスコープをのぞき、<b>攻撃ボタンを押したまま指を画面のどこへでもすべらせて</b>ねらい、指をはなすと撃ちます（スティックでも動かせます。PCは J を押したまま WASD かマウスのドラッグ）。ロックは効かず、のぞいている間は動けません。長くのぞくほど強く、ねらいもぶれにくくなります（1.5秒でためきり）。のぞいている間は相手から赤い線が見えます。回避でやめ、武器ボタンでやめてリロード。空中では下へ撃ち、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」（撃つ少し前に金色の線が止まって点滅します。その間に線の外へ出ればよけられます）。弾は5発です。</p>
+      <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
+      <p>ロケットランチャー（クラウンバズーカ）は宝箱からまれに出る武器です（そうびでは選べません）。出たら下に4つ目のマス（PCは 4 キー）が出て、押すと持ち替え（サブ武器と同じく止まっている時だけ・0.3秒）、もう一度押すか武器のマスで元の武器にもどります（弾は残ります）。押すたびにロケットを1発（次まで約1秒）。ロケットはおそめに飛び、当たるか地面・壁で爆発して、まわりをダウンさせます。<b>近くで撃つと自分も爆風を受けます</b>（半分のダメージ）。空中では ななめ下へ撃ちます。弾は3発でリロードはなく、撃ちきると元の武器にもどって消えます。倒れたときもなくなります。持っている間は歩くのがおそく、ガード・ため・スキル・必殺技はありません。CPUも宝箱から拾って使います。</p>
+      <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
+      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数がいちばん多い羽の勝ち。点数は、とどめを刺すと2点、倒れる前の8秒以内に10ダメージ以上与えていたらアシストで1点、倒されると－1点です（横取りされても、削った分のアシストが入ります）。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
+      <p>「そうび」のペンペンはさわると反応します。</p></div>`;
+}
 function openCard(k) {
   if (k === 'vs') k = 'cpu';
   cardK = k; const cb = $('#h-cb'), full = !!VTAB[k];
@@ -5748,27 +5825,7 @@ function openCard(k) {
     $('#nm-edit').addEventListener('click', openName);
     renderSound($('#sndset')); renderCamSet($('#camset'));
   } else if (k === 'help') {
-    cb.innerHTML = `<div class="help">
-      <div class="keys kb-only">
-        <div><b>WASD</b>移動</div><div><b>ドラッグ</b>視点（Q/E）</div>
-        <div><b>J・クリック</b>攻撃（J長押しでため）</div><div><b>K</b>スキル（長押しで必殺技）</div>
-        <div><b>Shift</b>回避（押したままでダッシュ）</div><div><b>Space</b>ジャンプ</div>
-        <div><b>I・右クリック</b>武器ボタン（ガード・ステップ・リロード・つかむ）</div><div><b>L・Tab</b>ロックオン（長押しで外す）</div>
-        <div><b>1</b>サブ武器に持ち替え</div><div><b>2・3</b>回復薬・爆弾</div><div><b>4</b>ロケランに持ち替え（宝箱から出たとき）</div>
-      </div>
-      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のいちばん左のマス（武器）でサブ武器に持ち替え、ほかのアイコンで回復薬・爆弾を使います。宝箱からロケットランチャーが出たら、4つ目のマスで持ち替えます。</p>
-      <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。ロックボタンを長押しするとロックが外れます。</p>
-      <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
-      <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
-      <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
-      <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
-      <p>グローブは両手にはめる大きな拳。リーチはいちばん短いですが、当てると相手が長めにのけぞり、ガードも早く崩せます。ジャブ→ストレート→フック→ボディ→連打→アッパー（打ち上げてダウン）の6段。ためている間はひるまず、はなすと踏みこんで大ぶりのストレート（ガードを一撃で崩す。ためきると遠くまで届く）。ジャンプ攻撃は真下へ落ちて両手をたたきつけます。ロック中のダッシュ攻撃は、ほかの武器より遠くから走りこみます。武器ボタンは<b>つかみ投げ</b>（ガードしている相手もつかんで、前へ投げてダウン）。スキルは左右のグローブを順に飛ばして相手を手前へ引きよせる「ロケットパンチ」、必殺技は20発の連打からアッパーととどめのストレートの「百裂パンチ」です。</p>
-      <p>スナイパーは両手で持つ長い銃。押すたびに1発撃ってボルトを引きます（約0.8秒は次を撃てません）。スコープなしの弾はばらけて弱め。攻撃の長押しでスコープをのぞき、<b>攻撃ボタンを押したまま指を画面のどこへでもすべらせて</b>ねらい、指をはなすと撃ちます（スティックでも動かせます。PCは J を押したまま WASD かマウスのドラッグ）。ロックは効かず、のぞいている間は動けません。長くのぞくほど強く、ねらいもぶれにくくなります（1.5秒でためきり）。のぞいている間は相手から赤い線が見えます。回避でやめ、武器ボタンでやめてリロード。空中では下へ撃ち、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」（撃つ少し前に金色の線が止まって点滅します。その間に線の外へ出ればよけられます）。弾は5発です。</p>
-      <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
-      <p>ロケットランチャー（クラウンバズーカ）は宝箱からまれに出る武器です（そうびでは選べません）。出たら下に4つ目のマス（PCは 4 キー）が出て、押すと持ち替え（サブ武器と同じく止まっている時だけ・0.3秒）、もう一度押すか武器のマスで元の武器にもどります（弾は残ります）。押すたびにロケットを1発（次まで約1秒）。ロケットはおそめに飛び、当たるか地面・壁で爆発して、まわりをダウンさせます。<b>近くで撃つと自分も爆風を受けます</b>（半分のダメージ）。空中では ななめ下へ撃ちます。弾は3発でリロードはなく、撃ちきると元の武器にもどって消えます。倒れたときもなくなります。持っている間は歩くのがおそく、ガード・ため・スキル・必殺技はありません。CPUも宝箱から拾って使います。</p>
-      <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
-      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数がいちばん多い羽の勝ち。点数は、とどめを刺すと2点、倒れる前の8秒以内に10ダメージ以上与えていたらアシストで1点、倒されると－1点です（横取りされても、削った分のアシストが入ります）。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
-      <p>「そうび」のペンペンはさわると反応します。</p></div>`;
+    cb.innerHTML = helpHtml();
   } else if (k === 'news') {
     cb.innerHTML = NEWS.length ? `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>` : '<p class="hint">いまは、おしらせはありません。</p>';
   }
@@ -6787,6 +6844,8 @@ const soloOnly = (f, w = '地形を足せません') => (...a) => { if (!SOLO.ru
 //   sky 空と霧の色, fog: [近, 遠], map ミニマップの広さ, items: { potion, bomb } 最初の持ち物 }
 function soloStart(run) {
   if (online || !run || gs === 'play') return false;
+  const ev = window.event, from = ev && ev.target && ev.target.closest && ev.target.closest('#h-cb button');
+  SOLO.btn = from ? from.id : '';   // 始めたときに押したカードのボタン（ポーズの「やりなおす」で使う）
   if (SOLO.run) soloTeardown();
   online = false; match = null; mode = 'solo'; rule = RULES.surv; GD.use();
   Object.assign(SOLO, { run, top: '', downAt: null, why: '', sky: run.sky != null ? run.sky : SKY, fog: run.fog || [48, 100], map: run.map || 18 });
@@ -6797,7 +6856,7 @@ function soloStart(run) {
   const sp = run.spawn || {}, it = run.items || {};
   spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
-  beginCam(); gs = 'play'; timeLeft = Infinity; quitArm = 0; closeCard();
+  beginCam(); gs = 'play'; timeLeft = Infinity; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   return true;
 }
@@ -7310,6 +7369,7 @@ let last = performance.now(), clock = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (dbgFreeze) { last = now; renderer.render(scene, camera); return; }   // テスト用：時間を止めて、その瞬間を撮る
+  if (paused) { last = now; renderer.render(scene, camera); return; }   // ポーズ：試合もゲームの時計も止める
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (gs === 'count') {
     const n = Math.ceil((match.startAt - Net.now()) / 1000);
@@ -7342,7 +7402,6 @@ function frame(now) {
     }
     if (cer && !cer.set && (cer.t += dt) > .9) placeCeremony();   // タイムアップの少しあとで、勝利画面に並べる
     if (gs === 'ending' && (endT -= dt) <= 0) { if (roundBrk) nextRound(); else showResult(); }
-    if (quitArm > 0 && (quitArm -= dt) <= 0) $('#quit').classList.remove('arm');
   } else if (isMenu()) lobbyTick(dt);
   else if (gs === 'end') for (const f of fighters) if (f.alive && (f.winT || f.loseT)) { f.anim(dt, 0); f.sync(); }   // 結果画面の後ろで勝者が喜び続ける（負けた羽はしょんぼり）
   syncGs();

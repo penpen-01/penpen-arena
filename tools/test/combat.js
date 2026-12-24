@@ -196,10 +196,12 @@ const SC = __dirname + '/out/';
   await W(200); await p.keyboard.press('KeyJ'); await W(900);
   await E(() => { const me = __dbg.player; me.sta = 100; me.state = 'idle'; me.pos.set(0, 0, 14); me.yaw = Math.PI; });
   await W(200);
-  await E(() => { window.__mv = []; const me = __dbg.player; window.__iv = setInterval(() => { const k = me.state + ':' + me.mv; if (window.__mv[window.__mv.length - 1] !== k) window.__mv.push(k); }, 10); });
-  for (let i = 0; i < 5; i++) { await p.keyboard.press('KeyJ'); await W(100); }   // 双剣は1段が短い（.3秒）。続けて押す
-  await W(800);
-  const dq = await E(() => { clearInterval(window.__iv); return [window.__mv, document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn').hidden]; });
+  // 時計を止めて1コマずつ進める（実時間でキーを押すと、描画が遅いときに最後の1回が消える。2026-12-24）
+  await E(() => { __dbg.freeze(true); const me = __dbg.player, L = window.__mv = [];
+    for (let i = 0; i < 150; i++) { __dbg.step(1, i < 90 && i % 12 === 0 ? { attack: true } : {}); const k = me.state + ':' + me.mv; if (L[L.length - 1] !== k) L.push(k); }
+    __dbg.freeze(false); });
+  await W(200);
+  const dq = await E(() => { return [window.__mv, document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn').hidden]; });
   check('dual combo a1-a5', dq[0].join(',').includes('attack:a1,attack:a2,attack:a3,attack:a4,attack:a5') && dq[1] === 'ステップ' && !dq[2], dq);
   // 双剣の当たりは少しずつ数える（cw）：4段目まで（6回）当ててもダウンせず全部入り、5段目でふっとばしてダウン
   const dd = await E(() => {

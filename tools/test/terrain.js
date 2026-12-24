@@ -194,12 +194,12 @@ const SP = __dirname + '/out';
   ok(r.gs === 'home' && r.mode !== 'solo' && !r.run && r.cols === arena && r.log.join() === 'end:down' && r.card && r.msg === 'たおれてしまった…' && r.sun === '16,30,10', '倒れるとホームへ・片づけ（舞台の当たり・光が戻る） ' + JSON.stringify(r));
   ok(await ev(() => [...__dbg.scene.children].filter(o => o.name === 'solo' || o.name === 'colview').length === 0), '1人用の形が残らない');
 
-  // やめる（2回押し）・update のエラーで止まらない
+  // ポーズ → ホームへ・update のエラーで止まらない
   await p.click('#go-solo'); await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');
   await ev(() => { window.__log = []; });
-  await p.click('#quit'); await wait(.2); await p.click('#quit'); await wait(.2);
+  await p.click('#pausebtn'); await p.click('#pz-home'); await wait(.2);
   r = await ev(() => ({ gs: PenGame.gs, log: __log.filter(v => v !== 'u') }));
-  ok(r.gs === 'home' && r.log.join() === 'end:quit', '「やめる」2回でホームへ ' + JSON.stringify(r));
+  ok(r.gs === 'home' && r.log.join() === 'end:quit', 'ポーズの「ホームへ」でホームへ ' + JSON.stringify(r));
 
   // 試合（CPU戦）はいつもどおり：舞台の当たりで立つ・ミニマップ
   await p.click('#h-close'); await p.click('#h-vs'); await p.waitForSelector('#cpu'); await p.click('#cpu'); await p.waitForSelector('#cpugo'); await p.click('#cpugo');

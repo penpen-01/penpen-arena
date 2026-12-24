@@ -129,7 +129,7 @@ const SP = __dirname + '/out';
   r = await ev(() => [__dbg.player.inv.rocket, document.querySelector('.slot.bslot em').textContent]);
   ok(r[0] === 3 && r[1] === '3発', 'れんしゅうでは、また3発 ' + r);
   await ev(() => { window.__rkStop = true; });
-  await p.tap('#quit'); await p.waitForTimeout(300); if (await p.$('#quit') && await ev(() => __dbg.gs) === 'play') { await p.tap('#quit'); await p.waitForTimeout(300); }
+  await p.tap('#pausebtn'); await p.tap('#pz-home');
   await p.waitForFunction(() => __dbg.gs === 'home', null, { timeout: 10000 }).catch(() => {});
 
   // ----- CPUと対戦：宝箱・撃ちきると消える・倒れるとなくなる・CPUも使う -----

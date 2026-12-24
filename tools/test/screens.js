@@ -96,7 +96,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
       await click('#t-prac'); await p.waitForTimeout(200); await shot('vs-prac'); await click('#prac'); await p.waitForTimeout(1500);
       console.log('practice', await p.evaluate(() => [__dbg.gs, __dbg.mode, document.querySelector('#top').textContent, document.querySelector('.slot[data-slot="0"] span').textContent].join(' | ')));
       await shot('prac');
-      await click('#quit'); await p.waitForTimeout(600);
+      await click('#pausebtn'); await click('#pz-home'); await p.waitForTimeout(600);
       console.log('after quit', await p.evaluate(() => __dbg.gs));
       await click('#h-vs'); await p.waitForTimeout(200);
       await click('#cpu'); await p.waitForTimeout(300); await shot('cpu-card'); await click('#cpugo'); await p.waitForTimeout(1000);

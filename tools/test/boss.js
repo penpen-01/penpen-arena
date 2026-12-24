@@ -50,7 +50,7 @@ const SP = __dirname + '/out';
   }, [A, B2, C2, BOSS]);
   ok(r0.s && r0.a && r0.c && r0.t && r0.act && r0.attr && Math.abs(r0.left - 2) < .05, '始まる（カット2つ・名前。残り 2 秒） ' + JSON.stringify(r0));
   const vis = async sel => ev(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none' && !e.hidden; }, sel);
-  const hud = { hp: await vis('#hp'), joy: await vis('#joy'), atk: await vis('#b-atk'), map: await vis('#map'), quit: await vis('#quit'), skip: await vis('#cine-skip'), bar: await vis('#cine .cbar') };
+  const hud = { hp: await vis('#hp'), joy: await vis('#joy'), atk: await vis('#b-atk'), map: await vis('#map'), quit: await vis('#pausebtn'), skip: await vis('#cine-skip'), bar: await vis('#cine .cbar') };
   ok(!hud.hp && !hud.joy && !hud.atk && !hud.map && !hud.quit && hud.skip && hud.bar, 'HUD とボタンを隠し、黒い帯とスキップを出す ' + JSON.stringify(hud));
 
   // 2. 操作できない（前へ歩くキーを押しても動かない）・無敵
@@ -87,8 +87,8 @@ const SP = __dirname + '/out';
   ok(!r.act && r.log === 'cine:true' && r.gs === 'play', 'スキップのボタンで終わる（onEnd(true)） ' + JSON.stringify(r));
   await ev(() => { __log.length = 0; PenGame.cine.start({ onEnd(sk) { __log.push('cine:' + sk); } }); PenGame.cine.shot({ t: 20 }); });
   await wait(.2); await p.keyboard.press('Escape'); await wait(.1);
-  r = await ev(() => ({ act: PenGame.cine.active, log: __log.join(), gs: PenGame.gs, quit: document.querySelector('#quit').classList.contains('arm') }));
-  ok(!r.act && r.log === 'cine:true' && r.gs === 'play' && !r.quit, 'Esc キーでもスキップ（やめるにはならない） ' + JSON.stringify(r));
+  r = await ev(() => ({ act: PenGame.cine.active, log: __log.join(), gs: PenGame.gs, quit: !document.querySelector('#pause').hidden }));
+  ok(!r.act && r.log === 'cine:true' && r.gs === 'play' && !r.quit, 'Esc キーでもスキップ（ポーズにはならない） ' + JSON.stringify(r));
 
   // 6. skip: false（ボタンを出さない）・auto: false（カットが終わっても続く → end で終わる）
   await ev(() => { __log.length = 0; PenGame.cine.start({ skip: false, auto: false, onEnd(sk) { __log.push('cine:' + sk); } }); PenGame.cine.shot({ t: .2 }); });
