@@ -1,4 +1,5 @@
 // 勝利画面の演出：武器をしまう・演出の選び方・ヒレや体が地面／体／頭と体の装備にめりこまないか（数字）・勝利画面の写真
+// マントは見ない：布（js/gear.js の Cloth）が毎コマ体とヒレをよけて動くので、決まった面がない。重なりは数字のテストにしない（docs/gear.md。作者 2026-12-24）
 // 生き残りで CPU 3羽を倒して表彰にし、4羽に別の武器（大剣・双剣・銃・片手剣＋盾）と装備をつけて、6つの演出を 0〜4.5秒 たどる
 const THREE_JS = __dirname + '/.cache/three.min.js';
 const { chromium } = require('playwright'); const fs = require('fs');
@@ -34,7 +35,7 @@ const SP = __dirname + '/out';
   const M = await ev(KS => {
     const D = __dbg, F = D.fighters, T = THREE, v = new T.Vector3(), lo = new T.Vector3();
     D.freeze(true);
-    // わざとめりこませる姿勢（測り方が本当にめりこみを見つけるかの確かめ）：ヒレをうしろのマント・リュックへ、上の帽子へ
+    // わざとめりこませる姿勢（測り方が本当にめりこみを見つけるかの確かめ）：ヒレをうしろのリュックへ、上の帽子へ
     D.CER._back = { pose: () => ({ ax: 1.45, ay: -.7, az: .1, fl: 1.4 }) }; D.CER._head = { pose: () => ({ ax: -.4, az: 2.9, ay: .3 }) };
     // 体の形：高さ 0.02 ごとの横幅（x）と前後（z）。ヒレの点が体の中に入った深さを出すのに使う
     const body = f => f.p.torso.children.find(c => c.isMesh && c.material === f.p.mats[0]);
@@ -45,7 +46,7 @@ const SP = __dirname + '/out';
     for (const f of F) for (const k of KS) {
       const p = f.p, W = { k, w: f.weapon, flip: 9, body: 9, foot: 9, inBody: 0, gear: 0, at: {} };
       const flips = p.flips.map(Fl => ({ m: Fl.pivot.children[0].children.find(c => c.isMesh), pv: Fl.pivot }));
-      const gear = []; for (const g of [p.head, p.back, p.cape]) if (g) g.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); gear.push(m); } });
+      const gear = []; for (const g of [p.head, p.back]) if (g) g.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); gear.push(m); } });
       f.cerA = { k, t: 0, nofx: true }; f.sq = f.sqv = 0;
       for (let t = .04; t < 4.5; t += .04) {
         f.cerA.t = t - .04; f.cerAnim(.04); p.root.updateMatrixWorld(true);
@@ -57,10 +58,7 @@ const SP = __dirname + '/out';
             if (v.distanceTo(pvW) > .2) { lo.copy(v); p.torso.worldToLocal(lo); const d = depth(lo.x, lo.y, lo.z); if (d > W.inBody) { W.inBody = d; W.at.inBody = +t.toFixed(2); } }
             for (const g of gear) {
               lo.copy(v); g.worldToLocal(lo);
-              if (g.parent === p.cape && g.geometry.type === 'CylinderGeometry') {   // マント：曲がった布の面の近く
-                const rc = .47 + .15 * (-lo.y / .86), r = Math.hypot(lo.x, lo.z);
-                if (lo.y < 0 && lo.y > -.86 && Math.abs(Math.atan2(lo.x, lo.z)) > Math.PI - 1.1 && Math.abs(r - rc) < .03) { W.gear++; W.at.gear = W.at.gear || +t.toFixed(2); }
-              } else if (g.geometry.boundingBox.clone().expandByScalar(-.01).containsPoint(lo)) { W.gear++; W.at.gear = W.at.gear || +t.toFixed(2); }
+              if (g.geometry.boundingBox.clone().expandByScalar(-.01).containsPoint(lo)) { W.gear++; W.at.gear = W.at.gear || +t.toFixed(2); }
             }
           }
         }
@@ -79,8 +77,8 @@ const SP = __dirname + '/out';
   }, ['banzai', 'flap', 'pose', 'stomp', 'slump', 'pound', '_back', '_head']);
   // 武器はしまうので、どの武器でも同じ形になる（装備だけ羽ごとに別）。数字は1行にまとめ、めりこみは羽ごとに見る
   for (const k in M) {
-    // 王冠は頭のてっぺんの小さい輪で、ヒレがとどかないので、帽子と兜だけで見る（羽の順：魔導士・兜・王冠・魔導士）
-    if (k[0] === '_') { ok(M[k].every((W, i) => W.gear > 0 || (k === '_head' && i === 2)), `わざとめりこませた姿勢（${k}）を見つける ` + M[k].map(W => W.gear)); continue; }
+    // うしろはリュックを背負った羽（0番）だけ、上は帽子と兜だけで見る（王冠は輪なのでヒレがとどかなくてよい）
+    if (k[0] === '_') { ok(M[k].every((W, i) => W.gear > 0 || (k === '_back' ? i !== 0 : i === 2)), `わざとめりこませた姿勢（${k}）を見つける ` + M[k].map(W => W.gear)); continue; }
     const W = M[k][0], g = M[k].map(W => W.gear);
     ok(M[k].every(X => X.flip > -.02 && X.body > -.02 && X.foot > -.02 && X.inBody < .045) && g.every(n => n === 0),
       `${k}：ヒレの下 ${W.flip}・体の下 ${W.body}・足の下 ${W.foot}・体の中 ${W.inBody}・装備 ${g} ${JSON.stringify(W.at)}`);

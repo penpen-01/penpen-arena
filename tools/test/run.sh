@@ -20,7 +20,7 @@ for a in "$@"; do
     motion) L+=("combat.js cb" snipe.js edge.js glove.js stop.js) ;;
     ui) L+=("screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" tap.js kobo.js "phone.js 13" "phone.js pt") ;;
     net) L+=(net2.js net3.js net4.js) ;;
-    all) L+=(net2.js stop.js rules.js rocket.js sub.js cer.js snipe.js glove.js terrain.js foe.js power.js boss.js bcam.js beta.js solo-desk.js solo-floor.js solo-maze.js solo-room.js solo-boss.js solo-map.js solo-climb.js ghost.js trial.js tmover.js tmotion.js tclimb.js tladder.js tcrawl.js tbone.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js tap.js "pause.js ph" "pause.js se" "pause.js pc" "pause.js pt" set.js lay.js zukan.js title.js kobo.js "phone.js 13" "phone.js 15" "phone.js lt" "phone.js pt") ;;
+    all) L+=(net2.js stop.js rules.js rocket.js sub.js cer.js gear.js snipe.js glove.js terrain.js foe.js power.js boss.js bcam.js beta.js solo-desk.js solo-floor.js solo-maze.js solo-room.js solo-boss.js solo-map.js solo-climb.js ghost.js trial.js tmover.js tmotion.js tclimb.js tladder.js tcrawl.js tbone.js "combat.js cb" "screens.js v pc" "screens.js v ph" "screens.js v pt" "screens.js v se" "rot.js ph" net3.js snd-game.js "play.js q" result.js edge.js tap.js "pause.js ph" "pause.js se" "pause.js pc" "pause.js pt" set.js lay.js zukan.js title.js kobo.js "phone.js 13" "phone.js 15" "phone.js lt" "phone.js pt") ;;
     *) L+=("$a") ;;
   esac
 done
