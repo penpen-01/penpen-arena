@@ -721,6 +721,19 @@ function disposeTree(o) {
 // ---------- アニメ調の塗り（トゥーン）と黒い輪郭線 ----------
 // 光が当たる面は元の色、影の面は少し青みがかった色の2段階で塗る（イラストと同じ塗り方）
 // 光の向きはカメラから見て固定（どの角度から見ても顔が明るく、下側とふちに影が入る）
+// 箱の兜（材質に BOX が付いているときだけ）：箱の外で、開いたふたより上にある所を描かない。uBox は世界 → 箱の座標。形の数字は boxClip
+const BOX_VD = `#ifdef BOX
+uniform mat4 uBox; uniform float uBoxR; varying vec3 vBx;
+#endif`, BOX_VM = `#ifdef BOX
+  vBx = (uBox * modelMatrix * vec4(transformed, 1.0)).xyz;
+  #endif`, BOX_VR = `#ifdef BOX
+  if (transformed.y > 0.0) transformed.y *= 1.0 + uBoxR;
+  #endif`, BOX_FD = `#ifdef BOX
+uniform vec4 uBoxS, uBoxF; uniform float uBoxT, uBoxL, uBoxE; varying vec3 vBx;
+#endif`, BOX_FM = `#ifdef BOX
+  { float dx = abs(vBx.x) - uBoxS.x, dz = max(vBx.z - uBoxS.y, -vBx.z - uBoxS.z), d = max(dx, dz); vec2 f = dx > dz ? uBoxF.xy : uBoxF.zw;
+    if ((d > uBoxE || vBx.y > uBoxT + uBoxE) && d < f.y * uBoxL && vBx.y > uBoxS.w - min(d, f.y) * f.x + (d > f.y ? 0.03 : 0.006)) discard; }
+  #endif`;
 const TOON_LIGHT = V3(.25, .72, .65).normalize();
 // 骨つきの形（ペンペンの体とヒレ。材質の skinning が true のときだけ）は、骨の計算をしてから塗る。骨のない形は今までと同じ計算
 const TOON_V = `
@@ -730,15 +743,18 @@ varying vec3 vN; varying vec3 vV; varying vec2 vUv;
 #ifdef HAS_VCOL
 attribute vec3 tcol; varying vec3 vCol;
 #endif
+${BOX_VD}
 void main() {
   vUv = uv;
   #ifdef HAS_VCOL
   vCol = tcol;
   #endif
   vec3 objectNormal = normal, transformed = position;
+  ${BOX_VR}
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <skinning_vertex>
+  ${BOX_VM}
   vN = normalize(normalMatrix * objectNormal);
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vV = -mvPosition.xyz;
@@ -756,7 +772,9 @@ varying vec3 vN; varying vec3 vV; varying vec2 vUv;
 #ifdef HAS_VCOL
 varying vec3 vCol;
 #endif
+${BOX_FD}
 void main() {
+  ${BOX_FM}
   vec3 base = uColor;
   #ifdef HAS_MAP
   base *= texture2D(tMap, vUv).rgb;
@@ -801,11 +819,14 @@ const outlineM = new THREE.ShaderMaterial({
 uniform float uPx; uniform float uK; attribute vec3 onrm;
 #include <fog_pars_vertex>
 #include <skinning_pars_vertex>
+${BOX_VD}
 void main() {
   vec3 objectNormal = onrm, transformed = position;
+  ${BOX_VR}
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <skinning_vertex>
+  ${BOX_VM}
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vec3 n = normalize(normalMatrix * objectNormal);
   mvPosition.xyz += n * clamp(uPx * uK * -mvPosition.z, 0.006, 0.035);
@@ -815,7 +836,9 @@ void main() {
   fragmentShader: `
 uniform vec3 uColor;
 #include <fog_pars_fragment>
+${BOX_FD}
 void main() {
+  ${BOX_FM}
   gl_FragColor = vec4(uColor, 1.0);
   #include <fog_fragment>
 }`,
@@ -1461,6 +1484,7 @@ function buildGear(P, o) {
     for (const k in P.face) for (const m of P.face[k]) m.visible = !P.gear.some(r => r.hide && r.hide.includes(k));
     const gl = (P.gear.find(r => r.glow) || {}).glow || [0, 0]; for (const e of P.eyes) { e.material.uniforms.uGlow.value.set(gl[0]); e.material.uniforms.uHalo.value.set(gl[1]); }
   }
+  const cl = P.face && P.gear.find(r => r.clip); if (cl) boxClip(P, cl);
   // 前からある装備（代わりができたら消す）
   if (o.head === 'helm') {
     const h = tm(new THREE.SphereGeometry(.46, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gm.steel, head, 0, -.15, 0, 1, .92, 1);
@@ -1483,8 +1507,30 @@ function buildGear(P, o) {
   }
 }
 
+// 箱の兜：箱からはみ出す所（体・ツノ・腕の付け根・体の装備の首元）だけ描かない（作者 2026-12-24「貫通したパーツの表示を消す」）。
+// 材質を BOX つきの写しに取りかえる（数字は元の材質と同じ物を指すので、ダメージの赤なども効く）。clearGear で元にもどす
+function boxClip(P, r) {
+  const c = r.clip, g = r.parts.head, a = new THREE.Vector3(), b = new THREE.Vector3(), L = [{ value: 0 }, { value: 0 }]; let fr = -1;
+  const u = { uBox: { value: new THREE.Matrix4() }, uBoxS: { value: new THREE.Vector4(c.W, c.Z, c.Zb, c.Y0) }, uBoxF: { value: new THREE.Vector4(c.fx[1] / c.fx[0], c.fx[0], c.fz[1] / c.fz[0], c.fz[0]) }, uBoxT: { value: c.Y1 } }, E = { value: -.004 }, EO = { value: -.045 };   // E：箱の板のどれだけ手前から消すか（輪郭線は外へふくらむので多め）
+  // 腕は、下げてふたの下を通るときだけ付け根を消す（上げたときは箱の横から出る）
+  const f = p => { const dx = Math.abs(p.x) - c.W, dz = Math.max(p.z - c.Z, -p.z - c.Zb), s = dx > dz ? c.fx : c.fz, d = Math.max(dx, dz); return [p.y - c.Y0 + d * s[1] / s[0], d / s[0]]; };
+  const upd = () => {   // 描く直前（1回の描画で1度）：動いたあとの箱の位置
+    if (fr === renderer.info.render.frame) return; fr = renderer.info.render.frame; u.uBox.value.copy(g.matrixWorld).invert();
+    P.flips.forEach((F, i) => { const [h0, d0] = f(a.setFromMatrixPosition(F.pivot.matrixWorld).applyMatrix4(u.uBox.value)), [h1, d1] = f(b.setFromMatrixPosition(F.hand.matrixWorld).applyMatrix4(u.uBox.value)), k = h0 / (h0 - h1); L[i].value = h0 > 0 && h1 < 0 && d0 + (d1 - d0) * k < 1.1 ? 1 : 0; });
+  };
+  P.boxed = [];
+  const put = (root, uL, R = 0) => root.traverse(m => {
+    const o = m.material; if (!m.isMesh || !o.uniforms || P.boxed.some(q => q[0] === m)) return;
+    const k = new THREE.ShaderMaterial({ uniforms: Object.assign({}, o.uniforms, u, { uBoxL: uL, uBoxE: m.userData.ol ? EO : E, uBoxR: { value: R } }), defines: Object.assign({ BOX: '' }, o.defines), vertexShader: o.vertexShader, fragmentShader: o.fragmentShader, fog: o.fog, side: o.side, transparent: o.transparent, depthWrite: o.depthWrite });
+    if (o.skinning) k.skinning = true; m.material = k; m.onBeforeRender = upd; P.boxed.push([m, o]);
+  });
+  put(P.body, { value: 9 }); for (const h of P.face.horn) put(h, { value: 9 }); P.flips.forEach((F, i) => put(F.mesh, L[i], .45));   // 腕は付け根を箱の中までのばす（上げたときに箱から離れて見えないように）
+  for (const q of P.gear) if (q !== r) for (const k in q.parts) put(q.parts[k], { value: 2.2 });   // マントは、ふたの先より外でも、ふたの高さより上は出さない
+}
+
 // 頭と体の装備を外す
 function clearGear(P) {
+  if (P.boxed) { for (const [m, o] of P.boxed) { m.material.dispose(); m.material = o; delete m.onBeforeRender; } P.boxed = null; }
   for (const g of [P.head, P.back]) while (g.children.length) { const c = g.children[0]; g.remove(c); disposeTree(c); }
   for (const r of P.gear || []) for (const k in r.parts) { const m = r.parts[k]; if (m.parent) { m.parent.remove(m); disposeTree(m); } }
   P.gear = [];
