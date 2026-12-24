@@ -8,7 +8,7 @@ const AT = { head: [['crown', 'wizard', 'valkyrie', 'viking', 'knight'], ['goggl
 // [見出し, 角, 見下ろす角, 高さ, 画角の中の大きさ]。頭の絵は 正面から 0.26 左へまわった向き
 const V = kind === 'head' ? [['同じ向き', .26, .13, 1.225, 1.43], ['反対のななめ前', -.65, .15, 1.25, 1.5], ['横', -1.571, .1, 1.25, 1.5], ['うしろ（試合のカメラ）', 3.35, .3, 1.1, 1.75]]
   : [['同じ向き', .3, .1, .85, 1.9], ['反対のななめ前', -.65, .15, .85, 2.1], ['横', -1.571, .1, .85, 2.1], ['うしろ（試合のカメラ）', 3.35, .3, .85, 2.1]];
-const ZOOM = { zenmai: 1.12, jet: 1.05, wings: process.env.FLY ? 1.5 : 1 }, FLY = +process.env.FLY || 0;   // 枠からはみ出す物は少し遠くから。FLY=1 で飛んでいる形（翼を広げる・大きな炎）
+const ZOOM = { zenmai: 1.12, jet: 1.05, scarf: 1.35, wings: process.env.FLY ? 1.5 : 1 }, FLY = +process.env.FLY || 0;   // 枠からはみ出す物は少し遠くから。FLY=1 で飛んでいる形（翼を広げる・大きな炎）
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 400, height: 300 } })).newPage(), errs = [];

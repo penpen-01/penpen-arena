@@ -646,6 +646,8 @@ const BODIES = {
   // ここから下は 20種の装備（docs/gear.md）。番号を通信で送るので、末尾に足すだけ
   zenmai: { name: 'スチームゼンマイ', role: '背中のねじ巻き。走ると速く回る' },
   jet: { name: 'ジェットパック', role: '銀の筒から青い炎。速いほど大きくなる' },
+  scarf: { name: 'アサシンマフラー', role: 'えんじ色の布が2本たなびく。腰に革のベルトと小袋', vw: -.5 },
+  robe: { name: '魔導ローブケープ', role: '紺に金のふちのローブ。腰に魔法の本', vw: -.5 },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
@@ -1472,11 +1474,13 @@ function buildGear(P, o) {
   const gm = gearMats(), head = P.head, back = P.back, g = penguinGeos();
   // 新しい装備（js/gear.js）：形を付ける場所（頭の組・頭の骨についていく組 up など）へ置き、動く所（布）は P.gear に入れて毎コマ gearTick で動かす。
   // P が組だけ（ずかんの回転台・小さな絵）のときは、動かさずに元の形のまま見せる
+  // armR・armL：ヒレの付け根の骨（袖）。組だけのときは、立っているときのヒレと同じ向きに置く
   P.gear = [];
+  const arm = i => { if (P.flips) return P.flips[i].fr; const q = new THREE.Group(), s = i ? 1 : -1; q.position.set(.47 * s, .9, .02); q.rotation.z = (i ? .6 : .3) * s; P.torso.add(q); return q; };
   for (const [kind, id] of [['head', o.head], ['body', o.body]]) {
     if (!GK || !GK.has(kind, id)) continue;
     const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso };
-    for (const k in r.parts) at[k].add(r.parts[k]);
+    for (const k in r.parts) (at[k] || arm(k === 'armR' ? 0 : 1)).add(r.parts[k]);
     P.gear.push(r);
   }
   // 顔を隠す兜：ツノ・くちばしを隠す（hide）・目を光らせる（glow）。着けていなければ元どおり
@@ -5701,6 +5705,12 @@ function gearThumb(kind, id) {
     const it = new THREE.Group(), turn = new THREE.Group(); buildGear({ head: it, back: it, torso: it }, { head: kind === 'head' ? id : 'none', body: kind === 'body' ? id : 'none' });
     const bb = new THREE.Box3().setFromObject(it), c = bb.getCenter(V3(0, 0, 0)), z = bb.getSize(V3(0, 0, 0));
     it.position.copy(c).negate(); turn.add(it); turn.rotation.set(.22, kind === 'head' ? -.35 : Math.PI - .4, 0); turn.scale.setScalar(1.3 / Math.max(z.x, z.y)); sc.add(turn);
+    const vw = kind === 'body' && BODIES[id].vw;   // 前から撮る物（ローブの本・マフラーの結び目が見えるように）。回したあとの大きさで、絵にぴったり入れる
+    if (vw != null) {
+      turn.rotation.set(.22, vw, 0); turn.scale.setScalar(1); turn.updateMatrixWorld(true); bb.makeEmpty();
+      it.traverse(o => { const a = o.geometry && o.geometry.attributes.position; if (a) for (let i = 0; i < a.count; i++) bb.expandByPoint(z.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); }); bb.getCenter(c); bb.getSize(z);
+      const k = Math.min(1.42 / z.x, 1.2 / z.y); turn.scale.setScalar(k); turn.position.set(-c.x * k, -c.y * k, 0);
+    }
     return [it];
   });
 }
