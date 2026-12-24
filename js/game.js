@@ -626,8 +626,8 @@ const HEADS = {
 };
 const BODIES = {
   none: { name: 'なし' },
-  cape: { name: '勇者の赤マント', role: '金の留め具の赤いマント。走ると大きくなびく' },
-  kcape: { name: '騎士のマント', role: '青いマント。走ると大きくなびく' },
+  cape: { name: '勇者の赤マント', role: '金の留め具の赤いマント。厚くて重い布' },
+  kcape: { name: '騎士のマント', role: '青いマント。厚くて重い布' },
   pack: { name: '冒険リュック', role: '寝袋つきの大きなリュック' },
   tread: { name: 'キャタピラの足', wip: true, role: '足がキャタピラになる' },
   armor: { name: '鎧', wip: true, role: '体をまもる鎧' },

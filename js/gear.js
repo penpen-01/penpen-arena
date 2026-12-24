@@ -19,7 +19,7 @@ window.GearKit = function (L) {
     gem: () => mat('gem', { shade: 0x9a6070, gloss: 1 }),
     cloth: () => mat('cloth', { shade: 0xc08a94 }),
   };
-  const C = { gold: 0xf5bd34, goldL: 0xffdf68, goldD: 0xc88c26, goldR: 0xf9cb48, ruby: 0xe3202f, ink: 0x1c1820 };   // ink：体に接するふちの黒い線（輪郭線の殻は体の中にかくれて出ないので、形で付ける）
+  const C = { gold: 0xf5bd34, goldL: 0xffdf68, goldD: 0xc88c26, goldR: 0xf9cb48, ruby: 0xe3202f, ink: 0x1c1820 };   // ink：ふち線（inkLine）の色
 
   // ----- 形をまとめる入れ物：add(形, 色, 置き方) で足して、mesh(材質) で1つにする（輪郭線・影つき） -----
   function Bag() {
@@ -28,7 +28,7 @@ window.GearKit = function (L) {
       add(g, c, m) {
         if (g.index) g = g.toNonIndexed();
         if (m) g.applyMatrix4(m);
-        outlineNormals(g);
+        if (!g.attributes.onrm) outlineNormals(g);
         const p = g.attributes.position.array, n = g.attributes.normal.array, o = g.attributes.onrm.array, k = g.attributes.tcol, c3 = hex3(c === undefined ? 0xffffff : c);
         for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); onr.push(o[i]); col.push(k ? k.array[i] : c3[i % 3]); }
         return B;
@@ -57,6 +57,18 @@ window.GearKit = function (L) {
     };
     return X;
   }
+  // ふち線：体に接するふち（輪郭線の殻が体の中にかくれて出ない所）に、ほかの輪郭線と同じ太さの線を出す。
+  // ふちにそった細い帯を内向きに置く → ふつうの描き方では見えず、輪郭線の描き方（裏側だけ描く）でだけ黒く出て、D の向きへ線の太さだけはみ出す
+  //   P ふちの点・D 線のはみ出す向き・N 面の外の向き（どれも並び）・h 帯の幅（ふちの内側。かくれる）
+  function inkLine(P, D, N, h) {
+    const X = Tris(), a = new T.Vector3(), b = new T.Vector3(), nz = d => { const l = hypot(d[0], d[1], d[2]) || 1; return [d[0] / l, d[1] / l, d[2] / l]; }; D = D.map(nz);
+    const q = i => [P[i][0] - D[i][0] * h, P[i][1] - D[i][1] * h, P[i][2] - D[i][2] * h];
+    for (let i = 0; i < P.length - 1; i++) {
+      const A = P[i], B = P[i + 1], Bi = q(i + 1), Ai = q(i); a.set(B[0] - A[0], B[1] - A[1], B[2] - A[2]); b.set(Ai[0] - A[0], Ai[1] - A[1], Ai[2] - A[2]); a.cross(b);
+      if (a.x * N[i][0] + a.y * N[i][1] + a.z * N[i][2] < 0) X.quad(A, B, Bi, Ai, C.ink, [D[i], D[i + 1], D[i + 1], D[i]]); else X.quad(B, A, Ai, Bi, C.ink, [D[i + 1], D[i], D[i], D[i + 1]]);
+    }
+    const g = X.geo(); g.setAttribute('onrm', g.attributes.normal.clone()); return g;
+  }
   const at = (x, y, z, rx, ry, rz, sx, sy, sz) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0, 'YXZ')), new T.Vector3(sx || 1, sy || sx || 1, sz || sx || 1));
   // 体の表面の点：a は前からの角（+ で左＝+x の方）、y は高さ、out は表面から外へ離す長さ
   const onBody = (a, y, out) => { const r = surfR(y), x = sin(a), z = cos(a); return [x * (r + out), y, z * (r * bodyDepth(y, z) + out)]; };
@@ -66,6 +78,8 @@ window.GearKit = function (L) {
   // 計算は世界の座標（走る・回る・落ちるの なびきが、体の動きから自然に出る）。形 rest(u, v)（torso の座標。u -1〜1 が横、v 0〜1 が上から下）へ
   // もどるばねを持つので、止まっていれば絵のとおりの形になり、しわ（fold）は形として付いたまま動く
   //   ks 形へもどる強さ（v の関数）・air 空気の重さ（大きいほどなびく）・kd ゆれのおさまり・pin 上の何段を体に留めるか・th 厚み
+  //   布の重さ：carry 体の動きにそのままついてくる割合（0 軽い布 〜 1 板。残りの分だけ おくれる・なびく）・bend 張り（折れ曲がりにくさ。大きいほど1枚で動く）
+  //   wave 走るときの波 [速さ, 横のずれ, 縦のずれ]（flap が大きさ）
   function Cloth(o) {
     const nu = o.nu, nv = o.nv, n = nu * nv, pin = o.pin || 1, fu = o.fu, fv = o.fv, W = fu + 1, H = fv + 1, nf = W * H, th = o.th / 2;
     const R = new Float32Array(n * 3), X = new Float32Array(n * 3), Vl = new Float32Array(n * 3), G = new Float32Array(n * 3), G0 = new Float32Array(n * 3), Q = new Float32Array(n * 3), O = new Float32Array(n * 3);
@@ -78,8 +92,9 @@ window.GearKit = function (L) {
       if (i) { link.push([a - nu, a, 1]); rope[a] = rope[a - nu] + len(a - nu, a); }
       if (i >= pin && j) link.push([a - 1, a, .7]);
       if (i && j) { link.push([a - nu - 1, a, .25]); link.push([a - nu, a - 1, .25]); }
+      if (o.bend) { if (i > 1) link.push([a - 2 * nu, a, o.bend]); if (i >= pin && j > 1) link.push([a - 2, a, o.bend]); }   // 張り：1つとばしの点の間も、のびちぢみさせない
     }
-    const LN = link.length, LA = new Int32Array(link.map(l => l[0] * 3)), LB = new Int32Array(link.map(l => l[1] * 3)), LK = new Float32Array(link.map(l => l[2])), LL = new Float32Array(link.map(l => len(l[0], l[1]))), PN = nu * pin * 3;
+    const carry = o.carry || 0, free = 1 - carry, wave = o.wave || [15, .8, 1.25], LN = link.length, LA = new Int32Array(link.map(l => l[0] * 3)), LB = new Int32Array(link.map(l => l[1] * 3)), LK = new Float32Array(link.map(l => l[2])), LL = new Float32Array(link.map(l => len(l[0], l[1]))), PN = nu * pin * 3;
     // 細かい面の重み（Catmull-Rom。端は まっすぐのばした点で補う）
     const basis = (m, k) => { const out = []; for (let i = 0; i <= m; i++) {
       const s = i / m * (k - 1), b = min(k - 2, Math.floor(s)), t = s - b, t2 = t * t, t3 = t2 * t, w = [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2], id = [b - 1, b, b + 1, b + 2];
@@ -142,15 +157,17 @@ window.GearKit = function (L) {
       const ul = hypot(Mt[4], Mt[5], Mt[6]) || 1, gx = Mt[4] / ul * o.g, gy = (Mt[5] / ul - 1) * o.g, gz = Mt[6] / ul * o.g;
       const ns = max(1, Math.ceil(dt * 60 - .1)), h = dt / ns, fl = S.floor + .015;
       for (let s = 1; s <= ns; s++) {
-        t += h; const q = s / ns; O.set(X);
+        t += h; const q = s / ns;
+        if (carry) for (let a = PN; a < n * 3; a++) X[a] += (G[a] - G0[a]) / ns * carry;   // 体の動きについてくる分
+        O.set(X);
         for (let i = 0; i < nv; i++) {
           const v = i / (nv - 1), K = ks[i];
           for (let j = 0; j < nu; j++) {
             const a = (i * nu + j) * 3;
             if (i < pin) { for (let c = 0; c < 3; c++) X[a + c] = mix(G0[a + c], G[a + c], q); continue; }
-            const bx = (G[a] - G0[a]) / dt, by = (G[a + 1] - G0[a + 1]) / dt, bz = (G[a + 2] - G0[a + 2]) / dt, sp = min(9, hypot(bx, by, bz));
-            // 風：止まっていても少しゆれる。速いほど、上から下へ波が走る（ばたばた）
-            const wv = v * (o.idle * sin(t * 1.5 + j * .5 - i * .55) + sp * o.flap * sin(t * 15 + j * .8 - i * 1.25)), nx = Mt[8], ny = Mt[9], nz = Mt[10];
+            const fr = free / dt, bx = (G[a] - G0[a]) * fr, by = (G[a + 1] - G0[a + 1]) * fr, bz = (G[a + 2] - G0[a + 2]) * fr, sp = min(9, hypot(bx, by, bz));
+            // 風：止まっていても少しゆれる。速いほど、上から下へ波が走る
+            const wv = v * (o.idle * sin(t * 1.5 + j * .5 - i * .55) + sp * o.flap * sin(t * wave[0] + j * wave[1] - i * wave[2])), nx = Mt[8], ny = Mt[9], nz = Mt[10];
             const lim = sp > 0 ? min(1, 9 / (hypot(bx, by, bz) || 1)) : 1, dn = 1 + h * (o.kd + o.air);   // とても速いとき（吹き飛び）は、9 で頭打ち
             const f = (vel, g, b, w) => (vel + h * (K * g + o.kd * b + o.air * (b - b * lim) + w)) / dn;
             Vl[a] = f(Vl[a], mix(G0[a], G[a], q) - X[a], bx, gx + nx * wv); Vl[a + 1] = f(Vl[a + 1], mix(G0[a + 1], G[a + 1], q) - X[a + 1], by, gy + ny * wv); Vl[a + 2] = f(Vl[a + 2], mix(G0[a + 2], G[a + 2], q) - X[a + 2], bz, gz + nz * wv);
@@ -195,7 +212,7 @@ window.GearKit = function (L) {
   // ===== 王様の王冠 =====
   // 上へ少し開いた金の輪。8つの山が輪とひと続きの板（厚みあり・谷の底は平ら）。正面の山の下に赤い宝石、ほかの山の下に小さなひし形。下に細いふち
   function crown() {
-    const N = 8, hv = .132, hp = .276, rb = .264, rt = .31, th = .032, y0 = 0, pitch = PI * 2 / N;
+    const N = 8, hv = .132, hp = .276, rb = .264, rt = .31, th = .032, y0 = 0, TILT = -.05, CZ = .02, pitch = PI * 2 / N;
     const r = y => rb + (rt - rb) * Math.pow(max(0, y) / hp, 1.1), sl = (rt - rb) / hp, nl = hypot(1, sl);
     const p = (a, y, d) => [sin(a) * (r(y) + d), y, cos(a) * (r(y) + d)], no = a => [sin(a) / nl, -sl / nl, cos(a) / nl], ni = a => [-sin(a) / nl, sl / nl, -cos(a) / nl];
     const cols = []; for (let i = 0; i < N; i++) for (const [d, h] of [[-2, hv], [-1, (hv + hp) / 2], [0, hp], [1, (hv + hp) / 2], [2, hv], [3, hv]]) cols.push([(i + d / 6) * pitch, h]);
@@ -214,7 +231,15 @@ window.GearKit = function (L) {
     const B = Bag().add(X.geo());
     // 下の細いふち（丸みのある輪）
     B.add(new T.LatheGeometry([[-.03, -.026], [.016, -.026], [.027, -.014], [.029, .02], [.02, .034], [-.004, .036]].map(([d, y]) => new T.Vector2(rb + d, y)), 48), C.goldR);
-    B.add(new T.LatheGeometry([[.01, -.034], [.025, -.026], [.031, -.018], [.029, -.006]].map(([d, y]) => new T.Vector2(rb + d, y)), 48), C.ink);   // ふちの下の黒い線
+    // ふちの下の線：ふちの丸みが頭の面にもぐる所（向きごとにちがう）をさがして置く。頭の組は (0, 1.32, -.04)、王冠はその中で TILT だけかたむく
+    { const P = [], D = [], Nn = [], cx = cos(TILT), sx = sin(TILT);
+      for (let i = 0; i <= 48; i++) {
+        const a = i / 48 * PI * 2, x = sin(a), z = cos(a), at0 = k => { const q = k < .74 ? [mix(.029, .027, k / .74), mix(.02, -.014, k / .74)] : [mix(.027, .016, (k - .74) / .26), mix(-.014, -.026, (k - .74) / .26)]; return [x * (rb + q[0]), q[1], z * (rb + q[0])]; };
+        const out = v => { const y = 1.32 + y0 + v[1] * cx - v[2] * sx, w = CZ - .04 + v[1] * sx + v[2] * cx; return hypot(v[0], w / bodyDepth(y, w)) - surfR(y); };
+        let k = 1; while (k > 0 && out(at0(k)) < .003) k -= .02;
+        const q = at0(max(0, k)); P.push([q[0] + x * .006, q[1], q[2] + z * .006]); D.push([x * 1.1, -1, z * 1.1]); Nn.push([x, 0, z]);
+      }
+      B.add(inkLine(P, D, Nn, .03), C.ink); }
     // 宝石の台（金の輪）と、ほかの山の下のひし形
     const tilt = -Math.atan(sl), gy = .086;
     B.add(new T.TorusGeometry(.056, .011, 6, 22), C.goldL, at(0, gy, r(gy) + .004, tilt));
@@ -222,7 +247,7 @@ window.GearKit = function (L) {
     q.forEach((v, i) => dia.tri(v, q[(i + 1) % 4], tip, i < 2 ? C.goldL : C.goldR));
     const dg = dia.geo(); for (let i = 1; i < N; i++) { const a = i * pitch; B.add(dg.clone(), 0, new T.Matrix4().makeRotationY(a).multiply(at(0, gy, r(gy) - .002, tilt))); }
     const J = Bag().add(new T.SphereGeometry(.054, 18, 7, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), C.ruby, at(0, gy, r(gy) + .004, tilt, 0, 0, 1, 1, .85));
-    return { gold: B.geo(), gem: J.geo(), y: y0 };
+    return { gold: B.geo(), gem: J.geo(), y: y0, z: CZ, tilt: TILT };
   }
 
   // ===== 勇者の赤マント =====
@@ -250,6 +275,7 @@ window.GearKit = function (L) {
     x.fillStyle = d; x.fillRect(0, 0, W, H * .035);   // 輪の下の影
   };
   function capeFront(c) {
+    const inks = [];
     // 前の布：留め具（正面）から肩まで。幅の中に折り目の段（色のちがう帯）があり、肩に近いほど太い。体にそって貼りつき、ふちは体の中へ少し入れる
     const X = Tris(), NS = 22, band = [[-1, c.dark], [-.7, c.red], [-.3, c.dark], [-.17, c.red], [.3, c.dark], [.4, c.red], [1, 0]], th = CAPE.top - .06, yc = [.735, .737, .75, .772, .812, .868, .922, .944], hw = [.036, .062, .08, .088, .092, .09, .08, .066], bu = [.036, .042, .05, .058, .068, .08, .09, .074];
     const lerpA = (A, s) => { const f = s * (A.length - 1), i = min(A.length - 2, Math.floor(f)); return mix(A[i], A[i + 1], f - i); };
@@ -260,16 +286,26 @@ window.GearKit = function (L) {
         const s0 = i / NS, s1 = (i + 1) / NS, j0 = band[k][0], j1 = band[k + 1][0], P = [pt(sd, s0, j0), pt(sd, s1, j0), pt(sd, s1, j1), pt(sd, s0, j1)], Nn = [nn(s0, j0), nn(s1, j0), nn(s1, j1), nn(s0, j1)];
         if (sd > 0) X.quad(P[0], P[1], P[2], P[3], band[k][1], Nn); else X.quad(P[1], P[0], P[3], P[2], band[k][1], [Nn[1], Nn[0], Nn[3], Nn[2]]);
       }
-      // 裏（体の側。品物だけを見るときのため）と、体に接する上下の黒い線
-      const bk = (s, j) => onBody(sd * s * th, lerpA(yc, s) + j * lerpA(hw, s), -.018), ln = (s, j, d) => onBody(sd * s * th, lerpA(yc, s) + j * lerpA(hw, s) + d, .006), Q = (a, b, c0, d, c) => sd > 0 ? X.quad(a, b, c0, d, c) : X.quad(b, a, d, c0, c);
+      // 裏（体の側。品物だけを見るときのため）
+      const bk = (s, j) => onBody(sd * s * th, lerpA(yc, s) + j * lerpA(hw, s), -.018), Q = (a, b, c0, d, c) => sd > 0 ? X.quad(a, b, c0, d, c) : X.quad(b, a, d, c0, c);
       for (let i = 0; i < NS; i++) {
         const s0 = i / NS, s1 = (i + 1) / NS; Q(bk(s1, -1), bk(s0, -1), bk(s0, 1), bk(s1, 1), c.in);
-        if (i < NS - 3) Q(ln(s0, 1, -.02), ln(s1, 1, -.02), ln(s1, 1, .004), ln(s0, 1, .004), C.ink); Q(ln(s0, -1, -.004), ln(s1, -1, -.004), ln(s1, -1, .02), ln(s0, -1, .02), C.ink);
+      }
+      // 体に接する上下のふち線（布が体から出てくる所）
+      for (const e of [1, -1]) {
+        const P = [], D = [], Nn = [];
+        for (let i = 0; i <= NS; i++) {
+          // 布の面は band の折れ線なので、体の面から IN だけ出る所を、その折れ線の上で探す
+          const a = i / NS, l = lerpA(yc, a), w = lerpA(hw, a), IN = e > 0 ? .003 : .008, ou = j => -.014 + (lerpA(bu, a) + .014) * sqrt(max(0, 1 - j * j)) + .011 * cos((j - .06) * 10.5) * (1 - j * j);
+          const j1 = band[e > 0 ? band.length - 2 : 1][0], o1 = ou(j1), j = mix(e, j1, (IN + .014) / (o1 + .014)), y = l + j * w, A = onBody(sd * a * th, y, .008), B = onBody(sd * a * th, y + e * .02, .01), n = [sin(sd * a * th), 0, cos(sd * a * th)];
+          P.push(A); D.push([B[0] - A[0], B[1] - A[1], B[2] - A[2]]); Nn.push(n);
+        }
+        inks.push(inkLine(P, D, Nn, .03));
       }
       // 肩の端のふた
       const m = onBody(sd * th, lerpA(yc, 1), -.02); for (let k = 0; k < band.length - 1; k++) { const a = pt(sd, 1, band[k][0]), b = pt(sd, 1, band[k + 1][0]); sd > 0 ? X.tri(a, m, b, c.dark) : X.tri(b, m, a, c.dark); }
     }
-    return Bag().add(X.geo()).geo();
+    const B = Bag().add(X.geo()); for (const g of inks) B.add(g, C.ink); return B.geo();
   }
   function capeGold() {
     // 首の輪：うしろ半分。断面は少し縦長の丸で、上の面に明るい帯。端は細くして前の布の下へ入れる
@@ -293,14 +329,15 @@ window.GearKit = function (L) {
     const g = new T.Group();
     const cl = Cloth({ nu: 9, nv: 7, fu: 32, fv: 16, th: .022, rest: capeRest, mat: clothMat(key, capeDraw(css(col))),
       fold: (u, v) => .02 * smooth(.25, 1, v) * cos(6 * PI * u) + .012 * smooth(0, .3, v) * (1 - v) * cos(8 * PI * u),
-      ks: v => mix(170, 24, Math.pow(v, .6)), kd: 3.2, air: 2.3, g: 9, idle: .55, flap: .55, gap: .045, arm: .15 });
+      // 厚くて重い布：体といっしょに動き、すそだけが少しおくれてついてくる（作者 2026-12-24「シルクのように軽すぎ。マントはそんなには動かない」）
+      ks: v => mix(170, 30, Math.pow(v, .6)), kd: 5.5, air: 4, g: 9, idle: .16, flap: .3, wave: [5, .25, .4], carry: .7, bend: .12, gap: .045, arm: .15 });
     g.add(cl.mesh, meshOf(once('front-' + key, () => capeFront(col)), M.cloth()), meshOf(once('capeGold', capeGold), M.gold()));
     return { parts: { up: g }, cloth: [cl], tick: cl.tick };
   };
 
   // ----- レシピ：id → 形を作る関数 -----
   const HEAD = {
-    crown() { const s = once('crown', crown), g = new T.Group(); g.position.set(0, s.y, .02); g.rotation.x = -.05; g.add(meshOf(s.gold, M.gold()), meshOf(s.gem, M.gem(), false)); return { parts: { head: g } }; },
+    crown() { const s = once('crown', crown), g = new T.Group(); g.position.set(0, s.y, s.z); g.rotation.x = s.tilt; g.add(meshOf(s.gold, M.gold()), meshOf(s.gem, M.gem(), false)); return { parts: { head: g } }; },
   };
   const BODY = { cape: cape('red', RED), kcape: cape('blue', BLUE) };
   return {
