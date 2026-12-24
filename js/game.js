@@ -48,6 +48,7 @@ function applyOrient() {
   for (const [k, v] of [['--rw', w], ['--rh', h], ['--vw', gw / 100], ['--vh', gh / 100]]) root.style.setProperty(k, v + 'px');
   // 画面（タイトル・ホームなど）は 844×390 を基準に作り、ゲーム画面の大きさに合わせて拡大・縮小する
   root.style.setProperty('--k', clamp(Math.min(gw / 844, gh / 390), .6, 1.8).toFixed(3));
+  { const k = clamp(Math.min(gw / 844, gh / 390), .6, 1.8); root.style.setProperty('--hm', clamp(Math.min(gw / k / 735, (gh / k - 122) / 268), 1, 1.35).toFixed(3)); }   // ホームのカード：画面にあまりがあれば大きく
 }
 applyOrient();
 addEventListener('resize', applyOrient); addEventListener('orientationchange', () => setTimeout(applyOrient, 60));
@@ -4571,7 +4572,7 @@ cv.addEventListener('pointermove', e => { if (e.pointerId !== camId) return; con
 const camEnd = e => {
   if (e.pointerId !== camId) return; camId = null;
   const tap = e.type === 'pointerup' && Math.hypot(gpt(e).x - downX, gpt(e).y - downY) < (e.pointerType === 'mouse' ? 6 : 12) && performance.now() - downT < 350;
-  if (tap && (gs === 'home' || gs === 'equip') && tapPenguin(gpt(e))) poke(player);   // ホームのペンペンはさわると反応する
+  if (tap && gs === 'equip' && tapPenguin(gpt(e))) poke(player);   // そうびのペンペンはさわると反応する
   else if (tap && e.pointerType === 'mouse' && e.button === 0) pressed.add('click');
 };
 cv.addEventListener('pointerup', camEnd); cv.addEventListener('pointercancel', camEnd);
@@ -5595,7 +5596,7 @@ function busy(b) { document.querySelectorAll('#panel button,#h-cb button').forEa
 const dragHint = coarse ? 'なぞって回す・2本指で拡大' : 'ドラッグで回す・ホイールで拡大';
 document.querySelectorAll('[data-drag]').forEach(e => { e.textContent = dragHint; });
 document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ICO[e.dataset.ico]; });
-$('#h-face').innerHTML = '<img src="icons/face-128.png" alt="" width="42" height="42">';   // ホームの名前の札の顔：3Dのペンペンを撮った絵（2026-12-17 作者。アプリのアイコンも同じ撮り方）
+$('#h-face').innerHTML = '<img src="icons/face-128.png" alt="" width="62" height="62">';   // ホームの名前の札の顔：3Dのペンペンを撮った絵（2026-12-17 作者。アプリのアイコンも同じ撮り方）
 $('#t-tap').textContent = (coarse ? 'タップ' : 'クリック') + 'してスタート';
 
 // スタジオ表示（そうび・ずかん）：机の舞台を隠して、紺の背景と光る台の上にペンペンを置く
@@ -5647,7 +5648,7 @@ function syncGs() {
   setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
   document.body.toggleAttribute('data-solo', mode === 'solo' && !isMenu());   // 1人用の試合中（solo.js が CSS で使える）
   // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
-  const bg = studioOn ? '#17335d' : '#f1dfc2';
+  const bg = gs === 'home' ? '#0f2147' : studioOn ? '#17335d' : '#f1dfc2';
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (gs !== 'home' && gs !== 'equip' && gs !== 'zukan' && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') { quitArm = 0; $('#quit').classList.remove('arm'); }
@@ -5673,7 +5674,10 @@ function renderHome() {
   $('#h-name').textContent = myName();
   $('#h-wins').textContent = `CPU戦 ${save.wins.cpu}勝・対人戦 ${save.wins.online}勝`;
   const e = save.eq;
-  $('#h-chips').innerHTML = [['頭', HEADS[e.head].name], ['体', BODIES[e.body].name], ['武器', wName(e.weapon)]].map(([k, v]) => `<span>${k}：${esc(v)}</span>`).join('');
+  const it = [['head', '頭', HEADS[e.head].name, gearIcon('head', e.head)], ['body', '体', BODIES[e.body].name, gearIcon('body', e.body)], ['weapon', '武器', wName(e.weapon), gearIcon('weapon', e.weapon)],
+    ['sub', 'サブ', e.sub === 'none' ? 'なし' : wName(e.sub), e.sub === 'none' ? ICO.head.none : gearIcon('weapon', e.sub)]];
+  $('#h-chips').innerHTML = it.map(([k, l, n, ic]) => `<button data-k="${k}" aria-label="${l}：${esc(n)}（そうびを開く）"><i>${ic}</i><small>${l}</small>${esc(n)}</button>`).join('');
+  $('#h-chips').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { EQ.slot = b.dataset.k; goEquip(); }));
 }
 // 右側のカード：メニューの場所に開く。k：vs（たいせん）・solo（ひとりで）・set（せってい）・help（遊び方）・news（おしらせ）
 let cardK = '';
@@ -5771,7 +5775,7 @@ function openCard(k) {
       <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
       <p>試合の視点は「ふつう」（少し見下ろす）と「肩ごし」（低く近い）の2つ。右上の「視点」ボタンか、せってい で切りかえられます（くらべて決めるための仮のしくみです）。</p>
       <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数がいちばん多い羽の勝ち。点数は、とどめを刺すと2点、倒れる前の8秒以内に10ダメージ以上与えていたらアシストで1点、倒されると－1点です（横取りされても、削った分のアシストが入ります）。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
-      <p>ホームのペンペンはさわると反応します。</p></div>`;
+      <p>「そうび」のペンペンはさわると反応します。</p></div>`;
   } else if (k === 'news') {
     cb.innerHTML = NEWS.length ? `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>` : '<p class="hint">いまは、おしらせはありません。</p>';
   }
@@ -7330,7 +7334,7 @@ function frame(now) {
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); updateTrails(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
   pressed.clear(); camDX = camDY = 0; aimDX = aimDY = 0;
-  renderer.render(scene, camera);
+  if (gs !== 'home' || PREV !== null) renderer.render(scene, camera);   // ホームは2Dの絵だけ（3Dは描かないので軽い。電池ももつ）
 }
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
