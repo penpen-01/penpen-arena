@@ -48,7 +48,7 @@ function applyOrient() {
   for (const [k, v] of [['--rw', w], ['--rh', h], ['--vw', gw / 100], ['--vh', gh / 100]]) root.style.setProperty(k, v + 'px');
   // 画面（タイトル・ホームなど）は 844×390 を基準に作り、ゲーム画面の大きさに合わせて拡大・縮小する
   root.style.setProperty('--k', clamp(Math.min(gw / 844, gh / 390), .6, 1.8).toFixed(3));
-  { const k = clamp(Math.min(gw / 844, gh / 390), .6, 1.8); root.style.setProperty('--hm', clamp(Math.min(gw / k / 735, (gh / k - 122) / 268), 1, 1.35).toFixed(3)); }   // ホームのカード：画面にあまりがあれば大きく
+  { const k = clamp(Math.min(gw / 844, gh / 390), .6, 1.8); root.style.setProperty('--hm', clamp(Math.min(gw / k / 735, (gh / k - 122) / 268), 1, 1.35).toFixed(3)); root.style.setProperty('--hv', clamp(Math.min((gw / k - 30) / 800, (gh / k - 124) / 256), 1, 1.35).toFixed(3)); }   // ホーム・たいせん（--hv）のカード：画面にあまりがあれば大きく
 }
 applyOrient();
 addEventListener('resize', applyOrient); addEventListener('orientationchange', () => setTimeout(applyOrient, 60));
@@ -5063,13 +5063,6 @@ const betaKey = () => { try { return localStorage.getItem('penpen-beta') || ''; 
 // テスト（?mock）では開いている（?mock&beta で鍵のテスト）
 const betaOk = () => !BKEY.solo || (Net.mock && !/[?&]beta\b/.test(location.search)) || betaKey() === BKEY.key;
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-function ruleText(k) {
-  const R = RULES[k], N = RULE_N, T = mmss(N[R.sec]);
-  return k === 'surv' ? `4羽で全員が敵。1回倒されたら終わり、最後の1羽が勝ち（${T}。時間切れは残りHPで順位）`
-    : k === 'score' ? `4羽で全員が敵。倒されても${N.revive}秒でスタートの場所に復活（${N.safe}秒無敵）。点数＝とどめ${N.killPt}点・アシスト${N.assistPt}点・倒される－${N.deathPt}点。${T}で点数がいちばん多い羽の勝ち`
-    : k === 'duel' ? `CPU 1羽と1対1の${N.duelWins}本先取。相手を倒すとラウンドの勝ち（1ラウンド${T}。時間切れは残りHPが多いほう）。ラウンドごとにHP・スタミナ・技ゲージ・アイテムは始めにもどる`
-    : `自分と味方のCPU 対 CPU 2羽。味方の攻撃は当たらない。倒されても${N.revive}秒で復活。${T}でチームの点数（とどめ・アシスト・倒されたの点の合計）が多いほうの勝ち`;
-}
 const curRule = () => RULES[save.cpu.rule] ? save.cpu.rule : 'surv';
 let rule = RULES.surv, matchLen = 150;
 // 点数（とどめ2点＋アシスト1点－倒された1点。2026-12-17 作者と決めた）。同点なら与えたダメージが多いほうが上（2026-12-16 Claude のおまかせ）
@@ -5667,7 +5660,7 @@ function goHome(msg, card) {
   online = false; match = null; mode = 'cpu'; rule = RULES.surv; GD.use();
   spawnRoster(homeRoster()); Object.assign(lob, { a: -.42, p: .16, zoom: 1, idle: 0 });
   gs = 'home'; renderHome(); closeCard();
-  if (msg || card) { openCard(card || 'vs'); setMsg(msg); }
+  if (msg || card) { openCard(card || 'fri'); setMsg(msg); }
   syncGs();
 }
 function renderHome() {
@@ -5681,31 +5674,38 @@ function renderHome() {
 }
 // 右側のカード：メニューの場所に開く。k：vs（たいせん）・solo（ひとりで）・set（せってい）・help（遊び方）・news（おしらせ）
 let cardK = '';
+// たいせん：全画面（.full）。タブ cpu（CPUと対戦）・fri（ともだちと対戦。中に join＝番号で入る）・prac（れんしゅう）。'vs' は cpu と同じ
+const VTAB = { cpu: 'cpu', fri: 'fri', join: 'fri', prac: 'prac' };
+const PH = {   // 絵がまだないカードの仮のしるし（作者が絵を作ったら img/ui にかえる）
+  mk: '<svg viewBox="0 0 48 48"><g fill="#fff" stroke="#0d1c3c" stroke-width="2.5" stroke-linejoin="round"><path d="M6 24L24 8l18 16v18H6z"/><path d="M19 42V28h10v14z" fill="#ffd426"/></g></svg>',
+  join: '<svg viewBox="0 0 48 48"><g fill="#fff" stroke="#0d1c3c" stroke-width="2.5"><rect x="9" y="5" width="30" height="38" rx="5"/><g fill="#ffd426"><rect x="14" y="11" width="6" height="6"/><rect x="21" y="11" width="6" height="6"/><rect x="28" y="11" width="6" height="6"/><rect x="14" y="20" width="6" height="6"/><rect x="21" y="20" width="6" height="6"/><rect x="28" y="20" width="6" height="6"/><rect x="21" y="29" width="6" height="6"/></g></g></svg>',
+  prac: '<svg viewBox="0 0 48 48"><g stroke="#0d1c3c" stroke-width="2.5"><circle cx="24" cy="24" r="19" fill="#fff"/><circle cx="24" cy="24" r="12.500" fill="#e63946"/><circle cx="24" cy="24" r="6" fill="#ffd426"/></g></svg>',
+};
+const phCard = (id, ph, cls, name, tags) => `<button class="vc wide" id="${id}"><span class="fr"><span class="ph ${cls}">${PH[ph]}</span></span><span class="tx"><b class="nm">${name}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
+const vsTabs = k => `<div class="vtabs">${[['cpu', 'cpu', 'CPUと対戦'], ['fri', 't-fri', 'ともだちと対戦'], ['prac', 't-prac', 'れんしゅう']].map(([t, id, n]) => `<button id="${id}" data-tab="${t}" class="${VTAB[k] === t ? 'on' : ''}" aria-pressed="${VTAB[k] === t}">${n}</button>`).join('')}</div>`;
+const bindTabs = cb => cb.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== cardK) openCard(b.dataset.tab); }));
 function openCard(k) {
-  cardK = k; const cb = $('#h-cb');
-  const T = { vs: 'たいせん', cpu: 'CPUと対戦', join: '番号で入る', solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
-  $('#h-ct').textContent = T[k];
-  if (k === 'vs') {
-    cb.innerHTML = `
-      <button class="mb red big" id="cpu"><i>${ICO.vs}</i><span>CPUと対戦<small>ルールと出てくるCPUを選ぶ（いま：${RULES[curRule()].name}）</small></span></button>
-      <button class="mb blue" id="prac"><span>れんしゅう<small>攻撃してこない相手で技を試す</small></span></button>
-      <div class="tw">ともだちと対戦</div>
-      <div class="row2"><button class="mb green" id="mk"><span>部屋を作る<small>番号を相手に伝える</small></span></button><button class="mb green" id="tojoin"><span>番号で入る<small>相手の部屋に入る</small></span></button></div>
-      <p id="msg" role="status"></p>`;
-    $('#cpu').addEventListener('click', () => openCard('cpu'));
-    $('#prac').addEventListener('click', startPractice);
+  if (k === 'vs') k = 'cpu';
+  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k];
+  const T = { solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
+  $('#h-ct').textContent = full ? 'たいせん' : T[k];
+  $('#h-card').classList.toggle('full', full);
+  if (k === 'cpu') {
+    cpuOpen = -1; cpuPop = false; renderCpuCard(cb);
+  } else if (k === 'fri') {
+    cb.innerHTML = `${vsTabs(k)}<div class="vbody"><div class="vgrid">${phCard('mk', 'mk', 'r', '部屋を作る', ['番号を伝える'])}${phCard('tojoin', 'join', '', '番号で入る', ['4けたの番号'])}</div><p id="msg" role="status"></p></div>`;
     $('#mk').addEventListener('click', createRoom);
     $('#tojoin').addEventListener('click', () => openCard('join'));
-  } else if (k === 'cpu') {
-    cpuOpen = -1; renderCpuCard(cb);
+  } else if (k === 'prac') {
+    cb.innerHTML = `${vsTabs(k)}<div class="vbody"><div class="vgrid">${phCard('prac', 'prac', 'g', 'れんしゅう', ['相手は攻撃しない', '時間なし'])}</div></div>`;
+    $('#prac').addEventListener('click', startPractice);
   } else if (k === 'join') {
     // 部屋番号は、ゲームの中のテンキーで入れる（スマホのキーボードを出さない。縦持ちで回しているときに横向きになるため）
     codeIn = '';
-    cb.innerHTML = `
-      <p class="note" style="text-align:center">相手から聞いた4けたの部屋番号</p>
-      <div class="codev" id="codev"><span></span><span></span><span></span><span></span></div>
+    cb.innerHTML = `${vsTabs(k)}<div class="vbody">
+      <div class="codev" aria-label="4けたの部屋番号" id="codev"><span></span><span></span><span></span><span></span></div>
       <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join('')}<button data-n="del" aria-label="1文字けす">けす</button><button data-n="0">0</button><button class="ok" id="jn">入る</button></div>
-      <p id="msg" role="status"></p>`;
+      <p id="msg" role="status"></p></div>`;
     cb.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => codeKey(b.dataset.n)));
     $('#jn').addEventListener('click', () => joinRoom(codeIn));
     showCode();
@@ -5779,27 +5779,30 @@ function openCard(k) {
   } else if (k === 'news') {
     cb.innerHTML = NEWS.length ? `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>` : '<p class="hint">いまは、おしらせはありません。</p>';
   }
+  if (full && k !== 'cpu') bindTabs(cb);
   $('#h-menu').hidden = true; $('#h-card').hidden = false; cb.scrollTop = 0;
-  const f = cb.querySelector('button,input'); if (f && !coarse) f.focus({ preventScroll: true });
+  const f = cb.querySelector('.vtabs .on') || cb.querySelector('button,input'); if (f && !coarse) f.focus({ preventScroll: true });
 }
 // CPU戦の前の画面：ルールを選ぶ → 席ごとに「ランダム」か8羽のどれか → はじめる。選んだものは保存して次も同じにする
 let cpuOpen = -1;   // 候補を開いている席（-1 は閉じている）
+let cpuPop = false;  // 相手を選ぶ窓（ふだんは閉じている。2026-12-24 作者：今後この機能は消すかもしれない）
+const RTAG = { duel: () => [`${RULE_N.duelWins}本先取`, `時間 ${mmss(RULE_N.roundSec)}`], surv: () => ['最後の1羽', '復活なし'], team: () => ['2対2', '復活あり'], score: () => ['たくさん倒す', '復活あり'] };
 function renderCpuCard(cb) {
-  const k = curRule(), R = RULES[k], st = save.cpu.seats, y = cb.scrollTop;
-  const cname = c => CPUS[c] ? CPUS[c].name : 'ランダム', cw = c => CPUS[c] ? wName(CPUS[c].weapon) : '毎回ちがうCPU';
-  cb.innerHTML = `<div class="tw">ルール</div>
-    <div class="rules">${RLIST.map(r => `<button class="rule${r === k ? ' on' : ''}" data-k="rule:${r}" aria-pressed="${r === k}">${RULES[r].name}<small>${RULES[r].tag}</small></button>`).join('')}</div>
-    <p class="rdesc">${esc(ruleText(k))}</p>
-    <div class="tw">出てくるCPU</div>
-    ${R.seats.map((lab, i) => `<button class="seat${cpuOpen === i ? ' open' : ''}" data-k="seat:${i}" aria-expanded="${cpuOpen === i}"><em${R.team && i === 0 ? ' class="ally"' : ''}>${lab}</em><span>${esc(cname(st[i]))}</span><small>${esc(cw(st[i]))}</small></button>`
-      + (cpuOpen === i ? `<div class="cpick">${[-1].concat(CPUS.map((_, c) => c)).map(c => `<button class="${st[i] === c ? 'on' : ''}" data-k="pick:${i}:${c}">${esc(cname(c))}<small>${esc(c < 0 ? 'おまかせ' : cw(c))}</small></button>`).join('')}</div>` : '')).join('')}
-    <div class="gobar"><button class="mb red big" id="cpugo"><i>${ICO.vs}</i><span>はじめる<small>${esc(R.name)}（${mmss(RULE_N[R.sec])}）</small></span></button></div>`;
-  cb.scrollTop = y;
+  const k = curRule(), R = RULES[k], st = save.cpu.seats;
+  const cname = c => CPUS[c] ? CPUS[c].name : 'おまかせ', cw = c => CPUS[c] ? wName(CPUS[c].weapon) : '毎回ちがう';
+  const who = R.seats.some((_, i) => CPUS[st[i]]) ? R.seats.map((_, i) => cname(st[i])).join('・') : 'おまかせ';
+  cb.innerHTML = `${vsTabs('cpu')}
+    <div class="vbody"><div class="vgrid">${['duel', 'surv', 'team', 'score'].map(r => `<button class="vc rule${r === k ? ' on' : ''}" data-k="rule:${r}" aria-pressed="${r === k}"><span class="fr"><img src="img/ui/rule-${r}.webp" alt=""></span><span class="tx"><b class="nm">${RULES[r].name}</b><span class="tg">${RTAG[r]().map(t => `<i>${t}</i>`).join('')}</span></span></button>`).join('')}</div></div>
+    ${cpuPop ? `<div class="cpupop"><div class="seats">${R.seats.map((lab, i) => `<button class="seat${cpuOpen === i ? ' open' : ''}" data-k="seat:${i}" aria-expanded="${cpuOpen === i}"><em${R.team && i === 0 ? ' class="ally"' : ''}>${lab}</em><span>${esc(cname(st[i]))}</span></button>`).join('')}</div>${cpuOpen >= 0 && cpuOpen < R.seats.length ? `<div class="cpick">${[-1].concat(CPUS.map((_, c) => c)).map(c => `<button class="${st[cpuOpen] === c ? 'on' : ''}" data-k="pick:${cpuOpen}:${c}">${esc(cname(c))}<small>${esc(cw(c))}</small></button>`).join('')}</div>` : ''}</div>` : ''}
+    <div class="vbar"><button class="cpusel" id="cpusel" aria-expanded="${cpuPop}"><small>相手のCPU</small><span>${esc(who)}</span></button>
+      <button class="btlbtn" id="cpugo">${ICO.vs}<span>バトル開始！<small>${esc(R.name)} ／ ${mmss(RULE_N[R.sec])}</small></span></button></div>`;
+  bindTabs(cb);
+  $('#cpusel').addEventListener('click', () => { cpuPop = !cpuPop; cpuOpen = cpuPop ? 0 : -1; renderCpuCard(cb); });
   cb.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
     const [t, a, c] = b.dataset.k.split(':');
-    if (t === 'rule') { save.cpu.rule = a; cpuOpen = -1; }
-    else if (t === 'seat') cpuOpen = cpuOpen === +a ? -1 : +a;
-    else { save.cpu.seats[+a] = +c; cpuOpen = -1; }
+    if (t === 'rule') { save.cpu.rule = a; cpuOpen = -1; cpuPop = false; }
+    else if (t === 'seat') cpuOpen = +a;
+    else save.cpu.seats[+a] = +c;
     writeSave(); renderCpuCard(cb);
   }));
   $('#cpugo').addEventListener('click', startOffline);
@@ -5807,7 +5810,7 @@ function renderCpuCard(cb) {
 // ためしの部屋のボタン（js/trial.js。地形の動きを試す部屋）。trial.js がこわれても、カードはそのまま
 function trialBtn(cb) { if (window.PenTrial) soloCall(() => window.PenTrial.button(cb, PenGame)); }
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
-$('#h-close').addEventListener('click', () => { if (cardK === 'join' || cardK === 'cpu') openCard('vs'); else closeCard(); });
+$('#h-close').addEventListener('click', () => { if (cardK === 'join') openCard('fri'); else closeCard(); });
 // 指で押したボタンを確実に反応させる（2026-12-16 作者「ボタンが押しにくい・何回押しても反応しづらい時がある」）。
 // スマホのブラウザは、押している間に指が少しでも動いたり、ボタンが描き直されたりすると click を出さないことがある。
 // そこで、指をはなした所が押したボタンの上なら、その場で自分で click を出す（あとから来るブラウザの click は二重にならないよう捨てる）。
@@ -5938,7 +5941,7 @@ $('#e-acts').innerHTML = [['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジ
 $('#e-acts').querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => lobAct(b.dataset.v)));
 function menuKey(e) {
   const k = e.code;
-  if (k === 'Escape') { if (gs === 'home') { if (cardK === 'join' || cardK === 'cpu') openCard('vs'); else closeCard(); } else backHome(); return; }
+  if (k === 'Escape') { if (gs === 'home') { if (cardK === 'join') openCard('fri'); else closeCard(); } else backHome(); return; }
   if (cardK === 'join') {
     const d = /^(Digit|Numpad)(\d)$/.exec(k);
     if (d) { codeKey(d[2]); return; }
@@ -6329,7 +6332,7 @@ function leaveRoom(msg) {
   unsub(subs); unsub(matchSubs);
   if (R.host) quiet(Net.remove(R.path));
   else { quiet(Net.remove(`${R.path}/players/${Net.uid}`)); quiet(Net.cancelDisconnect(`${R.path}/players/${Net.uid}`)); }
-  goHome(msg, 'vs');
+  goHome(msg, 'fri');
 }
 
 // ---------- 通信：状態とイベント ----------

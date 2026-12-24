@@ -13,7 +13,7 @@ const SC = __dirname + '/out/';
   await require('./font.js')(p);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 20000 });
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
-  await p.click('#h-vs'); await p.waitForSelector('#prac'); await p.click('#prac'); await p.waitForTimeout(1200);
+  await p.click('#h-vs'); await p.click('#t-prac'); await p.waitForSelector('#prac'); await p.click('#prac'); await p.waitForTimeout(1200);
   const E = f => p.evaluate(f);
   // ゲームの中の時間で待つ（ソフトウェア描画では実時間より遅く進むため）
   const W = async s => { const c0 = await E(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock >= c, c0 + s / 1000, { timeout: 60000, polling: 16 }); };

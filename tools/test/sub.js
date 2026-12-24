@@ -33,7 +33,7 @@ const SP = __dirname + '/out';
   ok((await ev(() => [__dbg.save.eq.weapon, __dbg.save.eq.sub])).join() === 'burning_sword,blue_blaster', 'もう一度入れかえてもどす');
   await p.tap('[data-back]'); await p.waitForTimeout(300);
   // れんしゅうで持ち替え
-  await p.tap('#h-vs'); await p.waitForSelector('#prac'); await p.tap('#prac'); await p.waitForFunction(() => __dbg.gs === 'play');
+  await p.tap('#h-vs'); await p.tap('#t-prac'); await p.waitForSelector('#prac'); await p.tap('#prac'); await p.waitForFunction(() => __dbg.gs === 'play');
   await wait(.5);
   r = await ev(() => [__dbg.player.weapons.join(), !!document.querySelector('.wslot em.sw'), __dbg.fighters.filter(f => !f.isPlayer).every(f => f.weapons[1] === null)]);
   ok(r[0] === 'burning_sword,blue_blaster' && r[1] && r[2], '試合：2本持つ・武器のマスに⇄・CPUはサブなし ' + r);

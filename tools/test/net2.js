@@ -11,9 +11,9 @@ const fs=require('fs');
  const mk=async(n)=>{const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(n+' PAGEERR '+e.message+'\n'+e.stack)); p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/Failed to load resource|GPU stall due to ReadPixels/.test(m.text()))errs.push(n+' CONSOLE '+m.text())}); await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.gs==='title',{timeout:20000}); await p.click('#title'); await p.waitForTimeout(300); await p.click('#h-vs'); await p.waitForSelector('#cpu'); return p;};
  const h=await mk('H'), g=await mk('G');
  await h.waitForTimeout(3000);
- await h.click('#mk'); await h.waitForSelector('.code');
+ await h.click('#t-fri'); await h.click('#mk'); await h.waitForSelector('.code');
  const code=await h.textContent('.code');
- await g.evaluate(()=>{localStorage.setItem('penpen-name','ゲスト'); Object.assign(__dbg.save.eq,{head:'witch',body:'pack',weapon:'great_ice'});}); await g.click('#tojoin'); for (const d of code.trim()) await g.click(`[data-n="${d}"]`); await g.click('#jn'); await g.waitForTimeout(600);
+ await g.evaluate(()=>{localStorage.setItem('penpen-name','ゲスト'); Object.assign(__dbg.save.eq,{head:'witch',body:'pack',weapon:'great_ice'});}); await g.click('#t-fri'); await g.click('#tojoin'); for (const d of code.trim()) await g.click(`[data-n="${d}"]`); await g.click('#jn'); await g.waitForTimeout(600);
  // CPUなし（1対1）
  await h.click('#cpuf'); await h.waitForTimeout(300);
  console.log('H room:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,200));
@@ -44,7 +44,7 @@ const fs=require('fs');
  await h.click('#again'); await h.waitForTimeout(500);
  console.log('H back:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,250));
  // 新しいゲストが入って2試合目
- const g2=await mk('G2'); await g2.waitForTimeout(2800); await g2.evaluate(()=>{localStorage.setItem('penpen-name','にばんめ'); Object.assign(__dbg.save.eq,{head:'none',body:'none',weapon:'none'});}); await g2.click('#tojoin'); for (const d of code.trim()) await g2.click(`[data-n="${d}"]`); await g2.click('#jn'); await g2.waitForTimeout(600);
+ const g2=await mk('G2'); await g2.waitForTimeout(2800); await g2.evaluate(()=>{localStorage.setItem('penpen-name','にばんめ'); Object.assign(__dbg.save.eq,{head:'none',body:'none',weapon:'none'});}); await g2.click('#t-fri'); await g2.click('#tojoin'); for (const d of code.trim()) await g2.click(`[data-n="${d}"]`); await g2.click('#jn'); await g2.waitForTimeout(600);
  await h.click('#go'); await h.waitForTimeout(4200);
  console.log('match2 H',await hud(h),' G2',await hud(g2)); console.log('gear2 seen by H:',await gear(h));
  await h.click('#again').catch(()=>{});

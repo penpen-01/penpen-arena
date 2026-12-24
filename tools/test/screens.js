@@ -83,7 +83,8 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
       await click('#h-set'); await p.waitForTimeout(200);
       await click('#nm-edit'); await p.waitForTimeout(200); await p.fill('#nm', 'テスト'); await click('#nb-ok'); await p.waitForTimeout(200);
       console.log('name', await p.evaluate(() => document.querySelector('#h-name').textContent + ' / ' + __dbg.player.name));
-      await click('#h-close'); await click('#h-vs'); await p.waitForTimeout(200);
+      await click('#h-close'); await click('#h-vs'); await p.waitForTimeout(200); await shot('vs-cpu');
+      await click('#t-fri'); await p.waitForTimeout(200); await shot('vs-fri');
       await click('#tojoin'); await p.waitForTimeout(200);
       for (const n of ['1', '2', '3', 'del', '9', '9', '9']) await click(`#h-cb [data-n="${n}"]`);
       await p.keyboard.press('Backspace'); await p.keyboard.press('Digit8');
@@ -92,7 +93,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
       await click('#jn'); await p.waitForTimeout(800);
       console.log('join msg', await p.evaluate(() => document.querySelector('#msg').textContent));
       await click('#h-close'); await p.waitForTimeout(100);
-      await click('#prac'); await p.waitForTimeout(1500);
+      await click('#t-prac'); await p.waitForTimeout(200); await shot('vs-prac'); await click('#prac'); await p.waitForTimeout(1500);
       console.log('practice', await p.evaluate(() => [__dbg.gs, __dbg.mode, document.querySelector('#top').textContent, document.querySelector('.slot[data-slot="0"] span').textContent].join(' | ')));
       await shot('prac');
       await click('#quit'); await p.waitForTimeout(600);

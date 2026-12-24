@@ -39,7 +39,7 @@ const SP = __dirname + '/out';
   await p.locator('[data-back]:visible').first().tap(); await p.waitForTimeout(300);
 
   // ----- れんしゅう：最初から3発持っている -----
-  await p.tap('#h-vs'); await p.waitForSelector('#prac'); await p.tap('#prac'); await p.waitForFunction(() => __dbg.gs === 'play');
+  await p.tap('#h-vs'); await p.tap('#t-prac'); await p.waitForSelector('#prac'); await p.tap('#prac'); await p.waitForFunction(() => __dbg.gs === 'play');
   await wait(.4);
   const W0 = await ev(() => __dbg.player.weapon);
   r = await ev(() => { const b = document.querySelector('.slot.bslot'); return [__dbg.player.inv.rocket, b && !b.hidden, b && b.querySelector('em').textContent, __dbg.fighters.filter(f => !f.isPlayer).every(f => f.inv.rocket === 0)]; });

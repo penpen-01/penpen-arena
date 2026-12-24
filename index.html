@@ -299,7 +299,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 :root{--ui-navy:#0f2147;--ui-panel:#142954;--ui-off:#1b366b;--ui-line:#0d1c3c;--ui-y:#ffd426;--ui-cyan:#29d3ff;--ui-red:#e63946}
 body[data-gs=home] #c{visibility:hidden}
 body[data-gs=home]:not(.prev) #game{background:radial-gradient(ellipse at 50% 48%,#224a85,#0000 75%),var(--ui-navy)}
-#home .plate,#home .chips{font-family:"Noto Sans JP","M PLUS Rounded 1c",sans-serif}
+#home .plate,#home .chips,#home .card.full,.btlbtn{font-family:"Noto Sans JP","M PLUS Rounded 1c",sans-serif}
 .hln{position:absolute;left:-60px;right:-60px;top:35px;height:3px;background:var(--ui-y)}
 .scale .plate{position:absolute;left:14px;top:6px;height:62px;width:262px;padding:0;background:none;border:0;color:#fff;text-align:left}
 .plate::before,.plate::after{content:"";position:absolute;transform:skewX(-14deg)}
@@ -371,6 +371,50 @@ body[data-gs=home]:not(.prev) #game{background:radial-gradient(ellipse at 50% 48
 .cpick button small{display:block;font-size:9px;font-weight:700;color:#cfe6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cpick button.on{background:#f2b632;border-color:#fff;color:#3b2500}.cpick button.on small{color:#5a3d00}
 .cbody .gobar .mb{width:100%}
+/* たいせん（スーパーUI。2026-12-24）：#h-card に .full をつけて全画面にする。枠・文字・タブは CSS、絵だけ img/ui/rule-*.webp。
+   カードは枠を斜めにして（--sk）、中の絵と文字は逆に戻す */
+.scale .card.full{left:0;top:0;right:0;bottom:0;width:auto;margin:0;max-height:none;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;animation:none}
+#home:has(.card.full:not([hidden]))>:not(.card){display:none}
+.full .chd{position:absolute;left:0;top:7px;height:42px;padding:0;border:0;gap:14px;z-index:2}
+.full .chd b{font-size:25px;font-weight:900;color:#fff;-webkit-text-stroke:6px var(--ui-line);paint-order:stroke fill;text-shadow:0 3px 0 var(--ui-line);white-space:nowrap}
+.scale .full .back{position:relative;width:64px;height:42px;border:0;border-radius:0;background:none;color:var(--ui-navy);z-index:0}
+.full .back::before{content:"";position:absolute;z-index:-1;left:-60px;right:3px;top:0;bottom:0;transform:skewX(-10deg);border-radius:6px;background:linear-gradient(#ffe04a,#ffc814);border:2px solid var(--ui-line);box-shadow:0 4px 0 #081127}
+.full .back svg{width:22px;height:22px}.full .back path{stroke:var(--ui-line);stroke-width:4}
+.scale .full .cbody{flex:1;padding:0;gap:0;overflow:visible;font-size:14px}
+.vtabs{flex:none;height:54px;padding-left:212px;display:flex;align-items:flex-end;gap:8px;border-bottom:4px solid var(--ui-y)}
+.scale .vtabs button{position:relative;width:184px;height:40px;padding:0;border:0;background:none;color:#fff;font-size:16px;font-weight:900;z-index:0}
+.vtabs button::before{content:"";position:absolute;z-index:-1;inset:0 3px -1px;transform:perspective(60px) rotateX(9deg);transform-origin:50% 100%;border-radius:7px 7px 0 0;background:linear-gradient(#24478a,var(--ui-off));border:2px solid #0b1a3a;border-bottom:0}
+.scale .vtabs .on{color:var(--ui-line)}.vtabs .on::before{background:linear-gradient(#ffe04a,var(--ui-y));border-color:var(--ui-line)}
+.vbody{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.vgrid{display:flex;gap:26px;transform:scale(var(--hv,1))}
+.vbar{flex:none;height:66px;padding:0 24px 0 22px;display:flex;align-items:center;justify-content:space-between;background:#0c1a3bd9;border-top:3px solid #29508f}
+.full #msg{color:#ffe27a;font-weight:800;font-size:14px;margin-top:10px}.full #msg:empty{display:none}
+.scale .vc{--sk:-7.35deg;position:relative;width:172px;height:232px;padding:0;border:0;background:none;color:#fff;transition:transform .09s cubic-bezier(.3,1.8,.5,1),filter .09s}
+.vc .fr{position:absolute;inset:0;transform:skewX(var(--sk));border-radius:9px;overflow:hidden;background:linear-gradient(#18336a,var(--ui-panel));border:4px solid #8fa9d6;box-shadow:0 0 0 3px var(--ui-line),0 6px 0 2px #081127}
+.vc .fr img{position:absolute;top:0;left:-10.250px;width:184.500px;height:auto;transform:skewX(calc(var(--sk) * -1));pointer-events:none}
+.vc .tx{position:absolute;left:-14px;right:14px;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.vc .nm{font-size:23px;font-weight:900;line-height:1.1;white-space:nowrap;-webkit-text-stroke:6px var(--ui-line);paint-order:stroke fill;text-shadow:0 2px 0 var(--ui-line)}
+.vc .tg{display:flex;gap:6px}.vc .tg i{font-style:normal;font-size:11.5px;font-weight:900;line-height:19px;padding:0 7px;border-radius:4px;transform:skewX(-8deg);white-space:nowrap;background:#2c4d8c;color:#e6efff}.vc .tg i:first-child{background:var(--ui-y);color:var(--ui-line)}
+.vc.on{transform:scale(1.045);z-index:1}
+.vc.on .fr{border-color:var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 0 0 6px #ffe98a,0 0 22px 6px #ffd42699}
+.vc.on::before,.vc.on::after{content:"";position:absolute;z-index:2;width:30px;height:30px;border:6px solid var(--ui-y);filter:drop-shadow(0 0 1px #6b5200);transform:skewX(var(--sk))}
+.vc.on::before{left:5px;top:-11px;border-right:0;border-bottom:0}.vc.on::after{right:5px;bottom:-11px;border-left:0;border-top:0}
+.vc:active,.vc.tapping{transform:translateY(4px) scale(.98);filter:brightness(1.15)}
+.vc:focus-visible,.btlbtn:focus-visible,.vtabs button:focus-visible,.cpusel:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* 絵がまだないカード（仮のしるし。絵ができたら img にかえる） */
+.vc.wide{width:270px;height:216px}.vc .ph{position:absolute;left:0;right:0;top:0;height:142px;display:grid;place-items:center;background:radial-gradient(circle,#4aa3e0,#1f5aa8 75%)}
+.vc .ph.r{background:radial-gradient(circle,#ff8a5c,#cf3b36 75%)}.vc .ph.g{background:radial-gradient(circle,#ffe27a,#e79a1c 75%)}.vc .ph svg{width:92px;height:92px;transform:skewX(calc(var(--sk) * -1));filter:drop-shadow(0 4px 0 #0d1c3c66)}
+.scale .btlbtn{position:relative;height:50px;min-width:226px;padding:0 24px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;z-index:0;transition:transform .09s cubic-bezier(.3,1.8,.5,1),filter .09s}
+.btlbtn::before{content:"";position:absolute;z-index:-1;inset:0;transform:skewX(-12deg);border-radius:9px;background:linear-gradient(#ff6248,#dc2f2f);border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 6px 0 2px #081127,0 0 16px 4px #ff8a3a66}
+.btlbtn svg{width:32px;height:32px}.btlbtn span{font-size:22px;font-weight:900;line-height:1.05;white-space:nowrap;-webkit-text-stroke:5px #5a1020;paint-order:stroke fill}.btlbtn small{display:block;font-size:11.5px;font-weight:900;-webkit-text-stroke:0;color:#ffe98a;margin-top:4px}
+.btlbtn:active,.btlbtn.tapping{transform:translateY(4px) scale(.98);filter:brightness(1.18)}
+.btlbtn:disabled{filter:grayscale(.7);opacity:.6}
+.scale .cpusel{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:9px;border:2px solid #4b77bd;background:var(--ui-off);color:#fff;font-weight:900;font-size:14px;max-width:470px}
+.cpusel small{font-size:12px;color:#a9c2ea;font-weight:900;flex:none}.cpusel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpusel::after{content:"▲";font-size:11px;color:var(--ui-y)}.cpusel[aria-expanded=true]{border-color:var(--ui-y)}.cpusel[aria-expanded=true]::after{content:"▼"}
+.cpupop{position:absolute;left:22px;bottom:74px;width:620px;z-index:5;padding:10px;border-radius:12px;background:var(--ui-panel);border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 10px 30px #000a;display:flex;flex-direction:column;gap:8px}
+.cpupop .seats{display:flex;gap:8px}.cpupop .seat{flex:1 1 0;min-width:0;color:#fff;min-height:46px}.cpupop .seat small{display:none}
+.cpupop .cpick{grid-template-columns:repeat(5,1fr);gap:6px}.cpupop .cpick button{min-height:46px;font-size:13px;color:#fff}.cpupop .cpick button.on{color:#3b2500}.cpupop .cpick small{font-size:10px}
+.full .codev{margin:0 0 10px}.full .pad{width:330px}.full .pad button{height:42px}
 body[data-spect] #joy,body[data-spect] .btn,body[data-spect] #slots{display:none!important}
 /* 1人用のムービー（ボス戦の紹介など）：HUD・ボタン・札を隠して、上下に黒い帯・名前を大きく・右下にスキップ */
 #cine{position:absolute;inset:0;z-index:5;pointer-events:none;display:none}

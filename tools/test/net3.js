@@ -10,7 +10,7 @@ const fs=require('fs');
  const h=await mk('H'); await h.waitForTimeout(3000);
  // stub は描画しないので背景を色付けしてパネルだけ確認
  await h.screenshot({path:__dirname+'/out/n-title.png'});
- await h.click('#mk'); await h.waitForSelector('.code'); await h.waitForTimeout(300);
+ await h.click('#t-fri'); await h.click('#mk'); await h.waitForSelector('.code'); await h.waitForTimeout(300);
  await h.screenshot({path:__dirname+'/out/n-room.png'});
  await h.click('#leave'); await h.waitForTimeout(300);
  await h.click('#cpu'); await h.waitForSelector('#cpugo'); await h.click('#cpugo'); await h.waitForTimeout(500);
