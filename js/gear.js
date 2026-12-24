@@ -537,7 +537,7 @@ const K = [[0, 1.335, 0, .33, 0], [.04, 1.478, -.015, .245, .2], [.08, 1.622, -.
     return B.geo();
   }
   const RED = { red: 0xda362e, dark: 0xa8292c, lite: 0xe34a3c, in: 0xa92a2d, inD: 0x861f26 };
-  const BLUE = { red: 0x2f64ba, dark: 0x234a92, lite: 0x4078cc, in: 0x24488c, inD: 0x1b3870 };   // 騎士のマント（前からある装備。20種ができたら消す）
+  const BLUE = { red: 0x2f64ba, dark: 0x234a92, lite: 0x4078cc, in: 0x24488c, inD: 0x1b3870 };   // 騎士のマント（赤マントの色ちがい。20種ができても残す＝作者 2026-12-24）
   const css = c => { const o = {}; for (const k in c) o[k] = '#' + c[k].toString(16).padStart(6, '0'); return o; };
   const GEO = {}, once = (k, f) => GEO[k] || (GEO[k] = f());
   const cape = (key, col) => () => {

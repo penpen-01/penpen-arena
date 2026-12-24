@@ -31,5 +31,11 @@ const { chromium } = require('playwright'); const fs = require('fs');
   let ans = 'まちがい'; p.on('dialog', d => d.accept(ans)); const load = async () => { await p.tap('#dt-in'); await p.waitForTimeout(100); await p.tap('#dt-in'); };
   await p.tap('#h-plate'); await p.waitForSelector('#dt-in'); await load(); await p.waitForTimeout(400); ok(await ev(() => __dbg.gs) === 'home', 'まちがった文字は読みこまない');
   ans = code; await Promise.all([p.waitForNavigation(), load()]); await boot(); ok(await ev(() => __dbg.save.wins.cpu === 7 && localStorage.getItem('penpen-name') === 'テスト'), '読みこむ');
+  // ゲームの更新：取れないときは読みこみなおさない・取れたら読みこみなおして知らせる（データは消えない）
+  await p.tap('#h-set'); await p.waitForSelector('#sets'); await p.tap('#st-data'); const bad = r => r.abort(); await p.route('**/js/gear.js', bad);
+  await ev(() => { window.__same = 1; }); await p.tap('#up-go'); await p.waitForFunction(() => /更新できません/.test(document.querySelector('#toast').textContent)); await p.waitForTimeout(300);
+  ok(await ev(() => window.__same === 1 && !document.querySelector('#up-go').disabled), '更新：取れないときは そのまま'); await p.unroute('**/js/gear.js', bad);
+  await Promise.all([p.waitForNavigation(), p.tap('#up-go')]); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title'); await p.waitForTimeout(500); await shot('up');
+  ok(await ev(() => !window.__same && /最新です/.test(document.querySelector('#toast').textContent) && __dbg.save.wins.cpu === 7), '更新：読みこみなおして知らせる');
   console.log(errs.join('\n') || 'NO ERRORS'); console.log(ng ? 'NG ' + ng : '全部合格'); await b.close();
 })();

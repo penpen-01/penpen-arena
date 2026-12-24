@@ -6026,6 +6026,7 @@ function renderSet(el, all) {
   const data = () => `<div class="snd"><b>なまえ</b><em>${esc(myName())}</em><button class="ybtn" id="nm-edit">変える</button></div>
     <div class="snd"><b>セーブを写す</b><button class="ybtn" id="dt-out">コピー</button><button class="ybtn" id="dt-in">読みこむ</button></div>
     <div class="snd"><b>全部消す</b><button class="ybtn red" id="dt-del">消す</button></div>
+    <div class="snd"><b>ゲームの更新</b><button class="ybtn" id="up-go">最新にする</button></div>
     <p class="note">データは このブラウザの中だけにあります。機種を変えるときは「コピー」した文字を、新しいほうで「読みこむ」</p>`;
   el.innerHTML = `<div class="stabs">${Object.keys(SETS).filter(k => all || k !== 'data').map(k => `<button id="st-${k}" data-st="${k}"${on(k === setTab)}><svg viewBox="0 0 24 24" aria-hidden="true">${SETS[k][2]}</svg>${SETS[k][0]}</button>`).join('')}</div>
     <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${setTab === 'data' ? data() : SETS[setTab][1].map(row).join('')}${setTab === 'snd' ? `<p class="note">${Snd.ok === false ? 'このブラウザでは音を出せません' : 'iPhone は、消音スイッチが入っていると鳴りません'}</p>` : ''}</div>`;
@@ -6036,6 +6037,7 @@ function renderSet(el, all) {
 }
 // データ：書き出しは文字（save と なまえ。合言葉は入れない）。読みこむ・消すは2回押し
 function bindData() {
+  $('#up-go').addEventListener('click', e => gameUpdate(e.currentTarget));
   $('#nm-edit').addEventListener('click', openName);
   $('#dt-out').addEventListener('click', async () => {
     const t = 'PENPEN1:' + btoa(unescape(encodeURIComponent(JSON.stringify({ save, name: myName() }))));
@@ -6051,6 +6053,22 @@ function bindData() {
   });
   twice('#dt-del', '本当に消す', () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('penpen-name'); } catch (e) {} location.reload(); });
 }
+// ゲームの更新：ホーム画面に置いたアプリは、落とさないと新しい版にならない。このページが使ったファイルを全部サーバーから取りなおして
+//（cache: 'reload' は、ブラウザの中の写しも新しくする）、読みこみなおす。1つでも取れなければ、そのまま遊べるように読みこみなおさない
+const UPK = 'penpen-up'; let upNew = false;
+async function gameUpdate(b) {
+  if (b.disabled) return; b.disabled = true; const was = b.textContent; b.textContent = '確かめ中…';
+  const dir = new URL('.', location.href).href, stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
+  const urls = new Set([location.href.split('#')[0], ...[...document.scripts].map(s => s.src), ...performance.getEntriesByType('resource').map(r => r.name)].filter(u => u.startsWith(dir)));
+  const get = async (u, cache) => { const r = await fetch(u, { cache, signal: stop.signal }); if (!r.ok) throw Error(u); return new Uint8Array(await r.arrayBuffer()); };
+  try {
+    await Promise.all([...urls].map(async u => { const a = await get(u, 'force-cache').catch(() => null), n = await get(u, 'reload'); if (!a || a.length !== n.length || a.some((v, i) => v !== n[i])) upNew = true; }));
+  } catch (e) { stop.abort(); b.disabled = false; b.textContent = was; toast('更新できませんでした。電波のよい所でもう一度'); return; } finally { clearTimeout(t); }
+  if (gs !== 'home') { toast('新しい版は、次に開いたときに変わります'); return; }   // 待っている間に試合を始めた
+  try { sessionStorage.setItem(UPK, upNew ? 'new' : 'same'); } catch (e) {}
+  location.reload();
+}
+function upDone() { let v = null; try { v = sessionStorage.getItem(UPK); sessionStorage.removeItem(UPK); } catch (e) {} if (v) toast(v === 'new' ? '新しい版になりました' : 'いまの版が最新です'); }
 // 部屋番号のテンキー
 let codeIn = '';
 function showCode() { const v = $('#codev'); if (v) [...v.children].forEach((e, i) => { e.textContent = codeIn[i] || ''; e.classList.toggle('cur', i === codeIn.length); }); }
@@ -7576,7 +7594,7 @@ if (Net.mock) window.__dbg = { get fighters() { return fighters; }, get player()
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
   step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); player.gearTick(1 / 60); } } };
-function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
+function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST };
 function startPrev() {
