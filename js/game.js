@@ -629,7 +629,7 @@ const HEADS = {
   viking: { name: 'バイキングホーン兜', role: '鋲を打った紺の兜。両わきに大きなツノ' },
   goggle: { name: 'スナイパーゴーグル', role: '額に2つ、右目の前に1つのレンズ' },
   silk: { name: 'スチームシルクハット', role: 'ゴーグルと歯車をつけた、こげ茶の高い帽子' },
-  explorer: { name: '探検ライトヘルメット', role: '正面にライトをつけたベージュの探検帽' },
+  explorer: { name: '探検ライトヘルメット', role: '正面にライト、くちばしの下にあごひもの探検帽' },
 };
 const BODIES = {
   none: { name: 'なし' },
@@ -897,7 +897,7 @@ const TULIP = [[0, .5184], [.0198, .5004], [.0288, .4896], [.036, .4788], [.0432
 // 武器の部品キット（js/weapons.js）
 const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP }) : null;
 // 頭と体の装備の部品キット（js/gear.js）
-const GK = window.GearKit ? GearKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth }) : null;
+const GK = window.GearKit ? GearKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth, TULIP }) : null;
 // 工房で変えた武器の色（GD.look：{ 武器: { 'sword.blade.flat': '#rrggbb' } }）。元の色の材質の名前は GD.lookBase に残す（工房が読む）
 GD.lookBase = {};
 if (WK) {
