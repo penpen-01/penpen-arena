@@ -309,22 +309,16 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .pad .ok{background:linear-gradient(#34c39a,#16906f)}
 .pad button:disabled{opacity:.5}
 .cbody .row2{display:flex;gap:6px}.cbody .row2 .mb{flex:1 1 0;min-width:0;padding:0 10px}
-/* タイトル */
-#title{pointer-events:auto;cursor:pointer}
-.tlogo{position:absolute;left:5%;top:15%;width:52%;max-width:480px;text-align:center}
-.tlogo .w{position:relative;display:inline-block;font:900 76px/1 "M PLUS Rounded 1c",sans-serif;letter-spacing:-.01em}
-.tlogo .w span{-webkit-text-stroke:7px #1b2f57;paint-order:stroke fill;text-shadow:0 6px 0 #1b2f57;color:#fff}
-.tlogo .w span+span{color:#ffc928}
-.tlogo .w i{position:absolute;top:-30px;width:20px;height:46px;background:linear-gradient(90deg,#ffe27a,#f2b632);clip-path:polygon(50% 0,100% 100%,0 100%)}
-.tlogo .w i:nth-of-type(1){left:52%;transform:rotate(-22deg)}.tlogo .w i:nth-of-type(2){left:64%;transform:rotate(22deg)}
-.tlogo .rib{display:inline-block;margin-top:6px;background:#1b2f57;color:#ffc928;font:900 17px/1.3 "M PLUS Rounded 1c",sans-serif;letter-spacing:.06em;padding:3px 18px;border-radius:5px;border:2px solid #ffc928}
-.tlogo .jp{font-size:13px;font-weight:900;color:#fff;margin-top:5px;text-shadow:0 0 3px #1b2f57,0 0 3px #1b2f57,0 0 3px #1b2f57}
-.ttap{position:absolute;left:5%;width:52%;max-width:480px;bottom:16%;margin:0;text-align:center}
-.ttap span{display:inline-block;background:#1b2f57d9;color:#fff;font-weight:900;font-size:18px;padding:8px 28px;border-radius:30px;border:2px solid #ffc928;letter-spacing:.1em;animation:blink 1.4s ease-in-out infinite}
-@keyframes blink{50%{opacity:.45}}
-.tver,.tabout{position:absolute;bottom:8px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000}
+/* タイトル（スーパーUI。2026-12-24）：1枚絵（img/ui/title.webp。ロゴも絵の中）の上に、ボタンと小さい文字だけ。3Dは描かない（js の frame） */
+#title{pointer-events:auto;cursor:pointer;font-family:var(--uf)}
+body[data-gs=title] #c{visibility:hidden}
+body[data-gs=title] #game{background:#dac6a5 url(img/ui/title.webp) 50% 10%/cover}
+.ttap{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center}
+.ttap span{display:inline-block;min-width:206px;padding:8px 24px 9px;border-radius:30px;border:3px solid var(--ui-line);background:linear-gradient(#ffe04a,#ffc814);box-shadow:inset 0 0 0 2px #fff3b8,0 0 0 2px var(--ui-y),0 5px 0 2px #0a1530;color:var(--ui-line);font-weight:900;font-size:19px;line-height:23px;animation:tpulse 1.5s ease-in-out infinite}
+@keyframes tpulse{50%{transform:scale(1.05);filter:brightness(1.08)}}
+.tver,.tabout{position:absolute;bottom:8px;font-size:11px;font-weight:900;color:#fff;text-shadow:0 0 3px #0d1c3c,0 1px 3px #0d1c3c,0 0 6px #0d1c3c}
 .tver{left:12px}.tabout{right:12px}
-#t-area{left:52%;right:0;top:4%;bottom:2%}
+.sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 /* ホーム（スーパーUI。2026-12-24）：絵のカードだけの2D。3Dは描かない（js の frame）。カードの絵は img/ui（作者の案から切り出し。決まった文字は絵のまま、変わる文字は Noto Sans JP）
    色の決まり --ui-*（ほかの画面もこれに合わせていく）。大きさは案の画像（幅2000）× .385、--hm は画面が広いときの拡大 */
 :root{--ui-navy:#0f2147;--ui-panel:#142954;--ui-off:#1b366b;--ui-line:#0d1c3c;--ui-y:#ffd426;--ui-cyan:#29d3ff;--ui-red:#e63946;--uf:"Noto Sans JP","M PLUS Rounded 1c",sans-serif}
@@ -621,13 +615,13 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   <div class="scale" id="pause" role="dialog" aria-label="ポーズ" hidden></div>
   <div class="hud" id="cine"><i class="cbar"></i><i class="cbar b"></i><div class="ui" id="cine-t"><small></small><b></b></div><button id="cine-skip">スキップ ▶</button></div>
 
-  <!-- タイトル：左にロゴ、右にペンペン（#t-area の中にカメラを合わせる） -->
+  <!-- タイトル：1枚絵（#game の背景）の上にボタンだけ -->
   <div class="scale" id="title" hidden>
-    <div class="tlogo"><div class="w"><span>PEN</span><span>PEN</span><i></i><i></i></div><br><div class="rib">DIORAMA BATTLE ARENA</div><div class="jp">ペンペン：ジオラマバトルアリーナ</div></div>
+    <h1 class="sr">PENPEN DIORAMA BATTLE ARENA</h1>
+    <div class="htr"><button class="rb" id="t-help" aria-label="あそびかた"><img src="img/ui/help.webp" alt=""></button><button class="rb" id="t-set" aria-label="せってい"><img src="img/ui/set.webp" alt=""></button></div>
     <p class="ttap"><span id="t-tap">タップしてスタート</span></p>
     <div class="tver">ベータ版</div>
     <a class="tabout" href="about.html">このゲームについて</a>
-    <div class="area" id="t-area"></div>
   </div>
 
   <!-- ホーム：絵のカード5枚（押すと、まん中にカードが開く）・下にいまのそうび -->

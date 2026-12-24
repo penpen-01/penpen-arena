@@ -1655,7 +1655,6 @@ function sfx(name, f, v = 1) {
   if (f && f.pos) {
     const ear = (gs === 'play' || gs === 'ending' || gs === 'count') && player ? player.pos : camera.position;
     v *= clamp(1.3 - Math.hypot(f.pos.x - ear.x, f.pos.z - ear.z) / 24, .15, 1);
-    if (gs === 'title') v *= .45;   // タイトルの見せ技は控えめに
     if (f !== player) { const q = toScreen(f.pos); pan = q.ok ? clamp(q.x / GW * 2 - 1, -1, 1) * .5 : 0; }
   }
   Snd.play(name, v, pan);
@@ -4717,7 +4716,7 @@ function setFov(f) { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camer
 const CAM_CRAWL = { h: .55, p: .1 };
 function updateCamera(dt) {
   if (gs === 'home' || gs === 'equip' || gs === 'zukan') { viewCamera(dt); return; }
-  if (gs === 'title') { titleCamera(); return; }
+  if (gs === 'title') return;   // 1枚絵（3Dは描かない）
   if (gs === 'room') { orbitCamera(); return; }
   if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); return; }
   if (cineCamera(dt)) return;
@@ -5683,7 +5682,7 @@ function syncGs() {
   setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
   document.body.toggleAttribute('data-solo', mode === 'solo' && !isMenu());   // 1人用の試合中（solo.js が CSS で使える）
   // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
-  const bg = gs === 'home' ? '#0f2147' : studioOn ? '#17335d' : '#f1dfc2';
+  const bg = gs === 'title' ? '#dac6a5' : gs === 'home' ? '#0f2147' : studioOn ? '#17335d' : '#f1dfc2';
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (gs !== 'home' && gs !== 'equip' && gs !== 'zukan' && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') setPause(false);
@@ -5691,7 +5690,12 @@ function syncGs() {
 
 // ----- タイトル -----
 function renderTitle() { spawnRoster(titleRoster()); gs = 'title'; syncGs(); }
-$('#title').addEventListener('click', e => { if (gs === 'title' && !e.target.closest('a')) { goHome(); sfx('start'); } });
+// どこを押してもホームへ。右上の「？」と歯車は、ホームへ行ってそのカードを開く
+$('#title').addEventListener('click', e => {
+  if (gs !== 'title' || e.target.closest('a')) return;
+  const b = e.target.closest('button'); goHome(); sfx('start');
+  if (b && b.id === 't-help') openCard('help'); else if (b && b.id === 't-set') { setTab = 'snd'; openCard('set'); }
+});
 
 // ----- ホーム -----
 // ホームでは自分のペンペン1羽だけを、ものさしの上に立たせる
@@ -6037,12 +6041,7 @@ function homeInput(f, dt, faceYaw) {
   } else f.yaw += angDiff(f.yaw, faceYaw) * Math.min(1, dt * 5);
   return inp;
 }
-let demoT = 2;
 function lobbyTick(dt) {
-  // タイトルでは、ときどき誰かが技を見せる
-  if (gs === 'title' && (demoT -= dt) <= 0) {
-    demoT = rnd(1.4, 2.6); queueAct(pick(fighters), pick(['atk', 'atk', 'skl', 'jump', 'dodge']));
-  }
   for (const f of fighters) {
     const inp = homeInput(f, dt, f.homeYaw);
     if (f.lobIn && gs !== 'room' && f.state === 'idle' && (f.lobK !== 'jump' || f.ground)) {
@@ -6090,14 +6089,6 @@ function viewCamera(dt) {
   camera.position.set(lob.focus.x + Math.sin(lob.a) * cp * d, lob.focus.y + Math.sin(lob.p) * d, lob.focus.z + Math.cos(lob.a) * cp * d);
   if (!studioOn && camera.position.y < .35) camera.position.y = .35;
   camera.lookAt(lob.focus);
-}
-// タイトル：ロゴの右側に自分のペンペンを大きく。うしろに仲間が並び、カメラはゆっくり左右にゆれる
-function titleCamera() {
-  const f = fighters[0]; if (!f) return;
-  layoutTo($('#t-area'), 2.25); setFog(11, 42);
-  const a = .98 + (reduce ? 0 : Math.sin(clock * .13) * .12), p = .08, d = lob.fit, c = V3(f.home.x, f.home.y + .98, f.home.z);
-  camera.position.set(c.x + Math.sin(a) * Math.cos(p) * d, c.y + Math.sin(p) * d, c.z + Math.cos(a) * Math.cos(p) * d);
-  camera.lookAt(c);
 }
 // 部屋：ものさしの上に並んだペンペンのまわりを、ゆっくり回る
 function orbitCamera() {
@@ -7394,6 +7385,7 @@ window.PenGame = PenGame;
 
 // ---------- loop ----------
 let last = performance.now(), clock = 0;
+let warm = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!save.opt.fps && now - last < 30) return;   // せってい：30コマ（電池がもつ）
@@ -7437,7 +7429,8 @@ function frame(now) {
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); updateTrails(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
   pressed.clear(); camDX = camDY = 0; aimDX = aimDY = 0;
-  if (gs !== 'home' || PREV !== null) renderer.render(scene, camera);   // ホームは2Dの絵だけ（3Dは描かないので軽い。電池ももつ）
+  if (gs === 'title' && ++warm === 20) renderer.compile(scene, camera);   // 絵が出たあとに裏で3Dの準備を1回だけ（最初の試合で止まりにくくする）
+  if ((gs !== 'home' && gs !== 'title') || PREV !== null) renderer.render(scene, camera);   // タイトルとホームは2Dの絵だけ（3Dは描かないので軽い。電池ももつ）
 }
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
