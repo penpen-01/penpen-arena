@@ -54,7 +54,8 @@
 | `psheet.py` | `out/pose/` の画像を1枚のシートにまとめる |
 | `wshot.js <武器> <頭> [タイトル] [向き]` | 監修用：武器だけを右の横・左の横・ななめ前・ななめうしろから撮って `out/<頭>-sheet.png` にまとめる（三角形の数と描く回数も出る）。向きは z が前・-x が右の武器（銃・スナイパー・ロケットランチャー）に合わせてある。剣などは向き（JSON）を渡す。数秒 |
 | `gshot.js <頭の装備> <体の装備> <出力の頭> [題] [only,wear,move]` | 監修用：頭と体の装備のシート。`out/<頭>-only-head.png`・`-only-body.png`（品物だけ）・`-wear.png`（着けた形：正面・ななめ・横・うしろと寄り）・`-move.png`（試合のカメラで、走る・技・勝利画面など）。`WPN=武器` で武器も持たせる。例 `bash tools/test/run.sh "gshot.js crown cape g1 '王様の王冠＋勇者の赤マント'"` |
-| `gset.js <head か body> <出力の頭> <題> <装備の id …>` | 監修用：装備のまとまりを、お手本の絵（`docs/mockups/gear/`）と同じ向き・同じ大きさで並べる。3つごとに `out/<頭>-1.png`・`-2.png` …。三角形の数と描く回数も出る。`SIZE=700` で大きく撮る（1こまずつは `out/pose/`）。約6秒。例 `bash tools/test/run.sh "gset.js head hat '頭の装備：かぶる物' wizard viking silk"` |
+| `gset.js <head か body> <出力の頭> <題> <装備の id …>` | 監修用：装備のまとまりを、お手本の絵（`docs/mockups/gear/`）と同じ向き・同じ大きさで並べる。3つごとに `out/<頭>-1.png`・`-2.png` …。三角形の数と描く回数も出る。`SIZE=700` で大きく撮る（1こまずつは `out/pose/`）。`FLY=1` で飛んでいる形（翼・ジェットの炎）。約6秒。例 `bash tools/test/run.sh "gset.js head hat '頭の装備：かぶる物' wizard viking silk"` |
+| `gterr.js <頭の装備> <体の装備> <出力の頭>` | 監修用：装備を着けて、ためしの部屋の5つの地形の動き（滑る・よじ登り・はしご・ほふく・はねる）の途中を横とななめうしろから撮る。`out/<頭>-terr.png` |
 | `gref.js` | Gemini などに渡す資料（作者が新しい装備の絵を作るとき）：`out/gemini-1-sanmen.png` 三面図（何も着けていない）・`-2-basho.png` 装備を着けられる場所・`-3-kita.png` 着けた例の三面図・`-4-ichiran.png` もうある装備の一覧。望遠で撮るのでゆがまない。並べるのは `gref.py`。装備を作ったら `SHOTS` と `gref.py` の `A` に足す。約10秒 |
 | `gvid.js <頭の装備> <体の装備> <出力の頭>` | 監修用：装備の動きを試合の画面（れんしゅう）でそのまま録る。`out/<頭>-vid.mp4`（約8秒。走る・止まる・折り返して跳ぶ・ダッシュ）と、途中のコマ `out/pose/<頭>-vid.png`。約25秒 |
 

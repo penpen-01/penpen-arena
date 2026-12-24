@@ -638,11 +638,14 @@ const BODIES = {
   none: { name: 'なし' },
   cape: { name: '勇者の赤マント', role: '金の留め具の赤いマント。厚くて重い布' },
   kcape: { name: '騎士のマント', role: '青いマント。厚くて重い布' },
-  pack: { name: '冒険リュック', role: '寝袋つきの大きなリュック' },
+  pack: { name: '冒険おもちゃリュック', role: '木の定規がのぞく革のリュック。走るとはねる' },
   tread: { name: 'キャタピラの足', wip: true, role: '足がキャタピラになる' },
   armor: { name: '鎧', wip: true, role: '体をまもる鎧' },
-  wings: { name: '翼', wip: true, role: '背中の翼' },
+  wings: { name: 'カッコいい翼', role: '金の骨と白銀の羽。ふだんは たたみ、空中でひらく' },
   neck: { name: 'ネックレス', wip: true, role: '首かざり' },
+  // ここから下は 20種の装備（docs/gear.md）。番号を通信で送るので、末尾に足すだけ
+  zenmai: { name: 'スチームゼンマイ', role: '背中のねじ巻き。走ると速く回る' },
+  jet: { name: 'ジェットパック', role: '銀の筒から青い炎。速いほど大きくなる' },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
@@ -729,10 +732,10 @@ uniform mat4 uBox; uniform float uBoxR; varying vec3 vBx;
   #endif`, BOX_VR = `#ifdef BOX
   if (transformed.y > 0.0) transformed.y *= 1.0 + uBoxR;
   #endif`, BOX_FD = `#ifdef BOX
-uniform vec4 uBoxS, uBoxF; uniform float uBoxT, uBoxL, uBoxE; varying vec3 vBx;
+uniform vec4 uBoxS, uBoxF; uniform float uBoxT, uBoxL, uBoxE, uBoxB; varying vec3 vBx;
 #endif`, BOX_FM = `#ifdef BOX
   { float dx = abs(vBx.x) - uBoxS.x, dz = max(vBx.z - uBoxS.y, -vBx.z - uBoxS.z), d = max(dx, dz); vec2 f = dx > dz ? uBoxF.xy : uBoxF.zw;
-    if ((d > uBoxE || vBx.y > uBoxT + uBoxE) && d < f.y * uBoxL && vBx.y > uBoxS.w - min(d, f.y) * f.x + (d > f.y ? 0.03 : 0.006)) discard; }
+    if (vBx.z > uBoxB && (d > uBoxE || vBx.y > uBoxT + uBoxE) && d < f.y * uBoxL && vBx.y > uBoxS.w - min(d, f.y) * f.x + (d > f.y ? 0.03 : 0.006)) discard; }
   #endif`;
 const TOON_LIGHT = V3(.25, .72, .65).normalize();
 // 骨つきの形（ペンペンの体とヒレ。材質の skinning が true のときだけ）は、骨の計算をしてから塗る。骨のない形は今までと同じ計算
@@ -1462,9 +1465,6 @@ function gearMats() {
   GM.blue = toonMat(0x2e63b8, { shade: 0x9aa8d8 });
   GM.witch = toonMat(0x5b3a94, { shade: 0x9d90c8 });
   GM.witchB = toonMat(0x4a2f7a, { shade: 0x9d90c8 });
-  GM.pack = toonMat(0x7d8a45, { shade: 0xa9b0a0 });
-  GM.packD = toonMat(0x5e6a32, { shade: 0xa9b0a0 });
-  GM.leather = toonMat(0x8a5a2b, { shade: 0xb39a86 });
   for (const v of Object.values(GM)) SHARED.add(v);
   return GM;
 }
@@ -1498,13 +1498,6 @@ function buildGear(P, o) {
     tm(new THREE.ConeGeometry(.31, .82, 24), gm.witch, hat, 0, .4, 0);
     tm(new THREE.CylinderGeometry(.3, .31, .08, 24), gm.gold, hat, 0, .03, 0);
   }
-  if (o.body === 'pack') {
-    tm(new THREE.BoxGeometry(.6, .6, .3), gm.pack, back, 0, 0, -.1);
-    tm(new THREE.BoxGeometry(.62, .2, .33), gm.packD, back, 0, .22, -.1);
-    tm(new THREE.BoxGeometry(.34, .22, .1), gm.packD, back, 0, -.12, -.28);
-    const roll = tm(new THREE.CylinderGeometry(.13, .13, .74, 16), gm.leather, back, 0, .42, -.08); roll.rotation.z = Math.PI / 2;
-    for (const s of [-1, 1]) tm(new THREE.BoxGeometry(.06, .66, .05), gm.leather, back, .2 * s, .1, .08, 1, 1, 1, false);
-  }
 }
 
 // 箱の兜：箱からはみ出す所（体・ツノ・腕の付け根・体の装備の首元）だけ描かない（作者 2026-12-24「貫通したパーツの表示を消す」）。
@@ -1519,13 +1512,14 @@ function boxClip(P, r) {
     P.flips.forEach((F, i) => { const [h0, d0] = f(a.setFromMatrixPosition(F.pivot.matrixWorld).applyMatrix4(u.uBox.value)), [h1, d1] = f(b.setFromMatrixPosition(F.hand.matrixWorld).applyMatrix4(u.uBox.value)), k = h0 / (h0 - h1); L[i].value = h0 > 0 && h1 < 0 && d0 + (d1 - d0) * k < 1.1 ? 1 : 0; });
   };
   P.boxed = [];
-  const put = (root, uL, R = 0) => root.traverse(m => {
+  const put = (root, uL, R = 0, B = -9) => root.traverse(m => {
     const o = m.material; if (!m.isMesh || !o.uniforms || P.boxed.some(q => q[0] === m)) return;
-    const k = new THREE.ShaderMaterial({ uniforms: Object.assign({}, o.uniforms, u, { uBoxL: uL, uBoxE: m.userData.ol ? EO : E, uBoxR: { value: R } }), defines: Object.assign({ BOX: '' }, o.defines), vertexShader: o.vertexShader, fragmentShader: o.fragmentShader, fog: o.fog, side: o.side, transparent: o.transparent, depthWrite: o.depthWrite });
+    const k = new THREE.ShaderMaterial({ uniforms: Object.assign({}, o.uniforms, u, { uBoxL: uL, uBoxE: m.userData.ol ? EO : E, uBoxR: { value: R }, uBoxB: { value: B } }), defines: Object.assign({ BOX: '' }, o.defines), vertexShader: o.vertexShader, fragmentShader: o.fragmentShader, fog: o.fog, side: o.side, transparent: o.transparent, depthWrite: o.depthWrite });
     if (o.skinning) k.skinning = true; m.material = k; m.onBeforeRender = upd; P.boxed.push([m, o]);
   });
   put(P.body, { value: 9 }); for (const h of P.face.horn) put(h, { value: 9 }); P.flips.forEach((F, i) => put(F.mesh, L[i], .45));   // 腕は付け根を箱の中までのばす（上げたときに箱から離れて見えないように）
-  for (const q of P.gear) if (q !== r) for (const k in q.parts) put(q.parts[k], { value: 2.2 });   // マントは、ふたの先より外でも、ふたの高さより上は出さない
+  // マント（布）は、ふたの先より外でも、ふたの高さより上は出さない。背中のかたい物（リュックなど）は、箱のうしろに出ている所は残し、横へ突きぬける肩ひもだけ消す
+  for (const q of P.gear) if (q !== r) for (const k in q.parts) put(q.parts[k], { value: q.cloth ? 2.2 : 1 }, 0, q.cloth ? -9 : -.36);
 }
 
 // 頭と体の装備を外す
@@ -2471,7 +2465,10 @@ class Fighter {
     // 遠い羽は2コマに1回（形は体の座標で持つので、休んだコマも体といっしょに動く）
     if (camera.position.distanceToSquared(this.pos) > 196 && !this.gSkip) { this.gSkip = dt; return; }
     dt = Math.min(.1, dt + (this.gSkip || 0)); this.gSkip = 0;
-    const S = { P: p, t: clock, floor: this.gfl, fly: this.fly || 0 };   // fly：飛行・ホバリングの強さ（しくみができるまで 0。テストが動かす）
+    // v：横の速さ（場所の変わり方から。通信の相手でも同じ）・air：空中にいるか。どちらも急に変わらないようにならす
+    const g0 = this.gp || (this.gp = this.pos.clone()), d = dt > 0 ? Math.hypot(this.pos.x - g0.x, this.pos.z - g0.z) / dt : 0, k = 1 - Math.exp(-10 * dt); g0.copy(this.pos);
+    this.gv = (this.gv || 0) + ((d > 40 ? 0 : d) - (this.gv || 0)) * k; this.ga = (this.ga || 0) + ((this.ground || this.lad || this.clb || this.sld ? 0 : 1) - (this.ga || 0)) * k;
+    const S = { P: p, t: clock, floor: this.gfl, v: this.gv, air: this.ga, fly: this.fly || 0 };   // fly：飛行・ホバリングの強さ（しくみができるまで 0。テストが動かす）
     for (const r of p.gear) if (r.tick) r.tick(dt, S);
   }
   get W() { return this.Wd; }

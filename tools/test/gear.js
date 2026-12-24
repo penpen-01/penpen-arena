@@ -40,7 +40,7 @@ const only = process.argv.slice(2);
       const snap = () => { const a = []; for (const k in G.parts) G.parts[k].traverse(m => { if (m.isMesh && !m.userData.ol) { m.updateMatrix(); a.push(...m.matrix.elements); const q = m.geometry.attributes.position.array; for (let i = 0; i < q.length; i += 31) a.push(q[i]); } }); return a; }, diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
       o.tick = !!G.tick;
       if (G.tick) {
-        go(90); const a = snap(); go(40, { x: 0, z: 1 }); const b = snap(); o.run = +diff(a, b).toFixed(3);
+        go(90); const a = snap(); go(30, { x: 0, z: 1 }); let m = 0; for (let i = 0; i < 15; i++) { go(1, { x: 0, z: 1 }); m = Math.max(m, diff(a, snap())); } o.run = +m.toFixed(3);   // 約1歩ぶんの中で、いちばん大きい動き
         P.fly = 1; go(30); P.fly = 0; go(30);
         const t = performance.now(); for (let i = 0; i < 300; i++) P.gearTick(1 / 60); o.ms = +((performance.now() - t) / 300).toFixed(3);
       }

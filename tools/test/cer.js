@@ -47,6 +47,7 @@ const SP = __dirname + '/out';
       const p = f.p, W = { k, w: f.weapon, flip: 9, body: 9, foot: 9, inBody: 0, gear: 0, at: {} };
       const flips = p.flips.map(Fl => ({ m: Fl.pivot.children[0].children.find(c => c.isMesh), pv: Fl.pivot }));
       const gear = []; for (const g of [p.head, p.back]) if (g) g.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); gear.push(m); } });
+      for (const r of p.gear) for (const q in r.parts) r.parts[q].traverse(m => { if (m.isMesh && !m.userData.ol && m.position.z < -.3) { m.geometry.computeBoundingBox(); gear.push(m); } });   // リュックの袋（背負う所を中心に動く形）
       f.cerA = { k, t: 0, nofx: true }; f.sq = f.sqv = 0;
       for (let t = .04; t < 4.5; t += .04) {
         f.cerA.t = t - .04; f.cerAnim(.04); p.root.updateMatrixWorld(true);

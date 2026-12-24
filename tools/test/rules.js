@@ -137,7 +137,7 @@ const SP = __dirname + '/out';
   await shot('result-score');
   // 生き残り（今までのルール）
   await p.tap('#torule'); await p.waitForSelector('#cpugo'); await p.tap('[data-k="rule:surv"]'); await p.waitForTimeout(150);
-  await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');
+  await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); await wait(.1);   // 1コマ描いてから読む（描く前だと前の試合の文字のまま）
   r = await ev(() => [__dbg.fighters.length, document.querySelector('#top').textContent, getComputedStyle(document.querySelector('#score')).display]);
   ok(r[0] === 4 && r[1] === '残り 4人 / 2:30' && r[2] === 'none', '生き残り：今までどおり ' + r);
   await kill(0, 1); await wait(2);

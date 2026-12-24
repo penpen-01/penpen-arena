@@ -8,7 +8,7 @@ const AT = { head: [['crown', 'wizard', 'valkyrie', 'viking', 'knight'], ['goggl
 // [見出し, 角, 見下ろす角, 高さ, 画角の中の大きさ]。頭の絵は 正面から 0.26 左へまわった向き
 const V = kind === 'head' ? [['同じ向き', .26, .13, 1.225, 1.43], ['反対のななめ前', -.65, .15, 1.25, 1.5], ['横', -1.571, .1, 1.25, 1.5], ['うしろ（試合のカメラ）', 3.35, .3, 1.1, 1.75]]
   : [['同じ向き', .3, .1, .85, 1.9], ['反対のななめ前', -.65, .15, .85, 2.1], ['横', -1.571, .1, .85, 2.1], ['うしろ（試合のカメラ）', 3.35, .3, .85, 2.1]];
-const ZOOM = {};   // 枠からはみ出す物は、少し遠くから（例 { box: 1.18 }）
+const ZOOM = { zenmai: 1.12, jet: 1.05, wings: process.env.FLY ? 1.5 : 1 }, FLY = +process.env.FLY || 0;   // 枠からはみ出す物は少し遠くから。FLY=1 で飛んでいる形（翼を広げる・大きな炎）
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 400, height: 300 } })).newPage(), errs = [];
@@ -18,11 +18,11 @@ const ZOOM = {};   // 枠からはみ出す物は、少し遠くから（例 { b
   await p.click('#t-tap'); await p.waitForTimeout(200); await p.click('#h-eq'); await p.waitForFunction(() => __dbg.gs === 'equip');
   const cells = [];
   for (const id of ids) {
-    const r = await p.evaluate(([kind, id, V, S, zm]) => {
+    const r = await p.evaluate(([kind, id, V, S, zm, fly]) => {
       const D = __dbg, T = THREE, R = D.renderer, f = D.player, cam = new T.PerspectiveCamera(20, 1, 1.5, 12), rt = new T.WebGLRenderTarget(S * 2, S * 2), sc = new T.Scene(), par = f.p.root.parent; D.freeze(true); sc.fog = new T.Fog(0, 1e4, 2e4);
       let ol = null; f.p.root.traverse(m => { if (m.userData.ol && !m.isSkinnedMesh) ol = m.material; });
-      f.setGear(kind === 'head' ? id : 'none', kind === 'body' ? id : 'none'); f.setWeapon('none', true); f.yaw = 0; f.state = 'idle'; f.exprT = 0;
-      for (let i = 0; i < 90; i++) { f.blinkT = 9; f.anim(1 / 60, 0); f.sync(); f.gearTick(1 / 60); }
+      f.setGear(kind === 'head' ? id : 'none', kind === 'body' ? id : 'none'); f.setWeapon('none', true); f.yaw = 0; f.state = 'idle'; f.exprT = 0; f.fly = fly;
+      for (let i = 0; i < 170; i++) { f.blinkT = 9; f.anim(1 / 60, 0); f.sync(); f.gearTick(1 / 60); }
       let tri = 0, calls = 0; for (const g of f.p.gear) for (const k in g.parts) g.parts[k].traverse(m => { if (m.isMesh && !m.userData.ol) { calls++; tri += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; } });
       sc.add(f.p.root); const im = V.map(([, a, e, y, w]) => {
         const d = w * zm / 2 / Math.tan(10 * Math.PI / 180), c = f.pos.clone(); c.y += y; cam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); cam.lookAt(c);
@@ -31,7 +31,7 @@ const ZOOM = {};   // 枠からはみ出す物は、少し遠くから（例 { b
         const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), I = g.createImageData(N, N); for (let i = 0; i < N; i++) I.data.set(px.subarray((N - 1 - i) * N * 4, (N - i) * N * 4), i * N * 4); g.putImageData(I, 0, 0);
         const o = document.createElement('canvas'); o.width = o.height = S; const ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(cv, 0, 0, S, S); return o.toDataURL('image/png');
       }); par.add(f.p.root); rt.dispose(); return { im, tri: Math.round(tri), calls, name: (kind === 'head' ? PP.HEADS : PP.BODIES)[id].name };
-    }, [kind, id, V, S, ZOOM[id] || 1]);
+    }, [kind, id, V, S, ZOOM[id] || 1, FLY]);
     console.log(id, '三角形', r.tri, '描く回数', r.calls);
     const row = AT.findIndex(l => l.includes(id)), files = r.im.map((u, i) => { const f = `${SP}/pose/${pre}-${id}-${i}.png`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); return f; });
     cells.push({ name: `${r.name}（三角形 ${r.tri}・描く回数 ${r.calls}）`, col: AT[row].indexOf(id), row, files });
