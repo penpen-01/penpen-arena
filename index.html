@@ -460,21 +460,10 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 .hdr{position:absolute;left:0;right:0;top:0;height:40px;background:linear-gradient(#ffd54a,#f2b632);display:flex;align-items:center;padding:0 10px;gap:10px;box-shadow:0 3px 0 #b8841a;color:#1d2a44;pointer-events:auto}
 .hdr>b{font-size:19px;letter-spacing:.1em}
 .hdr .hint2{margin-left:auto;font-size:11px;font-weight:800;color:#5a3d00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eslots{position:absolute;left:10px;top:50px;width:196px;display:flex;flex-direction:column;gap:6px}
-.eslot{height:64px;border-radius:12px;background:linear-gradient(#21457a,#17335d);border:3px solid #4b6fa3;display:flex;align-items:center;gap:8px;padding:0 8px;text-align:left}
-.eslot.sel{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a,0 0 14px #ffd54a88}
-.eslot.dash{border-style:dashed;opacity:.75}
-.eslot i{width:46px;height:46px;flex:none;border-radius:9px;background:#0f2748;border:2px solid #f2b63288;display:grid;place-items:center}
-.eslot i svg{width:36px;height:36px}
-.eslot span{font-size:13px;font-weight:900;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eslot span{flex:1;min-width:0;container-type:inline-size}.eslot .nm{display:block;font-weight:900;font-size:min(13px,calc(100cqw / var(--n)));overflow:hidden;text-overflow:ellipsis}
-.eslot small{display:block;font-size:10px;color:#ffd54a}
-.epick{position:absolute;right:10px;top:50px;bottom:10px;width:min(390px,46%);padding:8px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
-.ph{font-size:13px;font-weight:900;color:#ffd54a}.ph small{font-weight:700;color:#cfe6ff;font-size:10px;margin-left:6px}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .cell{position:relative;height:58px;border-radius:9px;background:#0f2748;border:2px solid #4b6fa3;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;min-width:0}
 .cell svg{width:32px;height:32px}
-.wth{width:40px;height:40px;object-fit:contain;pointer-events:none;-webkit-user-drag:none}.cell .wth{width:38px;height:38px;margin:-3px 0}.eslot i .wth{width:40px;height:40px}.slot .wth{width:34px;height:34px}html.lsm .slot .wth{width:26px;height:26px}
+.wth{width:40px;height:40px;object-fit:contain;pointer-events:none;-webkit-user-drag:none}.cell .wth{width:38px;height:38px;margin:-3px 0}.slot .wth{width:34px;height:34px}html.lsm .slot .wth{width:26px;height:26px}
 .cell span{font-size:9.5px;font-weight:800;margin-top:1px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .cell{container-type:inline-size}.cell span[style]{font-size:min(9.5px,calc((100cqw - 6px) / var(--n)));text-overflow:clip}
 .cell.sel{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a,0 0 12px #ffd54a99;background:#1d4a85}
@@ -484,31 +473,57 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 .cell em.el{left:2px;right:auto}.cell em.el.fire{background:#ff7a2a}.cell em.el.ice{background:#3fb6e8;color:#06304a}.cell em.el.thunder{background:#ffd21a;color:#3a2c00}.cell em.el.wind{background:#3fcf8e;color:#063a24}
 .cell em{position:absolute;right:2px;top:2px;font-style:normal;font-size:8px;font-weight:800;border-radius:4px;padding:0 3px;background:#e04b8a}
 .cell em.box{background:#c98a14}
-.els{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800}
-.els b{color:#ffd54a;white-space:nowrap}
 .chip{border:2px solid #ffffff88;border-radius:12px;padding:2px 12px;font-weight:900;background:#ffffff22;white-space:nowrap;font-size:12px}
 .chip.sel{border-color:#fff;box-shadow:0 0 0 2px #ffd54a}
 .chip.fire.sel{background:#ff7a2a}.chip.ice.sel{background:#3fb6e8}.chip.none.sel{background:#7f8da3}
 .chip:disabled{opacity:.4}
-.det{flex:1;min-height:0;display:flex;gap:10px;background:#0f2748;border-radius:10px;padding:7px 9px;border:2px solid #4b6fa3;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffd54a #0000}
 .more{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0003);mask-image:linear-gradient(#000 calc(100% - 30px),#0003)}
-.det::-webkit-scrollbar,.zinfo::-webkit-scrollbar{width:5px}.det::-webkit-scrollbar-thumb,.zinfo::-webkit-scrollbar-thumb{background:#ffd54a;border-radius:3px}
-.det .dl{flex:1;min-width:0}
-.det .dn{font-size:15px;font-weight:900;line-height:1.3}.det .dn small{display:block;font-size:10px;color:#cfe6ff;font-weight:700}
+.zinfo::-webkit-scrollbar{width:5px}.zinfo::-webkit-scrollbar-thumb{background:#ffd54a;border-radius:3px}
+.note{font-size:12px;line-height:1.6;color:#e6f0ff;margin:0}
 .bar2{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;margin-top:3px}
 .bar2 b{width:56px;white-space:nowrap}
 .bar2 i{display:inline-block;width:17px;height:8px;border-radius:2px;background:#ffffff26;margin-right:2px}
 .bar2 i.f{background:#ffd54a}
-.det .dt{width:52%;font-size:10.5px;line-height:1.5}
-.det .dt b{color:#7fe08a}
-.det .dt .tbd{color:#cfe6ff}
-.note{font-size:12px;line-height:1.6;color:#e6f0ff;margin:0}
-#e-area{left:206px;right:calc(min(390px,46%) + 16px);top:44px;bottom:50px}
-.ebot{position:absolute;left:206px;right:calc(min(390px,46%) + 16px);bottom:10px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
-.ped{margin:0;font-size:10px;color:#fff;text-shadow:0 1px 3px #000c;text-align:center}
-.eacts{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-.eacts button{height:30px;min-width:0;flex:0 0 auto;border-radius:9px;border:1px solid #fff6;background:#ffffff1c;font-size:10.5px;font-weight:900;padding:0 6px;white-space:nowrap}
-.eacts button:active{background:#ffffff40}
+.ph{font-size:13px;font-weight:900;color:#ffd54a}.ph small{font-weight:700;color:#cfe6ff;font-size:10px;margin-left:6px}
+/* そうび（スーパーUI。2026-12-24）：.full の見出しとタブは「たいせん」と共通 */
+#equip{font-family:"Noto Sans JP","M PLUS Rounded 1c",sans-serif}
+.ehd{position:absolute;left:0;right:0;top:0;height:54px}
+.ehd .vtabs{padding-left:196px;gap:4px;background:linear-gradient(#16305f,#122650)}
+.scale .ehd .vtabs button{width:156px;display:flex;align-items:center;justify-content:center;gap:7px;text-align:left;padding:0 12px}
+.ehd .vtabs i{flex:none;width:28px;height:28px;display:grid;place-items:center}.ehd .vtabs i svg{width:24px;height:24px}.ehd .vtabs .wth{width:30px;height:30px}
+.ehd .vtabs span{min-width:0;flex:0 1 auto;font-size:14px;line-height:1.15}.ehd .vtabs small{display:block;font-size:10.5px;opacity:.92;white-space:nowrap}
+.ehd .vtabs button:active,.ehd .vtabs button.tapping{transform:translateY(2px)}
+#e-area{left:0;right:516px;top:74px;bottom:50px}
+.ped{position:absolute;left:0;right:516px;top:60px;margin:0;font-size:11px;font-weight:800;color:#cfe0fa;text-align:center}
+.eacts{position:absolute;left:10px;right:526px;bottom:9px;display:flex;justify-content:center;gap:5px}
+.eacts button{flex:1 1 0;max-width:84px;min-width:0;height:38px;padding:0;border-radius:9px;border:2px solid #4b77bd;background:var(--ui-off);box-shadow:0 3px 0 #081127;font-size:12px;font-weight:900;white-space:nowrap}
+.eacts button:active,.eacts button.tapping{transform:translateY(3px);box-shadow:none;filter:brightness(1.3)}
+.epick{position:absolute;right:0;width:516px;top:54px;bottom:0;padding:8px 12px 8px 13px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(#142954f2,#0f2147f7);border-left:3px solid #29508f}
+.ech{flex:none;display:flex;gap:5px}.scale .ech button{height:28px;padding:0 9px;border:0;border-radius:14px;background:#e4edfb;color:var(--ui-line);font-size:12px;font-weight:900;white-space:nowrap}.scale .ech .sel{background:var(--ui-y)}.ech button:active{filter:brightness(1.1)}
+.ettl{flex:none;font-size:14px;font-weight:900;color:#ffe27a;line-height:28px}
+#e-pick .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:77px;gap:8px;padding:3px 4px;margin:0 -4px;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;scrollbar-width:thin;scrollbar-color:var(--ui-y) #0000}
+#e-pick .cell{height:77px;border-radius:9px;border:3px solid #dfe9f8;background:linear-gradient(140deg,#5b7fb4 55%,#47699f 55%);justify-content:flex-start;overflow:hidden;box-shadow:0 0 0 2px var(--ui-line)}
+#e-pick .cell svg{width:40px;height:40px;margin-top:6px}#e-pick .cell .wth{width:58px;height:53px;margin:0}#e-pick .sel svg,.ehd .on svg{filter:brightness(.8) contrast(1.3) drop-shadow(0 0 1px #0d1c3c)}
+#e-pick .cell span{position:absolute;left:0;right:0;bottom:0;max-width:none;margin:0;padding:0;line-height:20px;background:#fff;color:var(--ui-line);font-weight:900;font-size:min(11px,calc((100cqw - 6px) / var(--n,1)));text-align:center}
+#e-pick .cell.sel{border-color:var(--ui-y);background:#ffe88a;box-shadow:0 0 0 2px var(--ui-line),0 0 10px 3px #ffd426aa}#e-pick .cell.sel span{background:var(--ui-y)}
+#e-pick .cell.sel::before{content:"装備中";position:absolute;z-index:1;left:0;top:0;padding:0 6px;line-height:16px;border-radius:0 0 7px 0;background:var(--ui-line);color:var(--ui-y);font-size:10px;font-weight:900}
+#e-pick .cell:active,#e-pick .cell.tapping{transform:translateY(3px) scale(.97)}
+#e-pick .cell em{font-size:10px;font-weight:900;padding:0 5px;line-height:16px;top:auto;bottom:22px;right:2px;left:auto;color:#fff}#e-pick .cell em.thunder{color:#3a2c00}
+.cell em.el.light{background:#fff2a8;color:#5a4300}.cell em.el.dark{background:#6a3fb0}#e-pick .cell em.light{color:#5a4300}
+.einf{flex:none;position:relative;min-height:84px;padding:6px 112px 6px 14px;border-left:8px solid var(--ui-y);border-radius:7px;background:#fff;color:var(--ui-line)}
+.einf h3{margin:0;font-size:18px;font-weight:900;line-height:25px;white-space:nowrap}.einf h3 small{font-size:12.5px;color:#c04a1c;margin-left:8px}
+.einf p{margin:0;font-size:13px;font-weight:900;line-height:23px;white-space:nowrap}.einf p i{font-style:normal;font-size:11px;background:var(--ui-off);color:#fff;border-radius:4px;padding:2px 6px;margin:0 5px 0 12px}.einf p i:first-child{margin-left:0}
+.fxs{display:inline-flex;flex-wrap:wrap;gap:0 14px}.fxs .up{color:#0b7d3b}.fxs .down{color:#c8202f}.fxs .sp{color:#1766b5}.fxs .no{color:#5b6b88}
+.edet .up{color:#7df0a5}.edet .down{color:#ff9b9b}.edet .sp{color:#8fdcff}.edet .no{color:#cfe0fa}
+.scale .ybtn{border:2px solid var(--ui-line);border-radius:9px;background:linear-gradient(#ffe04a,#ffc814);color:var(--ui-line);box-shadow:0 4px 0 var(--ui-line);font-weight:900;font-size:14px;height:40px;padding:0 14px;white-space:nowrap}
+.ybtn:active,.ybtn.tapping{transform:translateY(4px);box-shadow:none!important;filter:brightness(1.1)}
+.einf .ybtn{position:absolute;right:11px;top:18px}
+.edh{flex:none;display:flex;align-items:center;gap:10px}.edh .wth{width:46px;height:42px}.edh h3{flex:1;margin:0;font-size:20px;font-weight:900;line-height:1.2}.edh h3 small{display:block;font-size:13px;color:#ffb27d}
+.edet{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:var(--ui-y) #0000}
+.edet>div{flex:none;display:flex;align-items:center;gap:11px;min-height:50px;padding:6px 10px;border-radius:9px;background:var(--ui-off)}
+.edet .k{flex:none;width:62px;border-radius:5px;background:var(--ui-y);color:var(--ui-line);font-size:13px;font-weight:900;line-height:24px;text-align:center}
+.edet p{flex:1;margin:0;font-size:13px;font-weight:800;line-height:1.45}.edet p b{display:block;font-size:16px;font-weight:900;color:#ffe27a}.edet .ybtn{height:36px;font-size:13px;padding:0 12px}
+.scale .ybtn:focus-visible,.ech button:focus-visible,.eacts button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .tabs{display:flex;gap:6px;margin-left:8px}
 .tab{height:30px;border-radius:15px;border:2px solid #1b2f57;background:#fff8;color:#1d2a44;font-weight:900;font-size:13px;padding:0 14px}
 .tab.sel{background:#1b2f57;color:#ffd54a}
@@ -587,13 +602,12 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
     <div class="area" id="h-area"></div>
   </div>
 
-  <!-- そうび：左に枠（頭・体・武器・サブ）、まん中に台の上のペンペン、右に候補と性能 -->
+  <!-- そうび：上のタブで枠（頭・体・武器・サブ）、左に台の上のペンペン、右に一覧と短い説明（くわしく で大きな説明） -->
   <div class="scale" id="equip" hidden>
-    <div class="hdr"><button class="back" data-back aria-label="ホームにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>そうび</b><span class="hint2">枠を選ぶ → 右から選ぶ → その場でペンペンに反映</span></div>
-    <div class="eslots" id="e-slots"></div>
+    <div class="full ehd"><div class="vtabs" id="e-slots"></div><div class="chd"><button class="back" data-back aria-label="ホームにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>そうび</b></div></div>
     <div class="area" id="e-area"></div>
-    <div class="ebot"><p class="ped" data-drag></p><div class="eacts" id="e-acts"></div></div>
-    <div class="epick pan" id="e-pick"></div>
+    <p class="ped" data-drag></p><div class="eacts" id="e-acts"></div>
+    <div class="epick" id="e-pick"></div>
   </div>
 
   <!-- ずかん：左に一覧、まん中に3D、右に説明（ベータ版の間は、まだ作っていない物ものせる） -->
