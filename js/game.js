@@ -639,8 +639,8 @@ const BODIES = {
   cape: { name: '勇者の赤マント', role: '金の留め具の赤いマント。厚くて重い布' },
   kcape: { name: '騎士のマント', role: '青いマント。厚くて重い布' },
   pack: { name: '冒険おもちゃリュック', role: '木の定規がのぞく革のリュック。走るとはねる' },
-  tread: { name: 'キャタピラの足', wip: true, role: '足がキャタピラになる' },
-  armor: { name: '鎧', wip: true, role: '体をまもる鎧' },
+  tread: { name: 'キャタピラ', role: '鋲つきの桶に乗る。履帯が左右べつべつに回る', vw: -.6 },
+  armor: { name: '重装ナイトアーマー', role: '銀の鎧。肩当てと小手は腕といっしょに動く', vw: -.5 },
   wings: { name: 'カッコいい翼', role: '金の骨と白銀の羽。ふだんは たたみ、空中でひらく' },
   neck: { name: 'ネックレス', wip: true, role: '首かざり' },
   // ここから下は 20種の装備（docs/gear.md）。番号を通信で送るので、末尾に足すだけ
@@ -648,6 +648,7 @@ const BODIES = {
   jet: { name: 'ジェットパック', role: '銀の筒から青い炎。速いほど大きくなる' },
   scarf: { name: 'アサシンマフラー', role: 'えんじ色の布が2本たなびく。腰に革のベルトと小袋', vw: -.5 },
   robe: { name: '魔導ローブケープ', role: '紺に金のふちのローブ。腰に魔法の本', vw: -.5 },
+  boxarmor: { name: 'ダンボール甲冑', role: '体がすっぽり入る箱。ふたがパタパタゆれる', vw: -.5 },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
@@ -1452,7 +1453,7 @@ function buildPenguin(o) {
   const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; up.add(stars);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
   const P = { root, model, sl, torso, tail, mats: [bodyM, flipM, flipSM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, grip, two: false, dual: false, flips: [R, L], head, back, gear: [], feet, eyes, jaw, stars, expr: '',
-    body, up, skel, bc: bC, bh: bH, bent: false, face: { horn: horns, beak: [beakU, jaw] } };   // face：兜が隠せる部品
+    body, up, skel, bc: bC, bh: bH, bent: false, face: { horn: horns, beak: [beakU, jaw], tail: [tail], foot: feet } };   // face：装備が隠せる部品（ツノ・くちばし・しっぽ・足）
   setExpr(P, 'normal');
   buildGear(P, o);
   return P;
@@ -1479,7 +1480,8 @@ function buildGear(P, o) {
   const arm = i => { if (P.flips) return P.flips[i].fr; const q = new THREE.Group(), s = i ? 1 : -1; q.position.set(.47 * s, .9, .02); q.rotation.z = (i ? .6 : .3) * s; P.torso.add(q); return q; };
   for (const [kind, id] of [['head', o.head], ['body', o.body]]) {
     if (!GK || !GK.has(kind, id)) continue;
-    const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso };
+    const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso, base: P.sl };
+    if (!at.base) { at.base = new THREE.Group(); at.base.position.y = -PEN_LIFT; P.torso.add(at.base); }   // base：地面の組（高さ 0 が地面。履帯）
     for (const k in r.parts) (at[k] || arm(k === 'armR' ? 0 : 1)).add(r.parts[k]);
     P.gear.push(r);
   }
@@ -1488,6 +1490,8 @@ function buildGear(P, o) {
     for (const k in P.face) for (const m of P.face[k]) m.visible = !P.gear.some(r => r.hide && r.hide.includes(k));
     const gl = (P.gear.find(r => r.glow) || {}).glow || [0, 0]; for (const e of P.eyes) { e.material.uniforms.uGlow.value.set(gl[0]); e.material.uniforms.uHalo.value.set(gl[1]); }
   }
+  if (P.mats) P.mats[2].uniforms.uColor.value.set((P.gear.find(r => r.arm) || { arm: 0xffffff }).arm);   // ヒレの色（鎧の黒い下地）
+  if (P.body) { const r = P.gear.find(r => r.fit); fitBody(P, r); fitArms(P, r && r.arms || [0, 0]); }
   const cl = P.face && P.gear.find(r => r.clip); if (cl) boxClip(P, cl);
   // 前からある装備（代わりができたら消す）
   if (o.head === 'helm') {
@@ -1504,6 +1508,22 @@ function buildGear(P, o) {
   }
 }
 
+// 箱に入る体（ダンボール甲冑）：体の形を箱の内がわまで平らにした写しに取りかえる。fit は [名前, 点を動かす関数]（体の座標）。なければ元の形
+const FITG = {};
+function fitBody(P, r) {
+  const g0 = penguinGeos().body; let g = g0;
+  if (r) { const [k, f] = r.fit; if (!FITG[k]) { const c = FITG[k] = g0.clone(), a = c.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); f(v); a.setXYZ(i, v.x, v.y, v.z); } SHARED.add(c); } g = FITG[k]; }
+  if (P.body.geometry !== g) { P.body.geometry = g; for (const o of P.body.children) if (o.userData.ol) o.geometry = g; }
+}
+// ヒレの付け根を消す（箱のふたの下を通る間だけ）：付け根から .15 までを平らに切った形に取りかえる。on は [右, 左]
+function fitArms(P, on) {
+  const G = penguinGeos();
+  P.flips.forEach((F, i) => {
+    const k = 'flip' + F.s; let g = G[k];
+    if (on[i]) { if (!FITG[k]) { const c = FITG[k] = g.clone(), a = c.attributes.position; for (let j = 0; j < a.count; j++) a.setY(j, Math.min(a.getY(j), .36)); SHARED.add(c); } g = FITG[k]; }
+    if (F.mesh.geometry !== g) { F.mesh.geometry = g; for (const o of F.mesh.children) if (o.userData.ol) o.geometry = g; }
+  });
+}
 // 箱の兜：箱からはみ出す所（体・ツノ・腕の付け根・体の装備の首元）だけ描かない（作者 2026-12-24「貫通したパーツの表示を消す」）。
 // 材質を BOX つきの写しに取りかえる（数字は元の材質と同じ物を指すので、ダメージの赤なども効く）。clearGear で元にもどす
 function boxClip(P, r) {
@@ -1523,7 +1543,7 @@ function boxClip(P, r) {
   });
   put(P.body, { value: 9 }); for (const h of P.face.horn) put(h, { value: 9 }); P.flips.forEach((F, i) => put(F.mesh, L[i], .45));   // 腕は付け根を箱の中までのばす（上げたときに箱から離れて見えないように）
   // マント（布）は、ふたの先より外でも、ふたの高さより上は出さない。背中のかたい物（リュックなど）は、箱のうしろに出ている所は残し、横へ突きぬける肩ひもだけ消す
-  for (const q of P.gear) if (q !== r) for (const k in q.parts) put(q.parts[k], { value: q.cloth ? 2.2 : 1 }, 0, q.cloth ? -9 : -.36);
+  for (const q of P.gear) if (q !== r) for (const k in q.parts) put(q.parts[k], { value: q.cloth || q.wrap && k.startsWith('arm') ? 2.2 : 1 }, 0, q.cloth || q.wrap ? -9 : -.36);   // wrap：体を包む物（鎧・箱）。うしろも消す・肩当てはふたの先より外も上へ出さない
 }
 
 // 頭と体の装備を外す
@@ -2473,7 +2493,7 @@ class Fighter {
     const g0 = this.gp || (this.gp = this.pos.clone()), d = dt > 0 ? Math.hypot(this.pos.x - g0.x, this.pos.z - g0.z) / dt : 0, k = 1 - Math.exp(-10 * dt); g0.copy(this.pos);
     this.gv = (this.gv || 0) + ((d > 40 ? 0 : d) - (this.gv || 0)) * k; this.ga = (this.ga || 0) + ((this.ground || this.lad || this.clb || this.sld ? 0 : 1) - (this.ga || 0)) * k;
     const S = { P: p, t: clock, floor: this.gfl, v: this.gv, air: this.ga, fly: this.fly || 0 };   // fly：飛行・ホバリングの強さ（しくみができるまで 0。テストが動かす）
-    for (const r of p.gear) if (r.tick) r.tick(dt, S);
+    for (const r of p.gear) if (r.tick) { r.tick(dt, S); if (r.arms) fitArms(p, r.arms); }
   }
   get W() { return this.Wd; }
   fwd() { return V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }

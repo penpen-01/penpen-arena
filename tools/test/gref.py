@@ -14,7 +14,7 @@ V = ['front', 'side', 'back', 'diag']; L = ['正面', '横（左がわ）', '背
 row([f'none-none-{v}' for v in V], L, 'ペンペン 三面図（何も装備していない）', 'gemini-1-sanmen.png')
 row([f'crown-cape-{v}' for v in V], L, '装備した例：頭「王様の王冠」＋ 体「勇者の赤マント」', 'gemini-3-kita.png')
 # 一覧
-A = [('crown', 'none', 'diag'), ('wizard', 'none', 'diag'), ('valkyrie', 'none', 'diag'), ('viking', 'none', 'diag'), ('goggle', 'none', 'diag'), ('silk', 'none', 'diag'), ('explorer', 'none', 'diag'), ('knight', 'none', 'diag'), ('box', 'none', 'diag'), ('robo', 'none', 'diag'), ('none', 'kcape', 'diag'), ('none', 'pack', 'bdiag'), ('none', 'zenmai', 'bdiag'), ('none', 'jet', 'bdiag'), ('none', 'wings', 'bdiag'), ('none', 'scarf', 'bdiag'), ('none', 'robe', 'bdiag')]
+A = [('crown', 'none', 'diag'), ('wizard', 'none', 'diag'), ('valkyrie', 'none', 'diag'), ('viking', 'none', 'diag'), ('goggle', 'none', 'diag'), ('silk', 'none', 'diag'), ('explorer', 'none', 'diag'), ('knight', 'none', 'diag'), ('box', 'none', 'diag'), ('robo', 'none', 'diag'), ('none', 'kcape', 'diag'), ('none', 'pack', 'bdiag'), ('none', 'zenmai', 'bdiag'), ('none', 'jet', 'bdiag'), ('none', 'wings', 'bdiag'), ('none', 'scarf', 'bdiag'), ('none', 'robe', 'bdiag'), ('none', 'armor', 'diag'), ('none', 'boxarmor', 'diag'), ('none', 'tread', 'diag')]
 top = 84; cw, ch = 620, 620; o = Image.new('RGB', (cw * 4, top + (ch + 44) * ((len(A) + 3) // 4)), BG); d = ImageDraw.Draw(o); text(d, (28, 22), 'もうある装備（これとちがう物を考える）', 38)
 for i, (h, b, v) in enumerate(A):
     k = f'{h}-{b}-{v}'; x, y = i % 4 * cw, top + i // 4 * (ch + 44); o.paste(im(k).resize((cw, ch), 1), (x, y)); text(d, (x + cw // 2, y + ch + 2), T[k]['n'][0] if h != 'none' else T[k]['n'][1], 28, a='ma')
