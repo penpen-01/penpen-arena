@@ -41,6 +41,7 @@ const fs=require('fs');
  console.log('after G left: H',await hud(h)); console.log(await h.evaluate(()=>{const r=firebase.database().ref('rooms');return r.once('value').then(s=>JSON.stringify(s.val()).slice(0,600));}));
  await h.waitForTimeout(2500);
  console.log('H panel:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,120));
+ await h.screenshot({path:__dirname+'/out/n-result.png'});
  await h.click('#again'); await h.waitForTimeout(500);
  console.log('H back:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,250));
  // 新しいゲストが入って2試合目

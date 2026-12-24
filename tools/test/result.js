@@ -14,6 +14,9 @@ const { chromium } = require('playwright'); const fs=require('fs');
  await p.evaluate(()=>{for (const f of __dbg.fighters) if (!f.isPlayer) f.hurt(500, __dbg.player);});
  await p.waitForFunction(()=>__dbg.gs==='end',null,{timeout:60000}); await p.waitForTimeout(300);
  console.log('after win', await p.evaluate(()=>__dbg.gs), (await p.innerText('#panel')).replace(/\n+/g,' | ').slice(0,80));
+ // 端末ごと：全部のボタンと枠が画面に入る・文字が重ならない（画像 out/result-*.png）
+ for (const [k,w,h] of [['se',667,375],['tab',1024,768],['wide',932,430],['ph',844,390]]) { await p.setViewportSize({width:w,height:h}); await p.waitForTimeout(700); await p.screenshot({path:`${__dirname}/out/result-${k}.png`});
+  const bad=await p.evaluate(()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),o=['.res','.rsl h2','.rsl .srows','#again','#torule','#totitle'].filter(s=>{const r=q(s);return !r.width||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight;}); if(q('.res').right>q('.rsl h2').left) o.push('重なり'); return o;}); console.log(bad.length?'NG':'OK',k,bad.join()); }
  await p.tap('#totitle'); await p.waitForTimeout(500);
  console.log('to lobby', await p.evaluate(()=>[__dbg.gs, document.body.dataset.gs, getComputedStyle(document.querySelector('#joy')).display, document.querySelector('#home').hidden, document.querySelector('#h-wins').textContent].join(' ')));
  console.log(errs.join('\n')||'NO ERRORS'); await b.close();})();

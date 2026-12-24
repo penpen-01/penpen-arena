@@ -5312,7 +5312,7 @@ function placeCeremony() {
 const cerCam = { pos: V3(0, 1.95, 5.4), look: V3(0, 1.05, 1) };
 function ceremonyCamera(dt) {
   setFov(50); setFog(48, 100);
-  const sx = gs === 'end' ? (cer.win.length > 1 ? 2.1 : 1.8) : 0, k = Math.min(1, dt * 3);
+  const sx = gs === 'end' ? (cer.win.length > 1 ? 2.35 : 1.9) : 0, k = Math.min(1, dt * 3);
   cerCam.pos.lerp(V3(sx, 1.95, 5.4), k); cerCam.look.lerp(V3(sx, 1.05, 1), k);
   camera.position.copy(cerCam.pos); camera.lookAt(cerCam.look);
 }
@@ -5467,36 +5467,30 @@ function showResult() {
   // 勝った数を数える（れんしゅうは数えない）
   if (won && (mode === 'cpu' || mode === 'online')) { save.wins[mode]++; writeSave(); }
   Snd.jingle(won ? 'win' : 'lose');
-  const panel = $('#panel'), side = !online && mode === 'cpu' && !!cer, re = side && !!rule.re;
-  const res = `<div class="res ${won ? 'win' : 'lose'}">${won ? '勝利！' : side && drawn ? '引き分け' : '敗北…'}</div>`;
-  const btns = `<button class="go" id="again">${online ? '部屋に戻る' : 'もう一度'}</button>
-    ${online ? '' : '<p class="rbtns"><button class="sub" id="torule">ルール・CPUを変える</button><button class="sub" id="totitle">ホームへ</button></p>'}`;
-  if (re) {
-    // 撃破数のルール：順位の表（点数・倒した数・倒された数）。勝った羽は右の結果の左で喜んでいる
-    const rows = ranking().map(f => `<tr class="${f === player ? 'me' : ''}${f.team != null ? ' t' + f.team : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td><b>${score(f)}</b></td><td>${f.kills}</td><td>${f.assists}</td><td>${f.deaths}</td></tr>`).join('');
-    const head = rule.team ? `<h2 class="tsc"><span class="t0">みかた ${teamPts(player.team)}</span> − <span class="t1">てき ${teamPts(1 - player.team)}</span></h2>`
-      : `<h2>${player.place}位 / ${fighters.length}羽（${rule.name}）</h2>`;
-    panel.innerHTML = `${res}${head}<table class="rank"><tr><th></th><th></th><th>点数</th><th>撃破</th><th>アシスト</th><th>倒された</th></tr>${rows}</table>
-      <p class="rnote">点数＝撃破${RULE_N.killPt}点・アシスト${RULE_N.assistPt}点・倒される－${RULE_N.deathPt}点。同点なら与えたダメージが多いほうが上</p>${btns}`;
-  } else if (side && rule.bo) {
-    // 1対1（2本先取）：勝ったラウンドの数と与えたダメージ（全部のラウンドの合計）
-    const rows = fighters.slice().sort((a, b) => a.place - b.place || b.rw - a.rw).map(f => `<tr class="${f === player ? 'me' : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td><b>${f.rw}</b></td><td>${Math.round(f.dealt)}</td></tr>`).join('');
-    panel.innerHTML = `${res}<h2>${fighters[0].rw} − ${fighters[1].rw}（${rule.name}・${RULE_N.duelWins}本先取）</h2>
-      <table class="rank"><tr><th></th><th></th><th>勝ったラウンド</th><th>与えたダメージ</th></tr>${rows}</table>
-      <p class="rnote">相手を倒すか、時間切れで残りHPが多いほうがラウンドの勝ち</p>${btns}`;
-  } else if (side) {
-    // 生き残り・1対1：倒れた順の順位の表（倒した数・与えたダメージ）。最後まで残った羽が左で喜んでいる
-    const rows = fighters.slice().sort((a, b) => a.place - b.place).map(f => `<tr class="${f === player ? 'me' : ''}"><td>${f.place}</td><td class="nm">${esc(f.name)}</td><td>${f.kills}</td><td>${Math.round(f.dealt)}</td></tr>`).join('');
-    panel.innerHTML = `${res}<h2>${player.place}位 / ${fighters.length}羽（${rule.name}）・${Math.round(matchLen - Math.max(0, timeLeft))}秒</h2>
-      <table class="rank"><tr><th></th><th></th><th>倒した</th><th>与えたダメージ</th></tr>${rows}</table>
-      <p class="rnote">順位は倒れた順。時間切れ・「結果へ」では、残っている羽を残りのHPで並べます</p>${btns}`;
-  } else {
-    panel.innerHTML = `${res}
-    <h2>${player.place}位 / ${fighters.length}羽${mode === 'cpu' && !online ? `（${rule.name}）` : ''}</h2>
-    <div class="stats"><div><b>${Math.round(player.dealt)}</b>与えたダメージ</div><div><b>${player.kills}</b>撃破数</div><div><b>${Math.round(matchLen - Math.max(0, timeLeft))}秒</b>試合時間</div></div>
-    <p style="font-size:13px;color:#cfe6ff">${won ? '武器・頭・体は、ホームの「そうび」で変えられます。大剣は振りかぶりの後半に「ひるまない」性質があります。' : 'ロックオンして横移動で回り込み、相手の攻撃の隙に打ち込むのが基本です。回避中は無敵です。'}</p>
-    ${btns}`;
+  // スーパーUI（2026-12-24）：左は勝った羽の3D（表彰）、右に 勝ち負け・ルール・順位の表・ボタン。文の説明は出さない（点数の決まりは「あそびかた」）
+  const panel = $('#panel'), side = !online && mode === 'cpu' && !!cer, sec = Math.round(matchLen - Math.max(0, timeLeft)), place = `${player.place}位 <small>/ ${fighters.length}羽</small>`;
+  const rtx = won ? '勝利！' : side && drawn ? '引き分け' : '敗北…', ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, num = v => `<b>${v}</b>`;
+  // cols：[見出し, 値]。1つ目をいちばん大きく出す
+  const table = (list, cols) => `<table class="rank"><tr><th></th><th></th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr>${list.map((f, n) => `<tr class="${f === player ? 'me' : ''}${f.team != null ? ' t' + f.team : ''}" style="--n:${n}"><td class="p${f.place}">${f.place}</td><td class="nm">${esc(f.name)}</td>${cols.map((c, x) => `<td>${x ? c[1](f) : num(c[1](f))}</td>`).join('')}</tr>`).join('')}</table>`;
+  const dealt = ['ダメージ', f => Math.round(f.dealt)];
+  let chip = rule.name, h2 = place, body;
+  if (side && rule.re) {   // 撃破数・チーム戦：点数の順
+    if (rule.team) h2 = `<span class="tsc"><span class="t0">みかた ${teamPts(player.team)}</span> − <span class="t1">てき ${teamPts(1 - player.team)}</span></span>`;
+    body = table(ranking(), [['点数', score], ['撃破', f => f.kills], ['アシスト', f => f.assists], ['倒された', f => f.deaths]]);
+  } else if (side && rule.bo) {   // 1対1：勝ったラウンドの数と、全部のラウンドのダメージの合計
+    h2 = `${fighters[0].rw} − ${fighters[1].rw}`; chip += `・${RULE_N.duelWins}本先取`;
+    body = table(fighters.slice().sort((a, b) => a.place - b.place || b.rw - a.rw), [['ラウンド', f => f.rw], dealt]);
+  } else if (side) {   // 生き残り：倒れた順
+    chip += ` ${mmss(sec)}`; body = table(fighters.slice().sort((a, b) => a.place - b.place), [['撃破', f => f.kills], dealt]);
+  } else {   // 通信対戦など：自分の記録だけ
+    if (online || mode !== 'cpu') chip = online ? '友だちと対戦' : '';
+    body = `<div class="stats">${[['タイム', mmss(sec), '<circle cx="12" cy="13.500" r="8"/><path d="M12 9v5M9 2h6"/>'], ['撃破', player.kills, HIC.atk], ['ダメージ', Math.round(player.dealt), '<path class="f" d="M12 2l2.600 6.600L21.500 9l-5.300 4.500L18 20.500l-6-3.900-6 3.900 1.800-7L2.500 9l6.900-.4z"/>']].map(([k, v, p]) => `<div>${ic(p)}<span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
   }
+  const bt = (id, c, t, p) => `<button class="pbt ${c}" id="${id}">${ic(p)}${t}</button>`, RE = '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>', HM = '<path class="f" d="M12 3L2.500 11.500H5V20h5v-5.500h4V20h5v-8.500h2.500z"/>';
+  panel.className = 'scale rsl';
+  panel.innerHTML = `<div class="rcol"><div class="rhd"><div class="res ${won ? 'win' : 'lose'}" data-t="${rtx}">${rtx}</div><div>${chip ? `<p class="rchip">${chip}</p>` : ''}<h2>${h2}</h2></div></div>
+    <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${body}</div>
+    <div class="rbt">${online ? bt('again', 'go1', '部屋に戻る', HM) : bt('totitle', '', 'ホームへ', HM) + bt('torule', '', 'ルール', '<path d="M5 22V3"/><path class="f" d="M5 3h14l-4 5 4 5H5z"/>') + bt('again', 'go1', 'もう一度', RE)}</div></div>`;
   $('#ov').classList.toggle('side', side);   // CPU戦は結果を右に出し、左に勝った羽を見せる（勝利画面）
   if (online) {
     if (room && room.host) quiet(Net.update(room.path, { state: 'lobby' }));
@@ -5676,7 +5670,7 @@ function syncGs() {
   if (gs !== 'end') Snd.bgm(isMenu() ? 'home' : gs === 'ending' && !roundBrk ? null : 'battle');
   for (const k of SHOWN) $('#' + k).hidden = gs !== k;
   $('#ov').style.display = gs === 'room' || gs === 'end' ? 'grid' : 'none';
-  if (gs !== 'end') $('#ov').classList.remove('side');
+  if (gs !== 'end') { $('#ov').classList.remove('side'); $('#panel').className = 'panel'; }
   if (gs !== 'ending' && gs !== 'end') document.body.removeAttribute('data-cer');
   document.body.toggleAttribute('data-re', !!(gs !== 'end' && !isMenu() && mode === 'cpu' && (rule.re || rule.bo)));   // 撃破数のルールの試合中（点数の帯を出す）
   setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
