@@ -630,6 +630,9 @@ const HEADS = {
   goggle: { name: 'スナイパーゴーグル', role: '額に2つ、右目の前に1つのレンズ' },
   silk: { name: 'スチームシルクハット', role: 'ゴーグルと歯車をつけた、こげ茶の高い帽子' },
   explorer: { name: '探検ライトヘルメット', role: '正面にライト、くちばしの下にあごひもの探検帽' },
+  knight: { name: '重装ナイトヘルム', role: '銀の兜に赤い房。暗い中で目が光る' },
+  box: { name: 'ダンボール兜', role: '穴からのぞく、手作りの箱の兜' },
+  robo: { name: 'ヒーローロボヘルム', role: '紺と白のペンギンロボ。水色の窓に目が光る' },
 };
 const BODIES = {
   none: { name: 'なし' },
@@ -1054,17 +1057,18 @@ void main() {
 }`;
 const EYE_F = `
 #include <fog_pars_fragment>
-uniform sampler2D tMap; uniform vec2 uCell; varying vec2 vUv;
+uniform sampler2D tMap; uniform vec2 uCell; uniform vec3 uGlow, uHalo; varying vec2 vUv;
 void main() {
   vec4 c = texture2D(tMap, uCell + clamp(vUv, 0.01, 0.99) * 0.25);
   if (c.a < 0.03) discard;
+  if (uGlow.g > 0.0) { float l = dot(c.rgb, vec3(0.333)); c.rgb = mix(uHalo, uGlow, smoothstep(0.15, 0.5, l)); }   // 顔が暗い兜の中：目は光の色、黒い線はふちの色
   gl_FragColor = c;
   #include <fog_fragment>
 }`;
 function eyeMat() {
   if (!EYE_TEX) EYE_TEX = makeEyeTex();
   const m = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) }, uT: { value: 0 } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) }, uT: { value: 0 }, uGlow: { value: new THREE.Color(0) }, uHalo: { value: new THREE.Color(0) } }]),
     vertexShader: EYE_V, fragmentShader: EYE_F, fog: true, transparent: true, depthWrite: false,
   }), u = m.uniforms;
   u.tMap.value = EYE_TEX;   // 画像は全員で1枚（merge の後に入れないと1羽ごとに複製される）
@@ -1381,15 +1385,15 @@ function buildPenguin(o) {
   bB.position.set(0, by[0], BONE.z); bC.position.y = by[1] - by[0]; bH.position.y = by[2] - by[1]; up.position.set(0, -by[2], -BONE.z);
   torso.add(bB); bB.add(bC); bC.add(bH); bH.add(up);
   const tail = orient(tm(g.tail, flipM, torso, 0, .31, -.47, .15, .26, .08), 0, -.5, -1); tail.userData.q0 = tail.quaternion.clone();
-  const eyes = [];
+  const eyes = [], horns = [];
   for (const s of [-1, 1]) {
-    tm(g['horn' + s], pm.horn, up, 0, 0, 0);
+    horns.push(tm(g['horn' + s], pm.horn, up, 0, 0, 0));
     const e = new THREE.Mesh(g['eye' + s], eyeMat()); e.renderOrder = 1; up.add(e); eyes.push(e);
     const ft = new THREE.Group(); ft.position.set(.26 * s, 0, .12); ft.rotation.y = .5 * s; sl.add(ft);
     tm(g.foot, pm.foot, ft, 0, 0, 0);
     feet.push(ft);
   }
-  tm(g.beakU, pm.beakU, up, 0, 0, 0);
+  const beakU = tm(g.beakU, pm.beakU, up, 0, 0, 0);
   // 下くちばしは口の両端を結ぶ線を軸に開く
   const jaw = new THREE.Group(); jaw.position.set(0, BK_Y, surfZ(BK_W, BK_Y)); up.add(jaw);
   tm(g.beakL, pm.beakL, jaw, 0, -BK_Y, -jaw.position.z);
@@ -1420,7 +1424,7 @@ function buildPenguin(o) {
   const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; up.add(stars);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
   const P = { root, model, sl, torso, tail, mats: [bodyM, flipM, flipSM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, grip, two: false, dual: false, flips: [R, L], head, back, gear: [], feet, eyes, jaw, stars, expr: '',
-    body, up, skel, bc: bC, bh: bH, bent: false };
+    body, up, skel, bc: bC, bh: bH, bent: false, face: { horn: horns, beak: [beakU, jaw] } };   // face：兜が隠せる部品
   setExpr(P, 'normal');
   buildGear(P, o);
   return P;
@@ -1451,6 +1455,11 @@ function buildGear(P, o) {
     const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso };
     for (const k in r.parts) at[k].add(r.parts[k]);
     P.gear.push(r);
+  }
+  // 顔を隠す兜：ツノ・くちばしを隠す（hide）・目を光らせる（glow）。着けていなければ元どおり
+  if (P.face) {
+    for (const k in P.face) for (const m of P.face[k]) m.visible = !P.gear.some(r => r.hide && r.hide.includes(k));
+    const gl = (P.gear.find(r => r.glow) || {}).glow || [0, 0]; for (const e of P.eyes) { e.material.uniforms.uGlow.value.set(gl[0]); e.material.uniforms.uHalo.value.set(gl[1]); }
   }
   // 前からある装備（代わりができたら消す）
   if (o.head === 'helm') {

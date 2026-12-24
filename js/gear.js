@@ -489,6 +489,122 @@ window.GearKit = function (L) {
     return { felt: F.geo(), steel: W.geo(), glass: J.geo() };
   }
 
+  // ===== 顔を隠す物（ナイトヘルム・ロボ）の共通：頭をぐるっとおおう殻 =====
+  // prof [高さ, 半径] を上へ。op 顔の開く角（目の横）・ck ほおの板の前の端の角・yk ほおの板の上（前, 横）・yt 開いた所の上・yb(角の大きさ) 下のふち・flat 角ばった面
+  // op は PI/4、nu は4の倍数にする（下の壁と上の鉢の面の割り方がそろい、つなぎ目に線が出ない）
+  // 開いた所と下のふちには、厚みの面とふち線が1本でつながって付く
+  const absA = a => abs(a > PI ? a - PI * 2 : a);
+  const profR = prof => y => { if (y <= prof[0][0]) return prof[0][1]; for (let i = 1; i < prof.length; i++) if (y <= prof[i][0]) return mix(prof[i - 1][1], prof[i][1], (y - prof[i - 1][0]) / (prof[i][0] - prof[i - 1][0])); return 0; };
+  function shell(B, o) {
+    const { prof, op, ck, yk, yt, yb, th = .035, nu = 24, flat, wall, dome, lip } = o, X = Tris(), rw = profR(prof), p = (a, y, d = 0) => ang(a, rw(y) + d, y);
+    const put = (f, n, k, col) => { if (!flat) return surf(X, f, n, k, col); const cv = fn(col); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) X.quad(f(i / n, j / k), f((i + 1) / n, j / k), f((i + 1) / n, (j + 1) / k), f(i / n, (j + 1) / k), cv((i + .5) / n, (j + .5) / k)); };
+    const yc = a => mix(yk[0], yk[1], (absA(a) - ck) / (op - ck));
+    for (const s of [1, -1]) put((u, v) => { const w = mix(ck, op, s > 0 ? u : 1 - u); return p(s * w, mix(yb(w), yc(w), v)); }, 3, 2, wall);
+    put((u, v) => { const a = mix(op, PI * 2 - op, u); return p(a, mix(yb(absA(a)), yt, v)); }, nu, 3, wall);
+    const ds = prof.filter(q => q[0] > yt), D = [[yt, rw(yt)], ...ds]; put((u, v) => { const [y, r] = lin(D, v); return ang((u - .5) * PI * 2, r, y); }, nu * 4 / 3, D.length - 1, dome);
+    // ふち：外から見て、殻を左に見ながら1周
+    const E = [[op, yt], [op, yk[1]], [mix(op, ck, .5), yc(mix(op, ck, .5))], [ck, yk[0]]], bot = a => E.push([a, yb(absA(a))]); for (let i = 0; i < 3; i++) bot(mix(ck, op, i / 3)); for (let i = 0; i <= nu; i++) bot(mix(op, PI * 2 - op, i / nu)); for (let i = 2; i >= 0; i--) bot(PI * 2 - mix(ck, op, i / 3)); for (const [a, y] of E.slice(0, 4).reverse()) E.push([PI * 2 - a, y]);
+    for (let i = 0; i < E.length - 1; i++) X.quad(p(...E[i], -th), p(...E[i + 1], -th), p(...E[i + 1]), p(...E[i]), lip);
+    const P = E.map(e => p(...e, -.003)), No = E.map(([a]) => [sin(a), 0, cos(a)]), Di = P.map((_, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = No[i]; return [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]]; });
+    B.add(X.geo()); B.add(inkLine(P, Di, No, .012), C.ink); return { rw, p };
+  }
+  // 顔の暗い影：体の面のすぐ外（目とくちばしは、この上に出る）。y0 は角で変えられる・col(横 0〜1, 上 0〜1)・lean でしまをななめに
+  const maskF = (B, a, y0, y1, col, nu = 14, nv = 4, lean = 0) => B.add(surf(Tris(), (u, v) => { const w = (u * 2 - 1) * a; return onBody(w + lean * (v - .5), mix(typeof y0 === 'function' ? y0(abs(w)) : y0, y1, v), .007); }, nu, nv, col).geo());
+  // 面にはった薄い物（線・テープ・窓）：輪郭線の殻を内がわへ逃がす（薄い板のまわりに点々の線が出ないように）
+  const decal = X => { const g = X.geo(); g.setAttribute('onrm', new T.Float32BufferAttribute(g.attributes.normal.array.map(v => -v), 3)); return g; };
+  // 横顔の形（うしろへ p・上へ q）を、左右へ幅 w(p) で押し出す
+  function fin(B, pts, w, side, edge) {
+    if (pts.reduce((k, p, i) => { const q = pts[(i + 1) % pts.length]; return k + p[0] * q[1] - q[0] * p[1]; }, 0) < 0) pts = pts.slice().reverse();   // 回る向きをそろえる
+    const X = Tris(), n = pts.length, F = T.ShapeUtils.triangulateShape(pts.map(p => new T.Vector2(p[0], p[1])), []), v = (i, s) => [s * w(pts[i][0]) / 2, pts[i][1], -pts[i][0]];
+    F.forEach(([a, b, c]) => { X.tri(v(a, 1), v(b, 1), v(c, 1), side); X.tri(v(a, -1), v(c, -1), v(b, -1), side); });
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; X.quad(v(i, -1), v(j, -1), v(j, 1), v(i, 1), edge); }
+    B.add(X.geo());
+  }
+
+  // ===== 重装ナイトヘルム =====
+  // 銀の兜。細い窓の面頬を上げた形（まん中に折れ目）・両わきに丸い軸・ほおの板・てっぺんに赤い房。顔は暗い影で、目だけ光る（本体の glow）
+  function knight() {
+    const B = Bag(), F = Bag(), X = Tris(), Xw = Tris(), st = 0xc4cdd8, stL = 0xe2eaf1, stD = 0x98a3b3, PH = 1.5;
+    const { rw } = shell(B, { prof: [[.78, .53], [.86, .524], [.95, .511], [1.05, .495], [1.12, .48], [1.2, .452], [1.28, .412], [1.36, .355], [1.43, .28], [1.485, .19], [1.515, .1], [1.525, 0]], op: PI / 4, ck: .34, yk: [.922, .972], yt: 1.14, yb: w => mix(.8, .9, smooth(.34, 1.45, w)) - .012 * smooth(1.6, 3, w), wall: st, dome: st, lip: stL });
+    maskF(F, .86, a => .808 + .07 * smooth(.32, .5, a), 1.18, 0x23232f, 20);
+    // 面頬：k 0 まん中 〜 1 軸
+    const V = (s, k, v, d = 0) => { const w = k * PH, c = 1 - k, yb = 1.118 - .03 * k, yt = 1.2 + .25 * Math.pow(cos(w), .9), y = mix(yb, yt, v), r = max(mix(.507 + .072 * c, rw(yt) + .03 + .03 * c, v), rw(y) + .014); return ang(s * w, r + d, y); }, K = (s, u) => s > 0 ? u : 1 - u;
+    for (const s of [1, -1]) {
+      surf(X, (u, v) => V(s, K(s, u), v), 9, 4, (u, v) => s > 0 && u < .36 && v > .5 ? stL : st);
+      surf(X, (u, v) => V(s, K(s, u), 1, -.035 * v), 9, 1, stL); surf(X, (u, v) => V(s, K(s, u), 0, -.035 * (1 - v)), 9, 1, stD);
+      for (const [v, e] of [[1, .9], [0, .1]]) { const P = [], D = [], N = []; for (let i = 0; i <= 10; i++) { const k = i / 10, p = V(s, k, v, -.003), q = V(s, k, e, -.003); P.push(p); D.push([p[0] - q[0], p[1] - q[1], p[2] - q[2]]); N.push([s * sin(k * PH), 0, cos(k * PH)]); } B.add(inkLine(P, D, N, .012), C.ink); }
+      // 窓3つ（まっすぐ立てる＝上から下まで同じ x）：黒いふち → 外がわの厚み → 暗い中
+      for (const [a, h] of [[.2, .8], [.44, .79], [.68, .76]]) { const up = (k, v, d) => { const x = abs(V(s, k, .5)[0]), p = V(s, k, v); return V(s, Math.asin(min(1, x / hypot(p[0], p[2]))) / PH, v, d); }, q = (a0, a1, v0, v1, d, c) => surf(Xw, (u, v) => up(mix(a0, a1, K(s, u)) / PH, mix(v0, v1, v), d), 1, 4, c); q(a - .088, a + .088, .13, h + .025, .003, C.ink); q(a - .078, a + .078, .15, h, .006, 0x8b96a8); q(a - .078, a + .05, .15, h - .03, .009, 0x262b42); }
+      const m = place([s * .5, 1.148, -.015], [s, 0, 0]); drum(B, m, .09, -.03, .042, st, stD, { n: 18, r2: .058, wall: .028 }); drum(B, m, .056, .0, .034, stL, stD, { n: 14, ink: 0 });
+    }
+    surf(X, (u, v) => { const x = u * 2 - 1; return V(x < 0 ? -1 : 1, abs(x) * .006, v, .003); }, 2, 4, C.ink);   // 折れ目の線
+    B.add(X.geo()); F.add(decal(Xw));
+    // 房と、その台。角 t は真上から（前がプラス）、R は (高さ 1.1・少しうしろ) から
+    const A = l => l.map(([t, R]) => [.02 - sin(t) * R, 1.1 + cos(t) * R]), ar = (t0, t1, R, n) => Array.from({ length: n + 1 }, (_, i) => [mix(t0, t1, i / n), R]);
+    fin(B, A([...ar(-1.3, .3, .4, 8), ...ar(.3, -1.3, .468, 8)]), p => .125 - .03 * clamp(p, 0, 1), st, stL);
+    fin(F, A([...ar(-1.22, .26, .45, 7), [.23, .6], [.02, .642], [-.17, .652], [-.215, .56], [-.235, .64], [-.5, .618], [-.555, .52], [-.575, .59], [-.86, .553], [-.905, .49], [-.925, .528], [-1.2, .49]]), p => .12 - .05 * clamp(p + .1, 0, 1), 0xb52f38, 0xe0524b);
+    return { steel: B.geo(), felt: F.geo() };
+  }
+
+  // ===== ダンボール兜 =====
+  // 箱を逆さにかぶる。目の所に四角い穴（本物の目とツノの根元が見える）・上にガムテープの十字・下のふた4枚は外へ開く・右下に黄色い花の落書き
+  function boxhelm() {   // S0：わきの板の下のはし（腕の付け根が板をつきぬけないように、前とうしろより上）・Zb：うしろの奥行き（マントの首元が入る分、前より深い）
+    const F = Bag(), X = Tris(), L = Tris(), W = .53, Z = .5, Zb = .57, Y0 = .82, S0 = .905, Y1 = 1.58, fr = 0xc69f70, sd = 0xb58c60, tp = 0xd9b381, ed = 0x7b5733, inn = 0x8a6440, hx = .188, hy = 1.012, hw = .098, hh = .104;
+    const front = (x, y, d = 0) => [x, y, Z + d], xs = [-W, -hx - hw, -hx + hw, hx - hw, hx + hw, W], ys = [Y0, hy - hh, hy + hh, Y1];
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) if (!(j === 1 && (i === 1 || i === 3))) { X.quad(front(xs[i], ys[j]), front(xs[i + 1], ys[j]), front(xs[i + 1], ys[j + 1]), front(xs[i], ys[j + 1]), fr); X.quad(front(xs[i + 1], ys[j], -.02), front(xs[i], ys[j], -.02), front(xs[i], ys[j + 1], -.02), front(xs[i + 1], ys[j + 1], -.02), inn); }
+    for (const s of [-1, 1]) {   // 穴の厚みと、ふちの線
+      const a = s * hx - hw, b = s * hx + hw, c = hy - hh, d = hy + hh, q = (x0, y0, x1, y1) => { X.quad(front(x0, y0), front(x1, y1), front(x1, y1, -.02), front(x0, y0, -.02), ed); }; q(b, c, a, c); q(b, d, b, c); q(a, d, b, d); q(a, c, a, d);
+      const e = .007, l = (x0, y0, x1, y1) => L.quad(front(x0, y0, .002), front(x1, y0, .002), front(x1, y1, .002), front(x0, y1, .002), C.ink); l(a - e, c - e, b + e, c); l(a - e, d, b + e, d + e); l(a - e, c, a, d); l(b, c, b + e, d);
+    }
+    const Q = [[-W, -Zb], [W, -Zb], [W, Z], [-W, Z]];
+    for (const [i, j, c] of [[2, 1, sd], [1, 0, fr], [0, 3, sd]]) { const [a, b] = [Q[i], Q[j]], y0 = i === 1 ? Y0 : S0, v = (p, y, k = 1) => [p[0] * k, y, p[1] * k]; X.quad(v(a, y0), v(b, y0), v(b, Y1), v(a, Y1), c); X.quad(v(b, y0, .975), v(a, y0, .975), v(a, Y1, .975), v(b, Y1, .975), inn); }
+    X.quad([-W, Y1, Z], [W, Y1, Z], [W, Y1, -Zb], [-W, Y1, -Zb], tp);
+    // 角の線（面の色の差だけでは弱い所）：a から b へ、面の向き n・線の太る向き t
+    const line = (a, b, t, n) => { const k = .006, o = [a, b].map(p => p.map((v, i) => v + n[i] * .003)), q = [o[0], o[1], o[1].map((v, i) => v + t[i] * k), o[0].map((v, i) => v + t[i] * k)], cr = [(q[1][1] - q[0][1]) * t[2] - (q[1][2] - q[0][2]) * t[1], (q[1][2] - q[0][2]) * t[0] - (q[1][0] - q[0][0]) * t[2], (q[1][0] - q[0][0]) * t[1] - (q[1][1] - q[0][1]) * t[0]]; if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] > 0) L.quad(...q, C.ink); else L.quad(q[1], q[0], q[3], q[2], C.ink); };
+    for (const s of [-1, 1]) for (const z of [-Zb, Z]) { const n = Math.sign(z); line([s * W, Y0, z], [s * W, Y1, z], [-s, 0, 0], [0, 0, n]); line([s * W, S0, z], [s * W, Y1, z], [0, 0, -n], [s, 0, 0]); }
+    for (const z of [-Zb, Z]) { const n = Math.sign(z); line([-W, Y1, z], [W, Y1, z], [0, 0, -n], [0, 1, 0]); line([-W, Y0, z], [W, Y0, z], [0, 1, 0], [0, 0, n]); } for (const s of [-1, 1]) { line([s * W, Y1, -Zb], [s * W, Y1, Z], [-s, 0, 0], [0, 1, 0]); line([s * W, S0, -Zb], [s * W, S0, Z], [0, 1, 0], [s, 0, 0]); }
+    // ガムテープ：上の面を通って両がわへ折れ、先はぎざぎざ。m(横, 進む) → 場所。len 折れたあとの長さ
+    const tape = (half, w, len, m, c) => {
+      const T0 = (x, t, d) => m(x, t, d), n = 7, bot = i => len + (i % 2 ? .016 : 0), e = .005, g = 0x9c9384;
+      L.quad(T0(-w, -half, .004), T0(w, -half, .004), T0(w, half, .004), T0(-w, half, .004), c);
+      for (const x of [-1, 1]) L.quad(T0(x * w - e, -half, .006), T0(x * w + e, -half, .006), T0(x * w + e, half, .006), T0(x * w - e, half, .006), g);
+      for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = mix(-w, w, i / n), b = mix(-w, w, (i + 1) / n), h = (x, t, d) => m(x, s * (half + t), d), qd = (p, q, r, u, k) => s < 0 ? L.quad(p, q, r, u, k) : L.quad(q, p, u, r, k); qd(h(a, bot(i), .004), h(b, bot(i + 1), .004), h(b, 0, .004), h(a, 0, .004), c); qd(h(a, bot(i) + .007, .003), h(b, bot(i + 1) + .007, .003), h(b, bot(i + 1) - .002, .003), h(a, bot(i) - .002, .003), g); if (!i) qd(h(a - e, bot(0), .006), h(a + e, bot(0), .006), h(a + e, 0, .006), h(a - e, 0, .006), g); if (i === n - 1) qd(h(b - e, bot(n), .006), h(b + e, bot(n), .006), h(b + e, 0, .006), h(b - e, 0, .006), g); }
+    };
+    tape(W, .05, .2, (x, t, d) => abs(t) <= W ? [t, Y1 + d, x] : [Math.sign(t) * (W + d), Y1 - (abs(t) - W), x], 0xcfc7b4);
+    const Zm = (Z + Zb) / 2, z0 = (Z - Zb) / 2; tape(Zm, .085, .14, (x, t, d) => abs(t) <= Zm ? [x, Y1 + d * 1.8, z0 - t] : [x, Y1 - (abs(t) - Zm), z0 - Math.sign(t) * (Zm + d)], 0xddd5c4);
+    // ふた：付け根 a-b から外へ。o 外へ・h 下へ
+    const flap = (a, b, o, h, c) => { const l = hypot(o[0], h, o[1]), n = [o[0] * h / l / hypot(...o), hypot(...o) / l, o[1] * h / l / hypot(...o)], t = .016, P = [a, b, [b[0] + o[0], b[1] - h, b[2] + o[1]], [a[0] + o[0], a[1] - h, a[2] + o[1]]], U = P.map(p => p.map((v, i) => v + n[i] * t)); X.quad(U[3], U[2], U[1], U[0], c); X.quad(P[0], P[1], P[2], P[3], inn); for (let i = 1; i < 4; i++) { const j = (i + 1) % 4; X.quad(P[j], P[i], U[i], U[j], ed); } };
+    const k = .985; flap([-W * k, Y0, Z], [W * k, Y0, Z], [0, .165], .135, tp); flap([W * k, Y0, -Zb], [-W * k, Y0, -Zb], [0, -.16], .14, tp); flap([W, S0, Z * k], [W, S0, -Zb * k], [.21, 0], .075, tp); flap([-W, S0, -Zb * k], [-W, S0, Z * k], [-.21, 0], .075, tp);
+    // 花の落書き（ペンペンマークに茎と葉）
+    const draw = (pts, w) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]], d = [b[0] - a[0], b[1] - a[1]], l = hypot(...d) || 1, x = -d[1] / l * w, y = d[0] / l * w, e = d.map(v => v / l * w * .6); L.quad(front(a[0] - e[0] - x, a[1] - e[1] - y, .003), front(b[0] + e[0] - x, b[1] + e[1] - y, .003), front(b[0] + e[0] + x, b[1] + e[1] + y, .003), front(a[0] - e[0] + x, a[1] - e[1] + y, .003), 0xf3d052); } };
+    const fx = .405, fy = .985, mk = MARK.filter((_, i) => i % 2 === 0 || i > 74).map(([x, y]) => [fx + x * .115, fy + y * .115]); draw([...mk, mk[0]], .006); draw([[fx, fy - .058], [fx + .004, fy - .125]], .006);
+    for (const s of [-1, 1]) draw([[fx, fy - .125], [fx + s * .03, fy - .125], [fx + s * .06, fy - .1], [fx + s * .066, fy - .078], [fx + s * .035, fy - .085], [fx, fy - .125]], .0055);
+    F.add(X.geo()); F.add(decal(L)); return { felt: F.geo() };
+  }
+
+  // ===== ヒーローロボヘルム =====
+  // 紺の角ばった兜に、まん中の白い帯。額にペンペンマーク・眉のツノの形の金の角（左右はなれている）・くちばしの形の口・丸い耳。目は水色の窓の中で光る
+  // （お手本の白い頭・V字の角・とがった口の面は、ほかの作品に近いので使わない＝作者と決めた。docs/gear.md）
+  function robo() {
+    const B = Bag(), F = Bag(), J = Bag(), nv = 0x33477c, nvD = 0x27355f, wh = 0xf1f4f9, whD = 0xc9d1de;
+    shell(B, { prof: [[.78, .53], [.9, .518], [1.06, .508], [1.13, .5], [1.27, .452], [1.4, .345], [1.49, .2], [1.52, 0]], op: PI / 4, ck: .46, yk: [.9, .93], yt: 1.13, nu: 12, flat: 1, yb: w => mix(.8, .9, smooth(.46, 1.45, w)), wall: wh, dome: nv, lip: whD });
+    fin(B, [[-.535, 1.14], [-.5, 1.285], [-.385, 1.43], [-.22, 1.53], [0, 1.565], [.22, 1.53], [.385, 1.43], [.5, 1.285], [.545, 1.13], [.555, .985], [.49, .985], [.45, 1.13], [.4, 1.27], [.3, 1.36], [0, 1.46], [-.3, 1.36], [-.4, 1.27], [-.45, 1.14]], () => .2, whD, wh);   // まん中の白い帯（とさか。前からうしろまで同じ幅）
+    maskF(F, .92, a => .795 + .08 * smooth(.42, .65, a), .925, nvD, 20, 2);
+    maskF(J, .95, .925, 1.16, u => (u > .2 && u < .3) || (u > .68 && u < .82) ? 0x2f8fb8 : 0x1b5f8c, 28, 4, .16);
+    // 眉：窓の上のひさし。前へ出て、まん中が少し下がる
+    { const X = Tris(), f = (u, v) => { const a = (u * 2 - 1) * PI / 4, c = 1 - abs(u * 2 - 1), k = [[1.18, .44], [1.135, .522 + .058 * c], [1.095 - .012 * c, .517 + .058 * c], [1.095 - .012 * c, .49]][Math.round(v * 3)]; return ang(a, k[1], k[0]); }; for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) X.quad(f((i + 1) / 8, j / 3), f(i / 8, j / 3), f(i / 8, (j + 1) / 3), f((i + 1) / 8, (j + 1) / 3), j === 2 ? whD : wh); B.add(X.geo()); }
+    // くちばしの形の口：上と下の2枚。まん中がいちばん前
+    { const X = Tris(), beak = (yt, ym, yb, z, c0, c1) => { const L = [-.24, ym + .012, .455], R = [.24, ym + .012, .455], T1 = [0, yt, .5], M = [0, ym - .012, z], D = [0, yb, .49]; if (yb === null) { X.tri(L, M, T1, c0); X.tri(M, R, T1, c1); X.tri(M, L, [0, ym, .44], G.goldD); X.tri(R, M, [0, ym, .44], G.goldD); } else { X.tri(L, D, M, c0); X.tri(D, R, M, c1); } }; beak(.985, .9, null, .645, 0xf3c14a, 0xffdc74); beak(null, .885, .805, .605, 0xc58a2c, 0xdda03c); B.add(X.geo()); }
+    // 角：ペンペンのツノと同じ、目の上から外へ立つ刃。根元は眉のひさしのうしろにかくれる
+    for (const s of [-1, 1]) {
+      const X = Tris(), a = ang(s * .74, .485, 1.15), b = ang(s * .26, .485, 1.15), f = ang(s * .5, .56, 1.15), k = ang(s * .5, .42, 1.15), t = [s * .47, 1.66, .2], q = (p, r, c) => s > 0 ? X.tri(p, r, t, c) : X.tri(r, p, t, c);
+      q(b, f, 0xffdf78); q(f, a, 0xefb63a); q(a, k, 0xb9812a); q(k, b, 0xc98f2e); B.add(X.geo());
+      const e = place([s * .505, 1.05, -.02], [s, 0, 0]); drum(B, e, .115, -.04, .06, wh, whD, { n: 12, r2: .08, wall: .035 }); drum(B, e, .079, 0, .036, nv, nvD, { n: 12, ink: 0, r2: .046 }); drum(J, e, .046, 0, .05, 0x7df1fb, 0x4d93b8, { n: 12, ink: 0 });
+    }
+    { const m = face(0, .518, 1.262, 0, .27); plate(B, MARK.map(([x, y]) => [x * .15, y * .15]), m, -.03, .03, 0xffe05c, 0xe0a93c, { cut: 1 }); }
+    return { steel: B.geo(), felt: F.geo(), glass: J.geo() };
+  }
+
   // ===== 勇者の赤マント =====
   // 首のうしろ半分に金の輪。前は折り重なった布が肩から胸へまわり、金の丸い留め具でとまる。うしろの布は横へ大きく広がり、すそは波うつ
   const CAPE = { ring: .945, end: 1.38, top: 1.86, bot: 1.34 };   // ring 輪の高さ・end 輪の端の角（うしろから）・top/bot 布の端の角（上・下）
@@ -575,11 +691,13 @@ window.GearKit = function (L) {
   };
 
   // ----- レシピ：id → 形を作る関数 -----
-  const worn = (id, f) => () => { const s = once(id, f); return { parts: { head: onHead(...Object.keys(s).map(k => meshOf(s[k], M[k](), k !== 'glass'))) } }; };
+  // face：隠す部品と目の光（本体の buildGear が読む）。hide は 'horn'・'beak'。glow は [目の色, ふちの色]
+  const worn = (id, f, face) => () => { const s = once(id, f); return { ...face, parts: { head: onHead(...Object.keys(s).map(k => meshOf(s[k], M[k](), k !== 'glass'))) } }; };
   const HEAD = {
     // 材質の名前（felt・gold・steel・glass）ごとに1つの形
     wizard() { const s = once('wizard', wizard), st = meshOf(s.star, M.gold()), g = onHead(meshOf(s.felt, M.felt()), meshOf(s.gold, M.gold()), st); st.position.set(...s.tip); return { parts: { head: g }, tick: hang(st, .12, .8) }; },
     valkyrie: worn('valkyrie', valkyrie), viking: worn('viking', viking), goggle: worn('goggle', goggle), silk: worn('silk', silk), explorer: worn('explorer', explorer),
+    knight: worn('knight', knight, { hide: ['horn'], glow: [0xffeb9c, 0xa87028] }), box: worn('box', boxhelm, { hide: ['beak'] }), robo: worn('robo', robo, { hide: ['horn', 'beak'], glow: [0xb6fbff, 0x4fd2ee] }),
     crown() { const s = once('crown', crown), g = new T.Group(); g.position.set(0, s.y, s.z); g.rotation.x = s.tilt; g.add(meshOf(s.gold, M.gold()), meshOf(s.gem, M.gem(), false)); return { parts: { head: g } }; },
   };
   const BODY = { cape: cape('red', RED), kcape: cape('blue', BLUE) };

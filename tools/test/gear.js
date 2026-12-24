@@ -20,7 +20,7 @@ const only = process.argv.slice(2);
   const list = await ev(only => {
     __dbg.freeze(true); const P = PenGame.player; P.setWeapon('iron_sword', true); P.setGear('none', 'none');
     // ペンペンの部品の一覧（見えているか・置き方）。着けて外したあとで同じか
-    window.__sig = () => { const o = []; P.p.root.traverse(m => { if (m !== P.p.barrier && m !== P.p.gloom) o.push(m.uuid + (m.visible ? 1 : 0)); }); return o.join(); };
+    window.__sig = () => { const o = []; P.p.root.traverse(m => { if (m !== P.p.barrier && m !== P.p.gloom) o.push(m.uuid + (m.visible ? 1 : 0)); }); for (const e of P.p.eyes) { const u = e.material.uniforms; o.push(u.uGlow.value.getHex(), u.uHalo.value.getHex()); } return o.join(); };   // 目の光（顔を隠す兜）も
     window.__pose = () => { const r = a => a.map(v => +v.toFixed(3) || 0).join(); return [...P.p.flips.map(F => r([...F.pivot.position.toArray(), ...F.pivot.scale.toArray()])), ...P.p.feet.map(f => r([...f.position.toArray(), f.rotation.x, f.rotation.y])), r(P.p.sl.quaternion.toArray()), r(P.p.torso.scale.toArray())].join('|'); };
     window.__at = z => { P.pos.set(0, 0, z); P.yaw = 0; P.vy = 0; P.ground = true; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); Object.assign(P, { state: 'idle', st: 0, clb: null, lad: null, sld: null, sldT: 0, gc: null, iT: 0, hp: P.max, flash: 0 }); };
     // 布の点：体から離れたいちばん遠い所・床からのいちばん低い所（こわれた数字は 999）
