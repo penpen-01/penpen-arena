@@ -5596,7 +5596,7 @@ function busy(b) { document.querySelectorAll('#panel button,#h-cb button').forEa
 const dragHint = coarse ? 'なぞって回す・2本指で拡大' : 'ドラッグで回す・ホイールで拡大';
 document.querySelectorAll('[data-drag]').forEach(e => { e.textContent = dragHint; });
 document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ICO[e.dataset.ico]; });
-$('#h-face').innerHTML = '<img src="icons/face-128.png" alt="" width="62" height="62">';   // ホームの名前の札の顔：3Dのペンペンを撮った絵（2026-12-17 作者。アプリのアイコンも同じ撮り方）
+$('#h-face').innerHTML = '<img src="img/ui/face.webp" alt="">';   // ホームの名前の札の顔（作者のUIの案から切り出した絵）
 $('#t-tap').textContent = (coarse ? 'タップ' : 'クリック') + 'してスタート';
 
 // スタジオ表示（そうび・ずかん）：机の舞台を隠して、紺の背景と光る台の上にペンペンを置く
@@ -5676,8 +5676,8 @@ function renderHome() {
   const e = save.eq;
   const it = [['head', '頭', HEADS[e.head].name, gearIcon('head', e.head)], ['body', '体', BODIES[e.body].name, gearIcon('body', e.body)], ['weapon', '武器', wName(e.weapon), gearIcon('weapon', e.weapon)],
     ['sub', 'サブ', e.sub === 'none' ? 'なし' : wName(e.sub), e.sub === 'none' ? ICO.head.none : gearIcon('weapon', e.sub)]];
-  $('#h-chips').innerHTML = it.map(([k, l, n, ic]) => `<button data-k="${k}" aria-label="${l}：${esc(n)}（そうびを開く）"><i>${ic}</i><small>${l}</small>${esc(n)}</button>`).join('');
-  $('#h-chips').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { EQ.slot = b.dataset.k; goEquip(); }));
+  $('#h-chips').innerHTML = '<b>現在のそうび：</b>' + it.map(([k, l, n, ic]) => `<button data-gear="${k}" aria-label="${l}：${esc(n)}（そうびを開く）"><i>${ic}</i><small>[${l}]</small>${esc(n)}</button>`).join('');
+  $('#h-chips').querySelectorAll('[data-gear]').forEach(b => b.addEventListener('click', () => { EQ.slot = b.dataset.gear; goEquip(); }));
 }
 // 右側のカード：メニューの場所に開く。k：vs（たいせん）・solo（ひとりで）・set（せってい）・help（遊び方）・news（おしらせ）
 let cardK = '';
@@ -5818,6 +5818,7 @@ const tapOff = () => { if (tapB) tapB.classList.remove('tapping'); tapB = null; 
 document.addEventListener('pointerdown', e => {
   tapOff(); if (e.pointerType === 'mouse') return;
   const b = e.target.closest && e.target.closest('button'); if (!tapOK(b)) return;
+  if (navigator.vibrate) navigator.vibrate(12);   // 押した瞬間に短くふるえる（Android だけ。iPhone のブラウザにはこの機能がない）
   tapB = b; tapX = e.clientX; tapY = e.clientY; b.classList.add('tapping');
 }, true);
 document.addEventListener('pointerup', e => {
@@ -5881,14 +5882,22 @@ function closeName(ok) {
 }
 $('#nb-form').addEventListener('submit', e => { e.preventDefault(); closeName(true); });
 $('#nb-cancel').addEventListener('click', () => closeName(false));
-$('#h-vs').addEventListener('click', () => openCard('vs'));
-$('#h-solo').addEventListener('click', () => openCard('solo'));
-$('#h-news').addEventListener('click', () => openCard('news'));
-$('#h-help').addEventListener('click', () => openCard('help'));
-$('#h-set').addEventListener('click', () => openCard('set'));
-$('#h-plate').addEventListener('click', () => openCard('set'));
-$('#h-eq').addEventListener('click', goEquip);
-$('#h-zukan').addEventListener('click', goZukan);
+// ホームのボタン：押したのが見えるように、ぽんと戻る動き（.pop）を少し見せてから開く
+function press(sel, fn) {
+  const b = $(sel); let t = 0;
+  b.addEventListener('click', () => {
+    if (t) return; b.classList.add('pop');
+    t = setTimeout(() => { t = 0; b.classList.remove('pop'); if (gs === 'home') fn(); }, reduce ? 0 : 110);
+  });
+}
+press('#h-vs', () => openCard('vs'));
+press('#h-solo', () => openCard('solo'));
+press('#h-news', () => openCard('news'));
+press('#h-help', () => openCard('help'));
+press('#h-set', () => openCard('set'));
+press('#h-plate', () => openCard('set'));
+press('#h-eq', goEquip);
+press('#h-zukan', goZukan);
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', backHome));
 // そうび・ずかんからホームへ（ペンペンは作り直さず、保存した装備に戻す）
 function backHome() {

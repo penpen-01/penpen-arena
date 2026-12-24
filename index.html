@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&family=Noto+Sans+JP:wght@800;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#efe2cb,#1c140e);--ink:light-dark(#2b1d12,#f3e7d4);--card:light-dark(#fff8ec,#2a1f16);--line:light-dark(#d8c3a0,#4a3a2a);--muted:light-dark(#6b5641,#c4ad90);--red:#d33a2c;--gold:#f2c230}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -294,38 +294,44 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
 .tver,.tabout{position:absolute;bottom:8px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000}
 .tver{left:12px}.tabout{right:12px}
 #t-area{left:52%;right:0;top:4%;bottom:2%}
-/* ホーム（スーパーUI。2026-12-24）：絵のカードだけの2D。3Dは描かない（js の frame）。カードの絵は img/ui（作者の案から切り出し。文字は消して本物の文字をのせる）
+/* ホーム（スーパーUI。2026-12-24）：絵のカードだけの2D。3Dは描かない（js の frame）。カードの絵は img/ui（作者の案から切り出し。決まった文字は絵のまま、変わる文字は Noto Sans JP）
    色の決まり --ui-*（ほかの画面もこれに合わせていく）。大きさは案の画像（幅2000）× .385、--hm は画面が広いときの拡大 */
 :root{--ui-navy:#0f2147;--ui-panel:#142954;--ui-off:#1b366b;--ui-line:#0d1c3c;--ui-y:#ffd426;--ui-cyan:#29d3ff;--ui-red:#e63946}
 body[data-gs=home] #c{visibility:hidden}
-body[data-gs=home]:not(.prev) #game{background:var(--ui-navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180'%3E%3Cg fill='%23fff' fill-opacity='.035'%3E%3Cpath d='M30 60c-12-14-10-30-8-38l11 10 9-14 9 14 11-10c2 8 4 24-8 38-7 6-17 6-24 0z'/%3E%3Cpath d='M150 120l6 14 14 6-14 6-6 14-6-14-14-6 14-6z'/%3E%3C/g%3E%3C/svg%3E")}
-body[data-gs=home]:not(.prev) #game::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#2a5190aa,#0000 70%),repeating-linear-gradient(115deg,#ffffff07 0 60px,#0000 60px 150px)}
+body[data-gs=home]:not(.prev) #game{background:radial-gradient(ellipse at 50% 48%,#224a85,#0000 75%),var(--ui-navy)}
+#home .plate,#home .chips{font-family:"Noto Sans JP","M PLUS Rounded 1c",sans-serif}
 .hln{position:absolute;left:-60px;right:-60px;top:35px;height:3px;background:var(--ui-y)}
 .scale .plate{position:absolute;left:14px;top:6px;height:62px;width:262px;padding:0;background:none;border:0;color:#fff;text-align:left}
 .plate::before,.plate::after{content:"";position:absolute;transform:skewX(-14deg)}
-.plate::before{left:34px;right:6px;top:4px;bottom:4px;border-radius:7px;background:linear-gradient(var(--ui-off) 0 32px,var(--ui-y) 32px);border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 4px 0 2px #0a1530}
+.plate::before{left:34px;right:6px;top:4px;bottom:4px;border-radius:7px;background:linear-gradient(#1f3d72,#1a3463 31px,var(--ui-y) 31px);border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 4px 0 2px #0a1530}
 .plate::after{display:none}
-.plate .pf{position:absolute;left:0;top:0;width:62px;height:62px;border-radius:50%;background:#4a83bd;border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line);overflow:hidden;z-index:1}.plate .pf img{width:100%;height:100%;object-fit:cover;display:block}
-.plate>span+span{position:absolute;left:72px;right:18px;top:7px;bottom:7px;z-index:1}
-.plate b{display:block;font-size:17px;font-weight:900;line-height:29px;height:29px;white-space:nowrap;overflow:hidden}.plate small{display:block;font-size:11px;font-weight:900;color:#12244c;line-height:18px;white-space:nowrap}
-.htr{position:absolute;right:14px;top:14px;display:flex;gap:14px}
-.scale .rb{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:900;padding:0;background:var(--ui-off);border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line)}
-.rb svg{width:27px;height:27px}
-.menu{position:absolute;left:0;right:0;top:78px;bottom:40px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.plate .pf{position:absolute;left:-3px;top:-3px;width:68px;height:68px;z-index:1}.plate .pf img{width:100%;height:100%;display:block}
+.plate>span+span{position:absolute;left:74px;right:16px;top:7px;bottom:7px;z-index:1}
+.plate b{display:block;font-size:19px;font-weight:900;line-height:28px;height:28px;white-space:nowrap;overflow:hidden;text-shadow:0 2px 0 var(--ui-line)}.plate small{display:block;font-size:12px;font-weight:900;color:#12244c;line-height:18px;margin-top:1px;white-space:nowrap}
+.htr{position:absolute;right:14px;top:13px;display:flex;gap:10px}
+.scale .rb{width:47px;height:47px;padding:0;border:0;background:none;border-radius:50%}.rb img{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 0 #0a1530)}
+.menu{position:absolute;left:0;right:0;top:74px;bottom:41px;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .hgrid{display:flex;gap:20px;transform:scale(var(--hm,1))}
-.hcol{display:flex;flex-direction:column;justify-content:space-between;height:268px}
-.scale .hc{position:relative;width:250px;height:78px;padding:0;border:0;background:none;color:#fff;text-align:left;border-radius:10px;transition:transform .08s,filter .08s}
+.hcol{display:flex;flex-direction:column;justify-content:space-between;height:264px}
+.scale .hc{position:relative;width:250px;height:78px;padding:0;border:0;background:none;border-radius:10px}
 .scale .hc.big{width:413px;height:125px}
-.hc img{position:absolute;left:-7px;width:264px;height:auto;pointer-events:none;filter:drop-shadow(0 4px 0 #0a1530)}.hc.big img{width:429px}
-.hc span{position:absolute;left:25px;top:0;bottom:0;display:flex;align-items:center;font-weight:900;font-size:27px;letter-spacing:.01em;white-space:nowrap;-webkit-text-stroke:7px var(--ui-line);paint-order:stroke fill;text-shadow:0 3px 0 var(--ui-line)}
-.hc.big span{left:33px;font-size:43px;-webkit-text-stroke-width:10px}
-.hc:active{transform:scale(.97);filter:brightness(1.12)}
+.hc img{position:absolute;left:-7px;width:264px;height:auto;pointer-events:none;filter:drop-shadow(0 6px 0 #081127)}.hc.big img{width:429px}
 .hc:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* 押した感触：指をのせると影の分だけ沈んで明るくなり、はなすと ぽんと戻ってから開く（js の press）。開いた窓も ぽんと出る */
+.hc img,.rb img,.plate{transition:transform .09s cubic-bezier(.3,1.8,.5,1),filter .09s}
+.hc:active img,.hc.tapping img,.rb:active img,.rb.tapping img{transform:translateY(5px) scale(.975);filter:drop-shadow(0 1px 0 #081127) brightness(1.18);transition-duration:.03s}
+.hc.tapping,.rb.tapping{filter:none}
+.plate:active,.plate.tapping{transform:translateY(3px) scale(.98);filter:brightness(1.15)}
+.hc.pop img,.rb.pop img,.plate.pop{animation:pop .13s ease-out}
+@keyframes pop{0%{transform:translateY(5px) scale(.96)}60%{transform:translateY(-2px) scale(1.035);filter:drop-shadow(0 8px 0 #081127) brightness(1.25)}100%{transform:none}}
+#h-card:not([hidden]){animation:cardin .16s cubic-bezier(.3,1.5,.5,1)}
+@keyframes cardin{0%{transform:scale(.9);opacity:.3}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.hc.pop img,.rb.pop img,.plate.pop,#h-card:not([hidden]){animation:none}}
 /* いまのそうび：押すと、その枠を選んだ そうび の画面へ */
 .chips{position:absolute;left:0;right:0;bottom:0;height:38px;display:flex;gap:6px;align-items:center;justify-content:center;background:#0c1a3bd9;border-top:3px solid var(--ui-y);font-size:12px;font-weight:900}
-.chips button{display:flex;align-items:center;gap:6px;height:35px;padding:0 8px;border:0;background:none;font-size:12px;font-weight:900;white-space:nowrap}
+.chips button{display:flex;align-items:center;gap:6px;height:35px;padding:0 8px;border:0;background:none;font-size:12.5px;font-weight:900;white-space:nowrap}
 .chips i{width:27px;height:27px;border-radius:5px;border:1.5px solid #4b6fa3;background:var(--ui-off);display:grid;place-items:center;overflow:hidden}.chips i svg,.chips i img{width:23px;height:23px;object-fit:contain}
-.chips small{font-size:10px;color:#9db4d8;font-weight:800}
+.chips small{font-size:11px;color:#9db4d8;font-weight:800}.chips b{font-size:14px;font-weight:900;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;margin-right:4px}.chips button:active,.chips button.tapping{transform:translateY(2px);filter:brightness(1.3)}
 .chips button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 #home:has(#h-card:not([hidden])) .chips{display:none}
 .card{position:absolute;left:50%;margin-left:-210px;top:76px;max-height:calc(100% - 84px);width:420px;display:flex;flex-direction:column;overflow:hidden}
@@ -527,10 +533,10 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
   <div class="scale" id="home" hidden>
     <i class="hln"></i>
     <button class="plate" id="h-plate" aria-label="なまえとせってい"><span class="pf" id="h-face"></span><span><b id="h-name">ペンピン</b><small id="h-wins"></small></span></button>
-    <div class="htr"><button class="rb" id="h-help" aria-label="遊び方">？</button><button class="rb" id="h-set" aria-label="せってい"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M10 1.8h4l.6 2.9 1.9.8 2.5-1.6 2.8 2.8-1.6 2.5.8 1.9 2.9.6v4l-2.9.6-.8 1.9 1.6 2.5-2.8 2.8-2.5-1.6-1.9.8-.6 2.9h-4l-.6-2.9-1.9-.8-2.5 1.6-2.8-2.8 1.6-2.5-.8-1.9L.1 15.700v-4l2.900-.6.8-1.900-1.600-2.500 2.800-2.800 2.500 1.600 1.900-.8zM12 8.500a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></button></div>
+    <div class="htr"><button class="rb" id="h-help" aria-label="遊び方"><img src="img/ui/help.webp" alt=""></button><button class="rb" id="h-set" aria-label="せってい"><img src="img/ui/set.webp" alt=""></button></div>
     <div class="menu" id="h-menu"><div class="hgrid">
-      <div class="hcol"><button class="hc big" id="h-vs"><img src="img/ui/home-vs.webp" alt="" width="429" height="160" style="top:-28px"><span>たいせん</span></button><button class="hc big" id="h-solo"><img src="img/ui/home-solo.webp" alt="" width="429" height="143" style="top:-10px"><span>ひとりで</span></button></div>
-      <div class="hcol"><button class="hc" id="h-eq"><img src="img/ui/home-eq.webp" alt="" width="264" height="100" style="top:-15px"><span>そうび</span></button><button class="hc" id="h-zukan"><img src="img/ui/home-zukan.webp" alt="" width="264" height="91" style="top:-4px"><span>ずかん</span></button><button class="hc" id="h-news"><img src="img/ui/home-news.webp" alt="" width="264" height="89" style="top:-3px"><span>おしらせ</span></button></div>
+      <div class="hcol"><button class="hc big" id="h-vs"><img src="img/ui/home-vs.webp" alt="たいせん" width="429" height="160" style="top:-28px"></button><button class="hc big" id="h-solo"><img src="img/ui/home-solo.webp" alt="ひとりで" width="429" height="143" style="top:-10px"></button></div>
+      <div class="hcol"><button class="hc" id="h-eq"><img src="img/ui/home-eq.webp" alt="そうび" width="264" height="100" style="top:-15px"></button><button class="hc" id="h-zukan"><img src="img/ui/home-zukan.webp" alt="ずかん" width="264" height="91" style="top:-4px"></button><button class="hc" id="h-news"><img src="img/ui/home-news.webp" alt="おしらせ" width="264" height="89" style="top:-3px"></button></div>
     </div></div>
     <div class="card pan" id="h-card" hidden><div class="chd"><button class="back" id="h-close" aria-label="メニューにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b id="h-ct"></b></div><div class="cbody scroll" id="h-cb"></div></div>
     <div class="chips" id="h-chips"></div>

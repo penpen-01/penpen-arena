@@ -50,3 +50,5 @@ bash tools/test/run.sh "pose.js iron_sword rv '[[\"gd\",\"guard\",\"a1\",0.5,1]]
 ```
 
 コマは `[名前, 状態, 技, 技の中の時間, 強さ]`、向きは `[名前, 横, 高さ, 距離]`。
+
+**見せる画像は `REALFONT=1` をつけて撮る**（本物の文字を Google Fonts から取る。`font.js`）。はみ出しのテストは今までどおり つけない
