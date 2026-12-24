@@ -149,7 +149,6 @@ body[data-re] #toast{top:76px}
 .go:active{transform:translateY(2px);box-shadow:0 2px 0 #0005}
 .go:focus-visible{outline:3px solid #ffd54a;outline-offset:3px}
 /* タイトル（ロビー）と部屋の画面 */
-.lobby{margin:10px 0 4px}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:8px 0}
 .row label{font-weight:800;color:#ffd54a}
 .lobby input,.row input{font:800 17px "M PLUS Rounded 1c",sans-serif;padding:9px 12px;border-radius:12px;border:2px solid #f2b632;background:#fff;color:#1d2a44;width:9.5em;min-height:44px}
@@ -161,16 +160,6 @@ body[data-re] #toast{top:76px}
 #msg{min-height:1.3em;font-size:14px;font-weight:800;color:#ffb4a8;margin:4px 0}
 .hint{font-size:13px;color:#cfe6ff}
 .hint a{color:#ffd54a}
-.code{font:900 54px/1 "M PLUS Rounded 1c",sans-serif;letter-spacing:.18em;color:#ffd54a;margin:2px 0;text-shadow:0 3px 0 #0005}
-.room{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:left}
-.room li{display:flex;align-items:center;gap:8px;background:#0f2748;border:2px solid #4b6fa3;border-radius:12px;padding:6px 10px;flex-wrap:wrap}
-.room li i{width:14px;height:14px;border-radius:50%;flex:none}
-.room li b{font-size:15px}
-.room li em{font-style:normal;font-size:11px;background:#f2b632;color:#1d2a44;border-radius:6px;padding:0 5px;margin-left:2px}
-.room li small{width:100%;font-size:11px;color:#cfe6ff;padding-left:22px}
-.room .cpu{color:#cfe6ff;font-weight:700}
-.chk{display:block;font-size:14px;font-weight:700;margin:6px 0}
-.chk input{width:20px;height:20px;vertical-align:-4px;min-height:0}
 #rot{display:none}
 /* 試合中だけ使うもの（HUD）は、タイトル・ロビー・部屋の画面では隠す */
 body[data-gs=end][data-online] .hud,body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=end] #pausebtn,body[data-online] #pausebtn{display:none!important}
@@ -243,10 +232,6 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   html.lsm .panel>p{font-size:13px;margin:4px 0}
   html.lsm .logo{font-size:38px}
   html.lsm .panel h2{font-size:13px}
-  html.lsm .lobby{margin:4px 0 0}html.lsm .row{margin:5px 0}
-  html.lsm .lobby input{min-height:40px;padding:6px 10px;font-size:16px}
-  html.lsm .code{font-size:40px}
-  html.lsm .room{margin:4px 0}html.lsm .room li{padding:3px 8px}html.lsm .room li small{display:none}
   html.lsm .hint{font-size:12px;margin:3px 0}
 /* ---------- 画面（タイトル・ホーム・そうび・ずかん）：紺の枠＋金のふち（パッケージ裏と同じ色づかい） ----------
    スマホ横画面（844×390）を基準に作り、画面の大きさに合わせて全体を拡大・縮小する（--k） */
@@ -545,7 +530,7 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 .znum{position:absolute;right:14px;top:11px;margin:0;padding:0 12px;border-radius:15px;background:#0b1a3a;font-size:12px;font-weight:900;line-height:30px;color:#cfe0fa;z-index:2}.znum b{color:#fff;font-size:15px;margin-left:4px}
 #z-pick .cell.wip{filter:grayscale(.7);opacity:.75}#z-pick .einf p{overflow:hidden;text-overflow:ellipsis}
 .einf .tg i{font-style:normal;font-size:11px;border-radius:4px;padding:2px 7px;margin-left:8px;color:#fff;background:#e04b8a;vertical-align:2px}.einf .tg .box{background:#b87a08}
-/* 結果（スーパーUI。2026-12-24）：左は3D（表彰）、右にななめの紺の面。#panel に .scale.rsl を付けて使う（部屋では .panel にもどる。js の syncGs） */
+/* 結果（スーパーUI。2026-12-24）：左は3D（表彰）、右にななめの紺の面。#panel に .scale.rsl を付けて使うを付けて使う（部屋は .scale.rm） */
 #ov:has(.rsl){padding:0;overflow:hidden;background:none}
 .rsl{font-family:var(--uf);color:#fff}
 .rsl::before{content:"";position:absolute;top:-300px;bottom:-300px;left:calc(100% - 442px);right:-400px;transform:skewX(-8deg);background:linear-gradient(100deg,#1c3f7c,#0f2147 55%);border-left:5px solid var(--ui-y);box-shadow:-5px 0 0 var(--ui-line),-14px 0 30px #0006;animation:rin .22s ease-out}
@@ -569,9 +554,26 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 .rank td b{font-size:21px;font-weight:900;color:var(--ui-y)}
 .rank tr.me td{background:#ffd42633;box-shadow:inset 0 2px 0 var(--ui-y),inset 0 -2px 0 var(--ui-y)}.rank tr.me td.p1{background:linear-gradient(#ffe04a,#ffc814)}
 .rank tr.t0 td.nm{color:#9fd4ff}.rank tr.t1 td.nm{color:#ffb0a8}
-.stats>div{display:flex;align-items:center;gap:13px;height:54px;padding:0 10px;font-size:18px;font-weight:900}.stats>div+div{border-top:2px solid #3a63a8}.stats b{margin-left:auto;font-size:26px}
-.stats svg{width:28px;height:28px;fill:none;stroke:var(--ui-y);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.stats svg .f{fill:var(--ui-y)}
 .rbt{display:flex;gap:13px;padding:0 6px 4px}.rbt .pbt{flex:1;pointer-events:auto}.scale .rbt .go1{flex:1.35;height:50px;font-size:20px;margin-top:-2px}
+/* 友だちとの部屋（スーパーUI。2026-12-24）：上に部屋番号、まん中に席のカード4枚、下にCPUの切りかえ・お知らせ・開始 */
+body[data-gs=room] #c{visibility:hidden}
+#ov:has(.rm){padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#224a85,#0000 75%),var(--ui-navy)}
+.rm{font-family:var(--uf);color:#fff}
+.rmb{position:absolute;left:0;right:0;top:56px;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px}
+.rmc{display:flex;align-items:center;gap:16px;font-size:15px;font-weight:900;color:#cfe0fa}.rmc span{width:130px}.rmc span:first-child{text-align:right}
+.code{display:flex;gap:8px}.code i{width:46px;height:54px;border-radius:8px;transform:skewX(-7deg);background:linear-gradient(#ffe04a,#ffc814);border:3px solid #fff3b8;box-shadow:0 0 0 2px var(--ui-line),0 4px 0 1px #081127;color:var(--ui-line);font:900 34px/48px var(--uf);text-align:center}
+.seats4{display:flex;gap:20px;margin:0;padding:0;list-style:none}
+.seats4 li{position:relative;width:172px;height:158px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9px}
+.seats4 .fr{position:absolute;inset:0;transform:skewX(-7deg);border-radius:9px;border:4px solid #8fa9d6;background:linear-gradient(var(--c) 95px,#14295400 95px),var(--ui-panel);box-shadow:0 0 0 3px var(--ui-line),0 5px 0 2px #081127}
+.seats4 .me .fr{border-color:var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 0 0 6px #ffe98a,0 0 18px 5px #ffd42680}
+.seats4 .ic{position:absolute;top:9px;left:50%;width:82px;height:82px;margin-left:-37px}.seats4 .ic img{width:100%;height:100%;display:block}
+.seats4 .wp{position:absolute;right:8px;top:48px;width:48px;height:44px}.seats4 .wp>*{width:100%;height:100%}
+.seats4 b{position:relative;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;font-weight:900;line-height:25px}
+.seats4 small{position:relative;display:flex;gap:5px;height:18px;margin-left:-8px}.seats4 em{font-style:normal;font-size:11px;font-weight:900;line-height:18px;padding:0 7px;border-radius:4px;background:#2c4d8c;color:#e6efff}.seats4 .me em:last-child{background:var(--ui-y);color:var(--ui-line)}
+.seats4 .cpu .fr{background:linear-gradient(#3b5486 95px,#0000 95px),var(--ui-panel);border-color:#5f7fb5}.seats4 .cpu .ic{filter:grayscale(1);opacity:.6}
+.seats4 .no .fr{border-style:dashed;border-color:#4b77bd;background:#0b1a3a80;box-shadow:none}.seats4 .no .ic{font-size:50px;font-weight:900;line-height:82px;text-align:center;color:#4b77bd}.seats4 .no b{color:#8fa9d6}
+.rmf{display:flex;align-items:center;justify-content:space-between;gap:16px;width:748px;height:54px}.rmf .cf{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:900;white-space:nowrap}.rmf .tog,.rmf .btlbtn,.rm .back{pointer-events:auto}
+.rmf #msg{flex:1;margin:0;text-align:center;font-size:14px;font-weight:900;color:#ffe27a}
 /* あそびかた：せってい の枠（.sets）の中 */
 .help2{padding:8px 14px}.hs{height:100%;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin;scrollbar-color:var(--ui-y) #0000}
 .hops{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.hops div{display:flex;align-items:center;gap:9px;height:47px}

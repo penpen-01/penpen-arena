@@ -39,7 +39,7 @@ const fs=require('fs');
  // 試合中にゲストが閉じる
  await g.goto('about:blank'); await h.waitForTimeout(1500);
  console.log('after G left: H',await hud(h)); console.log(await h.evaluate(()=>{const r=firebase.database().ref('rooms');return r.once('value').then(s=>JSON.stringify(s.val()).slice(0,600));}));
- await h.waitForTimeout(2500);
+ await h.waitForFunction(()=>__dbg.gs==='end',null,{timeout:30000});
  console.log('H panel:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,120));
  await h.screenshot({path:__dirname+'/out/n-result.png'});
  await h.click('#again'); await h.waitForTimeout(500);
