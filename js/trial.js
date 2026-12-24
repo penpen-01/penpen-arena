@@ -207,11 +207,11 @@
       },
     };
   }
-  // ホームの「ひとりで」のカードに出すボタン（本体が呼ぶ）
+  // 「ひとりで」の画面で、ためしの部屋を選んだときの「しゅっぱつ」（本体の renderSolo が呼ぶ）
   window.PenTrial = {
     button(el, G) {
       const b = document.createElement('button'); b.className = 'mb'; b.id = 'trial-go';
-      b.innerHTML = '<span>ためしの部屋<small>滑り台など地形の動きを試す</small></span>';
+      b.innerHTML = '<span>しゅっぱつ<small>ためしの部屋</small></span>';
       b.onclick = () => G.solo.start(makeRun()); el.appendChild(b);
     },
   };

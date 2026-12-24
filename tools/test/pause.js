@@ -64,7 +64,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
       ok(new Set(W).size === W.length, `${name} 武器ボタン ${W}`);
       await tap('#pausebtn'); await tap('#pz-home');
       // 1人用（ためしの部屋）：やりなおす で最初の場所から
-      await tap('#h-solo'); await p.waitForSelector('#trial-go'); await tap('#trial-go'); await p.waitForFunction(() => __dbg.gs === 'play' && __dbg.mode === 'solo'); await p.waitForTimeout(500);
+      await tap('#h-solo'); await tap('[data-st=trial]'); await tap('#trial-go'); await p.waitForFunction(() => __dbg.gs === 'play' && __dbg.mode === 'solo'); await p.waitForTimeout(500);
       const p0 = await ev(() => { const q = __dbg.player.pos, o = q.z; q.z += 3; return o; });
       await tap('#pausebtn'); await p.waitForTimeout(200); await shot('solo'); ok(await p.textContent('.pzs span') === 'ためしの部屋', `${name} 1人用：場所の名前`);
       await tap('#pz-re'); await p.waitForTimeout(300); r = await ev(() => [__dbg.gs, __dbg.mode, __dbg.player.pos.z]); ok(r[0] === 'play' && r[1] === 'solo' && Math.abs(r[2] - p0) < .5, `${name} 1人用：やりなおす ${r}`);

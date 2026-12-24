@@ -654,6 +654,7 @@ const save = (() => {
   if (s.eq.sub === s.eq.weapon) s.eq.sub = 'none';
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
+  s.solo = s.solo && typeof s.solo === 'object' && s.solo.n > 0 && s.solo.best > 0 ? { n: s.solo.n | 0, best: +s.solo.best } : { n: 0, best: 0 };   // 1人用（子供部屋）：クリアした回数と、いちばん早いタイム（秒）
   { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
@@ -4552,7 +4553,7 @@ let gs = 'title';
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;   // 名前や部屋番号の入力中はゲームの操作にしない
   if (gs === 'title') { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); goHome(); } return; }
-  if (gs === 'home' || gs === 'equip' || gs === 'zukan') { menuKey(e); return; }
+  if (VIEW()) { menuKey(e); return; }
   if (CINE.on && gs === 'play' && (e.code === 'Escape' || e.code === 'Enter') && !(CINE.o && CINE.o.skip === false)) { cineStop(true); return; }   // ムービーをスキップ
   if (paused) { if (e.code === 'Escape') { if (pauseV) renderPause(''); else setPause(false); } return; }
   if (e.code === 'Escape' && canPause()) { setPause(true); return; }
@@ -4601,7 +4602,7 @@ cv.addEventListener('pointermove', e => {
 });
 const ptEnd = e => pts.delete(e.pointerId);
 cv.addEventListener('pointerup', ptEnd); cv.addEventListener('pointercancel', ptEnd);
-const VIEW = () => gs === 'home' || gs === 'equip' || gs === 'zukan';
+const VIEW = () => gs === 'home' || gs === 'equip' || gs === 'zukan' || gs === 'sres';
 cv.addEventListener('wheel', e => { if (!VIEW()) return; e.preventDefault(); lob.zoom = clamp(lob.zoom * Math.exp(e.deltaY * .0012), .45, 1.8); }, { passive: false });
 // 攻撃ボタンを押したまま指を動かした量（aimDX/aimDY）：スナイパーのスコープは、攻撃の指をはなさずに画面のどこへでもすべらせてねらい、はなすと撃つ（2026-12-17 作者）
 let aimPid = null, aimLX = 0, aimLY = 0, aimDX = 0, aimDY = 0;
@@ -4726,7 +4727,7 @@ function setFov(f) { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camer
 // ほふくの間のカメラ（低い隙間の天井ごしに見ると、ほふくのペンペンが天井にかくれる）：h 見る高さ（足もとから。低い隙間はいちばん低くて 0.8）・p 見下ろす角（低くして隙間の外のうしろから見る）
 const CAM_CRAWL = { h: .55, p: .1 };
 function updateCamera(dt) {
-  if (gs === 'home' || gs === 'equip' || gs === 'zukan') { viewCamera(dt); return; }
+  if (VIEW()) { viewCamera(dt); return; }
   if (gs === 'title' || gs === 'room') return;   // 1枚絵・部屋（3Dは描かない）
   if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); return; }
   if (cineCamera(dt)) return;
@@ -5098,7 +5099,7 @@ let online = false, room = null, match = null, spect = false, countN = 0;
 let mode = 'cpu';
 // 1人用：mod（js/solo.js が登録したもの）・run（いま遊んでいる回）・root（1人用の世界の形を入れる箱）・arena（しまっておく試合の舞台の当たり）
 // sky/fog 空の色と霧・top 上の帯の文字・map ミニマップに映す広さ（まん中から端まで m）・downAt 自分が倒れた時刻・why 終わった訳
-const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null, btn: '' };   // pw・pwRaw：強さの倍率（powSet）
+const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null, btn: '', st: 'room', t0: 0 };   // pw・pwRaw：強さの倍率（powSet）
 const subs = [], matchSubs = [];
 const unsub = a => { while (a.length) a.pop()(); };
 const byId = id => fighters.find(f => f.id === id);
@@ -5649,8 +5650,8 @@ const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" dat
 const NEWS = [];
 // 工房で足したおしらせ（日付の新しい順。同じ日ならコードのおしらせより前）
 NEWS.push(...GD.news.map(n => ({ d: String(n.d || ''), t: n.t, b: String(n.b || '') })).concat(NEWS.splice(0)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
-const SHOWN = ['title', 'home', 'equip', 'zukan'];
-const isMenu = () => gs === 'title' || gs === 'home' || gs === 'equip' || gs === 'zukan' || gs === 'room';
+const SHOWN = ['title', 'home', 'equip', 'zukan', 'sres'];   // sres：1人用の結果
+const isMenu = () => gs === 'title' || gs === 'home' || gs === 'equip' || gs === 'zukan' || gs === 'room' || gs === 'sres';
 function setMsg(t) { const m = $('#msg'); if (m) m.textContent = t || ''; }
 function busy(b) { document.querySelectorAll('#panel button,#h-cb button').forEach(x => { x.disabled = b; }); }
 const dragHint = coarse ? 'なぞって回す・2本指で拡大' : 'ドラッグで回す・ホイールで拡大';
@@ -5699,18 +5700,18 @@ function syncGs() {
   if (gs === gsShown) return;
   gsShown = gs; document.body.dataset.gs = gs;
   // BGM：メニューの画面はホームの曲、試合は対戦の曲。試合が終わったら止める（結果画面で勝ち負けの短い曲）
-  if (gs !== 'end') Snd.bgm(isMenu() ? 'home' : gs === 'ending' && !roundBrk ? null : 'battle');
+  if (gs !== 'end' && gs !== 'sres') Snd.bgm(isMenu() ? 'home' : gs === 'ending' && !roundBrk ? null : 'battle');
   for (const k of SHOWN) $('#' + k).hidden = gs !== k;
   $('#ov').style.display = gs === 'room' || gs === 'end' ? 'grid' : 'none';
   if (gs !== 'end') { $('#ov').classList.remove('side'); }
   if (gs !== 'ending' && gs !== 'end') document.body.removeAttribute('data-cer');
   document.body.toggleAttribute('data-re', !!(gs !== 'end' && !isMenu() && mode === 'cpu' && (rule.re || rule.bo)));   // 撃破数のルールの試合中（点数の帯を出す）
-  setScenery(gs === 'equip' || gs === 'zukan' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
+  setScenery(gs === 'equip' || gs === 'zukan' || gs === 'sres' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
   document.body.toggleAttribute('data-solo', mode === 'solo' && !isMenu());   // 1人用の試合中（solo.js が CSS で使える）
   // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
   const bg = gs === 'title' ? '#dac6a5' : gs === 'home' || gs === 'room' ? '#0f2147' : studioOn ? '#17335d' : '#f1dfc2';
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
-  if (gs !== 'home' && gs !== 'equip' && gs !== 'zukan' && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
+  if (!VIEW() && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') setPause(false);
 }
 
@@ -5775,7 +5776,7 @@ function renderHelp(el) {
 }
 function openCard(k) {
   if (k === 'vs') k = 'cpu';
-  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k] || k === 'set' || k === 'help';
+  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k] || k === 'set' || k === 'help' || k === 'solo';
   const T = { solo: 'ひとりで', set: 'せってい', help: 'あそびかた', news: 'おしらせ' };
   $('#h-ct').textContent = VTAB[k] ? 'たいせん' : T[k];
   $('#h-card').classList.toggle('full', full);
@@ -5800,14 +5801,9 @@ function openCard(k) {
     showCode();
   } else if (k === 'solo' && !betaOk()) {
     // ベータの鍵：合言葉を入れた端末だけ（BKEY）
-    cb.innerHTML = `
-      <p><b style="color:#ffd54a">ひとりで（ベータ中は合言葉が要ります）</b></p>
-      <p>1人用モードは作っているところです。作者から合言葉を聞いた人だけ遊べます。</p>
-      <div class="tw">合言葉</div>
-      <input type="password" id="beta-in" autocomplete="off" maxlength="40" style="width:100%%;box-sizing:border-box;font-size:16px;padding:8px;border-radius:8px;border:2px solid #9cc4ff">
-      <button class="mb green" id="beta-go"><span>開ける</span></button>
-      <p id="beta-msg" role="status" style="color:#ffb4a8"></p>
-      <button class="mb blue" id="prac2"><span>「れんしゅう」で遊ぶ<small>攻撃してこない相手で技を試す</small></span></button>`;
+    cb.innerHTML = `<div class="vbody"><div class="bkey"><img src="img/ui/st-lock.webp" alt="">
+      <div><b>ただいま準備中</b><label for="beta-in">合言葉を知っている人は遊べます</label><input type="password" id="beta-in" autocomplete="off" maxlength="40" placeholder="合言葉"><p id="beta-msg" role="status"></p>
+      <button class="btlbtn" id="beta-go"><span>開ける</span></button></div></div></div>`;
     const go = async () => {
       const v = $('#beta-in').value; if (!v.trim()) return;
       let h = ''; try { h = await betaHash(v); } catch (e) { $('#beta-msg').textContent = 'このブラウザでは確かめられません'; return; }
@@ -5818,19 +5814,8 @@ function openCard(k) {
     // Enter はキーを離したときに開ける（押したときに開けると、同じ Enter で開いたカードの「しゅっぱつ」まで押してしまう）
     $('#beta-in').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.preventDefault(); });
     $('#beta-in').addEventListener('keyup', e => { e.stopPropagation(); if (e.key === 'Enter') go(); });
-    $('#prac2').addEventListener('click', startPractice);
-  } else if (k === 'solo' && SOLO.mod && SOLO.mod.card && soloCall(() => SOLO.mod.card(cb, PenGame), true)) {
-    // 1人用：solo.js が中身を作る（登録していなければ下の「準備中」）。下に「ためしの部屋」（js/trial.js。Claude のファイル）
-    trialBtn(cb);
   } else if (k === 'solo') {
-    cb.innerHTML = `
-      <p><b style="color:#ffd54a">ダンジョン（準備中）</b></p>
-      <p>対戦の舞台（勉強机・麻雀卓・おもちゃ箱・白黒の廃墟・チェス盤・魔王の城など）の世界を広げたダンジョンを進みます。</p>
-      <p>簡単に倒せるザコ、中ボスのCPUペンペン、最後の間にはドラゴンや大きなクリーチャー。手に入れた武器や装備は対戦でも使えます。</p>
-      <p>持ち物は「クーラーボックス」に詰めて運びます（魚なども入る予定・1人用だけ）。</p>
-      <button class="mb blue" id="prac2"><span>いまは「れんしゅう」で遊ぶ<small>攻撃してこない相手で技を試す</small></span></button>`;
-    $('#prac2').addEventListener('click', startPractice);
-    trialBtn(cb);
+    renderSolo(cb);
   } else if (k === 'set') {
     cb.innerHTML = '<div class="vbody"><div class="sets" id="sets"></div></div><button class="setrs" id="set-rs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.500-5.800" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M21 2v6h-6z" fill="currentColor"/></svg>リセット</button>';
     renderSet($('#sets'), true);
@@ -5868,8 +5853,28 @@ function renderCpuCard(cb) {
   }));
   $('#cpugo').addEventListener('click', startOffline);
 }
-// ためしの部屋のボタン（js/trial.js。地形の動きを試す部屋）。trial.js がこわれても、カードはそのまま
-function trialBtn(cb) { if (window.PenTrial) soloCall(() => window.PenTrial.button(cb, PenGame)); }
+// ひとりで（スーパーUI。2026-12-24。お手本 11.jpg）：ステージのカードを選んで、右下の「しゅっぱつ！」。ほかのステージは未定なので鍵のカード（作者）
+// 「しゅっぱつ」のボタンは solo.js（#solo-go）と trial.js（#trial-go）が作る。見えない入れ物に作ってもらい、下の帯へ移して、選んだほうだけ見せる
+function renderSolo(cb) {
+  const S = save.solo;
+  const card = (k, n, tags) => `<button class="vc stg" data-st="${k}"><span class="fr"><img src="img/ui/st-${k}.webp" alt=""></span><span class="tx"><b class="nm">${n}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
+  cb.innerHTML = `<div class="vbody"><div class="vgrid">${card('room', '子供部屋', S.n ? ['クリア', 'ベスト ' + mmss(S.best)] : ['未クリア'])}${card('trial', 'ためしの部屋', ['れんしゅう'])}${card('lock', '？？？', ['未定'])}</div><p id="msg" role="status"></p></div>
+    <div class="vbar"><button class="cpusel" id="s-eq" aria-label="そうびを変える"><i>${ICO.eq}</i><span>そうび</span></button><div class="sgo"></div></div>`;
+  const go = cb.querySelector('.sgo'), box = document.createElement('div');
+  if (SOLO.mod && SOLO.mod.card) soloCall(() => SOLO.mod.card(box, PenGame), true);
+  const room = box.querySelector('#solo-go,button');   // solo.js の最初のボタンが「しゅっぱつ」
+  if (window.PenTrial) soloCall(() => window.PenTrial.button(box, PenGame), true);   // trial.js がこわれても、画面はそのまま
+  const B = { room, trial: box.querySelector('#trial-go') };
+  for (const k in B) if (B[k]) { B[k].className = 'btlbtn'; B[k].insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h10V3.500L22 12l-10 8.500V15H2z" fill="#fff" stroke="#5a1020" stroke-width="1.500" stroke-linejoin="round"/></svg>'); go.appendChild(B[k]); }
+  const show = () => {
+    const cur = B[SOLO.st] ? SOLO.st : B.room ? 'room' : 'trial';
+    for (const c of cb.querySelectorAll('.stg')) { const k = c.dataset.st, on = k === cur; c.classList.toggle('on', on); c.disabled = !B[k]; if (k !== 'lock') c.setAttribute('aria-pressed', on); if (B[k]) B[k].hidden = !on; }
+  };
+  if (!room) cb.querySelector('[data-st=room] .tg').innerHTML = '<i>準備中</i>';
+  cb.querySelectorAll('.stg').forEach(c => c.addEventListener('click', () => { SOLO.st = c.dataset.st; setMsg(''); show(); }));
+  $('#s-eq').addEventListener('click', goEquip);   // もどると、このカードが開いたまま
+  show();
+}
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
 $('#h-close').addEventListener('click', () => { if (cardK === 'join') openCard('fri'); else closeCard(); });
 // 指で押したボタンを確実に反応させる（2026-12-16 作者「ボタンが押しにくい・何回押しても反応しづらい時がある」）。
@@ -6032,6 +6037,7 @@ $('#e-acts').innerHTML = [['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジ
 $('#e-acts').querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => lobAct(b.dataset.v)));
 function menuKey(e) {
   const k = e.code;
+  if (gs === 'sres') { if (k === 'Escape') goHome(null, 'solo'); return; }
   if (k === 'Escape') { if (gs === 'home') { if (cardK === 'join') openCard('fri'); else closeCard(); } else backHome(); return; }
   if (cardK === 'join') {
     const d = /^(Digit|Numpad)(\d)$/.exec(k);
@@ -6085,7 +6091,7 @@ function layoutTo(el, h) {
   camera.fov = 2 * Math.atan(t / 2) * 180 / Math.PI; lob.fit = D * need / t;
   camera.setViewOffset(GW, GH, -((x0 + x1) / 2 - GW / 2), -((y0 + y1) / 2 - GH / 2), GW, GH);
 }
-const AREA = { home: '#h-area', equip: '#e-area', zukan: '#z-area' };
+const AREA = { home: '#h-area', equip: '#e-area', zukan: '#z-area', sres: '#s-area' };
 function viewCamera(dt) {
   const f = player; if (!f) return;
   const h = gs === 'zukan' && zk.turn ? zk.h : 2.1;
@@ -6890,12 +6896,33 @@ function soloStart(run) {
   const sp = run.spawn || {}, it = run.items || {};
   spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
-  beginCam(); gs = 'play'; timeLeft = Infinity; closeCard();
+  beginCam(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   return true;
 }
 // 終わる（why：'clear' クリア・'down' 倒された・'quit' やめた など、solo.js が決めてよい）。ホームの「ひとりで」のカードを開く
-function soloEnd(why, msg) { if (!SOLO.run) return; SOLO.why = why || 'end'; goHome(null, 'solo'); if (msg) { setMsg(msg); if (!$('#msg')) toast(msg); } }   // 文字：カードに #msg があればそこ、なければまん中に少し出す
+function soloEnd(why, msg) {
+  if (!SOLO.run) return; SOLO.why = why || 'end';
+  const r = SOLO.btn === 'solo-go' && (why === 'clear' || why === 'down') && player ? { win: why === 'clear', sec: clock - SOLO.t0, kills: player.kills } : null;
+  goHome(null, 'solo'); if (msg) { setMsg(msg); if (!$('#msg')) toast(msg); }   // 文字：カードに #msg があればそこ、なければまん中に少し出す
+  if (r) soloResult(r);
+}
+// 1人用の結果（スーパーUI。2026-12-24。お手本 08.jpg）：左は台の上の自分（勝利画面と同じ動き）、右に タイム・たおした数・ベスト。子供部屋をクリアしたとき・倒れたときだけ
+// 星・コイン・宝箱は、しくみがまだないので出さない
+function soloResult(r) {
+  const S = save.solo, old = S.best, fresh = r.win && (!old || r.sec < old);
+  if (r.win) { S.n++; if (fresh) S.best = r.sec; writeSave(); }
+  const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, bt = (id, c, t, p) => `<button class="pbt ${c}" id="${id}">${ic(p)}${t}</button>`, tx = r.win ? 'クリア！' : 'ざんねん…';
+  const row = (p, n, v, x = '') => `<div class="srw">${ic(p)}<span>${n}</span><b>${v}</b>${x}</div>`;
+  $('#s-res').innerHTML = `<div class="rhd"><div class="res ${r.win ? 'win' : 'lose'}" data-t="${tx}">${tx}</div><div><p class="rchip">子供部屋</p></div></div>
+    <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${row('<circle cx="12" cy="13.500" r="8.500"/><path d="M12 9v5l3 2M9.500 1.500h5M12 2v3"/>', 'タイム', mmss(r.sec), fresh ? '<em>NEW!</em>' : '')}${row('<path d="M4 3l13 13M20 3L7 16M3 14l7 7M21 14l-7 7"/>', 'たおした数', r.kills)}${row('<path class="f" d="M12 1.500l3.200 6.800 7.300 1-5.300 5.200 1.300 7.400L12 18.300l-6.500 3.600 1.300-7.400L1.500 9.300l7.300-1z"/>', 'ベスト', S.best ? mmss(S.best) : '--:--')}</div>
+    <div class="rbt">${bt('s-home', '', 'ホームへ', '<path class="f" d="M12 3L2.500 11.500H5V20h5v-5.500h4V20h5v-8.500h2.500z"/>')}${bt('s-st', '', 'ステージ', '<path d="M5 22V3"/><path class="f" d="M5 3h14l-4 5 4 5H5z"/>')}${bt('s-re', 'go1', 'もう一度', '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>')}</div>`;
+  $('#s-home').addEventListener('click', () => goHome()); $('#s-st').addEventListener('click', () => goHome(null, 'solo'));
+  $('#s-re').addEventListener('click', () => { goHome(null, 'solo'); const b = $('#solo-go'); if (b) b.click(); });
+  Object.assign(lob, { a: 0, p: .1, zoom: 1, idle: 0 });
+  const f = player, K = cerPick(); f.stow(); f[r.win ? 'winT' : 'loseT'] = 1; f.cerA = { k: r.win ? K.w : K.l[0], t: -.2, sd: 1 };
+  gs = 'sres'; syncGs(); Snd.jingle(r.win ? 'win' : 'lose');
+}
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
 function soloTeardown() {
   const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null;

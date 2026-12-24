@@ -19,7 +19,7 @@ const SP = __dirname + '/out';
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#t-tap'); await p.waitForTimeout(300);
   await p.click('#h-solo'); await p.waitForTimeout(200);
-  await p.click('#trial-go');
+  await p.click('[data-st=trial]'); await p.click('#trial-go');
   await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');
   await wait(.3);
   // ボスの台に乗る → ムービーを飛ばす → 体力の棒

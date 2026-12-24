@@ -286,7 +286,7 @@ const out = __dirname + '/out/solo-boss-';
       return { gone, x, top: G.solo.top };
     });
     ok(end.gone && end.x < 50.5 && end.top === 'クリア！', '棒と壁が消えて門を出られる', end);
-    await wait(() => __dbg.gs === 'home');
+    await wait(() => __dbg.gs === 'sres');
     ok(await ev(() => !PenGame.solo.running && document.querySelector('#solo-go') &&
       document.querySelector('#msg')?.textContent === 'おもちゃ箱キングを たおした！'), 'ひとりでのカードにクリア結果');
     // 何もしないで戦い続けた場合も、壁の内側で次の攻撃に移り、倒れたら通常の結果へ。
@@ -306,7 +306,7 @@ const out = __dirname + '/out/solo-boss-';
     ok(lost.dead && lost.max < 14 && lost.moves.length >= 3 && !lost.moves.includes('triple') &&
       !lost.moves.some((m, i, a) => i >= 2 && m === a[i-1] && m === a[i-2]), '壁ぎわの連戦、同じ技は2回まで', lost);
     if (lost.dead) {
-      await wait(() => __dbg.gs === 'home');
+      await wait(() => __dbg.gs === 'sres');
       ok(await ev(() => !PenGame.solo.running && !PenGame.boss.enemy && !PenGame.enemy.list.length &&
         document.querySelector('#solo-go') && document.querySelector('#msg')?.textContent === 'たおれてしまった…'),
         'ペンペンが倒れたら通常どおりひとりでへ');

@@ -44,6 +44,16 @@ const D = { 13: [844, 390, 47, 21], 15: [852, 393, 59, 21], lt: [740, 360, 0, 0]
   await tap('#h-vs'); for (const r of ['duel', 'surv', 'team', 'score']) { await tap(`[data-k="rule:${r}"]`); await look('vs-' + r, r === 'duel'); }
   const gl = await ev(pt => { const c = document.querySelector('.vc.on').getBoundingClientRect(), t = document.querySelector('.vtabs').getBoundingClientRect(), v = document.querySelector('.vbar').getBoundingClientRect(); return pt ? [t.left - c.right, c.left - v.right] : [c.top - t.bottom, v.top - c.bottom]; }, pt); ok(Math.min(...gl) > 8, `選んだカードと上のタブ・下の帯の間 ${gl.map(Math.round)}`);
   await tap('#t-fri'); await look('fri'); await tap('#t-prac'); await look('prac'); await tap('#h-close');
+  await tap('#h-solo'); await look('solo'); ok(await ev(() => document.querySelector('[data-st=lock]').disabled && !document.querySelector('#solo-go').hidden && document.querySelector('#trial-go').hidden), 'ひとりで：鍵のステージは押せない・「しゅっぱつ」は選んだほうだけ');
+  await tap('[data-st=trial]'); await look('solo-trial'); ok(await ev(() => document.querySelector('#solo-go').hidden && !document.querySelector('#trial-go').hidden), 'ためしの部屋を選ぶ'); await tap('[data-st=room]');
+  await tap('#s-eq', 700); await tap('#equip [data-back]', 400); ok(await ev(() => !!document.querySelector('.stg')), 'そうびから もどると ひとりで の画面');
+  for (const [win, kills] of [[1, 24], [0, 7], [1, 3]]) {   // 本物の回を始めて、すぐ終わらせる
+    await tap('#solo-go', 300); await p.waitForFunction(() => __dbg.gs === 'play'); await ev(([w, k]) => { __dbg.player.kills = k; PenGame.solo.end(w ? 'clear' : 'down', 'x'); }, [win, kills]);
+    await p.waitForFunction(() => __dbg.gs === 'sres'); await p.waitForTimeout(1500); await look('sres-' + (win ? kills : 'down')); const t = await ev(() => [document.querySelector('.res').textContent, [...document.querySelectorAll('.srw b')].map(e => e.textContent).join(), __dbg.save ? __dbg.save.solo.n : '']);
+    ok(t[0] === (win ? 'クリア！' : 'ざんねん…') && t[1].split(',')[1] === String(kills) && /^\d+:\d\d$/.test(t[1].split(',')[0]), '1人用の結果 ' + t); await tap('#s-st', 300);
+  }
+  ok(await ev(() => /ベスト/.test(document.querySelector('[data-st=room]').textContent)), 'カードに クリアとベスト'); await look('solo-clear');
+  await tap('#h-close');
   await tap('#h-set'); for (const t of ['snd', 'scr', 'ctl', 'data']) { await tap('#st-' + t); await look('set-' + t); } await tap('#h-close');
   await tap('#h-help'); for (const t of ['ctl', 'wpn', 'elem', 'rule']) { await tap(`[data-ht=${t}]`); await look('help-' + t); } await tap('#h-close');
   await tap('#h-zukan', 900); await look('zk'); let s = await swipe('#z-list'); ok(s[1] <= 1 || s[0] > 40, `ずかんの一覧がスライドできる ${s}`);

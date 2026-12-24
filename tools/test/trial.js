@@ -16,6 +16,7 @@ const SP = __dirname + '/out';
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#t-tap'); await p.waitForTimeout(300);
   await p.click('#h-solo'); await p.waitForTimeout(200);
+  await p.click('[data-st=trial]');
   const fit = await ev(() => { const r = document.querySelector('#trial-go').getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0 && r.width > 0; });
   const sc = await ev(() => { const c = document.querySelector('#h-card'); return c.scrollHeight > c.clientHeight + 2 ? 'スクロール' : 'おさまる'; });
   ok(!!(await p.$('#trial-go')), '「ひとりで」のカードに「ためしの部屋」のボタン（844×390：' + (fit ? '見える' : '下に隠れる') + '・カードは' + sc + '）');

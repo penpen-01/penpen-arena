@@ -29,7 +29,7 @@ const out = __dirname + '/out/';
         const b = button.getBoundingClientRect();
         return button.textContent.includes('しゅっぱつ子供部屋のダンジョン') && body.querySelector('#msg') &&
           b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight &&
-          body.scrollWidth <= body.clientWidth && body.scrollHeight <= body.clientHeight;
+          [...body.querySelectorAll('.stg')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= b.top; });
       });
       ok(fits, 'カードが画面におさまる ' + width + '×' + height);
     }

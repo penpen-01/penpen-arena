@@ -164,7 +164,7 @@ html.nolab .btn[data-act]{font-size:0!important}html.nolab .btn svg{width:34px;h
 .hint a{color:#ffd54a}
 #rot{display:none}
 /* 試合中だけ使うもの（HUD）は、タイトル・ロビー・部屋の画面では隠す */
-body[data-gs=end][data-online] .hud,body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=end] #pausebtn,body[data-online] #pausebtn{display:none!important}
+body[data-gs=end][data-online] .hud,body[data-gs=title] .hud,body[data-gs=home] .hud,body[data-gs=equip] .hud,body[data-gs=zukan] .hud,body[data-gs=room] .hud,body[data-gs=sres] .hud,body[data-gs=end] #pausebtn,body[data-online] #pausebtn{display:none!important}
 body[data-gs=equip] #toast,body[data-gs=zukan] #toast{top:calc(var(--st) + var(--k,1) * 58px)}
 /* 右上：ポーズ（CPU戦・れんしゅう・1人用。通信対戦は止められないので出さない）。観戦中は左に「結果へ」 */
 #pausebtn{position:absolute;right:calc(12px + var(--sr));top:9px;z-index:3;width:48px;height:48px;padding:0;border-radius:50%;border:3px solid #fff3b8;background:linear-gradient(#ffe04a,#ffc814);box-shadow:0 0 0 2.5px var(--ui-line),0 5px 0 1px #081127;display:grid;place-items:center}
@@ -403,6 +403,13 @@ body[data-gs=home]:not(.prev) #game{background:radial-gradient(ellipse at 50% 48
 .vc.on::before{left:5px;top:-11px;border-right:0;border-bottom:0}.vc.on::after{right:5px;bottom:-11px;border-left:0;border-top:0}
 .vc:active,.vc.tapping{transform:translateY(4px) scale(.98);filter:brightness(1.15)}
 .vc:focus-visible,.btlbtn:focus-visible,.vtabs button:focus-visible,.cpusel:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* ひとりで：ステージのカード（絵は 11.jpg から切り出した img/ui/st-*.webp）。未定のステージは鍵の絵で、押せない */
+.full .vbody:has(.stg){padding-top:54px}.scale .vc.stg{width:214px}.vc.stg .fr img{left:-23px;top:-13px;width:252px}.vc.stg .fr::after{content:"";position:absolute;inset:auto 0 0;height:62px;background:linear-gradient(#18336a,#0f2147);border-top:3px solid var(--ui-line)}
+.vc.stg .tx{bottom:9px;gap:4px}.vc.stg:disabled{opacity:1;filter:none}.vc.stg:disabled .fr{border-color:#53688f}.vc.stg:disabled .nm{color:#8fa0bf}.vc.stg:disabled .tg i{background:#33425f;color:#a9b8d4}
+.cpusel i{display:grid;width:28px;height:28px}.cpusel i svg{width:100%;height:100%}#s-eq::after{content:none}#s-eq{font-size:17px;padding:0 18px}
+.bkey{display:flex;align-items:center;gap:26px;padding:18px 26px;border:3px solid #5f8fdc;border-radius:12px;background:linear-gradient(#18336a,#0f2147);box-shadow:0 0 0 2px var(--ui-line)}.bkey img{width:210px;clip-path:polygon(12.5% 1%,97% 1%,87% 96%,2.5% 96%)}
+.bkey>div{display:flex;flex-direction:column;gap:9px;width:290px;font-weight:800}.bkey b{font-size:23px;font-weight:900;color:var(--ui-y)}.bkey input{width:100%;box-sizing:border-box;height:42px;font-size:16px;padding:0 12px;border-radius:8px;border:2px solid #9cc4ff}
+.bkey p{margin:0;min-height:19px;color:#ffb4a8}
 /* 絵がまだないカード（仮のしるし。絵ができたら img にかえる） */
 .vc.wide{width:270px;height:216px}.vc .ph{position:absolute;left:0;right:0;top:0;height:142px;display:grid;place-items:center;background:radial-gradient(circle,#4aa3e0,#1f5aa8 75%)}
 .vc .ph.r{background:radial-gradient(circle,#ff8a5c,#cf3b36 75%)}.vc .ph.g{background:radial-gradient(circle,#ffe27a,#e79a1c 75%)}.vc .ph svg{width:92px;height:92px;transform:skewX(calc(var(--sk) * -1));filter:drop-shadow(0 4px 0 #0d1c3c66)}
@@ -553,6 +560,11 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 .rank tr.me td{background:#ffd42633;box-shadow:inset 0 2px 0 var(--ui-y),inset 0 -2px 0 var(--ui-y)}.rank tr.me td.p1{background:linear-gradient(#ffe04a,#ffc814)}
 .rank tr.t0 td.nm{color:#9fd4ff}.rank tr.t1 td.nm{color:#ffb0a8}
 .rbt{display:flex;gap:13px;padding:0 6px 4px}.rbt .pbt{flex:1;pointer-events:auto}.scale .rbt .go1{flex:1.35;height:50px;font-size:20px;margin-top:-2px}
+/* 1人用の結果（#sres）：左の絵の場所 #s-area・右の3行 .srw */
+#s-area{left:0;right:450px;top:36px;bottom:40px}
+.srw{display:flex;align-items:center;gap:12px;height:50px;padding:0 6px;font-size:18px;font-weight:900}.srw+.srw{border-top:2px solid #3a62a8}
+.srw svg{flex:none;width:26px;height:26px;fill:none;stroke:#9fd4ff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.srw svg .f{fill:var(--ui-y);stroke:none}
+.srw b{margin-left:auto;font-size:27px;font-variant-numeric:tabular-nums}.srw em{order:-1;position:absolute;right:112px;font-style:normal;font-size:13px;line-height:21px;padding:0 8px;border-radius:4px;transform:skewX(-8deg);background:var(--ui-y);color:var(--ui-line)}
 /* 友だちとの部屋（スーパーUI。2026-12-24）：上に部屋番号、まん中に席のカード4枚、下にCPUの切りかえ・お知らせ・開始 */
 body[data-gs=room] #c{visibility:hidden}
 #ov:has(.rm){padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#224a85,#0000 75%),var(--ui-navy)}
@@ -657,6 +669,9 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
     <p class="zped" data-drag></p><div class="eacts" id="z-acts"></div>
     <div class="epick" id="z-pick"><div class="grid wgrid" id="z-list"></div><div class="edet" id="z-det" hidden></div><div class="einf" id="z-info"></div></div>
   </div>
+
+  <!-- 1人用の結果：左に台の上の自分、右に タイム・たおした数・ベスト（中身は soloResult） -->
+  <div class="scale rsl" id="sres" hidden><div class="area" id="s-area"></div><div class="rcol" id="s-res"></div></div>
 
   <div id="ov"><div class="panel" id="panel">
     <div class="logo"><span>PEN</span><span>PEN</span></div>

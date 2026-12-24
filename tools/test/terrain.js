@@ -190,7 +190,7 @@ const SP = __dirname + '/out';
   // 倒れたら（onDown がなければ）少ししてホームの「ひとりで」へ。片づけで試合の舞台の当たりが戻る
   await ev(() => { PenGame.player.hurt(999, null, true); });
   await wait(3);
-  r = await ev(() => ({ gs: PenGame.gs, mode: PenGame.mode, run: PenGame.solo.running, cols: PenGame.col.list.length, log: __log.filter(v => v !== 'u'), card: !!document.querySelector('#go-solo'), msg: document.querySelector('#toast').textContent, sun: __dbg.scene.children.find(o => o.isDirectionalLight).position.toArray().join() }));
+  r = await ev(() => ({ gs: PenGame.gs, mode: PenGame.mode, run: PenGame.solo.running, cols: PenGame.col.list.length, log: __log.filter(v => v !== 'u'), card: !!document.querySelector('#go-solo'), msg: document.querySelector('#msg').textContent, sun: __dbg.scene.children.find(o => o.isDirectionalLight).position.toArray().join() }));
   ok(r.gs === 'home' && r.mode !== 'solo' && !r.run && r.cols === arena && r.log.join() === 'end:down' && r.card && r.msg === 'たおれてしまった…' && r.sun === '16,30,10', '倒れるとホームへ・片づけ（舞台の当たり・光が戻る） ' + JSON.stringify(r));
   ok(await ev(() => [...__dbg.scene.children].filter(o => o.name === 'solo' || o.name === 'colview').length === 0), '1人用の形が残らない');
 
