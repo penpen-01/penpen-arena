@@ -4878,6 +4878,7 @@ const HIC = {
   guard: '<path class="f" d="M12 2l8.500 3v6c0 5.500-3.500 9-8.500 11-5-2-8.500-5.500-8.500-11V5z"/>',
   step: '<path d="M2 7h7M1 12h6M3 17h6"/><path class="f" d="M12 6h6a5 6 0 0 1 0 12h-6l2-6z"/>',
   reload: '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>',
+  eye: '<path d="M1.500 12C5 6.500 8.500 5 12 5s7 1.500 10.500 7C19 17.500 15.500 19 12 19s-7-1.500-10.500-7z"/><circle class="f" cx="12" cy="12" r="3"/>',
   grab: '<path class="f" d="M6 12V7a1.500 1.500 0 0 1 3 0V4.500a1.500 1.500 0 0 1 3 0V4a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 0v8c0 5-2.500 7.500-6.500 7.500S6 19 4 15.500L2.500 13a1.500 1.500 0 0 1 2.500-1.500z"/>',
 };
 const hic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HIC[k]}</svg>`;
@@ -5165,8 +5166,8 @@ function renderPause(v) {
   const x = `<button class="pzx" id="pz-x" aria-label="試合にもどる">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button><i class="c1"></i><i class="c2"></i><i class="c3"></i>`;
   if (v) {
     pauseEl.innerHTML = `<div class="pzp wide"><div class="pzh"><button class="pzb" id="pz-b" aria-label="ポーズにもどる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#0d1c3c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${v === 'set' ? 'せってい' : 'あそびかた'}</b></div>
-      <div class="cbody scroll">${v === 'set' ? '<div class="sets" id="pz-sets"></div>' : helpHtml()}</div>${x}</div>`;
-    if (v === 'set') renderSet($('#pz-sets'), false);
+      <div class="cbody scroll"><div class="sets" id="pz-sets"></div></div>${x}</div>`;
+    if (v === 'set') renderSet($('#pz-sets'), false); else renderHelp($('#pz-sets'));
     $('#pz-b').addEventListener('click', () => renderPause(''));
   } else {
     const [name, info] = mode === 'solo' ? ['ひとりで', SOLO.top] : mode === 'practice' ? ['れんしゅう', ''] : [rule.name, topEl.textContent];
@@ -5606,8 +5607,6 @@ function gearIcon(kind, id) {
   return (kind === 'head' ? ICO.head : ICO.body)[id] || ICO.head.none;
 }
 const KIND = { head: { name: '頭', list: HEADS }, body: { name: '体', list: BODIES }, weapon: { name: '武器' }, sub: { name: 'サブ武器' } };
-const BARS = ['こうげき', 'はやさ', 'リーチ', 'まもり'];
-const barsHtml = v => BARS.map((n, i) => `<div class="bar2"><b>${n}</b>${[0, 1, 2, 3, 4].map(j => `<i${j < v[i] ? ' class="f"' : ''}></i>`).join('')}</div>`).join('');
 // 装備の効果（そうび画面に出す文字）。武器・頭・体の表に fx: [['up', 'こうげき ＋10%'], ['down', 'すばやさ －5%'], ['sp', '特殊能力の説明']] と書くと出る。
 // 中身はまだ決めていない（2026-12-24 作者：補正・特殊能力・デメリットを付ける予定。上がるだけの物があってもよい・ともだち対戦でも効く）。ここは表示だけ
 const FXM = { up: '▲', down: '▼', sp: '★' };
@@ -5621,13 +5620,6 @@ const fitSpan = t => `<span style="--n:${fitN(t)}">${esc(t)}</span>`;
 // アイテム欄の武器の名前：長い名前は「バーニング／ソード」のように2行にする
 const slotName = t => { const m = t.length > 5 && t.match(/^(.+?)(ソード|ブレード|ファング|ブラスター)$/); return m ? `<span class="two" style="--n:${Math.max(fitN(m[1]), fitN(m[2]))}">${esc(m[1])}<br>${esc(m[2])}</span>` : fitSpan(t); };
 const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}${fitSpan(wName(id))}${WEAPONS[id] && WEAPONS[id].box ? '<em class="box">宝箱</em>' : wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
-// 武器についているスキルと必殺技の説明（そうび・ずかん）。まだ作っていない種類には出さない
-function skillHtml(id, how) {
-  const t = wType(id); if (WT[t].wip) return '';
-  if (WT[t].noSk) return how === 'dl' ? '<dt>スキル・必殺技</dt><dd>なし（使いたいときは元の武器へもどす）</dd>' : '<div><b>スキル・必殺技</b>：なし（使いたいときは元の武器へもどす）</div>';
-  const W = wStats(id), a = [['スキル', W.sk], ['必殺技', W.sp]];
-  return a.map(([k, v]) => how === 'dl' ? `<dt>${k}</dt><dd>${esc(v.name)}：${esc(v.note)}</dd>` : `<div><b>${k}「${esc(v.name)}」</b>：${esc(v.note)}</div>`).join('');
-}
 // おしらせ（2026-12-17 作者「ベータ版なので更新しなくていい。ボタンと表示だけ残す」→ 空にした。前のおしらせは docs/changelog.md。出したいときは工房の「おしらせ」から足す）
 const NEWS = [];
 // 工房で足したおしらせ（日付の新しい順。同じ日ならコードのおしらせより前）
@@ -5735,34 +5727,35 @@ const PH = {   // 絵がまだないカードの仮のしるし（作者が絵�
 const phCard = (id, ph, cls, name, tags) => `<button class="vc wide" id="${id}"><span class="fr"><span class="ph ${cls}">${PH[ph]}</span></span><span class="tx"><b class="nm">${name}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
 const vsTabs = k => `<div class="vtabs">${[['cpu', 'cpu', 'CPUと対戦'], ['fri', 't-fri', 'ともだちと対戦'], ['prac', 't-prac', 'れんしゅう']].map(([t, id, n]) => `<button id="${id}" data-tab="${t}" class="${VTAB[k] === t ? 'on' : ''}" aria-pressed="${VTAB[k] === t}">${n}</button>`).join('')}</div>`;
 const bindTabs = cb => cb.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== cardK) openCard(b.dataset.tab); }));
-// 遊び方の文（ホームの「？」と、ポーズの「あそびかた」）
-function helpHtml() {
-  return `<div class="help">
-      <div class="keys kb-only">
-        <div><b>WASD</b>移動</div><div><b>ドラッグ</b>視点（Q/E）</div>
-        <div><b>J・クリック</b>攻撃（J長押しでため）</div><div><b>K</b>スキル（長押しで必殺技）</div>
-        <div><b>Shift</b>回避（押したままでダッシュ）</div><div><b>Space</b>ジャンプ</div>
-        <div><b>I・右クリック</b>武器ボタン（ガード・ステップ・リロード・つかむ）</div><div><b>L・Tab</b>ロックオン（長押しで外す）</div>
-        <div><b>1</b>サブ武器に持ち替え</div><div><b>2・3</b>回復薬・爆弾</div><div><b>4</b>ロケランに持ち替え（宝箱から出たとき）</div><div><b>Esc</b>ポーズ</div>
-      </div>
-      <p class="touch-only">左下のスティックで移動、右のボタンで攻撃・スキル・回避・ジャンプ・ロックオン・武器ボタン。画面をなぞると視点が回ります。下のいちばん左のマス（武器）でサブ武器に持ち替え、ほかのアイコンで回復薬・爆弾を使います。宝箱からロケットランチャーが出たら、4つ目のマスで持ち替えます。</p>
-      <p>攻撃は長押しでため攻撃。回避は押したままでダッシュ。スタミナ（黄色の棒）は回避・ダッシュ・ガードで減ります。ロック中に少し遠い相手へ攻撃すると、ダッシュで近づいて攻撃します（遠いほどスタミナを多く使います）。ロックボタンを長押しするとロックが外れます。</p>
-      <p>技ゲージはHPの下のペンペンマーク3つ。時間・攻撃を当てる・受ける・ガードでたまり、1つたまるごとに金色になります。スキルはマークを1つ、必殺技はマークが3つのときにスキルを長押しして3つ使います。スキルと必殺技は武器ごとに違います（そうびの画面で見られます）。</p>
-      <p>片手剣＋盾は武器ボタンでガード。ガード中に攻撃でカウンター。大剣は両手で持つ重い剣で、けさ斬り→横なぎ→斬り上げの3段。振りかぶりの後半はひるみません。ためきって振り下ろすと地面に衝撃波（横の相手にも当たる）。大剣も武器ボタンでガードできますが、ダメージを減らすだけ（4割受ける）でカウンターはありません。</p>
-      <p>双剣は左右の手に1本ずつ持つ速い武器。右→左→交差→回って2回→八の字の斬り下げの5段で、ためるとその場で連続斬り。ふっとびには弱いです。武器ボタンはステップ（短く速く動く。攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」になり、すぐ攻撃すると相手へ走って斬り抜けます（威力1.5倍）。武器の属性の効果は、スキルで当てたときにときどき出ます（炎はやけど、氷は動きがにぶる、雷はしびれ。風だけは必ず大きくふっとばします）。</p>
-      <p>銃（ブラスター）は片手で持つ光線銃。弾は本当に飛ぶので、よければ当たりません。押すたびに1発（3発目は強い弾）で、撃ちながら歩けます。ロックしていればその相手を、していなければ前にいる相手をねらいます（遠くてもダッシュで近づきません）。近い相手には銃でなぐります。ためるとつらぬく大きな弾（ためきると爆発）。ダッシュ中か、回避・ダッシュのすぐあとにスティックを倒したまま攻撃すると、スライディングしながら撃ちます。弾は15発で、武器ボタンでリロード（空になると自動。ボタンに残りの弾の数が出ます）。</p>
-      <p>グローブは両手にはめる大きな拳。リーチはいちばん短いですが、当てると相手が長めにのけぞり、ガードも早く崩せます。ジャブ→ストレート→フック→ボディ→連打→アッパー（打ち上げてダウン）の6段。ためている間はひるまず、はなすと踏みこんで大ぶりのストレート（ガードを一撃で崩す。ためきると遠くまで届く）。ジャンプ攻撃は真下へ落ちて両手をたたきつけます。ロック中のダッシュ攻撃は、ほかの武器より遠くから走りこみます。武器ボタンは<b>つかみ投げ</b>（ガードしている相手もつかんで、前へ投げてダウン）。スキルは左右のグローブを順に飛ばして相手を手前へ引きよせる「ロケットパンチ」、必殺技は20発の連打からアッパーととどめのストレートの「百裂パンチ」です。</p>
-      <p>スナイパーは両手で持つ長い銃。押すたびに1発撃ってボルトを引きます（約0.8秒は次を撃てません）。スコープなしの弾はばらけて弱め。攻撃の長押しでスコープをのぞき、<b>攻撃ボタンを押したまま指を画面のどこへでもすべらせて</b>ねらい、指をはなすと撃ちます（スティックでも動かせます。PCは J を押したまま WASD かマウスのドラッグ）。ロックは効かず、のぞいている間は動けません。長くのぞくほど強く、ねらいもぶれにくくなります（1.5秒でためきり）。のぞいている間は相手から赤い線が見えます。回避でやめ、武器ボタンでやめてリロード。空中では下へ撃ち、ダッシュ中の攻撃は近くの相手へふり向いて、うしろへ跳びながら撃ちます。スキルは足元に置く「しびれ罠」、必殺技は壁も相手もつらぬく「つらぬきの一撃」（撃つ少し前に金色の線が止まって点滅します。その間に線の外へ出ればよけられます）。弾は5発です。</p>
-      <p>サブ武器：そうび で2本目の武器を選ぶと、試合中に武器のマス（PCは 1 キー）で持ち替えられます（近い武器と遠い武器、など）。持ち替えは止まっている時だけで、攻撃や回避の途中に押したら終わってから持ち替えます。持ち替えの0.3秒は技を出せません（ゆっくりなら歩けます）。HP・スタミナ・技ゲージは2本で共通、銃の弾は武器ごとに残ります。スキルと必殺技は、いま持っている武器の技になります。</p>
-      <p>ロケットランチャー（クラウンバズーカ）は宝箱からまれに出る武器です（そうびでは選べません）。出たら下に4つ目のマス（PCは 4 キー）が出て、押すと持ち替え（サブ武器と同じく止まっている時だけ・0.3秒）、もう一度押すか武器のマスで元の武器にもどります（弾は残ります）。押すたびにロケットを1発（次まで約1秒）。ロケットはおそめに飛び、当たるか地面・壁で爆発して、まわりをダウンさせます。<b>近くで撃つと自分も爆風を受けます</b>（半分のダメージ）。空中では ななめ下へ撃ちます。弾は3発でリロードはなく、撃ちきると元の武器にもどって消えます。倒れたときもなくなります。持っている間は歩くのがおそく、ガード・ため・スキル・必殺技はありません。CPUも宝箱から拾って使います。</p>
-      <p>近くにいるのに画面に映っていない敵は、画面のまん中のまわりの矢印で向きがわかります（攻撃してくる途中なら赤）。</p>
-      <p>CPUと対戦は、試合の前にルールと出てくるCPUを選べます。「生き残り」は4羽のバトルロイヤルで、最後の1羽になれば勝ち（2分30秒。自分が倒れても最後まで観戦でき、右上の「結果へ」ですぐ終われます）。「撃破数」は倒されても3秒で復活し、3分で点数がいちばん多い羽の勝ち。点数は、とどめを刺すと2点、倒れる前の8秒以内に10ダメージ以上与えていたらアシストで1点、倒されると－1点です（横取りされても、削った分のアシストが入ります）。「1対1」はCPU 1羽と2本先取（1ラウンド1分30秒）。「チーム戦」は自分と味方のCPU 対 CPU 2羽で、味方の攻撃は当たらず、チームの点数の合計で勝ち負けが決まります。友だちとの対戦は「生き残り」です。武器・頭・体は「そうび」で、試合の前に選びます。</p>
-      <p>「そうび」のペンペンはさわると反応します。</p></div>`;
+// ----- あそびかた（スーパーUI。2026-12-24）：せってい と同じ形（左にタブ、右に中身）。ホームの「？」とポーズで同じもの。文はなるべく短く -----
+let helpTab = 'ctl', helpW = 'sword';
+const HELPW = {   // 武器の種類ごと：[攻撃, ため, 武器ボタン, コツ]
+  sword: ['3段の連続斬り', '突き', 'ガード。ガード中に攻撃でカウンター', 'なんでもできる基本の武器'],
+  great: ['3段。振りかぶりの後半はひるまない', '振り下ろし。ためきると地面に衝撃波', 'ガード（4割は受ける・カウンターなし）', '遅いけれど威力が大きい'],
+  dual: ['速い5段', 'その場で連続斬り', 'ステップ。当たる直前に出すと「見切り」、すぐ攻撃で反撃', '1発は弱い。ふっとびに弱い'],
+  gun: ['押すたびに1発。3発目は強い', 'つらぬく大きな弾。ためきると爆発', 'リロード（弾は15発）', '撃ちながら歩ける。近い相手にはなぐる'],
+  glove: ['6段。最後は打ち上げ', '踏みこんでガードを崩すストレート', 'つかみ投げ。ガード中の相手にも効く', 'リーチは短い。ロックすると遠くから走りこむ'],
+  snipe: ['1発ずつ（弾は5発）。スコープなしは ばらける', 'スコープ。押したまま指をすべらせて ねらい、はなすと撃つ', 'リロード', 'のぞいている間は動けず、相手に赤い線が見える'],
+  rocket: ['押すたびに1発（弾は3発）。当たると爆発', 'なし', 'なし', '宝箱からまれに出る。近くで撃つと自分も爆風を受ける'],
+};
+function renderHelp(el) {
+  const row = (k, t, c = '') => `<div><span class="k"${c ? ` style="background:${c}"` : ''}>${k}</span><p>${t}</p></div>`;
+  let h = '';
+  if (helpTab === 'ctl') h = `<div class="hops">${[['atk', '攻撃', 'J', '長押しで ため攻撃'], ['skl', 'スキル', 'K', '長押しで必殺技（ゲージ3つ）'], ['dodge', '回避', 'Shift', '押したままで ダッシュ'], ['jump', 'ジャンプ', 'Space', '空中でも攻撃できる'],
+    ['lock', 'ロック', 'L', 'もう一度で次の相手、長押しで外す'], ['guard', '武器ボタン', 'I', 'ガードなど。武器ごとに違う'], ['reload', '持ち替え', '1', '下の左はしのマスで サブ武器に'], ['grab', '道具', '2・3', '下のマスで 回復薬・爆弾'], ['eye', '視点', 'ドラッグ', '画面をなぞると回る'], ['skl', '技ゲージ', '', '当てる・受ける・時間でたまる']]
+    .map(([i, n, key, t]) => `<div><i>${hic(i)}</i><p><b>${n}${key ? `<kbd class="kb-only">${key}</kbd>` : ''}</b>${t}</p></div>`).join('')}</div>`;
+  else if (helpTab === 'wpn') h = `<div class="ech">${Object.keys(HELPW).map(k => `<button class="${k === helpW ? 'sel' : ''}" data-hw="${k}" aria-pressed="${k === helpW}">${WT[k].name}</button>`).join('')}</div><div class="edet">${['攻撃', 'ため', 'ボタン', 'コツ'].map((n, i) => row(n, HELPW[helpW][i])).join('')}</div>`;
+  else if (helpTab === 'elem') h = `<div class="edet wide">${Object.keys(ELEM).filter(k => WLIST.some(w => wElem(w) === k)).map(k => row(ELEM[k].name, ELEM[k].note, k === 'none' ? '#dfe9f8' : '#' + ELEM[k].col.toString(16).padStart(6, '0'))).join('')}</div>`;
+  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '近くにいて画面に映っていない敵の向き。赤は攻撃してくるところ')}</div>`; }
+  el.innerHTML = `<div class="stabs">${Object.keys(HELPT).map(k => `<button data-ht="${k}" aria-pressed="${k === helpTab}"${k === helpTab ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${HELPT[k][1]}</svg>${HELPT[k][0]}</button>`).join('')}</div>
+    <div class="srows help2"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="hs scroll">${h}</div></div>`;
+  el.querySelectorAll('[data-ht]').forEach(b => b.addEventListener('click', () => { helpTab = b.dataset.ht; renderHelp(el); }));
+  el.querySelectorAll('[data-hw]').forEach(b => b.addEventListener('click', () => { helpW = b.dataset.hw; renderHelp(el); }));
 }
 function openCard(k) {
   if (k === 'vs') k = 'cpu';
-  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k] || k === 'set';
-  const T = { solo: 'ひとりで', set: 'せってい', help: '遊び方', news: 'おしらせ' };
+  cardK = k; const cb = $('#h-cb'), full = !!VTAB[k] || k === 'set' || k === 'help';
+  const T = { solo: 'ひとりで', set: 'せってい', help: 'あそびかた', news: 'おしらせ' };
   $('#h-ct').textContent = VTAB[k] ? 'たいせん' : T[k];
   $('#h-card').classList.toggle('full', full);
   if (k === 'cpu') {
@@ -5822,7 +5815,7 @@ function openCard(k) {
     renderSet($('#sets'), true);
     $('#set-rs').addEventListener('click', () => { Object.assign(save.opt, OPT0); writeSave(); applyOpt(); renderSet($('#sets'), true); toast('せってい を始めの値にもどしました'); });
   } else if (k === 'help') {
-    cb.innerHTML = helpHtml();
+    cb.innerHTML = '<div class="vbody"><div class="sets" id="helps"></div></div>'; renderHelp($('#helps'));
   } else if (k === 'news') {
     cb.innerHTML = NEWS.length ? `<ul class="news">${NEWS.map(n => `<li><time>${n.d}</time><b>${esc(n.t)}</b><p>${esc(n.b)}</p></li>`).join('')}</ul>` : '<p class="hint">いまは、おしらせはありません。</p>';
   }
@@ -5896,6 +5889,10 @@ const SETS = {
   scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['画面のゆれ', 'tog', [['shk', '']]], ['ダメージの数字', 'tog', [['dmg', '']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
   ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']]], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
   data: ['データ', null, '<path d="M3 3h14l4 4v14H3z"/><path class="f" d="M7 3h8v5H7zM7 13h10v8H7z"/>'],
+};
+const HELPT = {
+  ctl: ['そうさ', SETS.ctl[2]], wpn: ['武器', '<path class="f" d="M20 3l-1 5L9.500 17.500l-3-3L16 5z"/><path d="M4 13l7 7M6.500 17.500L3 21"/>'],
+  elem: ['ぞくせい', '<path class="f" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-7C10.500 8 12 6 12 2z"/>'], rule: ['ルール', '<path d="M5 22V3"/><path class="f" d="M5 3h14l-4 5 4 5H5z"/>'],
 };
 function applyOpt() {
   const o = save.opt;
@@ -6180,13 +6177,13 @@ function renderDetail(pk, id) {
 }
 // 続きがある枠（説明など）は下をうすくして、スクロールできることがわかるようにする
 function moreHint(el) { if (el) el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 4); }
-document.addEventListener('scroll', e => { const t = e.target; if (t.classList && ((t.classList.contains('zinfo') || t.closest('#e-pick')))) moreHint(t); }, true);
-addEventListener('resize', () => document.querySelectorAll('.zinfo,#e-pick .grid').forEach(moreHint));
+document.addEventListener('scroll', e => { const t = e.target; if (t.classList && ((t.closest('#e-pick,#z-pick')))) moreHint(t); }, true);
+addEventListener('resize', () => document.querySelectorAll('#e-pick .grid,#z-list').forEach(moreHint));
 
 // ----- ずかん -----
 // turn：武器だけを見せる回転台、h：画面に収める高さ、hold：ペンペンに持たせて見る
-const zk = { tab: 'weapon', id: 'burning_sword', hold: false, turn: null, h: 2.4 };
-function goZukan() { gs = 'zukan'; Object.assign(lob, { a: -.42, p: .16, zoom: 1, to: null, show: 0 }); renderZukan(); syncGs(); }
+const zk = { det: false, tab: 'weapon', id: 'burning_sword', hold: false, turn: null, h: 2.4 };
+function goZukan() { gs = 'zukan'; zk.det = false; Object.assign(lob, { a: -.42, p: .16, zoom: 1, to: null, show: 0 }); renderZukan(); syncGs(); }
 function zkItems(tab) {
   if (tab === 'weapon') return [...WLIST.map(id => ({ id })), ...Object.keys(WT).filter(t => WT[t].wip).map(t => ({ id: t, wip: true, box: WT[t].box }))];
   const L = KIND[tab].list; return Object.keys(L).filter(id => id !== 'none').map(id => ({ id, wip: !!L[id].wip }));
@@ -6195,31 +6192,36 @@ function zkName(tab, id) { return tab === 'weapon' ? (WT[id] && WT[id].wip ? WT[
 function renderZukan() {
   const items = zkItems(zk.tab);
   if (!items.some(o => o.id === zk.id)) zk.id = items[0].id;
-  $('#z-tabs').innerHTML = [['weapon', '武器'], ['head', '頭'], ['body', '体']].map(([k, n]) => `<button class="tab${zk.tab === k ? ' sel' : ''}" role="tab" aria-selected="${zk.tab === k}" data-z="${k}">${n}</button>`).join('');
-  $('#z-tabs').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zk.tab = b.dataset.z; zk.id = ''; zk.hold = false; renderZukan(); }));
-  $('#z-list').innerHTML = `<div class="ph">${{ weapon: '武器', head: '頭', body: '体' }[zk.tab]}<small>${items.length}こ</small></div><div class="grid">${items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}${fitSpan(zkName(zk.tab, o.id))}${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('')}</div>`;
-  $('#z-list').querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { zk.id = b.dataset.id; renderZukan(); }));
+  const TI = { weapon: gearIcon('weapon', 'burning_sword'), head: gearIcon('head', 'crown'), body: gearIcon('body', 'cape') };
+  $('#z-tabs').innerHTML = [['weapon', '武器'], ['head', '頭'], ['body', '体']].map(([k, n]) => `<button class="${zk.tab === k ? 'on' : ''}" role="tab" aria-selected="${zk.tab === k}" data-z="${k}"><i>${TI[k]}</i><span>${n}</span></button>`).join('');
+  $('#z-tabs').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zk.tab = b.dataset.z; zk.id = ''; zk.hold = zk.det = false; renderZukan(); }));
+  const all = ['weapon', 'head', 'body'].flatMap(zkItems).filter(o => o.id !== 'none'); $('#z-num').innerHTML = `作った数 <b>${all.filter(o => !o.wip).length} / ${all.length}</b>`;
+  const g = $('#z-list'), top = g.dataset.tab === zk.tab ? g.scrollTop : 0; g.dataset.tab = zk.tab;
+  g.innerHTML = items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}${fitSpan(zkName(zk.tab, o.id))}${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('');
+  g.scrollTop = top; requestAnimationFrame(() => moreHint(g));
+  g.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { zk.id = b.dataset.id; renderZukan(); }));
   zkInfo(); zkShow();
 }
+// 右下の短い説明・「くわしく」で右側全部の説明・左下のボタン（持たせる・そうびする）
 function zkInfo() {
-  const tab = zk.tab, id = zk.id, wip = tab === 'weapon' ? !!(WT[id] && WT[id].wip) : !!KIND[tab].list[id].wip;
-  const box = tab === 'weapon' && (WT[id] ? WT[id].box : WEAPONS[id] && WEAPONS[id].box);   // 宝箱でしか手に入らない（そうびできない）
-  const get = box ? '宝箱でしか手に入らない' : wip ? '未定' : tab === 'weapon' && WEAPONS[id].start ? '最初から持っている' : '「ひとりで」で手に入る（準備中）';
-  let body = '';
-  if (tab === 'weapon' && !wip) {
-    const t = wType(id), e = wElem(id);
-    body = `<dl><dt>説明</dt><dd>${esc(WEAPONS[id].desc)}</dd><dt>種類</dt><dd>${WT[t].name}：${esc(WT[t].role)}</dd>${skillHtml(id, 'dl')}${t === 'none' ? '' : `<dt>属性</dt><dd>${ELEM[e].name}：${ELEM[e].note}</dd>`}<dt>入手</dt><dd>${get}${box ? '<br><small>試合中に宝箱から出たときだけ使えます（アイテム欄の4つ目のマス）</small>' : BETA ? '<br><small>ベータ版の間は使えます</small>' : ''}</dd></dl>${barsHtml(WT[t].bars)}`;
-  } else {
-    const it = tab === 'weapon' ? WT[id] : KIND[tab].list[id];
-    body = `<dl><dt>とくちょう</dt><dd>${esc(it.role || '')}</dd><dt>入手</dt><dd>${get}</dd><dt>効果</dt><dd>未定</dd></dl>`;
+  const tab = zk.tab, id = zk.id, wpn = tab === 'weapon', wip = wpn ? !!(WT[id] && WT[id].wip) : !!KIND[tab].list[id].wip;
+  const box = wpn && (WT[id] ? WT[id].box : WEAPONS[id] && WEAPONS[id].box);   // 宝箱でしか手に入らない（そうびできない）
+  const get = box ? '宝箱でしか手に入らない' : wip ? '未定' : wpn && WEAPONS[id].start ? '最初から持っている' : BETA ? 'ベータ版の間は みんな使える' : '「ひとりで」で手に入る';
+  const t = wpn && !wip ? wType(id) : '', e = t ? wElem(id) : 'none', it = wpn ? (wip ? WT[id] : WEAPONS[id]) : KIND[tab].list[id], W = t && !WT[t].noSk ? wStats(id) : null;
+  const name = `${esc(zkName(tab, id))}<small>${e !== 'none' ? `［${ELEM[e].name}］` : ''}${t && t !== 'none' ? WT[t].name : ''}</small>`;
+  const tag = `<span class="tg">${wip ? '<i class="wip">準備中</i>' : ''}${box ? '<i class="box">宝箱</i>' : ''}</span>`;
+  $('#z-list').hidden = zk.det; $('#z-det').hidden = !zk.det;
+  $('#z-info').innerHTML = `<h3>${name}${tag}</h3><p>${W ? `<i>スキル</i>${esc(W.sk.name)}<i>必殺技</i>${esc(W.sp.name)}` : `<i>とくちょう</i>${esc(wpn && !wip ? WEAPONS[id].desc : it.role || '')}`}</p><p><i>入手</i>${get}</p><button class="ybtn" id="z-more">${zk.det ? '一覧へ' : 'くわしく'}</button>`;
+  $('#z-more').addEventListener('click', () => { zk.det = !zk.det; zkInfo(); });
+  if (zk.det) {
+    const row = (k, n, tx) => `<div><span class="k">${k}</span><p>${n ? `<b>${esc(n)}</b>` : ''}${tx}</p></div>`;
+    $('#z-det').innerHTML = (W ? row('スキル', W.sk.name, esc(W.sk.note)) + row('必殺技', W.sp.name, esc(W.sp.note)) : '') + row('効果', '', wip ? '未定' : fxHtml(it)) + (t && t !== 'none' ? row('属性', ELEM[e].name, ELEM[e].note) : '')
+      + (t ? row('使い方', WT[t].name, esc(WT[t].role)) + row('見た目', '', esc(it.desc)) : row('とくちょう', '', esc(it.role || ''))) + row('入手', '', get + (box ? '。試合中に宝箱から出たときだけ、アイテム欄の4つ目のマスで使える' : ''));
+    $('#z-det').scrollTop = 0;
   }
-  const tags = wip ? `<span class="wip">準備中</span>${box ? '<span class="box">宝箱</span>' : ''}` : `${box ? '<span class="box">宝箱</span>' : '<span class="ok">使える</span>'}${tab === 'weapon' ? `<span>${WT[wType(id)].name}</span>` : `<span>${KIND[tab].name}</span>`}`;
-  const btns = wip ? '' : `<div class="zb">${tab === 'weapon' && wType(id) !== 'none' ? `<button class="mb blue" id="z-hold">${zk.hold ? '武器だけを見る' : 'ペンペンに持たせる'}</button>` : ''}${box ? '' : `<button class="mb gold" id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button>`}</div>`;
-  const zi = $('#z-info'), same = zi.dataset.id === tab + ':' + id, top = zi.scrollTop;
-  zi.innerHTML = `<h3>${esc(zkName(tab, id))}</h3><div class="tg">${tags}</div>${btns}${body}`;
-  zi.dataset.id = tab + ':' + id; zi.scrollTop = same ? top : 0; requestAnimationFrame(() => moreHint(zi));
+  $('#z-acts').innerHTML = wip ? '' : `${wpn && t !== 'none' ? `<button id="z-hold">${zk.hold ? '武器だけを見る' : 'ペンペンに持たせる'}</button>` : ''}${box ? '' : `<button id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button>`}`;
   const hb = $('#z-hold'); if (hb) hb.addEventListener('click', () => { zk.hold = !zk.hold; zkInfo(); zkShow(); });
-  const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { if (tab === 'weapon' && save.eq.sub === id) save.eq.sub = save.eq.weapon === 'none' ? 'none' : save.eq.weapon; save.eq[tab] = id; writeSave();   /* サブ武器と同じならサブと入れかえる */ toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
+  const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { if (wpn && save.eq.sub === id) save.eq.sub = save.eq.weapon === 'none' ? 'none' : save.eq.weapon; save.eq[tab] = id; writeSave();   /* サブ武器と同じならサブと入れかえる */ toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
   $('#z-wip').hidden = !wip;
 }
 function zkClear() { if (zk.turn) { scene.remove(zk.turn); disposeTree(zk.turn); zk.turn = null; } }
