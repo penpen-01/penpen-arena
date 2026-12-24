@@ -19,7 +19,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const ev = (f, a) => p.evaluate(f, a);
   const near = (a, b, e = .011) => Math.abs(a - b) <= e;
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   ok(await ev(() => PenGame.v >= 3 && typeof PenGame.power.set === 'function' && typeof PenGame.heal === 'function'), '窓口が v3 から（power・heal がある）');
   ok(await ev(() => PenGame.power.set({ atk: 1 }) === null && PenGame.power.get().atk === 0 && PenGame.heal(10) === null), '1人用の回の外では倍率を入れられない・回復できない');
 

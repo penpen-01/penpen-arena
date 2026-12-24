@@ -17,7 +17,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
 
   // はしご：x = 0・z = 5.9（前の面 5.8。奥行き 0.2）・高さ 6。うしろに上の床（高さ 6）。z = 2.6 から +z へ歩いてつかまる
   const FRONT = 5.8, TOP = 6;

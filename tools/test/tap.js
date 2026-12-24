@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   };
   const ok = [], bad = [], check = (n, c, i) => (c ? ok : bad).push(n + ' ' + JSON.stringify(i));
   await p.evaluate(() => { window.__clk = 0; document.addEventListener('click', () => window.__clk++); });
-  await p.tap('#title'); await p.waitForTimeout(400);
+  await p.tap('#t-tap'); await p.waitForTimeout(400);
   await p.evaluate(() => window.__clk = 0); await p.tap('#h-vs'); await p.waitForTimeout(400);
   const a = await p.evaluate(() => [window.__clk, !document.querySelector('#h-card').hidden]);
   check('tap once', a[0] === 1 && a[1], a);

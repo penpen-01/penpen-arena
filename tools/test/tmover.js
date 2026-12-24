@@ -16,7 +16,7 @@ const SP = __dirname + '/out';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   ok(await ev(() => PenGame.v >= 6 && ['mover', 'path', 'spiral', 'slider'].every(k => typeof PenGame.col[k] === 'function')), '窓口 v6（col.mover・path・spiral・slider）');
   ok(await ev(() => PenGame.col.mover({ parts: [{ w: 1, d: 1, h: 1 }] }) === null), '1人用の回の外では動く床を作れない');
 
@@ -161,7 +161,7 @@ const SP = __dirname + '/out';
 
   // 8 ためしの部屋：リフト・らせんスライダー・列車が置いてあって動く
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300); await p.click('#h-solo'); await p.waitForTimeout(200); await p.click('#trial-go');
+  await p.click('#t-tap'); await p.waitForTimeout(300); await p.click('#h-solo'); await p.waitForTimeout(200); await p.click('#trial-go');
   await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');
   const at = () => ev(() => PenGame.col.list.filter(c => c.mv).map(c => [+c.cx.toFixed(2), +c.h.toFixed(2), +c.cz.toFixed(2)]));
   const a0 = await at(); const c0 = await ev(() => __dbg.clock);

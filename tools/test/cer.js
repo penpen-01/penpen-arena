@@ -15,7 +15,7 @@ const SP = __dirname + '/out';
   const wait = async t => { const c0 = await ev(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock > c, c0 + t, { timeout: 120000 }); };
   const shot = n => p.screenshot({ path: `${SP}/cer-${n}.png` });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.tap('#title'); await p.waitForTimeout(300);
+  await p.tap('#t-tap'); await p.waitForTimeout(300);
   await p.tap('#h-vs'); await p.waitForSelector('#cpu'); await p.tap('#cpu'); await p.waitForSelector('#cpugo');
   await p.tap('[data-k="rule:surv"]'); await p.waitForTimeout(150);
   await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');

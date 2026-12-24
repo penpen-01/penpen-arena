@@ -6,7 +6,7 @@ const fs=require('fs');
  const errs=[];
  await ctx.route('https://cdnjs.cloudflare.com/**',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(THREE_JS,'utf8')}));
  await require('./font.js')(ctx);
- const mk=async(n)=>{const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(n+' PAGEERR '+e.message)); await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.gs==='title',{timeout:20000}); await p.tap('#title'); await p.waitForTimeout(300); await p.tap('#h-vs'); await p.waitForSelector('#cpu'); return p;};
+ const mk=async(n)=>{const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(n+' PAGEERR '+e.message)); await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.gs==='title',{timeout:20000}); await p.tap('#t-tap'); await p.waitForTimeout(300); await p.tap('#h-vs'); await p.waitForSelector('#cpu'); return p;};
  const h=await mk('H'); await h.waitForTimeout(3000);
  // stub は描画しないので背景を色付けしてパネルだけ確認
  await h.screenshot({path:__dirname+'/out/n-title.png'});

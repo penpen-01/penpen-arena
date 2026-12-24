@@ -17,7 +17,7 @@ const SP = __dirname + '/out';
   const kill = (i, by) => ev(([i, by]) => { const F = __dbg.fighters, o = F[i]; Object.assign(o, { iT: 0, spawnT: 0, state: 'idle', hits: [] }); o.hurt(500, F[by]); }, [i, by]);
   const shot = n => p.screenshot({ path: `${SP}/rules-${n}.png` });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.tap('#title'); await p.waitForTimeout(300);
+  await p.tap('#t-tap'); await p.waitForTimeout(300);
   // 試合の前の画面
   const open = async () => { await p.tap('#h-vs'); await p.waitForSelector('#cpu'); await p.tap('#cpu'); await p.waitForSelector('#cpugo'); };
   await open();

@@ -14,7 +14,7 @@ const views = JSON.parse(process.argv[5] || '[["g",3.14,1.3,3.6],["f",-0.6,0.4,3
   await require('./font.js')(p);
   await p.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(400);
+  await p.click('#t-tap'); await p.waitForTimeout(400);
   await p.click('#h-eq'); await p.waitForTimeout(500);
   await p.addStyleTag({ content: '#equip,#toast,#labels{visibility:hidden!important}' });
   await p.evaluate(id => document.querySelector(`#e-pick [data-id=${id}]`).click(), id); await p.waitForTimeout(600);

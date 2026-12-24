@@ -16,7 +16,7 @@ const out = process.argv[2] || 'rot';
     const info = () => p.evaluate(() => ({ cls: document.documentElement.className, cw: document.getElementById('c').width, ch: document.getElementById('c').height, aspect: __dbg.camera.aspect.toFixed(2) }));
     console.log(tag, 'title', JSON.stringify(await info()));
     await p.screenshot({ path: `${D}${out}-${tag}-title.png` });
-    await p.click('#title'); await p.waitForTimeout(1200);
+    await p.click('#t-tap'); await p.waitForTimeout(1200);
     await p.screenshot({ path: `${D}${out}-${tag}-lobby.png` });
     console.log(tag, 'k', await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--k')));
     await p.click('#h-eq'); await p.waitForTimeout(900); await p.screenshot({ path: `${D}${out}-${tag}-equip.png` });

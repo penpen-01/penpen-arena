@@ -15,7 +15,7 @@ const SP = __dirname + '/out';
   const ev = (f, a) => p.evaluate(f, a);
   const wait = async t => { const c0 = await ev(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock > c, c0 + t, { timeout: 120000 }); };
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   ok(await ev(() => PenGame.v >= 4 && typeof PenGame.cine.start === 'function' && !PenGame.cine.active), '窓口がある（v4 から）');
   ok(await ev(() => PenGame.cine.start({}) === false && !PenGame.cine.active), '1人用の回の外ではムービーを始められない');
 

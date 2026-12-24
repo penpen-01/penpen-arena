@@ -21,7 +21,7 @@ const OUT = .6, IN = .45, STEP = .5, RATIO = .25, AREA = .5;
     await require('./font.js')(p);
     await p.goto('http://localhost:8765/index.html?mock');
     await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
-    await p.click('#title');
+    await p.click('#t-tap');
     await p.click('#h-solo');
     await p.evaluate(() => { __dbg.freeze(true); window.__soloSeed = 1028; });
     await p.click('#solo-go');

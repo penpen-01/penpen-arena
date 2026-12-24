@@ -15,7 +15,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   await p.click('#h-eq'); await p.waitForTimeout(500);
   await ev(() => {
     const D = __dbg, f = D.player, P = f.p, _v = new THREE.Vector3(), _w = new THREE.Vector3();

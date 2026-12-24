@@ -12,16 +12,16 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     await require('./font.js')(p);
     const ev = (f, a) => p.evaluate(f, a), tap = s => touch ? p.tap(s) : p.click(s), shot = n => p.screenshot({ path: `${__dirname}/out/pause-${name}-${n}.png` });
     await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 });
-    await tap('#title'); await p.waitForTimeout(300);
+    await tap('#t-tap'); await p.waitForTimeout(300);
     // CPUに倒されないように、相手を止めて遠くに置く
     const start = async rule => { await tap('#h-vs'); await p.waitForSelector('#cpugo'); await tap(`[data-k="rule:${rule}"]`); await tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); };
     const calm = () => ev(() => { for (const f of __dbg.fighters) if (!f.isPlayer) f.dummy = true; });
     // 重なり：見えている HUD の四角（ボタンは円）どうし。画面の外に出ていないか
     const over = () => ev(() => {
-      const ids = ['#face', '.hpb', '#top', '#score', '#pausebtn', '#tores', '#map', '#joy', '#b-atk', '#b-skl', '#b-dodge', '#b-jump', '#b-lock', '#b-wpn', '#slots'], out = [], L = [];
-      for (const s of ids) { const e = document.querySelector(s), r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).display === 'none') continue; const c = e.matches('.btn,#pausebtn,#joy,#face'); L.push({ s, r, c, x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }); if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(s + ' 画面の外'); }
+      const ids = ['.hpb', '#top', '#score', '#pausebtn', '#tores', '#map', '#joy', '#b-atk', '#b-skl', '#b-dodge', '#b-jump', '#b-lock', '#b-wpn', '#slots'], out = [], L = [];
+      for (const s of ids) { const e = document.querySelector(s), r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).display === 'none') continue; const c = e.matches('.btn,#pausebtn,#joy'); L.push({ s, r, c, x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }); if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(s + ' 画面の外'); }
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-        const a = L[i], b = L[j]; if (a.s === '#face' && b.s === '.hpb') continue;
+        const a = L[i], b = L[j];
         let d; if (a.c && b.c) d = Math.hypot(a.x - b.x, a.y - b.y) - a.R - b.R;
         else { const [c, q] = a.c ? [a, b.r] : [b, a.r]; if (c.c) d = Math.hypot(c.x - Math.max(q.left, Math.min(c.x, q.right)), c.y - Math.max(q.top, Math.min(c.y, q.bottom))) - c.R; else d = Math.max(a.r.left - b.r.right, b.r.left - a.r.right, a.r.top - b.r.bottom, b.r.top - a.r.bottom); }
         if (d < 0) out.push(`${a.s}×${b.s} ${d.toFixed(0)}`);

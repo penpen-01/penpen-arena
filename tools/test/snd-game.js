@@ -20,7 +20,7 @@ const SP = __dirname + '/out';
     Snd.jingle = n => { __bgm.push('jingle:' + n); jg(n); };
   });
   console.log('before tap: on =', await p.evaluate(() => Snd.on));
-  await p.tap('#title'); await p.waitForTimeout(800);
+  await p.tap('#t-tap'); await p.waitForTimeout(800);
   console.log('after tap: on =', await p.evaluate(() => Snd.on), 'gs', await p.evaluate(() => __dbg.gs));
   await p.tap('#h-set'); await p.waitForTimeout(300);
   console.log('sound rows:', await p.evaluate(() => [...document.querySelectorAll('#sets .snd')].map(r => r.textContent.replace(/\s+/g, '')).join(' / ')));

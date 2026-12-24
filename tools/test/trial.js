@@ -14,7 +14,7 @@ const SP = __dirname + '/out';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   await p.click('#h-solo'); await p.waitForTimeout(200);
   const fit = await ev(() => { const r = document.querySelector('#trial-go').getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0 && r.width > 0; });
   const sc = await ev(() => { const c = document.querySelector('#h-card'); return c.scrollHeight > c.clientHeight + 2 ? 'スクロール' : 'おさまる'; });

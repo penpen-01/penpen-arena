@@ -27,7 +27,7 @@ const out = __dirname + '/out/';
       }
       await p.goto('http://localhost:8765/index.html?mock');
       await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
-      await p.click('#title'); await p.click('#h-solo'); await p.waitForSelector('#solo-go');
+      await p.click('#t-tap'); await p.click('#h-solo'); await p.waitForSelector('#solo-go');
       await ev(() => {
         const G = PenGame, start = G.solo.start;
         __dbg.freeze(true);

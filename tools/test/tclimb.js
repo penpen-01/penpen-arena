@@ -17,7 +17,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
 
   // 縁（よじ登れる箱）を x ごとに並べる。どれも z = 4 に壁の面があり、z = 0 から +z へ歩いて登る。はしごは x = 18（上の床 4）
   const LEDGES = [{ x: 0, h: 1.5 }, { x: 6, h: 1 }, { x: 12, h: 2.6 }];

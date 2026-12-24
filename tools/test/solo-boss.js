@@ -22,7 +22,7 @@ const out = __dirname + '/out/solo-boss-';
     await require('./font.js')(page);
     await page.goto('http://localhost:8765/index.html?mock');
     await wait(() => window.__dbg && __dbg.gs === 'title');
-    await page.click('#title'); await page.click('#h-solo'); await page.waitForSelector('#solo-go');
+    await page.click('#t-tap'); await page.click('#h-solo'); await page.waitForSelector('#solo-go');
     await ev(() => {
       const G = PenGame, start = G.solo.start, E = G.enemy;
       __dbg.freeze(true);

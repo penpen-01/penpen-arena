@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(__dirname + '/.cache/three.min.js', 'utf8') })); await require('./font.js')(p);
   const ev = (f, a) => p.evaluate(f, a), opt = () => ev(() => ({ ...__dbg.save.opt })), set = (k, v) => p.tap(`[data-k=${k}][data-v="${v}"]`), shot = n => p.screenshot({ path: `${__dirname}/out/set-${n}.png` });
-  const boot = async () => { await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 }); await p.tap('#title'); await p.waitForTimeout(300); };
+  const boot = async () => { await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 }); await p.tap('#t-tap'); await p.waitForTimeout(300); };
   await p.goto('http://localhost:8765/index.html?mock'); await boot(); await p.tap('#h-set'); await p.waitForSelector('#sets');
   await set('bgm', 1); await set('mute', 1); await shot('snd');
   await p.tap('#st-scr'); await shot('scr'); await set('q', 0); await set('sh', 0); await set('shk', 0); await set('dmg', 0); await set('fps', 0);

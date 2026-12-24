@@ -11,7 +11,7 @@ const out=process.argv[2]||'p';
  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(()=>window.__dbg&&__dbg.fighters.length===4,{timeout:20000});
  await p.waitForTimeout(500);
  await p.screenshot({path:`${__dirname}/out/${out}-title.png`});
- await p.tap('#title'); await p.waitForTimeout(300); await p.tap('#h-vs'); await p.waitForSelector('#cpu'); await p.tap('#cpu'); await p.waitForSelector('#cpugo'); await p.tap('#cpugo'); await p.waitForTimeout(2500);
+ await p.tap('#t-tap'); await p.waitForTimeout(300); await p.tap('#h-vs'); await p.waitForSelector('#cpu'); await p.tap('#cpu'); await p.waitForSelector('#cpugo'); await p.tap('#cpugo'); await p.waitForTimeout(2500);
  console.log('calls',await p.evaluate(()=>JSON.stringify(__dbg.renderer.info.render)), 'prog', await p.evaluate(()=>__dbg.renderer.info.programs.length));
  await p.screenshot({path:`${__dirname}/out/${out}-play1.png`});
  // 敵の近くへ移動してロックオン

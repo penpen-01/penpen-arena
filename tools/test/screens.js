@@ -21,7 +21,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
     const shot = async n => p.screenshot({ path: `${SP}/${out}-${k}-${n}.png` });
     const click = async sel => { if (v.mobile) await p.tap(sel); else await p.click(sel); };
     await shot('title');
-    await click('#title'); await p.waitForTimeout(1200);
+    await click('#t-tap'); await p.waitForTimeout(1200);
     console.log(k, 'gs', await p.evaluate(() => __dbg.gs + ' fighters ' + __dbg.fighters.length));
     await shot('home');
     for (const c of ['#h-vs', '#h-news', '#h-solo', '#h-set', '#h-help']) {
@@ -60,7 +60,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
     await click('#e-slots [data-k=body]'); await p.waitForTimeout(100);
     await click('#e-pick [data-id=cape]'); await p.waitForTimeout(100);
     await click('#equip [data-back]'); await p.waitForTimeout(600);
-    console.log(k, 'back', await p.evaluate(() => __dbg.gs + ' ' + document.querySelector('#h-chips').textContent));
+    console.log(k, 'back', await p.evaluate(() => __dbg.gs + ' ' + JSON.stringify(__dbg.save.eq)));
     // ずかん
     await click('#h-zukan'); await p.waitForTimeout(1000);
     await shot('zukan');

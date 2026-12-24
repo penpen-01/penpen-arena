@@ -17,7 +17,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   // ためしの部屋（はね台 z 26.5〜29.5・高さ 0.35／低い隙間 z 43〜47・天井 1.0）
   await ev(() => { const d = document.createElement('div'); window.PenTrial.button(d, PenGame); d.querySelector('button').click(); });
   await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');

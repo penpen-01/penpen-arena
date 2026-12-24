@@ -17,7 +17,7 @@ const SP = __dirname + '/out';
   const ev = (f, a) => p.evaluate(f, a);
   const wait = async t => { const c0 = await ev(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock > c, c0 + t, { timeout: 120000 }); };
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
   await p.click('#h-solo'); await p.waitForTimeout(200);
   await p.click('#trial-go');
   await p.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo');

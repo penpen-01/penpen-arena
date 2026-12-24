@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(__dirname + '/.cache/three.min.js', 'utf8') })); await require('./font.js')(p);
   const ev = (f, a) => p.evaluate(f, a), shot = n => p.screenshot({ path: `${__dirname}/out/zk-${n}.png` });
-  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 }); await p.tap('#title'); await p.waitForTimeout(300);
+  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 }); await p.tap('#t-tap'); await p.waitForTimeout(300);
   await p.tap('#h-help'); await p.waitForSelector('#helps [data-ht]');
   for (const t of ['ctl', 'elem', 'rule', 'wpn']) { await p.tap(`[data-ht=${t}]`); await shot('help-' + t); const o = await ev(() => { const e = document.querySelector('.hs'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); ok(o[0] <= 1 && o[1] <= 1, `あそびかた ${t}：1画面に入る ${o}`); }
   for (const w of await ev(() => [...document.querySelectorAll('[data-hw]')].map(e => e.dataset.hw))) { await p.tap(`[data-hw=${w}]`); const o = await ev(() => { const e = document.querySelector('.hs'); return [e.scrollHeight - e.clientHeight, document.querySelectorAll('.hs .edet>div').length]; }); ok(o[0] <= 1 && o[1] === 4, `武器 ${w} ${o}`); }

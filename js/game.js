@@ -46,9 +46,13 @@ function applyOrient() {
   root.classList.toggle('pnarrow', gh > gw && gw <= 700);
   root.classList.toggle('lsm', gw >= gh && gh <= 500);
   for (const [k, v] of [['--rw', w], ['--rh', h], ['--vw', gw / 100], ['--vh', gh / 100]]) root.style.setProperty(k, v + 'px');
-  // 画面（タイトル・ホームなど）は 844×390 を基準に作り、ゲーム画面の大きさに合わせて拡大・縮小する
-  root.style.setProperty('--k', clamp(Math.min(gw / 844, gh / 390), .6, 1.8).toFixed(3));
-  { const k = clamp(Math.min(gw / 844, gh / 390), .6, 1.8); root.style.setProperty('--hm', clamp(Math.min(gw / k / 735, (gh / k - 122) / 268), 1, 1.35).toFixed(3)); root.style.setProperty('--hv', clamp(Math.min((gw / k - 30) / 800, (gh / k - 124) / 256), 1, 1.35).toFixed(3)); }   // ホーム・たいせん（--hv）のカード：画面にあまりがあれば大きく
+  // 画面（タイトル・ホームなど）は 844×390 を基準に作り、使える広さ（iPhone の内カメラ・下の線を引いた残り。#vp の padding で測る）に合わせて拡大・縮小する。中身は幅 800 あれば入る
+  const cs = getComputedStyle(vpEl), px = a => parseFloat(cs[a]) || 0, uw = gw - px('paddingLeft') - px('paddingRight'), uh = gh - px('paddingTop') - px('paddingBottom');
+  const k = clamp(Math.min(uw / 800, uh / 390), .6, 1.8), W = uw / k, H = uh / k, fit = (n, w, h) => root.style.setProperty(n, clamp(Math.min(w, h), .5, 1.35).toFixed(3));
+  root.style.setProperty('--k', k.toFixed(3));
+  fit('--hm', W * .84 / 683, (H - 74) * .84 / 272);      // ホームのカード：まわりに余白を残す（お手本と同じくらい）
+  fit('--hv', (W - 70) / 766, (H - 60 - 66 - 46) / 232);   // たいせん のカード：選んだ光が上のタブと下の帯にかからない
+  fit('--hs', (W - 34) / 804, (H - 60 - 26) / 290);        // せってい・あそびかた
 }
 applyOrient();
 addEventListener('resize', applyOrient); addEventListener('orientationchange', () => setTimeout(applyOrient, 60));
@@ -640,7 +644,7 @@ function lookName(o) { const a = [HEADS[o.head], BODIES[o.body]].filter(x => x &
 const BETA = true;   // ベータ版の間は、まだ手に入れていない装備も全部使える
 const SAVE_KEY = 'penpen-save';
 // せってい の始めの値（リセットでもどる）。bgm・se：0 なし・1 小・2 中・3 大、mute 消音、q 画質（QUAL の番号）、sh 影、fps 1なら60・0なら30、shk 画面のゆれ、dmg ダメージの数字、camSpd カメラの速さ（CAM_SPD の番号）、ix・iy カメラの反転、btn ボタンの大きさ（BTNZ の番号）
-const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1 };
+const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1, lab: 1 };
 const save = (() => {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   if (!s || typeof s !== 'object') s = {};
@@ -4556,11 +4560,15 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 // held：押したままのボタン（画面のボタン・マウスの右ボタン）。長押し（ため・必殺技・ガード・ダッシュ）に使う
 const held = new Set();
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.clear(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.clear(); document.querySelectorAll('.dn').forEach(b => b.classList.remove('dn')); });
 // iPhone の2本指ズーム・ダブルタップ拡大・ページの引っぱりを止める（ゲーム中に画面が動かないように）
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
-document.addEventListener('touchmove', e => { if (!e.target.closest('#ov, .scroll')) e.preventDefault(); }, { passive: false });
+// 中身があふれている枠（overflow が auto/scroll）の中だけは、指でスライドできる（触った時に1回だけ調べる）
+let scrOK = false;
+const scrollBox = e => { for (; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return null; };
+document.addEventListener('touchstart', e => { if (e.touches.length === 1) scrOK = !!scrollBox(e.target); }, { passive: true });
+document.addEventListener('touchmove', e => { if (!scrOK && e.cancelable) e.preventDefault(); }, { passive: false });
 const joy = $('#joy'), knob = $('#knob');
 let joyId = null, jx = 0, jy = 0, jc = null;
 function moveJoy(e) { const q = gpt(e); let dx = q.x - jc.x, dy = q.y - jc.y; const L = Math.hypot(dx, dy), R = jc.R * .75; if (L > R) { dx *= R / L; dy *= R / L; } jx = dx / R; jy = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; }
@@ -4595,14 +4603,14 @@ cv.addEventListener('wheel', e => { if (!VIEW()) return; e.preventDefault(); lob
 // 攻撃ボタンを押したまま指を動かした量（aimDX/aimDY）：スナイパーのスコープは、攻撃の指をはなさずに画面のどこへでもすべらせてねらい、はなすと撃つ（2026-12-17 作者）
 let aimPid = null, aimLX = 0, aimLY = 0, aimDX = 0, aimDY = 0;
 document.querySelectorAll('[data-act]').forEach(b => {
-  const k = 'btn:' + b.dataset.act, up = () => held.delete(k);
+  const k = 'btn:' + b.dataset.act, up = () => { held.delete(k); b.classList.remove('dn'); };
   if (b.dataset.act === 'atk') {
     b.addEventListener('pointerdown', e => { aimPid = e.pointerId; const q = gpt(e); aimLX = q.x; aimLY = q.y; });
     b.addEventListener('pointermove', e => { if (e.pointerId !== aimPid) return; const q = gpt(e); aimDX += q.x - aimLX; aimDY += q.y - aimLY; aimLX = q.x; aimLY = q.y; });
     const aimEnd = e => { if (e.pointerId === aimPid) aimPid = null; };
     b.addEventListener('pointerup', aimEnd); b.addEventListener('pointercancel', aimEnd); b.addEventListener('lostpointercapture', aimEnd);
   }
-  b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add(k); held.add(k); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add(k); held.add(k); b.classList.add('dn'); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
 // マウスの右ボタン：押している間ガード（武器ボタン）
@@ -4620,7 +4628,7 @@ const ICONS = {
 };
 const slotsEl = $('#slots');
 slotsEl.innerHTML = SLOTS.map((s, i) => `<button class="slot${s.w ? ' wslot on' : ''}${s.box ? ' bslot' : ''}" data-slot="${i}" aria-label="${s.w ? '武器' : s.name}"${s.box ? ' hidden' : ''}>${s.w ? '' : ICONS[s.item] || ''}<span>${s.w ? '' : s.name}</span><em></em><kbd>${i + 1}</kbd></button>`).join('');
-slotsEl.querySelectorAll('.slot').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add('slot' + b.dataset.slot); }));
+slotsEl.querySelectorAll('.slot').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); pressed.add('slot' + b.dataset.slot); b.classList.add('dn'); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => b.classList.remove('dn')); });
 function refreshSlots() {
   if (!player) return;
   slotsEl.querySelectorAll('.slot').forEach((b, i) => {
@@ -4879,6 +4887,7 @@ const HIC = {
   eye: '<path d="M1.500 12C5 6.500 8.500 5 12 5s7 1.500 10.500 7C19 17.500 15.500 19 12 19s-7-1.500-10.500-7z"/><circle class="f" cx="12" cy="12" r="3"/>',
   grab: '<path class="f" d="M6 12V7a1.500 1.500 0 0 1 3 0V4.500a1.500 1.500 0 0 1 3 0V4a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 0v8c0 5-2.500 7.500-6.500 7.500S6 19 4 15.500L2.500 13a1.500 1.500 0 0 1 2.500-1.500z"/>',
 };
+HIC.face = '<circle cx="12" cy="12" r="9.500"/><path d="M7.500 14.500c2 3.500 7 3.500 9 0"/><circle class="f" cx="8.500" cy="9.500" r="1"/><circle class="f" cx="15.500" cy="9.500" r="1"/>';
 const hic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HIC[k]}</svg>`;
 document.querySelectorAll('.btn').forEach(b => b.insertAdjacentHTML('beforeend', hic(b.dataset.act === 'wpn' ? 'guard' : b.dataset.act)));
 function updateHud() {
@@ -5648,7 +5657,7 @@ const dragHint = coarse ? 'なぞって回す・2本指で拡大' : 'ドラッ�
 document.querySelectorAll('[data-drag]').forEach(e => { e.textContent = dragHint; });
 document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ICO[e.dataset.ico]; });
 $('#h-face').innerHTML = '<img src="img/ui/face.webp" alt="">';   // ホームの名前の札の顔（作者のUIの案から切り出した絵）
-$('#t-tap').textContent = (coarse ? 'タップ' : 'クリック') + 'してスタート';
+$('#t-tap span').textContent = (coarse ? 'タップ' : 'クリック') + 'してスタート';
 
 // スタジオ表示（そうび・ずかん）：机の舞台を隠して、紺の背景と光る台の上にペンペンを置く
 let STAGE = [], studioOn = false;
@@ -5707,12 +5716,8 @@ function syncGs() {
 
 // ----- タイトル -----
 function renderTitle() { spawnRoster(titleRoster()); gs = 'title'; syncGs(); }
-// どこを押してもホームへ。右上の「？」と歯車は、ホームへ行ってそのカードを開く
-$('#title').addEventListener('click', e => {
-  if (gs !== 'title' || e.target.closest('a')) return;
-  const b = e.target.closest('button'); goHome(); sfx('start');
-  if (b && b.id === 't-help') openCard('help'); else if (b && b.id === 't-set') { setTab = 'snd'; openCard('set'); }
-});
+// 「タップしてスタート」のボタンを押したときだけホームへ（2026-12-24 作者）
+$('#t-tap').addEventListener('click', () => { if (gs !== 'title') return; goHome(); sfx('start'); });
 
 // ----- ホーム -----
 // ホームでは自分のペンペン1羽だけを、ものさしの上に立たせる
@@ -5729,11 +5734,6 @@ function goHome(msg, card) {
 function renderHome() {
   $('#h-name').textContent = myName();
   $('#h-wins').textContent = `CPU戦 ${save.wins.cpu}勝・対人戦 ${save.wins.online}勝`;
-  const e = save.eq;
-  const it = [['head', '頭', HEADS[e.head].name, gearIcon('head', e.head)], ['body', '体', BODIES[e.body].name, gearIcon('body', e.body)], ['weapon', '武器', wName(e.weapon), gearIcon('weapon', e.weapon)],
-    ['sub', 'サブ', e.sub === 'none' ? 'なし' : wName(e.sub), e.sub === 'none' ? ICO.head.none : gearIcon('weapon', e.sub)]];
-  $('#h-chips').innerHTML = '<b>現在のそうび：</b>' + it.map(([k, l, n, ic]) => `<button data-gear="${k}" aria-label="${l}：${esc(n)}（そうびを開く）"><i>${ic}</i><small>[${l}]</small>${esc(n)}</button>`).join('');
-  $('#h-chips').querySelectorAll('[data-gear]').forEach(b => b.addEventListener('click', () => { EQ.slot = b.dataset.gear; goEquip(); }));
 }
 // 右側のカード：メニューの場所に開く。k：vs（たいせん）・solo（ひとりで）・set（せってい）・help（遊び方）・news（おしらせ）
 let cardK = '';
@@ -5899,7 +5899,7 @@ document.addEventListener('click', e => { if (e.isTrusted && performance.now() -
 // ボタンを押した音（技のボタン・道具・テンキー・そうびの選択は、それぞれの動きの音を鳴らすので除く）
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button');
-  if (!b || b.disabled || b.closest('[data-act],.slot,#e-acts,.pad') || (gs === 'equip' && b.closest('.grid'))) return;
+  if (!b || b.disabled || b.closest('[data-act],.slot,#e-acts,.pad,#t-tap') || (gs === 'equip' && b.closest('.grid'))) return;
   sfx(b.matches('[data-back],#h-close,#nb-cancel') ? 'back' : 'tap');
 }, true);
 // ----- せってい（スーパーUI。2026-12-24）：左にタブ、右に項目。ホームとポーズで同じもの（ポーズでは データ のタブを出さない） -----
@@ -5908,7 +5908,7 @@ const VOL = ['なし', '小', '中', '大'], QUAL = [1, 1.5, 2], BTNZ = [.87, 1,
 const SETS = {
   snd: ['おと', [['BGM', 'seg', 'bgm', VOL], ['効果音', 'seg', 'se', VOL], ['ぜんぶ消す', 'tog', [['mute', '']]]], '<path class="f" d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'],
   scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['画面のゆれ', 'tog', [['shk', '']]], ['ダメージの数字', 'tog', [['dmg', '']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
-  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']]], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
+  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']], ['ボタンの文字', 'tog', [['lab', '']]]], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
   data: ['データ', null, '<path d="M3 3h14l4 4v14H3z"/><path class="f" d="M7 3h8v5H7zM7 13h10v8H7z"/>'],
 };
 const HELPT = {
@@ -5919,7 +5919,7 @@ function applyOpt() {
   const o = save.opt;
   for (const k of ['bgm', 'se']) Snd.setVol(k, o.mute ? 0 : o[k]);
   renderer.setPixelRatio(Math.min(devicePixelRatio, QUAL[o.q] || 1.5)); sun.castShadow = !!o.sh;
-  document.documentElement.style.setProperty('--bz', BTNZ[o.btn] || 1);
+  document.documentElement.style.setProperty('--bz', BTNZ[o.btn] || 1); document.documentElement.classList.toggle('nolab', !o.lab);
 }
 applyOpt();
 function renderSet(el, all) {
@@ -5930,7 +5930,6 @@ function renderSet(el, all) {
   const data = () => `<div class="snd"><b>なまえ</b><em>${esc(myName())}</em><button class="ybtn" id="nm-edit">変える</button></div>
     <div class="snd"><b>セーブを写す</b><button class="ybtn" id="dt-out">コピー</button><button class="ybtn" id="dt-in">読みこむ</button></div>
     <div class="snd"><b>全部消す</b><button class="ybtn red" id="dt-del">消す</button></div>
-    <div class="snd"><b>ベータ版</b><a href="about.html">このゲームについて</a></div>
     <p class="note">データは このブラウザの中だけにあります。機種を変えるときは「コピー」した文字を、新しいほうで「読みこむ」</p>`;
   el.innerHTML = `<div class="stabs">${Object.keys(SETS).filter(k => all || k !== 'data').map(k => `<button id="st-${k}" data-st="${k}"${on(k === setTab)}><svg viewBox="0 0 24 24" aria-hidden="true">${SETS[k][2]}</svg>${SETS[k][0]}</button>`).join('')}</div>
     <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${setTab === 'data' ? data() : SETS[setTab][1].map(row).join('')}${setTab === 'snd' ? `<p class="note">${Snd.ok === false ? 'このブラウザでは音を出せません' : 'iPhone は、消音スイッチが入っていると鳴りません'}</p>` : ''}</div>`;
@@ -6029,7 +6028,7 @@ function tapPenguin(q) {
   const r = Math.abs(a.y - b.y) * .55, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
   return Math.hypot(q.x - cx, q.y - cy) < r;
 }
-$('#e-acts').innerHTML = [['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジャンプ'], ['dodge', '回避'], ['face', '表情']].map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('');
+$('#e-acts').innerHTML = [['atk', '攻撃'], ['skl', 'スキル'], ['jump', 'ジャンプ'], ['dodge', '回避'], ['face', '表情']].map(([k, t]) => `<button data-v="${k}" aria-label="${t}">${hic(k)}</button>`).join('');
 $('#e-acts').querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => lobAct(b.dataset.v)));
 function menuKey(e) {
   const k = e.code;
@@ -6121,7 +6120,7 @@ function renderEquip() {
   // サブ武器の枠を選んでいる間は、サブ武器を持たせて見せる
   const show = EQ.slot === 'sub' && e.sub !== 'none' ? e.sub : e.weapon;
   if (player && player.weapon !== show) player.setWeapon(show, true);
-  $('#e-slots').innerHTML = rows.map(([k, n, ic]) => `<button class="eslot${EQ.slot === k ? ' on' : ''}" data-k="${k}" aria-pressed="${EQ.slot === k}"><i>${ic}</i><span>${k === 'sub' ? 'サブ' : KIND[k].name}<small>${esc(n)}</small></span></button>`).join('');
+  $('#e-slots').innerHTML = rows.map(([k, n, ic]) => `<button class="eslot${EQ.slot === k ? ' on' : ''}" data-k="${k}" aria-pressed="${EQ.slot === k}"><i>${ic}</i><span>${k === 'sub' ? 'サブ' : KIND[k].name}<small style="--n:${n.length}">${esc(n)}</small></span></button>`).join('');
   $('#e-slots').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { if (EQ.slot !== b.dataset.k) EQ.det = false; EQ.slot = b.dataset.k; renderEquip(); }));
   renderPick();
 }
@@ -6158,9 +6157,9 @@ function renderPick() {
     inf = `<h3>${none ? `${KIND[k].name}の装備なし` : esc(it.name)}</h3><p>${esc(it.role || 'ペンペンそのままの姿')}</p><p><i>効果</i>${fxHtml(it)}</p>`;
   }
   pk.innerHTML = `${head}<div class="grid wgrid">${cells}</div><div class="einf">${inf}</div>`;
-  const g = pk.querySelector('.grid'), sel = g.querySelector('.sel');
+  const g = pk.querySelector('.grid');
   requestAnimationFrame(() => moreHint(g));
-  if (top >= 0) g.scrollTop = top; else if (sel) g.scrollTop = Math.max(0, sel.offsetTop - g.offsetTop - 8);
+  if (top >= 0) g.scrollTop = top;   // 開いたとき・種類を変えたときは一番上から（選んだ物まで飛ばすと、上の素手・片手剣が隠れて「ない」ように見えた）
   pk.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { EQ.wf = b.dataset.f; renderPick(); }));
   pk.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
     const x = b.dataset.id, L = KIND[k].list;
@@ -6198,7 +6197,7 @@ function renderZukan() {
   const TI = { weapon: gearIcon('weapon', 'burning_sword'), head: gearIcon('head', 'crown'), body: gearIcon('body', 'cape') };
   $('#z-tabs').innerHTML = [['weapon', '武器'], ['head', '頭'], ['body', '体']].map(([k, n]) => `<button class="${zk.tab === k ? 'on' : ''}" role="tab" aria-selected="${zk.tab === k}" data-z="${k}"><i>${TI[k]}</i><span>${n}</span></button>`).join('');
   $('#z-tabs').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zk.tab = b.dataset.z; zk.id = ''; zk.hold = zk.det = false; renderZukan(); }));
-  const all = ['weapon', 'head', 'body'].flatMap(zkItems).filter(o => o.id !== 'none'); $('#z-num').innerHTML = `作った数 <b>${all.filter(o => !o.wip).length} / ${all.length}</b>`;
+  const all = ['weapon', 'head', 'body'].flatMap(k => zkItems(k).map(o => ({ ...o, k }))).filter(o => o.id !== 'none'), got = all.filter(o => !o.wip && owned(o.k, o.id)).length; $('#z-num').innerHTML = `あつめた数 <b>${got} / ${all.length}</b>`;
   const g = $('#z-list'), top = g.dataset.tab === zk.tab ? g.scrollTop : 0; g.dataset.tab = zk.tab;
   g.innerHTML = items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}${fitSpan(zkName(zk.tab, o.id))}${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('');
   g.scrollTop = top; requestAnimationFrame(() => moreHint(g));
@@ -6214,7 +6213,7 @@ function zkInfo() {
   const name = `${esc(zkName(tab, id))}<small>${e !== 'none' ? `［${ELEM[e].name}］` : ''}${t && t !== 'none' ? WT[t].name : ''}</small>`;
   const tag = `<span class="tg">${wip ? '<i class="wip">準備中</i>' : ''}${box ? '<i class="box">宝箱</i>' : ''}</span>`;
   $('#z-list').hidden = zk.det; $('#z-det').hidden = !zk.det;
-  $('#z-info').innerHTML = `<h3>${name}${tag}</h3><p>${W ? `<i>スキル</i>${esc(W.sk.name)}<i>必殺技</i>${esc(W.sp.name)}` : `<i>とくちょう</i>${esc(wpn && !wip ? WEAPONS[id].desc : it.role || '')}`}</p><p><i>入手</i>${get}</p><button class="ybtn" id="z-more">${zk.det ? '一覧へ' : 'くわしく'}</button>`;
+  $('#z-info').innerHTML = `<h3>${name}${tag}</h3><p${W ? '' : ' class="w2"'}>${W ? `<i>スキル</i>${esc(W.sk.name)}<i>必殺技</i>${esc(W.sp.name)}` : `<i>とくちょう</i>${esc((wpn && !wip ? WEAPONS[id].desc : it.role || '').split('。')[0])}`}</p><p><i>入手</i>${get}</p><button class="ybtn" id="z-more">${zk.det ? '一覧へ' : 'くわしく'}</button>`;
   $('#z-more').addEventListener('click', () => { zk.det = !zk.det; zkInfo(); });
   if (zk.det) {
     const row = (k, n, tx) => `<div><span class="k">${k}</span><p>${n ? `<b>${esc(n)}</b>` : ''}${tx}</p></div>`;
@@ -6222,13 +6221,13 @@ function zkInfo() {
       + (t ? row('使い方', WT[t].name, esc(WT[t].role)) + row('見た目', '', esc(it.desc)) : row('とくちょう', '', esc(it.role || ''))) + row('入手', '', get + (box ? '。試合中に宝箱から出たときだけ、アイテム欄の4つ目のマスで使える' : ''));
     $('#z-det').scrollTop = 0;
   }
-  $('#z-acts').innerHTML = wip ? '' : `${wpn && t !== 'none' ? `<button id="z-hold">${zk.hold ? '武器だけを見る' : 'ペンペンに持たせる'}</button>` : ''}${box ? '' : `<button id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button>`}`;
+  $('#z-acts').innerHTML = wip ? '' : `${t !== 'none' ? `<button id="z-hold">${zk.hold ? `${wpn ? '武器' : '品物'}だけ見る` : wpn ? '持たせてみる' : '着けてみる'}</button>` : ''}${box ? '' : `<button id="z-eq" ${save.eq[tab] === id ? 'disabled' : ''}>${save.eq[tab] === id ? 'そうび中' : 'そうびする'}</button>`}`;
   const hb = $('#z-hold'); if (hb) hb.addEventListener('click', () => { zk.hold = !zk.hold; zkInfo(); zkShow(); });
   const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { if (wpn && save.eq.sub === id) save.eq.sub = save.eq.weapon === 'none' ? 'none' : save.eq.weapon; save.eq[tab] = id; writeSave();   /* サブ武器と同じならサブと入れかえる */ toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
-  $('#z-wip').hidden = !wip;
+  $('#z-wip').hidden = !wip; if (wip) $('#z-wip i').innerHTML = gearIcon(tab, id);
 }
 function zkClear() { if (zk.turn) { scene.remove(zk.turn); disposeTree(zk.turn); zk.turn = null; } }
-// まん中の3D：武器は回転台（またはペンペンに持たせる）、頭と体はペンペンに付けて見せる
+// まん中の3D：ふだんは品物だけを回転台で、「持たせてみる／着けてみる」でペンペンに付けて見せる
 function zkShow() {
   const f = player; if (!f) return;
   zkClear(); f.hidden = false;
@@ -6236,7 +6235,7 @@ function zkShow() {
   if (tab === 'weapon') {
     const wip = WT[id] && WT[id].wip;
     f.setGear(e.head, e.body);
-    if (wip) { f.setWeapon('none'); return; }
+    if (wip) { f.hidden = true; return; }
     f.setWeapon(zk.hold || wType(id) === 'none' ? id : e.weapon);
     if (zk.hold || wType(id) === 'none') return;
     // 武器だけ：刃を上に向けて、ペンペンの1.3倍の大きさで回す
@@ -6262,10 +6261,13 @@ function zkShow() {
     else if (off) { off.scale.setScalar(s); off.position.set(0, .25 * s + L * .3, -.2); turn.add(off); }
     zk.h = Math.max(2.1, L + .4); zk.turn = turn; scene.add(turn); f.hidden = true;
   } else {
-    const wip = KIND[tab].list[id].wip;
-    f.setWeapon(e.weapon);
-    f.setGear(tab === 'head' ? (wip ? 'none' : id) : e.head, tab === 'body' ? (wip ? 'none' : id) : e.body);
-    if (!wip) cheer(f);
+    if (KIND[tab].list[id].wip) { f.hidden = true; return; }
+    if (zk.hold) { f.setWeapon(e.weapon); f.setGear(tab === 'head' ? id : e.head, tab === 'body' ? id : e.body); cheer(f); return; }
+    // 頭と体も品物だけを回転台で見せる（2026-12-24 作者）。体につける物は背中がわが表なので、うしろを向けて始める
+    const it = new THREE.Group(), turn = new THREE.Group(); buildGear({ head: it, back: it, torso: it }, { head: tab === 'head' ? id : 'none', body: tab === 'body' ? id : 'none' });
+    const bb = new THREE.Box3().setFromObject(it), sz = bb.getSize(V3(0, 0, 0)), c = bb.getCenter(V3(0, 0, 0)), s = 1.45 / Math.max(sz.x, sz.y, sz.z);
+    it.scale.setScalar(s); it.position.set(-c.x * s, .2 - bb.min.y * s, -c.z * s); turn.add(it); turn.position.set(f.home.x, f.home.y + .15, f.home.z); if (tab === 'body') turn.rotation.y = Math.PI;
+    zk.h = 2.1; zk.turn = turn; scene.add(turn); f.hidden = true;
   }
 }
 

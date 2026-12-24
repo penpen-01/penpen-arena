@@ -17,7 +17,7 @@ const SP = __dirname + '/out';
   const until = (f, a, t = 30000) => p.waitForFunction(f, a, { timeout: t }).then(() => true, () => false);
   const shot = n => p.screenshot({ path: `${SP}/rk-${n}.png` });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.tap('#title'); await p.waitForTimeout(300);
+  await p.tap('#t-tap'); await p.waitForTimeout(300);
   // そうび：メイン・サブの一覧に出ない
   await p.tap('#h-eq'); await p.waitForTimeout(300);
   await p.tap('[data-k="weapon"]'); await p.waitForTimeout(200);

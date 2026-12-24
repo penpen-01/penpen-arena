@@ -16,7 +16,7 @@ const SP = __dirname + '/out';
   const ev = (f, a) => p.evaluate(f, a);
   const open = async q => {
     await p.goto('http://localhost:8765/index.html?mock' + q); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-    await p.click('#title'); await p.waitForTimeout(300);
+    await p.click('#t-tap'); await p.waitForTimeout(300);
   };
   const card = async () => { await p.click('#h-solo'); await p.waitForTimeout(250); return ev(() => ({ lock: !!document.querySelector('#beta-in'), trial: !!document.querySelector('#trial-go') })); };
   await open('&beta'); await ev(() => localStorage.removeItem('penpen-beta'));

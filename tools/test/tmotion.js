@@ -17,7 +17,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
-  await p.click('#title'); await p.waitForTimeout(300);
+  await p.click('#t-tap'); await p.waitForTimeout(300);
 
   // 机の上（高さ 6）から 30° の定規の坂で床へ。自分は机の上で -z を向いて始める
   await ev(() => {
