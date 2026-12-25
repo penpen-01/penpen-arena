@@ -37,7 +37,7 @@ const only = process.argv.slice(2);
       P.setGear(kind === 'head' ? id : 'none', kind === 'body' ? id : 'none');
       const G = P.p.gear[0]; let tri = 0, calls = 0; for (const k in G.parts) G.parts[k].traverse(m => { if (m.isMesh && !m.userData.ol) { calls++; const g = m.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); o.tri = tri; o.calls = calls;
       // 動く所：止まっているとき・走っているとき・fly 1 の形の違い
-      const snap = () => { const a = []; for (const k in G.parts) G.parts[k].traverse(m => { if (m.isMesh && !m.userData.ol) { m.updateMatrix(); a.push(...m.matrix.elements); const q = m.geometry.attributes.position.array; for (let i = 0; i < q.length; i += 31) a.push(q[i]); } }); return a; }, diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+      const snap = () => { const a = []; for (const k in G.parts) G.parts[k].traverse(m => { if (m.isGroup || m.isMesh && !m.userData.ol) { m.updateMatrix(); a.push(...m.matrix.elements); } if (m.isMesh && !m.userData.ol) { if (m.material.color) a.push(...m.material.color.toArray()); const q = m.geometry.attributes.position.array; for (let i = 0; i < q.length; i += 31) a.push(q[i]); } }); return a; }, diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
       o.tick = !!G.tick;
       if (G.tick) {
         go(90); const a = snap(); go(30, { x: 0, z: 1 }); let m = 0; for (let i = 0; i < 15; i++) { go(1, { x: 0, z: 1 }); m = Math.max(m, diff(a, snap())); } o.run = +m.toFixed(3);   // 約1歩ぶんの中で、いちばん大きい動き

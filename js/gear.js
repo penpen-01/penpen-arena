@@ -1424,6 +1424,8 @@ window.GearKit = function (L) {
       return { parts: { up: g, armR: arm(-1), armL: arm(1) }, cloth: [sh, tr], tick(dt, S) { sh.tick(dt, S); tr.tick(dt, S); } };
     },
   };
+  // 2回目の装備15種は js/gear2.js（部品の道具はこのファイルの物を渡す）
+  if (window.GearKit2) { const q = window.GearKit2({ T, M, MC, mat, C, G, LEA, Bag, Tris, meshOf, inkLine, at, onBody, surf, rim, hoop, place, face, around, plate, drum, lens, strap, rivet, crv, lin, tubeF, MARK, onHead, dent, bulge, decal, bk, nrm, rr, flipX, pad, frame, pipe, turn, sheet, stitch, belt, hoop2, bent, sym, ring, once, rig, rigGeo, lineOn, bounce, back, ang, ngon, oval, wrap0, harness, LOOP, loopAt, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth, clamp, mix, smooth, hex3 }); Object.assign(HEAD, q.HEAD); Object.assign(BODY, q.BODY); }
   return {
     has: (kind, id) => !!(kind === 'head' ? HEAD : BODY)[id],
     build: (kind, id) => (kind === 'head' ? HEAD : BODY)[id](),

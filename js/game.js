@@ -633,6 +633,13 @@ const HEADS = {
   knight: { name: '重装ナイトヘルム', role: '銀の兜に赤い房。暗い中で目が光る' },
   box: { name: 'ダンボール兜', role: '穴からのぞく、手作りの箱の兜' },
   robo: { name: 'ヒーローロボヘルム', role: '紺と白のペンギンロボ。水色の窓に目が光る' },
+  // 2回目の15種（js/gear2.js。docs/gear.md「2回目の15種」）
+  head_propeller_cap: { name: 'プロペラ・パイロットキャップ', role: '青い飛行帽。てっぺんの黄色いプロペラが回る' },
+  head_toy_soldier: { name: 'おもちゃの兵隊帽', role: '赤いポンポンと金の紋の、背の高い黒い帽子' },
+  head_bulb_helmet: { name: 'ぴかぴかワーク・電球メット', role: '黄色い安全帽の上で電球が光る。うしろに電池の箱' },
+  head_space_radar: { name: 'スペース・レーダーヘルメット', role: '白とオレンジの宇宙ヘルメット。レーダーの皿が回る' },
+  head_origami_samurai: { name: 'おりがみかぶと', role: '青と白の折り紙のかぶと。額に金の丸' },
+  head_block_crown: { name: 'つみきの城かんむり', role: '赤・青・黄のつみきを並べた、城の形の冠' },
 };
 const BODIES = {
   none: { name: 'なし' },
@@ -649,6 +656,10 @@ const BODIES = {
   scarf: { name: 'アサシンマフラー', role: 'えんじ色の布が2本たなびく。腰に革のベルトと小袋', vw: -.5 },
   robe: { name: '魔導ローブケープ', role: '紺に金のふちのローブ。腰に魔法の本', vw: -.5 },
   boxarmor: { name: 'ダンボール甲冑', role: '体がすっぽり入る箱。ふたがパタパタゆれる', vw: -.5 },
+  // 2回目の15種（js/gear2.js。docs/gear.md「2回目の15種」）
+  body_toy_soldier: { name: 'おもちゃの兵隊服', role: '金の肩章の赤い上着。背中の小太鼓が足音に合わせて鳴る' },
+  body_origami_samurai: { name: 'おりがみ陣羽織', role: '紙を折った青い陣羽織。背中に大きなクリップ' },
+  body_block_armor: { name: 'つみきアーマー', role: '木のつみきを革で留めた、おもちゃの鎧', vw: -.5 },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
