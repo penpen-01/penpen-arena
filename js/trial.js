@@ -182,7 +182,7 @@
   }
   function makeRun() {
     return {
-      sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
+      fly: true, sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
       update(dt, G) {
         tick(G);
         const P = G.player;

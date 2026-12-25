@@ -4821,7 +4821,7 @@ const treasures = () => {
   return L.map(o => o.position || o);
 };
 const GIM = GimKit({ THREE, SHARED, IMP, fx, particle, fxBill, sparks, puff, dmgText, toast, sfx, V3, rnd, pick, clamp, angDiff, hitList, ally, xr, applyHit, groundAt, toonMat, addOutline, disposeTree,
-  E: { scene, treasures, isMenu: () => isMenu(), get clock() { return clock; }, get lockT() { return lockT; }, get fighters() { return fighters; } } });
+  E: { scene, treasures, isMenu: () => isMenu(), get solo() { return !!SOLO.run && !SOLO.run.fly; }, get clock() { return clock; }, get lockT() { return lockT; }, get fighters() { return fighters; } } });
 GD.reg('gim', GIM.N);
 
 // ---------- lock-on & camera ----------

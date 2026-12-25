@@ -63,6 +63,18 @@ const fs = require('fs'), { chromium } = require('playwright');
     // ホームの明かりなどが残らない
     G.clear(); ok('片づけ', !G.paints.length && !G.decoys.length); me.update = F; delete me.update; D.freeze = false; return out;
   });
+  // 1人用：床から N.solo より高い所では飛べない（塔の上から大ボスの囲いに入れてしまうため）。ためしの部屋（fly: true）は飛べる
+  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 20000 });
+  res.push(...await p.evaluate(() => {
+    const D = __dbg, G = PenGame, out = []; D.freeze = true;
+    for (const fly of [false, true]) for (const [n, h, b, i] of [['プロペラ', 'head_propeller_cap', 'none', { jumpH: true }], ['おりがみ', 'head_origami_samurai', 'body_origami_samurai', { jump: true }]]) {
+      G.solo.start({ fly, spawn: { x: 0, z: 0, y: 0, yaw: 0 }, build(q) { q.col.box({ x: 0, z: 0, w: 80, d: 80, h: 0 }); }, update() {} });
+      const me = D.player; me.setGear(h, b);
+      const at = y => { me.pos.set(0, y, 0); me.vy = 0; me.ground = false; me.sta = 100; if (me.gm) Object.assign(me.gm, { glide: null, out: false }); D.step(2); D.step(1, i); return !!me.gm.flying; }, hi = at(16), lo = at(5);
+      out.push([hi === fly && lo, `1人用${fly ? '（ためしの部屋）' : ''}：${n}は 高い所で${fly ? 'も飛べる' : 'は飛べない・低い所では飛べる'}`, JSON.stringify([hi, lo])]); G.solo.end('quit');
+    }
+    D.freeze = false; return out;
+  }));
   let ng = 0; for (const [c, n, i] of res) { if (!c) ng++; console.log((c ? 'ok  ' : 'NG  ') + n + ' ' + i); }
   await p.waitForTimeout(500);
   console.log(ng || errs.length ? `NG ${ng}件` : 'ALL OK'); console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); await b.close();

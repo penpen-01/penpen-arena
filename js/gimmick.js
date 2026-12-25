@@ -9,6 +9,7 @@ window.GimKit = T => {
   // ===== 数字（工房の「スタミナ・ゲージ」タブで変えられる） =====
   const N = {
     half: .6,                                                                                             // そろいの装備を片方だけ付けたときの効き目
+    solo: 7,                                                                                             // 1人用だけ：足もとの床から この高さより上では、プロペラと紙ひこうきが使えない（塔やタンスの上から、鍵なしで大ボスの囲い〔高さ 10m〕に入れてしまい、出られなくなるため）
     prop: { fall: 1.5, sta: 14, move: .55 },                                                              // プロペラ：落ちる速さ・1秒に使うスタミナ・横に動ける速さの割合
     march: { max: 5, keep: 2.5, speed: .04, rate: .035 },                                                 // 兵隊：段の数・続く秒・1段ごとの移動と攻撃の速さ
     bulb: { r: 4.5, cd: 8, stg: .35, dmg: 1 },                                                            // 電球：光の届く距離・もう一度光れるまでの秒・ひるむ秒・ダメージ
@@ -117,6 +118,7 @@ window.GimKit = T => {
   // 工房に出す名前（[装備, { 数字の名前 }]）
   const LABEL = {
     half: 'そろいの装備を片方だけ付けたときの効き目（1で全部）',
+    solo: '1人用で、プロペラと紙ひこうきが使える高さ（床から）',
     prop: ['プロペラ', { fall: '落ちる速さ', sta: '1秒に使うスタミナ', move: '横に動ける割合' }], march: ['おもちゃの兵隊', { max: '段の数', keep: '続く秒', speed: '1段の足の速さ', rate: '1段の攻撃の速さ' }],
     bulb: ['電球メット', { r: '光の届く距離', cd: '次に光れるまでの秒', stg: 'ひるむ秒', dmg: 'ダメージ' }], radar: ['レーダー', { far: '点滅が速くなる距離' }], ori: ['おりがみ', { spd: '進む速さ', fall: '落ちる速さ', sta0: '始めのスタミナ', sta: '1秒のスタミナ', turn: '曲がる速さ', max: '飛べる秒' }],
     block: ['つみき', { cut: '減らすダメージ', hits: 'ふんばれる回数', win: '回数を数える秒', slow: '足がおそくなる割合' }], paint: ['芸術家', { life: '絵の具の残る秒', r: '半径', slow: 'おそくなる割合', gap: '置く間かく', max: '1羽の数' }],
@@ -152,19 +154,19 @@ window.GimKit = T => {
     // 横の動き（状態ごとの速さが決まったあと、ふっとびを足す前）：滑空・ホバリングの横・ローラーと絵の具の すべり
     move(f, dt, inp, ml) {
       const g = st(f), idle = f.state === 'idle', free = idle && !f.crawl && !f.sld && f.sldT <= 0 && !f.clb && !f.lad, menu = E.isMenu();
-      const air = !f.ground && free, o = lv(f, 'ori'), p = lv(f, 'prop');
+      const air = !f.ground && free, o = lv(f, 'ori'), p = lv(f, 'prop'), high = (o || p) && air && E.solo && f.pos.y - groundAt(f.pos.x, f.pos.z, f.pos.y) > N.solo;
       if (f.ground) { g.out = false; g.glide = null; }
       // 紙ひこうき：空中でもう一度ジャンプ
       if (o && air && !menu) {
-        if (g.glide && (inp.jump || f.sta <= 0 || (g.glide.t += dt) > N.ori.max)) { g.glide = null; g.out = true; }
-        else if (!g.glide && !g.out && !g.wasG && inp.jump && f.sta >= N.ori.sta0) { f.sta -= N.ori.sta0; g.glide = { t: 0, yaw: ml > .3 ? Math.atan2(inp.move.x, inp.move.z) : f.yaw }; f.vy = Math.max(f.vy, 2.2); f.sqv += 1.6; sfx('dash', f, .7); puff(f.pos, 0xffffff, 6); }
+        if (g.glide && (inp.jump || f.sta <= 0 || (g.glide.t += dt) > N.ori.max || high)) { g.glide = null; g.out = true; }
+        else if (!g.glide && !g.out && !g.wasG && !high && inp.jump && f.sta >= N.ori.sta0) { f.sta -= N.ori.sta0; g.glide = { t: 0, yaw: ml > .3 ? Math.atan2(inp.move.x, inp.move.z) : f.yaw }; f.vy = Math.max(f.vy, 2.2); f.sqv += 1.6; sfx('dash', f, .7); puff(f.pos, 0xffffff, 6); }
         if (g.glide) {
           if (ml > .2) { const d = angDiff(g.glide.yaw, Math.atan2(inp.move.x, inp.move.z)), m = N.ori.turn * dt; g.glide.yaw += clamp(d, -m, m); }
           const v = N.ori.spd * (.6 + .4 * o), d = V3(Math.sin(g.glide.yaw), 0, Math.cos(g.glide.yaw)); f.vel.copy(d).multiplyScalar(v); f.faceTo(d, 12, dt); f.sta = Math.max(0, f.sta - N.ori.sta * dt); f.staT = Math.max(f.staT, .35);
         }
       } else if (!air) g.glide = null;
       // プロペラ：空中でジャンプを押したまま
-      const hov = p && air && !g.out && (menu ? f.isPlayer : !!inp.jumpH) && f.vy < .5 && (menu || f.sta > 0);
+      const hov = p && air && !g.out && !high && (menu ? f.isPlayer : !!inp.jumpH) && f.vy < .5 && (menu || f.sta > 0);
       if (hov) { f.vel.multiplyScalar(N.prop.move); if (!menu) { f.sta -= N.prop.sta * dt; f.staT = Math.max(f.staT, .35); if (f.sta <= 0) { f.sta = 0; g.out = true; } } }
       g.hov = hov; g.flying = !!hov || !!g.glide || (menu && o > 0 && air);
       // すべり：いまの速さから、行きたい速さへ少しずつ近づける
