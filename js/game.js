@@ -644,6 +644,8 @@ const HEADS = {
   head_pirate_hat: { name: '海賊の三角帽', role: '金のふちの三角帽と、赤いバンダナ' },
   head_ninja_band: { name: '忍者のはちまき', role: '金の板がついた、紺の太いはちまき' },
   head_rescue_helmet: { name: 'レスキューヘルメット', role: 'ライトと赤いサイレンつきのヘルメット' },
+  head_cowboy_hat: { name: 'カウボーイハット', role: 'つばの反った茶色い帽子。前に金の星' },
+  head_chef_hat: { name: 'コック帽', role: '雲のようにふくらんだ白い帽子' },
 };
 const BODIES = {
   none: { name: 'なし' },
@@ -668,6 +670,8 @@ const BODIES = {
   body_pirate_vest: { name: '海賊のベスト', role: '金ボタンのベストと、斜め掛けの革ベルト' },
   body_ninja_dogi: { name: '忍者の胴着', role: '紺の胴着と赤い帯。背中に大きな巻物' },
   body_rescue_vest: { name: 'レスキューベスト', role: '光る線のベストと、赤い消火タンク' },
+  body_cowboy_vest: { name: 'カウボーイのベスト', role: '革のベストと赤いスカーフ。腰に投げ縄' },
+  body_chef_apron: { name: 'コックのエプロン', role: '白い前かけ。背中に大きな赤いリボン' },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
