@@ -1,5 +1,6 @@
 // 監修用：2回目の装備15種（js/gear2.js・お手本 docs/mockups/gear2/）を、お手本の三面図と並べる。1つの装備が1枚（上の段がお手本・下の段が今の形）
 // HEAD=1 頭だけを大きく8方向（下から見上げる向きも。目の上の線はこの向きで見つかる）（体の装備は外す）→ out/gh-<名前>.png。細かい粗（すき間・ぎざぎざ・左右の違い）はこれで見る
+// ANG="角,見下ろす角 …" で見る向きを自分で決める（HEAD=1 なら8つまで。例 ANG="1.2,-.6 2.6,-.5"）
 // argv: セットの名前（いくつでも。なしなら全部）。出力 out/g2-<名前>.png。ALL=1 で全部を縦につないだ out/g2-all-1.png … も作る（日本語は IPAゴシック）
 const THREE_JS = __dirname + '/.cache/three.min.js', SP = __dirname + '/out', REF = __dirname + '/../../docs/mockups/gear2/';
 const { chromium } = require('playwright'); const fs = require('fs'); const { execFileSync } = require('child_process');
@@ -17,7 +18,7 @@ const SETS = {
 };
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SETS);
 // [見出し, 角, 見下ろす角]。はじめの3つがお手本と同じ向き
-const V = HEAD ? [['正面', 0, .08], ['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.5, .1], ['前の下から', .3, -.32], ['前の上から', .25, .75]] : [['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.75, .15]];
+const V = process.env.ANG ? process.env.ANG.split(' ').map(q => { const [a, e] = q.split(',').map(Number); return [`角 ${a}・見下ろし ${e}`, a, e]; }) : HEAD ? [['正面', 0, .08], ['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.5, .1], ['前の下から', .3, -.32], ['前の上から', .25, .75]] : [['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.75, .15]];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 400, height: 300 } })).newPage(), errs = [];
@@ -46,7 +47,7 @@ const V = HEAD ? [['正面', 0, .08], ['ななめ前', .5, .1], ['横（左が�
     console.log(id, r.n.join(' ／ '));
     cells.push({ id, body: body0 !== 'none', title: `${title}（${r.n.join(' ／ ')}）`, ref, lay, row, files: r.im.map((u, i) => { const f = `${SP}/pose/g2-${id}-${i}.png`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); return f; }) });
   }
-  fs.writeFileSync(`${SP}/pose/g2.json`, JSON.stringify({ cells, S, V: V.map(v => v[0]), REF, SP, all: +process.env.ALL || 0, head: HEAD }));
+  fs.writeFileSync(`${SP}/pose/g2-${process.pid}.json`, JSON.stringify({ cells, S, V: V.map(v => v[0]), REF, SP, all: +process.env.ALL || 0, head: HEAD }));
   execFileSync('python3', ['-c', `
 import json, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -73,6 +74,6 @@ if J['all']:
         L = out[a:a + 3]; q = Image.new('RGB', (L[0].width, sum(i.height for i in L)), (250, 248, 240)); y = 0
         for i in L: q.paste(i, (0, y)); y += i.height
         q.save(f"{J['SP']}/g2-all-{a // 3 + 1}.png")
-`, `${SP}/pose/g2.json`], { stdio: 'inherit' });
+`, `${SP}/pose/g2-${process.pid}.json`], { stdio: 'inherit' });
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); await b.close();
 })();
