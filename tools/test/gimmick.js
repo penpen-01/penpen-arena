@@ -46,10 +46,12 @@ const fs = require('fs'), { chromium } = require('playwright');
     // 8) 海賊
     const k8 = (h, bd) => { wear(h, bd); me.state = 'attack'; foe.kb.set(0, 0, 0); D.applyHit(foe, 2, me, V(0, 0, -3), null); return r2(foe.kb.length()); }; const p1 = k8(), p2 = k8('head_pirate_hat', 'body_pirate_vest'), p3 = k8('head_cowboy_hat'); ok('海賊：ふっとばす力（頭は カウボーイハット ＋30%）', p2 > p1 * 1.5 && Math.abs(p3 / p1 - 1.3) < .02, [p1, p3, p2]);
     // 9) 忍者
-    { const rnd0 = Math.random, dg = () => { me.state = 'idle'; me.dodgeCd = 0; me.sta = 100; D.step(1, { dodge: true }); };
-      wear(null, 'body_ninja_dogi'); Math.random = () => N.ninja.p + .01; dg(); const no = G.decoys.length; Math.random = () => 0; D.step(20); dg(); Math.random = rnd0; ok('忍者：確率で身代わりが出る', no === 0 && G.decoys.length === 1); ok('忍者：相手が引っかかる', G.lure(foe, me) === G.decoys[0]); ok('忍者：通信のしるし', G.flags(me) & 64);
-      Math.random = () => 0; D.step(20); dg(); ok('忍者：続けては出ない', G.decoys.length === 1); D.step(130); ok('忍者：消える', G.decoys.length === 0 && !(G.flags(me) & 64)); Math.random = rnd0;
-      let n = 0; for (let i = 0; i < 400; i++) { G.reset(me); G.clear(); G.dodge(me); n += G.decoys.length; } ok('忍者：だいたい3割', n > 80 && n < 165, n);
+    { const dg = () => { me.state = 'idle'; me.dodgeCd = 0; me.sta = 100; me.iT = 0; D.step(1, { dodge: true }); }, atk = src => D.applyHit(me, 10, src || foe, V(0, 0, 1), null), cnt = () => G.decoys.length, fresh = () => { G.clear(); G.reset(me); me.hp = 100; };
+      wear(null, 'body_ninja_dogi'); fresh(); dg(); ok('忍者：回避しただけでは出ない', me.state === 'dodge' && cnt() === 0); D.step(40); atk(); ok('忍者：ふつうに当たったら出ない', cnt() === 0 && me.hp < 100, me.hp);
+      fresh(); dg(); atk(me); ok('忍者：自分の爆弾では出ない', cnt() === 0); atk(); ok('忍者：ぎりぎりでよけると身代わり・ダメージなし', cnt() === 1 && me.hp === 100, [cnt(), me.hp]); ok('忍者：相手が引っかかる', G.lure(foe, me) === G.decoys[0]); ok('忍者：通信のしるし', G.flags(me) & 64);
+      D.step(120); ok('忍者：消える', cnt() === 0 && !(G.flags(me) & 64)); dg(); atk(); ok('忍者：8秒たつまでは出ない', cnt() === 0); D.step(60 * 6 + 10); dg(); atk(); ok('忍者：8秒たつと また出る', cnt() === 1);
+      fresh(); me.state = 'idle'; me.sta = 100; me.doStep({ x: 1, z: 0 }, 1); atk(); ok('忍者：双剣のステップでも出る', cnt() === 1); me.stepK = false;
+      fresh(); wear(); dg(); atk(); ok('忍者：胴着がなければ出ない', cnt() === 0);
       // 自分が忍者をロックしているとき：丸太に移る → 消えると外れたまま
       wear(); foe.setGear('none', 'body_ninja_dogi'); G.reset(foe); D.setLock(foe); const own0 = foe.owned; foe.owned = false; foe.pos.set(0, 0, 10); G.net(foe, 64); const d = G.decoys[0]; ok('忍者：ロックが丸太に移る（ほかの端末の羽のしるしから）', d && D.lockT === d); G.net(foe, 64); ok('忍者：しるしが続いても1本だけ', G.decoys.length === 1); D.step(130); ok('忍者：丸太が消えると alive でなくなる（frame がロックを外す）', !d.alive); foe.owned = own0; D.setLock(null); }
     // 10) レスキュー

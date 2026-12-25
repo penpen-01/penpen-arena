@@ -3226,7 +3226,7 @@ class Fighter {
     if (this.spawnT > 0 || ally(this, src) || (!online && mode === 'cpu' && gs !== 'play')) return false;
     dmg *= GIM.guard(this);   // 頭の装備：受けるダメージ（やけど・ガードで受ける分も）
     if (this.pw) dmg *= 1 - this.pw.guard;   // 強さの倍率：受けるダメージを減らす（やけど・ガードで受ける分も）
-    if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
+    if (!silent && this.iT > 0) { if (this.state === 'dodge') { if (this.stepK && !this.mkDone) this.mikiri(src); GIM.evade(this, src); } return false; }   // ステップでよけた：見切り。忍者の胴着：回避でもステップでも身代わり
     if (!silent && this.state === 'guard' && this.facing(kbv, src) && !(x && x.ub)) { this.block(dmg, src, kbv, x); return false; }
     const tk = GIM.take(this, dmg, src, silent, kbv, effect, x); dmg = tk.dmg; kbv = tk.kbv;   // 装備の特殊能力（tk.arm：ふんばってひるまない・ダウンしない）
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;

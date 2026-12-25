@@ -35,7 +35,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     await tap('#pz-slots [data-k=head]'); await p.waitForTimeout(300); const was = await eq();
     await tap('#pz-pick [data-id=head_ninja_band]'); await p.waitForTimeout(250); await shot('head');
     ok(await ev(() => /スタミナの回復/.test(document.querySelector('#pz-inf').textContent)), `${name} 効果が読める`);
-    await tap('#pz-slots [data-k=body]'); await ev(() => document.querySelector('#pz-pick [data-id=body_ninja_dogi]').click()); await tap('#pe-det'); await p.waitForTimeout(150); await shot('bdet'); ok(await ev(() => /30%/.test(document.querySelector('#pz-pick .edet').textContent)), `${name} くわしくに数字が出る`); await tap('#pe-list');
+    await tap('#pz-slots [data-k=body]'); await ev(() => document.querySelector('#pz-pick [data-id=body_ninja_dogi]').click()); await tap('#pe-det'); await p.waitForTimeout(150); await shot('bdet'); ok(await ev(() => /8秒/.test(document.querySelector('#pz-pick .edet').textContent)), `${name} くわしくに数字が出る`); await tap('#pe-list');
     ok(await saved() === 'head_ninja_band,body_ninja_dogi,burning_sword,none', `${name} 保存 ${await saved()}`);
     // 全部の説明が枠に入る・ボタンにかからない
     const bad = [];

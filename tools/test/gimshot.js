@@ -23,7 +23,7 @@ const SC = { propeller: ['ジェットパック：ホバリング', 'head_propel
         else if (k === 'radar') { foe.pos.x = 30; go(90); }
         else if (k === 'block') { go(20); D.applyHit(me, 10, foe, V(0, 0, 9), null); go(3); ang = 2.4; }
         else if (k === 'paint') { foe.pos.x = 30; me.pos.set(-5, 0, 13); me.yaw = Math.PI / 2; H({ move: { x: 1, z: 0 }, dash: true }); go(40); far = 6; ang = 1.2; }
-        else if (k === 'ninja') { __dbg.GIM.N.ninja.p = 1; go(1, { dodge: true }); go(9); far = 6; ang = 1.2; }
+        else if (k === 'ninja') { go(1, { dodge: true }); __dbg.GIM.evade(me, foe); go(9); far = 6; ang = 1.2; }
         else if (k === 'rescue') { go(1, { dodge: true }); go(7); far = 5.4; ang = 1.2; }
         else if (k === 'cowboy') { D.setLock(foe); go(12); ang = 2.6; }
         else if (k === 'chef') { me.hp = 30; me.inv.potion = 9; me.useItem('potion'); go(16); ang = 2.5; }
