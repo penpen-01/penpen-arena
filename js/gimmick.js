@@ -50,11 +50,11 @@ window.GimKit = T => {
   const smoke = (p, n, col = 0xffffff, r = .5) => { for (let i = 0; i < n; i++) particle(V3(p.x + rnd(-r, r), p.y + rnd(.1, 1.3), p.z + rnd(-r, r)), i % 3 ? col : 0xb9c4dc, V3(rnd(-1.4, 1.4), rnd(.2, 1.2), rnd(-1.4, 1.4)), rnd(.6, 1), rnd(.3, .55), 0); };
   const hidden = f => f.hidden || !f.alive;
   // 足もとを照らす明かり・頭の上の風の輪（羽1つに1つ。使わなくなったら消す）
-  const lights = new Map(), glowTex = () => { if (glowTex.t) return glowTex.t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,236,150,1)'); g.addColorStop(.45, 'rgba(255,226,120,.55)'); g.addColorStop(1, 'rgba(255,220,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return glowTex.t = new THREE.CanvasTexture(c); };
+  const lights = new Map(), glowTex = () => { if (glowTex.t) return glowTex.t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), I = x.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const d = Math.min(1, Math.hypot(i % 64 - 31.5, (i >> 6) - 31.5) / 32), k = i * 4; I.data[k] = 255; I.data[k + 1] = 230; I.data[k + 2] = 130; I.data[k + 3] = 255 * Math.pow(1 - d * d, 2.4); } x.putImageData(I, 0, 0); return glowTex.t = new THREE.CanvasTexture(c); };
   function lamp(f, k) {
     let L = lights.get(f);
     if (!L) { const geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2); L = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xffc23a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); L.renderOrder = 1; E.scene.add(L); lights.set(f, L); }
-    const fl = f.gfl === undefined ? f.pos.y : f.gfl; L.position.set(f.pos.x, fl + .04, f.pos.z); L.scale.setScalar(3 + 2.2 * k); L.material.opacity = .5 + .5 * k; L.userData.seen = E.clock; L.visible = true;
+    const fl = f.gfl === undefined ? f.pos.y : f.gfl; L.position.set(f.pos.x, fl + .04, f.pos.z); L.scale.setScalar(3 + 2.2 * k); L.material.opacity = .34 + .66 * k; L.userData.seen = E.clock; L.visible = true;
   }
 
   const winds = new Map(), torus = [new THREE.TorusGeometry(.98, .045, 6, 32, 5), new THREE.TorusGeometry(.7, .032, 6, 28, 4.4)]; for (const g of torus) { g.rotateX(Math.PI / 2); SHARED.add(g); }

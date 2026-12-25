@@ -775,8 +775,8 @@ window.GearKit = function (L) {
   // 厚みのある布や革の1枚：f(u, v) が表の面。まわりのふちを th だけ内へ。戻り値は表の点と向き（ぬい目に使う）
   function sheet(B, f, nu, nv, th, col, side) {
     const X = surf(Tris(), f, nu, nv, col), e = 1e-3, nm = (u, v) => { const a = f(max(0, u - e), v), b = f(min(1, u + e), v), c = f(u, max(0, v - e)), d = f(u, min(1, v + e)), p = b.map((x, i) => x - a[i]), q = d.map((x, i) => x - c[i]); return nrm([p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]); };
-    const E = []; for (let i = 0; i < nu; i++) E.push([i / nu, 0]); for (let i = 0; i < nv; i++) E.push([1, i / nv]); for (let i = nu; i > 0; i--) E.push([i / nu, 1]); for (let i = nv; i > 0; i--) E.push([0, i / nv]);
-    const q = E.map(([u, v]) => { const p = f(u, v), n = nm(u, v); return [p, p.map((x, i) => x - n[i] * th)]; }); q.forEach((a, i) => { const b = q[(i + 1) % q.length]; X.quad(a[1], b[1], b[0], a[0], side); });
+    const E = [], loop = f(0, .5).every((x, k) => abs(x - f(1, .5)[k]) < 1e-3), lv = loop ? 0 : nv; for (let i = 0; i < nu; i++) E.push([i / nu, 0]); for (let i = 0; i < lv; i++) E.push([1, i / nv]); if (loop) E.push([1, 0]); for (let i = nu; i > 0; i--) E.push([i / nu, 1]); for (let i = lv; i > 0; i--) E.push([0, i / nv]); if (loop) E.push([0, 1]);   // 1周して閉じている面は、つぎ目に厚みの壁を作らない（表に線が出る）
+    const q = E.map(([u, v]) => { const p = f(u, v), n = nm(u, v); return [p, p.map((x, i) => x - n[i] * th)]; }); q.forEach((a, i) => { if (loop && i % (nu + 1) === nu) return; const b = q[(i + 1) % q.length]; X.quad(a[1], b[1], b[0], a[0], side); });
     B.add(X.geo()); return (u, v) => [f(u, v), nm(u, v)];
   }
   // ぬい目：線 q(t)（0〜1）→ [点, 外の向き] にそって n 本の短い線
