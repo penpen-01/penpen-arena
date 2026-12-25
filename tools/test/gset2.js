@@ -2,7 +2,7 @@
 // argv: セットの名前（いくつでも。なしなら全部）。出力 out/g2-<名前>.png。ALL=1 で全部を縦につないだ out/g2-all-1.png … も作る（日本語は IPAゴシック）
 const THREE_JS = __dirname + '/.cache/three.min.js', SP = __dirname + '/out', REF = __dirname + '/../../docs/mockups/gear2/';
 const { chromium } = require('playwright'); const fs = require('fs'); const { execFileSync } = require('child_process');
-const S = +process.env.SIZE || 420, FLY = +process.env.FLY || 0;
+const S = +process.env.SIZE || 420, FLY = +process.env.FLY || 0, RUN = +process.env.RUN || 0;   // RUN=6.4 で走っているときの布の形
 // 名前: [題, 頭, 体, お手本の紙, 枠の並び（n 真四角3つ・c 真ん中よせ・w 横長・t 縦長）, 上の段 0 か下の段 1]
 const SETS = {
   propeller: ['プロペラ・パイロットキャップ', 'head_propeller_cap', 'none', '2-propeller-soldier', 'c', 0], soldier: ['おもちゃの兵隊セット', 'head_toy_soldier', 'body_toy_soldier', '2-propeller-soldier', 'c', 1],
@@ -28,11 +28,11 @@ const V = [['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背�
   fs.mkdirSync(`${SP}/pose`, { recursive: true }); const cells = [];
   for (const id of ids) {
     const [title, head, body, ref, lay, row] = SETS[id], zoom = body === 'none';
-    const r = await p.evaluate(([head, body, V, S, fly, zoom]) => {
+    const r = await p.evaluate(([head, body, V, S, fly, zoom, run]) => {
       const D = __dbg, T = THREE, R = D.renderer, f = D.player, cam = new T.PerspectiveCamera(20, 1, 1.5, 14), rt = new T.WebGLRenderTarget(S * 2, S * 2), sc = new T.Scene(), par = f.p.root.parent; D.freeze(true); sc.fog = new T.Fog(0, 1e4, 2e4);
       let ol = null; f.p.root.traverse(m => { if (m.userData.ol && !m.isSkinnedMesh) ol = m.material; });
       f.setGear('none', 'none'); f.setGear(head, body); f.setWeapon('none', true); f.yaw = 0; f.state = 'idle'; f.exprT = 0; f.fly = fly;
-      for (let i = 0; i < 100; i++) { f.blinkT = 9; f.anim(1 / 60, 0); f.sync(); f.gearTick(1 / 60); }
+      for (let i = 0; i < 100; i++) { f.blinkT = 9; f.pos.z += run / 60; f.anim(1 / 60, 0); f.sync(); f.gearTick(1 / 60); }
       const n = f.p.gear.map(g => { let tri = 0, calls = 0; for (const k in g.parts) g.parts[k].traverse(m => { if (m.isMesh && !m.userData.ol && m.visible) { calls++; tri += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; } }); return `三角形 ${Math.round(tri)}・描く回数 ${calls}`; });
       sc.add(f.p.root); const im = V.map(([, a, e]) => {
         const w = zoom ? 1.5 : 2.12, y = zoom ? 1.3 : .95, d = w / 2 / Math.tan(10 * Math.PI / 180), c = f.pos.clone(); c.y += y; cam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); cam.lookAt(c);
@@ -41,7 +41,7 @@ const V = [['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背�
         const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), I = g.createImageData(N, N); for (let i = 0; i < N; i++) I.data.set(px.subarray((N - 1 - i) * N * 4, (N - i) * N * 4), i * N * 4); g.putImageData(I, 0, 0);
         const o = document.createElement('canvas'); o.width = o.height = S; const ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(cv, 0, 0, S, S); return o.toDataURL('image/png');
       }); par.add(f.p.root); rt.dispose(); f.fly = 0; return { im, n };
-    }, [head, body, V, S, FLY, zoom]);
+    }, [head, body, V, S, FLY, zoom, RUN]);
     console.log(id, r.n.join(' ／ '));
     cells.push({ id, title: `${title}（${r.n.join(' ／ ')}）`, ref, lay, row, files: r.im.map((u, i) => { const f = `${SP}/pose/g2-${id}-${i}.png`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); return f; }) });
   }
