@@ -130,6 +130,8 @@ window.GimKit = T => {
 
   return {
     N, LABEL, lv, st, lure, paints, decoys,
+    // そろいの相手（「セットで付ける」）：頭の装備なら体の id、体の装備なら頭の id。なければ null
+    pair(kind, id) { const [A, B] = kind === 'head' ? [HK, BK] : [BK, HK], k = A[id]; return (k && Object.keys(B).find(x => B[x] === k)) || null; },
     // ---- 羽の動き（Fighter.update から。動かしている端末だけ） ----
     // 始め：時間を進める
     pre(f, dt, inp) {
@@ -202,10 +204,10 @@ window.GimKit = T => {
     ko(s) { if (s && !s.foe && s.owned) tension(s, N.fes.ko); },
     // 受ける：減らしたダメージ・ふっとび・ふんばったか（arm：ひるまない・ダウンしない）
     take(f, dmg, src, silent, kbv, effect, x) {
-      const g = st(f), r = { dmg, kbv, arm: false }; let k; g.hurtAt = E.clock; if (!silent) g.hit = 1;
+      const g = st(f), r = { dmg, kbv, arm: false, kt: 1 }; let k; g.hurtAt = E.clock; if (!silent) g.hit = 1;
       if ((k = lv(f, 'resc')) && (silent || effect === 'burn')) { r.dmg *= 1 - N.resc.fire * k * (silent ? 1 : .4); if (!hidden(f)) for (let i = 0; i < 3; i++) particle(at(f, rnd(-.4, .4), rnd(.4, 1.2), 0), 0xffffff, V3(0, 1, 0), .4, .12, 0); }
       if (silent) return r;
-      if (kbv && (k = lv(f, 'diver'))) r.kbv = kbv.clone().multiplyScalar((1 - N.diver.kb * k) * (effect === 'blast' ? 1 - N.diver.wind * k : 1));
+      if ((k = lv(f, 'diver'))) { r.kt = 1 - N.diver.kb * k; if (kbv) r.kbv = kbv.clone().multiplyScalar(r.kt * (effect === 'blast' ? 1 - N.diver.wind * k : 1)); }
       if ((k = lv(f, 'block')) && !(x && (x.hold || x.rel)) && (g.still > .12 || f.state === 'attack' || f.state === 'charge')) {
         g.bT = N.block.win;
         if (++g.bn <= Math.round(N.block.hits * k)) { r.arm = true; r.dmg = dmg * (1 - N.block.cut * k); if (r.kbv) r.kbv = r.kbv.clone().multiplyScalar(.15); }

@@ -26,7 +26,7 @@ const D = { 13: [844, 390, 47, 21], 15: [852, 393, 59, 21], lt: [740, 360, 0, 0]
         const bt = e.closest('button,.einf,.edh'); if (bt && !(c.fontSize === '0px')) { const g = document.createRange(); g.selectNodeContents(e); const a = g.getBoundingClientRect(), z = bt.getBoundingClientRect(); if (a.left < z.left - (pt ? 3 : 1) || a.right > z.right + (pt ? 3 : 1) || a.top < z.top - 3 || a.bottom > z.bottom + 3) out.push('はみ出し ' + name + [a.left - z.left, a.top - z.top, z.right - a.right, z.bottom - a.bottom].map(Math.round)); }
       }
       // 「くわしく」ボタンと文字の重なり
-      for (const i of document.querySelectorAll('.einf')) { if (!i.checkVisibility() || pt) continue; const m = i.querySelector('.ybtn'); if (m) for (const e of i.querySelectorAll('h3,p')) { const g = document.createRange(); g.selectNodeContents(e); const w = getComputedStyle(e).overflowX === 'hidden' ? e.getBoundingClientRect() : g.getBoundingClientRect(); if (w.right > m.getBoundingClientRect().left + 1) out.push('重なり ' + e.textContent.slice(0, 20)); } }
+      for (const i of document.querySelectorAll('.einf')) { if (!i.checkVisibility() || pt) continue; const m = i.querySelector('.ybtn'); if (m) for (const e of i.querySelectorAll('h3,p')) { const g = document.createRange(); g.selectNodeContents(e); const w = getComputedStyle(e).overflowX === 'hidden' ? e.getBoundingClientRect() : g.getBoundingClientRect(); const z = m.getBoundingClientRect(); if (w.right > z.left + 1 && w.top < z.bottom - 3 && w.bottom > z.top + 3) out.push('重なり ' + e.textContent.slice(0, 20)); } }
       return out;
     }, [sx, sb, pt]);
     ok(!bad.length, `${k} ${n} ${bad.slice(0, 8).join(' / ')}`);
@@ -67,7 +67,13 @@ const D = { 13: [844, 390, 47, 21], 15: [852, 393, 59, 21], lt: [740, 360, 0, 0]
   s = await swipe('#e-pick .grid'); ok(s[0] > 40, `そうびの一覧がスライドできる ${s}`);
   await tap('#e-det'); await look('eq-det'); const y0 = await ev(() => document.querySelector('#e-list').getBoundingClientRect().top); s = await swipe('#e-pick .edet'); ok(s[1] > 0 && s[0] > Math.min(40, s[1] - 2) && await ev(() => document.querySelector('#e-list').getBoundingClientRect().top) === y0, `そうびの くわしく がスライドできて「一覧へもどる」は動かない ${s}`); await look('eq-det2');
   await tap('#e-list'); for (const t of ['head', 'body', 'sub']) { await tap(`#e-slots [data-k=${t}]`, 500); await look('eq-' + t); }
+  for (const t of ['head', 'body']) { await tap(`#e-slots [data-k=${t}]`, 300); for (const id of await ev(() => [...document.querySelectorAll('#e-pick .cell:not(.wip)')].map(e => e.dataset.id))) { await ev(i => document.querySelector(`#e-pick [data-id="${i}"]`).click(), id); await look('eq ' + id, false); } }
   await tap('#equip [data-back]', 400);
+  // れんしゅうのポーズの「そうび」
+  await tap('#h-vs'); await tap('#t-prac'); await tap('#prac'); await p.waitForFunction(() => __dbg.gs === 'play'); await p.waitForTimeout(300); await tap('#pausebtn'); await look('prac-pause'); await tap('#pz-eq', 500);
+  for (const t of ['weapon', 'head', 'body', 'sub']) { await tap(`#pz-slots [data-k=${t}]`, 300); await look('prac-' + t); } await tap('#pz-slots [data-k=head]', 300); await ev(() => { document.querySelector('#pz-pick .grid').scrollTop = 0; });
+  s = await swipe('#pz-pick .grid'); ok(s[1] <= 1 || s[0] > 40, `れんしゅうの そうびの一覧がスライドできる ${s}`); await tap('#pz-slots [data-k=weapon]', 300); await tap('#pe-det'); await look('prac-det'); s = await swipe('#pz-pick .edet'); ok(s[1] <= 1 || s[0] > Math.min(40, s[1] - 2), `れんしゅうの くわしく がスライドできる ${s}`);
+  await tap('#pz-b'); await tap('#pz-home', 400);
   for (const lab of [1, 0]) {
     if (!lab) { await tap('#h-set'); await tap('#st-ctl'); await tap('[data-k=lab]'); await tap('#h-close'); }
     await tap('#h-vs'); await tap('[data-k="rule:score"]'); await tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); await ev(() => { for (const f of __dbg.fighters) if (!f.isPlayer) f.dummy = true; }); await p.waitForTimeout(2600); await ev(lab_ => { const P = __dbg.player; P.hp = lab_ ? 72 : 22; P.sta = 60; P.gauge = 1.6; }, lab); await p.waitForTimeout(200);

@@ -53,7 +53,7 @@ const fs = require('fs'), { chromium } = require('playwright');
     // 12) コック
     wear('head_chef_hat', 'body_chef_apron'); me.hp = 30; me.inv.potion = 5; me.useItem('potion'); ok('コック：回復薬 1.4倍', me.hp === 79, me.hp); D.step(300); ok('コック：少しずつ回復', me.hp > 79.4 && me.hp < 83, r2(me.hp));
     // 13) ダイバー
-    const k13 = (h, bd) => { wear(h, bd); D.applyHit(me, 2, foe, V(0, 0, 5), null); return r2(me.kb.length()); }; const d1 = k13(), d2 = k13('head_diver_cap', 'body_marine_gear'); ok('ダイバー：ふっとびにくい', d2 < d1 * .65, [d1, d2]); ok('ダイバー：ほふく 1.8倍', G.crawl(me) === 1.8);
+    const k13 = (h, bd) => { wear(h, bd); D.applyHit(me, 2, foe, V(0, 0, 5), null); return r2(me.kb.length()); }; const d1 = k13(), d2 = k13('head_diver_cap', 'body_marine_gear'); ok('ダイバー：ふっとびにくい', d2 < d1 * .65, [d1, d2]); const dn = (h, bd) => { wear(h, bd); for (let i = 0; i < 3; i++) { me.iT = 0; me.kb.set(0, 0, 0); D.applyHit(me, 2, foe, V(0, 0, 2), null); } return r2(me.kb.length()); }, e1 = dn(), e2 = dn('head_diver_cap', 'body_marine_gear'); ok('ダイバー：3回続けて受けたダウンでも ふっとびにくい', e1 === 9 && Math.abs(e2 - 5.4) < .01, [e1, e2]); ok('ダイバー：ほふく 1.8倍', G.crawl(me) === 1.8);
     // 14) おまつり
     wear('head_matsuri_hachimaki', 'body_matsuri_happi'); me.state = 'attack'; for (let i = 0; i < 10; i++) { foe.iT = 0; foe.hp = 100; D.applyHit(foe, 1, me, V(0, 0, -1), null); } me.state = 'idle'; me.hs = 0; ok('おまつり：10回でフィーバー', me.gm.fev > 7, r2(me.gm.fev)); me.pos.set(-6, 0, 14); const w14 = run(30); ok('おまつり：足が速くなる', w14 > walk * 1.1, r2(w14)); D.step(600); ok('おまつり：終わる', me.gm.fev === 0);
     // 15) ローラー
