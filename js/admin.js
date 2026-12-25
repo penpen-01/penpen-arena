@@ -201,7 +201,7 @@ R.system = () => `<p class="hint">みんなに共通のしくみ。</p>`
   + `<div class="card"><h3>ベータの鍵（1人用）</h3><p class="hint">1人用モード（ダンジョンとためしの部屋）は、合言葉を入れた端末だけ遊べます。合言葉を変えて公開すると、前の合言葉で開けた端末もまたしまります。チェックを外して公開すると、だれでも遊べます。<br>注意：ゲームのコードは公開なので、くわしい人がわざわざ外すのは止められません（ふつうに遊ぶ友達が入れないようにするしくみです）。</p>
     <div class="grid">${fld(['beta', 'solo'], '1人用をしめる', 'chk')}<label class="f${draftVal(['beta', 'key']) !== undefined ? ' chg' : ''}"><span>新しい合言葉（入れると変わる）</span><input type="text" data-pw="1" autocomplete="off" placeholder="${draftVal(['beta', 'key']) !== undefined ? '変えた（公開すると効く）' : '今のまま'}"></label></div></div>`
   + `<div class="card"><h3>スコープ（スナイパーのため）</h3><p class="hint">のぞいている間は自分でねらいます。ぶれと画角は「のぞきはじめ」と「ためきり」の2つ。</p>${numGrid(leaves(['scope']))}</div>`
-  + `<div class="card"><h3>装備の特殊能力</h3><p class="hint">頭と体の装備（2回目の15種）の能力の強さ。割合は 0.1 で 10%。そろいの装備は、片方だけだと下の「効き目」の分だけ効きます。</p><div class="grid">${fld(['gim', 'half'], PP.GIML.half)}</div>${Object.keys(BASE.gim).filter(k => PP.GIML[k] && k !== 'half').map(k => `<h4>${esc(PP.GIML[k][0])}</h4><div class="grid">${Object.keys(BASE.gim[k]).map(q => fld(['gim', k, q], PP.GIML[k][1][q] || q)).join('')}</div>`).join('')}</div>`
+  + `<div class="card"><h3>装備の特殊能力</h3><p class="hint">頭と体の装備（2回目の15種）の能力の強さ。割合は 0.1 で 10%。そろいの装備は、片方だけだと下の「効き目」の分だけ効きます。</p><div class="grid">${['half', 'solo'].map(k => fld(['gim', k], PP.GIML[k])).join('')}</div>${Object.keys(BASE.gim).filter(k => Array.isArray(PP.GIML[k])).map(k => `<h4>${esc(PP.GIML[k][0])}</h4><div class="grid">${Object.keys(BASE.gim[k]).map(q => fld(['gim', k, q], PP.GIML[k][1][q] || q)).join('')}</div>`).join('')}</div>`
   + `<div class="card"><h3>ステップ（双剣の武器ボタン）</h3>${numGrid(leaves(['step']).concat([[['step', 'dur'], ['dur']]]))}</div>`;
 R.cpus = () => {
   const ws = PP.WLIST.filter(id => BASE.weapons[id] && !BASE.weapons[id].box).map(id => [id, wName(id)]);   // 宝箱の武器はCPUに持たせない（宝箱から拾って使う）
@@ -418,7 +418,7 @@ async function boot() {
   const t0 = Date.now();
   await new Promise((res, rej) => { const f = () => { let w = null; try { w = $('#pvf').contentWindow.PP; } catch (e) {} if (w && w.GD) { PP = w; res(); } else if (Date.now() - t0 > 40000) rej(new Error('ゲームを読みこめませんでした')); else setTimeout(f, 200); }; f(); });
   BASE = clone(PP.GD.base); LOOKB = clone(PP.GD.lookBase); MAT = clone(PP.WK.MAT);
-  PP = { WLIST: PP.WLIST.slice(), HEADS: clone(PP.HEADS), BODIES: clone(PP.BODIES) };
+  PP = { WLIST: PP.WLIST.slice(), HEADS: clone(PP.HEADS), BODIES: clone(PP.BODIES), GIML: clone(PP.GIML) };
   bind(); render();
 }
 boot().catch(e => { $('#main').innerHTML = `<p class="msg bad">${esc(e.message || e)}</p>`; });

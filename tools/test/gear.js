@@ -40,7 +40,7 @@ const only = process.argv.slice(2);
       const snap = () => { const a = []; for (const k in G.parts) G.parts[k].traverse(m => { if (m.isGroup || m.isMesh && !m.userData.ol) { m.updateMatrix(); a.push(...m.matrix.elements); } if (m.isMesh && !m.userData.ol) { if (m.material.color) a.push(...m.material.color.toArray()); const q = m.geometry.attributes.position.array; for (let i = 0; i < q.length; i += 31) a.push(q[i]); } }); return a; }, diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
       o.tick = !!G.tick;
       if (G.tick) {
-        go(90); const a = snap(); go(30, { x: 0, z: 1 }); let m = 0; for (let i = 0; i < 15; i++) { go(1, { x: 0, z: 1 }); m = Math.max(m, diff(a, snap())); } o.run = +m.toFixed(3);   // 約1歩ぶんの中で、いちばん大きい動き
+        go(90); const a = snap(), rx = { x: 1, z: 0 }; let m = 0, v = 9; go(20, rx); for (let i = 0; i < 40; i++) { go(1, rx); m = Math.max(m, diff(a, snap())); v = Math.min(v, P.gv); } o.run = +m.toFixed(3); o.v = +v.toFixed(1); __at(2); go(60);   // 横（+x）へ走る：前（+z）は 3m で壁に着いて止まる。ゆれ1往復ぶんの中で、いちばん大きい動き
         P.fly = 1; go(30); P.fly = 0; go(30);
         const t = performance.now(); for (let i = 0; i < 300; i++) P.gearTick(1 / 60); o.ms = +((performance.now() - t) / 300).toFixed(3);
       }
@@ -57,6 +57,7 @@ const only = process.argv.slice(2);
       o.sig = s0 === __sig(); o.pose = p0 === __pose() || [p0, __pose()]; o.left = P.p.gear.length; o.far = +far.toFixed(2); o.low = +low.toFixed(3); return o;
     }, [kind, id]);
     ok(r.tri <= lim[0] && r.calls <= lim[1], `${id}：三角形 ${r.tri}（${lim[0]} まで）・描く回数 ${r.calls}（${lim[1]} まで）`);
+    if (r.tick) ok(r.v > 4, `${id}：走り続けている間に測った（いちばんおそい時 ${r.v}）`);
     if (r.tick && /_block_/.test(id)) ok(r.run === 0, `${id}：ふだんは動かない（受けた時だけゆれる。gimmick.js で見る）・1コマの計算 ${r.ms} ミリ秒`);
     else if (r.tick) ok(r.run > .05, `${id}：走ると動く ${r.run}・1コマの計算 ${r.ms} ミリ秒`);
     if (r.far) ok(r.far < 2.2 && r.low > -.05, `${id}：布の点は体から ${r.far} まで・床から ${r.low}`);
