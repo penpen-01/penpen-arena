@@ -1,5 +1,5 @@
 // 監修用：2回目の装備15種（js/gear2.js・お手本 docs/mockups/gear2/）を、お手本の三面図と並べる。1つの装備が1枚（上の段がお手本・下の段が今の形）
-// HEAD=1 頭だけを大きく8方向（体の装備は外す）→ out/gh-<名前>.png。細かい粗（すき間・ぎざぎざ・左右の違い）はこれで見る
+// HEAD=1 頭だけを大きく8方向（下から見上げる向きも。目の上の線はこの向きで見つかる）（体の装備は外す）→ out/gh-<名前>.png。細かい粗（すき間・ぎざぎざ・左右の違い）はこれで見る
 // argv: セットの名前（いくつでも。なしなら全部）。出力 out/g2-<名前>.png。ALL=1 で全部を縦につないだ out/g2-all-1.png … も作る（日本語は IPAゴシック）
 const THREE_JS = __dirname + '/.cache/three.min.js', SP = __dirname + '/out', REF = __dirname + '/../../docs/mockups/gear2/';
 const { chromium } = require('playwright'); const fs = require('fs'); const { execFileSync } = require('child_process');
@@ -17,7 +17,7 @@ const SETS = {
 };
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SETS);
 // [見出し, 角, 見下ろす角]。はじめの3つがお手本と同じ向き
-const V = HEAD ? [['正面', 0, .08], ['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.5, .1], ['反対の横', -1.571, .06], ['前の上から', .25, .75]] : [['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.75, .15]];
+const V = HEAD ? [['正面', 0, .08], ['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.5, .1], ['前の下から', .3, -.32], ['前の上から', .25, .75]] : [['ななめ前', .5, .1], ['横（左がわ）', 1.571, .06], ['背面', 3.1416, .06], ['試合のカメラ', 3.35, .3], ['反対のななめ前', -.75, .15]];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 400, height: 300 } })).newPage(), errs = [];

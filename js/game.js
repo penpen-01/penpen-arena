@@ -769,15 +769,6 @@ uniform vec4 uBoxS, uBoxF; uniform float uBoxT, uBoxL, uBoxE, uBoxB; varying vec
   { float dx = abs(vBx.x) - uBoxS.x, dz = max(vBx.z - uBoxS.y, -vBx.z - uBoxS.z), d = max(dx, dz); vec2 f = dx > dz ? uBoxF.xy : uBoxF.zw;
     if (vBx.z > uBoxB && (d > uBoxE || vBx.y > uBoxT + uBoxE) && d < f.y * uBoxL && vBx.y > uBoxS.w - min(d, f.y) * f.x + (d > f.y ? 0.03 : 0.006)) discard; }
   #endif`;
-// ツノを帽子の手前に見せる（材質に LIFT が付いているときだけ。liftHorns）：形は動かさず、奥行きだけを手前へずらす。だから帽子は なめらかな丸のままで、ツノは根元からまっすぐ出て見える
-// k：輪郭線は少しひかえめに（効き始めの所で、線がツノの表より手前に出ないように）。uLift：この高さから・この高さまでに効き始める・手前へずらす長さ・横や上から見たときに効き始めを下げる分。uLiftN：ツノの外の向き（帽子のうしろにあるツノは、ずらさない）
-const LIFT_VD = `#ifdef LIFT
-uniform vec4 uLift; uniform vec3 uLiftN;
-#endif`, LIFT_VM = k => `#ifdef LIFT
-  { vec3 lv = normalize(-mvPosition.xyz); float ld = dot(normalize((modelViewMatrix * vec4(uLiftN, 0.0)).xyz), lv), ls = max(smoothstep(0.5, 0.95, dot(normalize((modelViewMatrix * vec4(sign(uLiftN.x), 0.0, 0.0, 0.0)).xyz), lv)), smoothstep(0.35, 0.65, dot(normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), lv)));
-    float lk = smoothstep(uLift.x, uLift.y, position.y + uLift.w * ls) * smoothstep(-0.25, 0.05, ld);
-    vec4 lq = projectionMatrix * vec4(mvPosition.xy, min(mvPosition.z + uLift.z * lk * ${k}, -0.02), 1.0); gl_Position.z = lq.z / lq.w * gl_Position.w; }
-  #endif`;
 const TOON_LIGHT = V3(.25, .72, .65).normalize();
 // 骨つきの形（ペンペンの体とヒレ。材質の skinning が true のときだけ）は、骨の計算をしてから塗る。骨のない形は今までと同じ計算
 const TOON_V = `
@@ -788,7 +779,6 @@ varying vec3 vN; varying vec3 vV; varying vec2 vUv;
 attribute vec3 tcol; varying vec3 vCol;
 #endif
 ${BOX_VD}
-${LIFT_VD}
 void main() {
   vUv = uv;
   #ifdef HAS_VCOL
@@ -804,7 +794,6 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vV = -mvPosition.xyz;
   gl_Position = projectionMatrix * mvPosition;
-  ${LIFT_VM('1.0')}
   #include <fog_vertex>
 }`;
 const TOON_F = `
@@ -866,7 +855,6 @@ uniform float uPx; uniform float uK; attribute vec3 onrm;
 #include <fog_pars_vertex>
 #include <skinning_pars_vertex>
 ${BOX_VD}
-${LIFT_VD}
 void main() {
   vec3 objectNormal = onrm, transformed = position;
   ${BOX_VR}
@@ -878,7 +866,6 @@ void main() {
   vec3 n = normalize(normalMatrix * objectNormal);
   mvPosition.xyz += n * clamp(uPx * uK * -mvPosition.z, 0.006, 0.035);
   gl_Position = projectionMatrix * mvPosition;
-  ${LIFT_VM('0.75')}
   #include <fog_vertex>
 }`,
   fragmentShader: `
@@ -1536,7 +1523,7 @@ function buildGear(P, o) {
   if (P.mats) P.mats[2].uniforms.uColor.value.set((P.gear.find(r => r.arm) || { arm: 0xffffff }).arm);   // ヒレの色（鎧の黒い下地）
   if (P.body) { const r = P.gear.find(r => r.fit); fitBody(P, r); fitArms(P, r && r.arms || [0, 0]); }
   const cl = P.face && P.gear.find(r => r.clip); if (cl) boxClip(P, cl);
-  const lf = P.face && P.gear.find(r => r.hornUp); if (lf) liftHorns(P, lf.hornUp);
+
   // 前からある装備（代わりができたら消す）
   if (o.head === 'helm') {
     const h = tm(new THREE.SphereGeometry(.46, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gm.steel, head, 0, -.15, 0, 1, .92, 1);
@@ -1590,15 +1577,9 @@ function boxClip(P, r) {
   for (const q of P.gear) if (q !== r) for (const k in q.parts) put(q.parts[k], { value: q.cloth || q.wrap && k.startsWith('arm') ? 2.2 : 1 }, 0, q.cloth || q.wrap ? -9 : -.36);   // wrap：体を包む物（鎧・箱）。うしろも消す・肩当てはふたの先より外も上へ出さない
 }
 
-// 帽子をかぶっている間だけ、ツノを帽子の面より手前に描く。l は [効き始めの高さ, 効ききる高さ, 手前へずらす長さ]。材質は写しに取りかえ、clearGear で元にもどす（数字は元の材質と同じ物を指す）
-function liftHorns(P, l) {
-  P.lifted = []; const v = { value: new THREE.Vector4(l[0], l[1], l[2], l[3] || 0) };
-  P.face.horn.forEach((h, i) => { const n = { value: new THREE.Vector3(i ? .84 : -.84, 0, .54) }; h.traverse(m => { const o = m.material; if (!m.isMesh || !o.uniforms) return; m.material = new THREE.ShaderMaterial({ uniforms: Object.assign({}, o.uniforms, { uLift: v, uLiftN: n }), defines: Object.assign({ LIFT: '' }, o.defines), vertexShader: o.vertexShader, fragmentShader: o.fragmentShader, fog: o.fog, side: o.side }); P.lifted.push([m, o]); }); });
-}
-
 // 頭と体の装備を外す
 function clearGear(P) {
-  if (P.lifted) { for (const [m, o] of P.lifted) { m.material.dispose(); m.material = o; } P.lifted = null; }
+
   if (P.boxed) { for (const [m, o] of P.boxed) { m.material.dispose(); m.material = o; delete m.onBeforeRender; } P.boxed = null; }
   for (const g of [P.head, P.back]) while (g.children.length) { const c = g.children[0]; g.remove(c); disposeTree(c); }
   for (const r of P.gear || []) for (const k in r.parts) { const m = r.parts[k]; if (m.parent) { m.parent.remove(m); disposeTree(m); } }
