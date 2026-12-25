@@ -59,13 +59,14 @@
 - ポーズの窓には上の帯の文字（`G.solo.top`）が出る
 - `solo.js` の関数でエラーが出ても、ゲームは止まらない（コンソールに `[solo.js]` と出る。`update` はその回はもう呼ばれない）。テストではコンソールのエラーを見ること
 
-## 3. 窓口 `window.PenGame`（v6）
+## 3. 窓口 `window.PenGame`（v7）
 
 | 名前 | 中身 |
 |---|---|
-| `v` | 窓口の版（いまは 6。2 で `enemy`、3 で `power`・`heal`、4 で `cine`、5 で `boss`、6 で `col.mover`・`col.path`・`col.spiral`・`col.slider` を足した）。窓口を足したら上がる |
+| `v` | 窓口の版（いまは 7。2 で `enemy`、3 で `power`・`heal`、4 で `cine`、5 で `boss`、6 で `col.mover`・`col.path`・`col.spiral`・`col.slider` を足した）。窓口を足したら上がる |
 | `THREE`・`scene`・`camera`・`renderer` | three.js（r128）と、ゲームの描画 |
 | `util` | 形と色の道具：`M(色, {map, roughness…})` 舞台と同じ材質・`BX(w,h,d)` 箱の形・`add(mesh, x, y, z, 親)` 置く（影つき）・`shadowAll`・`canvasTex(w, h, 描く関数, [くり返し])` 絵の模様・`toonMat`/`addOutline` ペンペンと同じアニメ調の塗りと黒い輪郭・`disposeTree`・`rnd`・`clamp`・`pick`・`ease`・`angDiff`・`V3` |
+| `radar` | レーダーヘルメット（装備）がさがす物（v7）。`add(mesh か {x, y, z})`・`remove(物)`・`clear()`。`visible` が false の間はさがさない。**`root` の子で名前が `key` で終わる物（今の `shelf-key`）は、足さなくてもさがす**。宝箱や大事な物を置いたら `add` する |
 | `col` | 地形の当たり（下の「4. 地形の当たり」）。乗って動く床・道にそった滑り台もここ（v6） |
 | `enemy` | 敵（下の「5. 敵」）：出す・敵の攻撃をペンペンに当てる |
 | `power` | 強さの倍率（下の「6. 強さの倍率」）：クーラーボックスの効果を自分のペンペンに入れる |

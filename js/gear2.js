@@ -371,7 +371,9 @@ window.GearKit2 = function (K) {
       pad(B, [[-.18, .09], [.18, .09], [.012, .25], [-.012, .25]], m, -.165, .09, .012, WB.r, { back: 1, ink: 0 }); }
     return { armor: B.geo() };
   }
-  HEAD.head_block_crown = headOf('blockCrown', blockCrown);
+  // つみき：受けた瞬間（S.hit）に白く光って、カコンとゆれる。材質は1羽ずつ別にする
+  const knock = (ms, gs, y0) => { const mt = M.armor().clone(); for (const m of ms) m.material = mt; let was = 0; return (dt, S) => { const h = S.hit || 0; if (!h && !was) return; was = h; mt.uniforms.uTint.value.setScalar(h * h * .75); const q = h * .03; for (const g of gs) { g.position.set(q * sin(S.t * 90), y0 + q * .8 * abs(sin(S.t * 64)), 0); g.rotation.z = q * .8 * sin(S.t * 76); } }; };
+  HEAD.head_block_crown = () => { const m = meshOf(once('blockCrown', blockCrown).armor, M.armor()), g = onHead(m); return { parts: { head: g }, tick: knock([m], [m], m.position.y) }; };
   // 体の面にそった木の板：角 a0〜a1・高さ y0〜y1（関数でもよい）
   function board(B, a0, a1, y0, y1, c, o) { const { out = .05, th = .045, nv = 2, grain = 3 } = o || {}, k = WB[c], f0 = typeof y0 === 'function' ? y0 : () => y0, f1 = typeof y1 === 'function' ? y1 : () => y1, f = (u, v, d = 0) => { const a = mix(a0, a1, u), y = mix(f0(a), f1(a), v); return onBody(a, y, out + d + .012 * sin(v * PI)); }, nu = max(2, Math.ceil((a1 - a0) / .21)); panel(B, f, nu, nv, th, (u, v) => k[0], k[2]);
     const X = Tris(); for (let i = 0; i < grain; i++) { const t = (i + .6) / (grain + .2), u0 = .08 + .37 * ((i * .618) % 1), u1 = min(.94, u0 + .42), n = 4; for (let j = 0; j < n; j++) { const A = mix(u0, u1, j / n), C2 = mix(u0, u1, (j + 1) / n), e = .006 / (f1(0) - f0(0)); X.quad(f(A, t - e, .004), f(C2, t - e, .004), f(C2, t + e, .004), f(A, t + e, .004), i % 2 ? k[1] : k[2]); } } B.add(decal(X)); return f; }
@@ -399,7 +401,7 @@ window.GearKit2 = function (K) {
     [[.25, 'r', .056], [.92, 'b', .058], [1.5, 'y', .05]].forEach(([q, c, h], i) => { const r = .19 + i * .012, m = place(w(.02 + sin(q) * r, -.075 + cos(q) * r, 0), dir(sin(q), cos(q)), dir(-cos(q), sin(q))); wood(B, m, .19, h * 1.18, -.032, .036, c); });
     return B.geo();
   }
-  BODY.body_block_armor = () => { const s = once('blockArmor', blockArmor), arm = (k, sp) => meshOf(once('blockSh' + k, () => blockShoulder(k, sp)), M.armor()), g = meshOf(s.armor, M.armor()); return { parts: { ...back([g]), armR: arm(-1, .3), armL: arm(1, .6) } }; };
+  BODY.body_block_armor = () => { const s = once('blockArmor', blockArmor), arm = (k, sp) => meshOf(once('blockSh' + k, () => blockShoulder(k, sp)), M.armor()), g = meshOf(s.armor, M.armor()), a = arm(-1, .3), b = arm(1, .6); return { parts: { ...back([g]), armR: a, armL: b }, tick: knock([g, a, b], [g], g.position.y) }; };
 
   // 服の面にそった帯（革ベルトなど）：K は [角, 高さ] の並び。w 幅・t 厚み・d 面からの浮き
   function sash(B, c, K, n, w, t, col, side, d = .002) { const P = [], N = []; for (let i = 0; i <= n; i++) { const q = crv(K, i / n); P.push(c.pt(q, typeof d === 'function' ? d(q[0], q[1]) : d)); N.push(c.nOf(q)); } strap(B, P, N, w, t, col, side); return [P, N]; }

@@ -118,6 +118,8 @@ Three.js（r128）で動きます。公開ページ：https://penpen-01.github.i
 - `js/sound.js`：効果音とBGM（Web Audio API で合成）
 - `js/weapons.js`：武器の部品キット（刃・ガード・柄・盾などの部品と、1本ごとのレシピ）
 - `js/gear.js`：頭と体の装備の部品キット（形のレシピと、マントなどの布を動かす道具）
+- `js/gear2.js`：2回目の装備15種の形
+- `js/gimmick.js`：2回目の装備15種の特殊能力（ふわふわ滞空・紙ひこうき・ペイントなど）と数字
 - `js/net.js`：Firebase（Realtime Database と匿名ログイン）とのやりとり
 - `js/solo.js`：1人用（ダンジョン）。GPT（Codex）が作る（いまは空のひな形）。本体とは `js/game.js` の `window.PenGame`（1人用の接続口）だけでつながる。説明は `docs/solo.md`。GPT は `solo` の枝で作って PR を出す
 - `docs/design.md`：企画書 第2版（決まったこと・未定のこと・作る順番）
