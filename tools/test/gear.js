@@ -30,7 +30,7 @@ const only = process.argv.slice(2);
   }, only);
   ok(list.length > 0, '調べる装備 ' + list.map(l => l[1]));
   for (const [kind, id] of list) {
-    const e0 = errs.length, lim = kind === 'head' ? [2500, 3] : [5000, 5];
+    const e0 = errs.length, lim = kind === 'head' ? [2500, 3] : id === 'body_roller_dash' ? [7000, 6] : [5000, 5];   // ローラーは車輪8つと、両ヒレ・両足に分かれるので多め
     const r = await ev(([kind, id]) => {
       const P = PenGame.player, D = __dbg, o = {}, go = (n, mv) => { for (let i = 0; i < n; i++) { D.step(1, { move: mv || { x: 0, z: 0 } }, true); P.hp = P.max; const c = __cloth(); far = Math.max(far, c[0]); low = Math.min(low, c[1]); } }; let far = 0, low = 9;
       P.setGear('none', 'none'); __at(2); go(60); const s0 = __sig(), p0 = __pose();

@@ -646,6 +646,8 @@ const HEADS = {
   head_rescue_helmet: { name: 'レスキューヘルメット', role: 'ライトと赤いサイレンつきのヘルメット' },
   head_cowboy_hat: { name: 'カウボーイハット', role: 'つばの反った茶色い帽子。前に金の星' },
   head_chef_hat: { name: 'コック帽', role: '雲のようにふくらんだ白い帽子' },
+  head_diver_cap: { name: 'ダイバーキャップ', role: '丸いゴーグルと、黄色いシュノーケル' },
+  head_matsuri_hachimaki: { name: 'ねじりはちまき', role: '赤と白をよった、おまつりのはちまき' },
 };
 const BODIES = {
   none: { name: 'なし' },
@@ -672,6 +674,9 @@ const BODIES = {
   body_rescue_vest: { name: 'レスキューベスト', role: '光る線のベストと、赤い消火タンク' },
   body_cowboy_vest: { name: 'カウボーイのベスト', role: '革のベストと赤いスカーフ。腰に投げ縄' },
   body_chef_apron: { name: 'コックのエプロン', role: '白い前かけ。背中に大きな赤いリボン' },
+  body_marine_gear: { name: 'マリンギア', role: '浮き輪と、2本の黄色いボンベ' },
+  body_matsuri_happi: { name: 'おまつりハッピ', role: '背中に「祭」の青いはっぴ' },
+  body_roller_dash: { name: 'ローラーダッシュ・ギア', role: '背中を守るベストと、4輪のローラー' },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
@@ -1503,8 +1508,9 @@ function buildGear(P, o) {
   const arm = i => { if (P.flips) return P.flips[i].fr; const q = new THREE.Group(), s = i ? 1 : -1; q.position.set(.47 * s, .9, .02); q.rotation.z = (i ? .6 : .3) * s; P.torso.add(q); return q; };
   for (const [kind, id] of [['head', o.head], ['body', o.body]]) {
     if (!GK || !GK.has(kind, id)) continue;
-    const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso, base: P.sl };
+    const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso, base: P.sl, footR: P.feet && P.feet[0], footL: P.feet && P.feet[1] };
     if (!at.base) { at.base = new THREE.Group(); at.base.position.y = -PEN_LIFT; P.torso.add(at.base); }   // base：地面の組（高さ 0 が地面。履帯）
+    for (const k of ['footR', 'footL']) if (r.parts[k] && !at[k]) { const q = at[k] = new THREE.Group(), s = k === 'footL' ? 1 : -1; q.position.set(.26 * s, -PEN_LIFT, .12); q.rotation.y = .5 * s; P.torso.add(q); }   // foot：足の組（足の裏が高さ 0。ローラー）
     for (const k in r.parts) (at[k] || arm(k === 'armR' ? 0 : 1)).add(r.parts[k]);
     P.gear.push(r);
   }
@@ -2393,7 +2399,7 @@ class Fighter {
   constructor(o) {
     Object.assign(this, { name: o.name, isPlayer: !!o.player, hp: 100, max: 100, alive: true, pos: V3(o.x, 0, o.z), vy: 0, yaw: o.yaw || 0, ground: true,
       state: 'idle', st: 0, stunDur: 0, kb: V3(0, 0, 0), vel: V3(0, 0, 0), slowT: 0, burnT: 0, burnTick: 0, inv: { potion: o.potion, bomb: o.bomb, rocket: o.rocket || 0 }, inv0: { potion: o.potion, bomb: o.bomb, rocket: o.rocket || 0 }, rw: 0,
-      dodgeCd: 0, iT: 0, combo: 0, comboT: 0, flash: 0, phase: 0, didHit: false, dodgeDir: V3(0, 0, 1), place: 0, atkId: 0,
+      dodgeCd: 0, iT: 0, combo: 0, comboT: 0, flash: 0, lft: 0, lfk: 0, phase: 0, didHit: false, dodgeDir: V3(0, 0, 1), place: 0, atkId: 0,
       // sta：スタミナ、gauge：技ゲージ。mv：いまの技、mvLv：技の強さ（ため・カウンター）、hitI：技の何回目の当たりまで出したか
       sta: STA.max, staT: 0, staFail: 0, gauge: GAUGE.start, gFail: 0, mv: 'a1', mvLv: 1, hitI: 0, buf: 0, sBuf: 0, spBuf: 0,
       blockT: 0, guardEnd: 0, shockT: 0, blindT: 0, gb: 0, dash: false, chargeFull: false, rushTo: null, leapY: 0, leapV: 0, inMv: null, inAim: null,
@@ -2502,7 +2508,7 @@ class Fighter {
   setGear(head, body) {
     head = okHead(head); body = okBody(body);
     if (head === this.head && body === this.body) return;
-    this.head = head; this.body = body; clearGear(this.p); buildGear(this.p, { head, body });
+    this.head = head; this.body = body; clearGear(this.p); buildGear(this.p, { head, body }); this.lft = this.p.gear.reduce((m, r) => Math.max(m, r.lift || 0), 0); this.lfk = this.lft ? 1 : 0;
   }
   // 装備の動く所（布など）を1コマ進める。体の姿勢と場所が決まったあとに、frame から1回だけ呼ぶ（試合・勝利画面・そうび画面のどれでも同じ）
   gearTick(dt) {
@@ -2515,7 +2521,8 @@ class Fighter {
     // v：横の速さ（場所の変わり方から。通信の相手でも同じ）・air：空中にいるか。どちらも急に変わらないようにならす
     const g0 = this.gp || (this.gp = this.pos.clone()), d = dt > 0 ? Math.hypot(this.pos.x - g0.x, this.pos.z - g0.z) / dt : 0, k = 1 - Math.exp(-10 * dt); g0.copy(this.pos);
     this.gv = (this.gv || 0) + ((d > 40 ? 0 : d) - (this.gv || 0)) * k; this.ga = (this.ga || 0) + ((this.ground || this.lad || this.clb || this.sld ? 0 : 1) - (this.ga || 0)) * k;
-    const S = { P: p, t: clock, floor: this.gfl, v: this.gv, air: this.ga, fly: this.fly || 0 };   // fly：飛行・ホバリングの強さ（しくみができるまで 0。テストが動かす）
+    { const L = p.gear.reduce((m, r) => Math.max(m, r.lift || 0), 0), on = L && !this.lad && !this.clb && !this.sld && !this.crawl ? 1 : 0; this.lfk = (this.lfk === undefined ? on : this.lfk) + (on - (this.lfk || 0)) * k; this.lft = L * this.lfk; }
+    const S = { P: p, t: clock, floor: this.gfl, v: this.gv, air: this.ga, fly: this.fly || 0, lift: this.lfk };   // fly：飛行・ホバリングの強さ（しくみができるまで 0。テストが動かす）
     for (const r of p.gear) if (r.tick) { r.tick(dt, S); if (r.arms) fitArms(p, r.arms); }
   }
   get W() { return this.Wd; }
@@ -4075,7 +4082,7 @@ class Fighter {
   }
   koFace() { const p = this.p; setExpr(p, 'ko'); p.jaw.rotation.x = .3; p.stars.visible = false; p.torso.scale.set(1, 1, 1); }
   sync() {
-    const r = this.p.root; r.position.copy(this.pos); r.rotation.y = this.yaw;
+    const r = this.p.root; r.position.copy(this.pos); r.position.y += this.lft; r.rotation.y = this.yaw;   // lft：ローラーの高さだけ体を上げる（gearTick）
     // 持ち替えのポン：新しい武器が小さい所から少し大きくなって、元の大きさにもどる
     const pk = (clock - this.popAt) / SWAP.t;
     if (pk >= 0 && pk < 1.5) for (const w of [this.p.wpn, this.p.off]) if (w && w.userData.s0) w.scale.copy(w.userData.s0).multiplyScalar(popScale(pk));
