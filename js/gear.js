@@ -43,6 +43,7 @@ window.GearKit = function (L) {
         for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); onr.push(o[i]); col.push(k ? k.array[i] : c3[i % 3]); }
         return B;
       },
+      n: () => pos.length / 3,   // 今までに足した点の数（あとで動かす所のしるし）
       geo() {
         const g = new T.BufferGeometry();
         for (const [k, a, n] of [['position', pos, 3], ['normal', nor, 3], ['tcol', col, 3], ['onrm', onr, 3], ['uv', new Float32Array(pos.length / 3 * 2), 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
