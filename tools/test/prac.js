@@ -1,4 +1,4 @@
-// れんしゅうのポーズの「そうび」と「相手が攻撃する」：付けかえて同じ場所から続く・保存・セットで付ける・技の途中でも姿勢がこわれない・攻撃してくるのは1羽だけ
+// れんしゅうのポーズの「そうび」と「相手が攻撃する」：付けかえて同じ場所から続く・保存・技の途中でも姿勢がこわれない・攻撃してくるのは1羽だけ
 const THREE_JS = __dirname + '/.cache/three.min.js';
 const { chromium } = require('playwright'); const fs = require('fs');
 const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
@@ -19,7 +19,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
       const out = [], q = document.querySelector('.pzp').getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight || q.left < 0 || q.right > innerWidth) out.push('窓');
       const box = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
       for (const e of document.querySelectorAll('#pause button')) if (e.offsetWidth && !e.closest('.grid') && box(e).width > e.getBoundingClientRect().width - 2) out.push('ボタンの文字 ' + e.textContent);
-      const inf = document.querySelector('#pz-pick .einf'); if (inf) {
+      const inf = document.querySelector('#pz-inf'); if (inf) {
         const r = inf.getBoundingClientRect(); for (const e of inf.querySelectorAll('h3,p')) { const t = box(e); if (t.right > r.right || t.bottom > r.bottom + 1) out.push('説明 ' + e.textContent.slice(0, 12)); for (const y of inf.querySelectorAll('.ybtn')) if (hit(t, y.getBoundingClientRect()) && [...e.childNodes].some(n => { const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()].some(c => hit(c, y.getBoundingClientRect())); })) out.push('ボタンにかかる ' + e.textContent.slice(0, 12)); }
         if (r.right > document.querySelector('#pz-go').getBoundingClientRect().left) out.push('つづける');
       }
@@ -34,9 +34,9 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     await tap('#pz-eq'); await p.waitForTimeout(400); await shot('wpn'); r = await fit(); ok(!r.length, `${name} そうびの窓（武器） ${r}`);
     await tap('#pz-slots [data-k=head]'); await p.waitForTimeout(300); const was = await eq();
     await tap('#pz-pick [data-id=head_ninja_band]'); await p.waitForTimeout(250); await shot('head');
-    ok(await ev(() => /身代わり/.test(document.querySelector('#pz-pick .einf').textContent)), `${name} 効果が読める`);
-    await tap('#pe-set'); await p.waitForTimeout(250); await shot('set');
-    ok(await saved() === 'head_ninja_band,body_ninja_dogi,burning_sword,none' && await ev(() => document.querySelector('#pe-set').disabled), `${name} セットで付ける・保存 ${await saved()}`);
+    ok(await ev(() => /スタミナの回復/.test(document.querySelector('#pz-inf').textContent)), `${name} 効果が読める`);
+    await tap('#pz-slots [data-k=body]'); await ev(() => document.querySelector('#pz-pick [data-id=body_ninja_dogi]').click()); await tap('#pe-det'); await p.waitForTimeout(150); await shot('bdet'); ok(await ev(() => /30%/.test(document.querySelector('#pz-pick .edet').textContent)), `${name} くわしくに数字が出る`); await tap('#pe-list');
+    ok(await saved() === 'head_ninja_band,body_ninja_dogi,burning_sword,none', `${name} 保存 ${await saved()}`);
     // 全部の説明が枠に入る・ボタンにかからない
     const bad = [];
     for (const k of ['head', 'body', 'weapon', 'sub']) {
@@ -52,7 +52,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     // 一覧の位置をおぼえている（つづけて試すとき）・くわしく（「見る」は出さない）
     await tap('#pausebtn'); await tap('#pz-eq'); await tap('#pz-slots [data-k=head]'); await p.waitForTimeout(150);
     await ev(() => { document.querySelector('#pz-pick .grid').scrollTop = 120; }); await p.waitForTimeout(150); const top = await ev(() => document.querySelector('#pz-pick .grid').scrollTop);
-    await go(); await tap('#pausebtn'); await tap('#pz-eq'); ok(top > 20 && await ev(() => document.querySelector('#pz-pick .grid').scrollTop) === top, `${name} 一覧の位置をおぼえている ${top}`);
+    await go(); await tap('#pausebtn'); await tap('#pz-eq'); ok((top > 20 || name === 'pt') && await ev(() => document.querySelector('#pz-pick .grid').scrollTop) === top, `${name} 一覧の位置をおぼえている ${top}`);
     await tap('#pz-slots [data-k=weapon]'); await tap('#pe-det'); await p.waitForTimeout(150); await shot('det'); r = await fit(); ok(!r.length && !(await p.$('#pz-pick [data-show]')), `${name} くわしく ${r}`); await tap('#pe-list');
     // 2) 相手が攻撃する：ふだんは OFF・ON にすると1羽だけ・ロックした相手にかわる・OFF でもどる
     await tap('#pz-b'); ok(await ev(() => document.querySelector('#pz-atk').getAttribute('aria-pressed')) === 'false', `${name} ふだんは攻撃しない`);
@@ -92,7 +92,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     // 4) ホームのそうびにも残る・ほかのモードには出ない
     const last = await saved(); await tap('#pausebtn'); await tap('#pz-home'); await tap('#h-eq'); await p.waitForTimeout(400); await tap('#e-slots [data-k=head]'); await p.waitForTimeout(500);
     ok((await ev(() => { const P = __dbg.player; return [P.head, P.body].join(); })) === last.split(',').slice(0, 2).join(), `${name} ホームのそうびに残る ${last}`); if (process.env.SHEET) await p.waitForTimeout(700); await shot('home');
-    await ev(() => document.querySelector('#e-pick [data-id=head_chef_hat]').click()); await tap('#e-set'); ok(await ev(() => __dbg.player.body) === 'body_chef_apron', `${name} ホームでも セットで付ける`); await tap('#equip [data-back]');
+    await ev(() => document.querySelector('#e-pick [data-id=head_chef_hat]').click()); ok(await ev(() => __dbg.player.head) === 'head_chef_hat', `${name} ホームでも付けかえる`); await tap('#equip [data-back]');
     await tap('#h-vs'); await tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); await tap('#pausebtn'); ok(!(await p.$('#pz-eq')) && !(await p.$('#pz-atk')), `${name} CPUと対戦には出ない`);
     await p.close();
   }

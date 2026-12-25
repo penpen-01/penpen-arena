@@ -41,7 +41,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
     console.log(k, 'filter great', await p.evaluate(() => [...document.querySelectorAll('#e-pick .wgrid .cell span')].map(e => e.textContent).join(',')));
     await shot('equip2');
     await click('#e-slots [data-k=head]'); await p.waitForTimeout(200);
-    await click('#e-pick [data-id=witch]'); await p.waitForTimeout(300);
+    await click('#e-pick [data-id=wizard]'); await p.waitForTimeout(300);
     await click('#e-slots [data-k=body]'); await p.waitForTimeout(200);
     await click('#e-pick [data-id=pack]'); await p.waitForTimeout(600);
     await click('#e-acts [data-v=skl]'); await p.waitForTimeout(500);
@@ -71,7 +71,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
     await click('#z-list [data-id=spear]'); await p.waitForTimeout(500);   // 準備中の種類（ロケランは試合に入れたので槍）
     await shot('zukan-wip');
     await click('#z-tabs [data-z=head]'); await p.waitForTimeout(600);
-    await click('#z-list [data-id=helm]'); await p.waitForTimeout(600);
+    await click('#z-list [data-id=knight]'); await p.waitForTimeout(600);
     await shot('zukan-head');
     await click('#z-tabs [data-z=body]'); await p.waitForTimeout(600);
     await click('#z-list [data-id=wings]'); await p.waitForTimeout(400);

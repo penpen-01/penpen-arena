@@ -1,6 +1,6 @@
 // 監修用：装備の特殊能力（js/gimmick.js）の見た目を、試合の画面で1こまずつ撮って並べる。argv：名前（なければ全部） → tools/test/out/gim.png
 const fs = require('fs'), { chromium } = require('playwright');
-const SC = { propeller: ['プロペラ：ふわふわ滞空', 'head_propeller_cap', 'none'], march: ['兵隊：マーチ', 'head_toy_soldier', 'body_toy_soldier'], bulb: ['電球：フラッシュ', 'head_bulb_helmet', 'none'], radar: ['レーダー', 'head_space_radar', 'none'], origami: ['おりがみ：紙ひこうき', 'head_origami_samurai', 'body_origami_samurai'], block: ['つみき：ガード', 'head_block_crown', 'body_block_armor'],
+const SC = { propeller: ['ジェットパック：ホバリング', 'head_propeller_cap', 'jet'], march: ['兵隊：マーチ', 'head_toy_soldier', 'body_toy_soldier'], bulb: ['電球：フラッシュ', 'head_bulb_helmet', 'none'], radar: ['レーダー', 'head_space_radar', 'none'], origami: ['おりがみ：紙ひこうき', 'head_origami_samurai', 'body_origami_samurai'], block: ['つみき：ガード', 'head_block_crown', 'body_block_armor'],
   paint: ['芸術家：ペイント', 'head_artist_beret', 'body_artist_smock'], pirate: ['海賊：大砲ヒット', 'head_pirate_hat', 'body_pirate_vest'], ninja: ['忍者：けむりと身代わり', 'head_ninja_band', 'body_ninja_dogi'], rescue: ['レスキュー：泡ジェット', 'head_rescue_helmet', 'body_rescue_vest'], cowboy: ['カウボーイ：ロックで星が光る', 'head_cowboy_hat', 'body_cowboy_vest'],
   chef: ['コックさん：回復', 'head_chef_hat', 'body_chef_apron'], diver: ['ダイバー：泡', 'head_diver_cap', 'body_marine_gear'], matsuri: ['おまつり：フィーバー', 'head_matsuri_hachimaki', 'body_matsuri_happi'], roller: ['ローラー：ドリフト', 'none', 'body_roller_dash'] };
 (async () => {
@@ -23,7 +23,7 @@ const SC = { propeller: ['プロペラ：ふわふわ滞空', 'head_propeller_ca
         else if (k === 'radar') { foe.pos.x = 30; go(90); }
         else if (k === 'block') { go(20); D.applyHit(me, 10, foe, V(0, 0, 9), null); go(3); ang = 2.4; }
         else if (k === 'paint') { foe.pos.x = 30; me.pos.set(-5, 0, 13); me.yaw = Math.PI / 2; H({ move: { x: 1, z: 0 }, dash: true }); go(40); far = 6; ang = 1.2; }
-        else if (k === 'ninja') { go(1, { dodge: true }); go(9); far = 6; ang = 1.2; }
+        else if (k === 'ninja') { __dbg.GIM.N.ninja.p = 1; go(1, { dodge: true }); go(9); far = 6; ang = 1.2; }
         else if (k === 'rescue') { go(1, { dodge: true }); go(7); far = 5.4; ang = 1.2; }
         else if (k === 'cowboy') { D.setLock(foe); go(12); ang = 2.6; }
         else if (k === 'chef') { me.hp = 30; me.inv.potion = 9; me.useItem('potion'); go(16); ang = 2.5; }

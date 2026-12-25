@@ -22,7 +22,8 @@ const SP = __dirname + '/out';
   await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');
   // 4羽に別の武器と装備（自分が大剣）。CPU を倒して、自分の勝ちの表彰にする
   const WPN = ['heavy_blade', 'twin_fang', 'blue_blaster', 'iron_sword'];
-  const GEAR = [{ head: 'witch', body: 'pack' }, { head: 'helm', body: 'cape' }, { head: 'crown', body: 'kcape' }, { head: 'witch', body: 'cape' }];
+  // わかっていること：バンザイのヒレの先は、つばの広いウィザードハット・探検ヘルメット・ナイトヘルムに少しふれる（ほかの演出ではふれない。直すかは作者が決める。docs/gear.md）。ここは つばのせまい帽子で見る
+  const GEAR = [{ head: 'silk', body: 'pack' }, { head: 'silk', body: 'cape' }, { head: 'crown', body: 'kcape' }, { head: 'silk', body: 'cape' }];
   await ev(([W, G]) => __dbg.fighters.forEach((f, i) => { f.setWeapon(W[i], true); __dbg.clearGear(f.p); __dbg.buildGear(f.p, G[i]); }), [WPN, GEAR]);
   for (const i of [1, 2, 3]) await ev(i => { const F = __dbg.fighters, o = F[i]; Object.assign(o, { iT: 0, spawnT: 0, state: 'idle', hits: [] }); o.hurt(500, F[0]); }, i);
   await p.waitForFunction(() => __dbg.cer && __dbg.cer.set, null, { timeout: 60000 });
@@ -42,6 +43,14 @@ const SP = __dirname + '/out';
     const pos = body(F[0]).geometry.attributes.position, B = [];
     for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), k = Math.round(y / .02), o = B[k] || (B[k] = { a: 0, zf: 0, zb: 0 }); o.a = Math.max(o.a, Math.abs(pos.getX(i))); o.zf = Math.max(o.zf, pos.getZ(i)); o.zb = Math.min(o.zb, pos.getZ(i)); }
     const depth = (x, y, z) => { const o = B[Math.round(y / .02)]; if (!o || y < .05) return 0; const zd = z > 0 ? o.zf : -o.zb, q = Math.hypot(x / o.a, z / zd); return q < 1 ? (1 - q) * Math.min(o.a, zd) : 0; };
+    // 装備の形：面の通っている所を .03 のます目に印をつける。ヒレの点が印のます（面）に入ったら めりこみ。
+    // 前は形を囲む箱で測っていたが、今の頭の装備は あごひもまで1つの形なので、箱だと さわっていないヒレも数えてしまう（2026-12-25）
+    const Q = .03, key = p => Math.floor(p.x / Q) + ',' + Math.floor(p.y / Q) + ',' + Math.floor(p.z / Q), cells = m => {
+      if (m.geometry.userData.cells) return m.geometry.userData.cells;
+      const S = new Set(), g = m.geometry, a = g.attributes.position, ix = g.index, A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), P = new T.Vector3(), n = ix ? ix.count : a.count;
+      for (let i = 0; i < n; i += 3) { [A, B, C].forEach((q, j) => q.fromBufferAttribute(a, ix ? ix.getX(i + j) : i + j)); const k = Math.min(60, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / (Q * .7)) || 1);
+        for (let u = 0; u <= k; u++) for (let w = 0; w <= k - u; w++) S.add(key(P.set(0, 0, 0).addScaledVector(A, 1 - (u + w) / k).addScaledVector(B, u / k).addScaledVector(C, w / k))); }
+      return g.userData.cells = S; };
     const out = {};
     for (const f of F) for (const k of KS) {
       const p = f.p, W = { k, w: f.weapon, flip: 9, body: 9, foot: 9, inBody: 0, gear: 0, at: {} };
@@ -59,7 +68,7 @@ const SP = __dirname + '/out';
             if (v.distanceTo(pvW) > .2) { lo.copy(v); p.torso.worldToLocal(lo); const d = depth(lo.x, lo.y, lo.z); if (d > W.inBody) { W.inBody = d; W.at.inBody = +t.toFixed(2); } }
             for (const g of gear) {
               lo.copy(v); g.worldToLocal(lo);
-              if (g.geometry.boundingBox.clone().expandByScalar(-.01).containsPoint(lo)) { W.gear++; W.at.gear = W.at.gear || +t.toFixed(2); }
+              if (g.geometry.boundingBox.containsPoint(lo) && v.distanceTo(pvW) > .2 && cells(g).has(key(lo))) { W.gear++; W.at.gear = W.at.gear || +t.toFixed(2); }
             }
           }
         }

@@ -149,7 +149,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(s.air && s.k < 200, 'ジャンプで飛び出す（空中でもお腹から）→ 着いたら起き上がる ' + JSON.stringify(s));
 
   // ---- 頭と体の装備（作者の心配：頭の装備がこわれないか） ----
-  const gear = [['helm', 'none'], ['crown', 'cape'], ['witch', 'pack']];
+  const gear = [['knight', 'none'], ['crown', 'cape'], ['wizard', 'pack']];
   for (const [h, bd] of gear) {
     await ev(([h, bd]) => PenGame.player.setGear(h, bd), [h, bd]);
     await toSlope(); await ev(() => __go(36));
@@ -180,7 +180,7 @@ def sheet(out, cols, rows, title):
     im.save(out)
 rows = [('b', 'うしろ\\n(試合の\\nカメラ\\nの向き)'), ('f', '前'), ('s', '横')]
 sheet(sys.argv[1] + '/tmo-slide.png', [('0walk', '坂へ歩く'), ('1in', '乗った瞬間'), ('2in', '0.1秒'), ('3in', '0.2秒'), ('4slide', '滑る'), ('5turn', '曲がる'), ('6up', '起き上がり'), ('7stand', '立った')], rows, 'お腹で滑る（30°の定規・アイアンソード）')
-sheet(sys.argv[1] + '/tmo-slide-gear.png', [('g-helm', 'かぶと'), ('g-crown', '王冠＋マント'), ('g-witch', '魔女の帽子＋リュック')], rows, 'お腹で滑る：頭と体の装備')
+sheet(sys.argv[1] + '/tmo-slide-gear.png', [('g-knight', 'かぶと'), ('g-crown', '王冠＋マント'), ('g-wizard', '魔女の帽子＋リュック')], rows, 'お腹で滑る：頭と体の装備')
 `;
     execFileSync('python3', ['-c', py, SP]);
     console.log('画像 out/tmo-slide.png・out/tmo-slide-gear.png');

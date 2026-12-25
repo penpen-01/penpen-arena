@@ -196,7 +196,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   await ev(() => { __at(); __go(60); });
 
   // ---- 頭と体の装備 ----
-  for (const [h, bd] of [['helm', 'none'], ['crown', 'cape'], ['witch', 'pack']]) {
+  for (const [h, bd] of [['knight', 'none'], ['crown', 'cape'], ['wizard', 'pack']]) {
     await ev(([h, bd]) => PenGame.player.setGear(h, bd), [h, bd]);
     await ev(() => __toLad());
     const m = await ev(() => __meas(80, { x: 0, z: 1 }));

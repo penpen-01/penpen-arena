@@ -13,7 +13,7 @@ const fs=require('fs');
  await h.waitForTimeout(3000);
  await h.click('#t-fri'); await h.click('#mk'); await h.waitForSelector('.code');
  const code=await h.textContent('.code');
- await g.evaluate(()=>{localStorage.setItem('penpen-name','ゲスト'); Object.assign(__dbg.save.eq,{head:'witch',body:'pack',weapon:'great_ice'});}); await g.click('#t-fri'); await g.click('#tojoin'); for (const d of code.trim()) await g.click(`[data-n="${d}"]`); await g.click('#jn'); await g.waitForTimeout(600);
+ await g.evaluate(()=>{localStorage.setItem('penpen-name','ゲスト'); Object.assign(__dbg.save.eq,{head:'wizard',body:'pack',weapon:'great_ice'});}); await g.click('#t-fri'); await g.click('#tojoin'); for (const d of code.trim()) await g.click(`[data-n="${d}"]`); await g.click('#jn'); await g.waitForTimeout(600);
  // CPUなし（1対1）
  await h.click('#cpuf'); await h.waitForTimeout(300);
  console.log('H room:',(await h.innerText('#panel')).replace(/\n/g,' | ').slice(0,200));

@@ -151,7 +151,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(s.n < 400 && s.on > 25 && s.ang > .3 && s.body < .03 && s.y === 4 && s.vis, 'はしごの上で上の床へ乗るときも、よじ登りのモーション（体は上の床に入らない） ' + JSON.stringify(s));
 
   // ---- 頭と体の装備 ----
-  for (const [h, bd] of [['helm', 'none'], ['crown', 'cape'], ['witch', 'pack']]) {
+  for (const [h, bd] of [['knight', 'none'], ['crown', 'cape'], ['wizard', 'pack']]) {
     await ev(([h, bd]) => PenGame.player.setGear(h, bd), [h, bd]);
     await ev(() => __toLedge(0));
     const r = await measure(0, 1.5);

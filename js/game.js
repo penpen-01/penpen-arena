@@ -618,68 +618,68 @@ const GD = (() => {
 GD.reg('wt', WT); GD.reg('elem', ELEM); GD.reg('skills', SKILLS); GD.reg('specials', SPECIALS); GD.reg('weapons', WEAPONS);
 GD.reg('moves', MOVES); GD.reg('sta', STA); GD.reg('step', STEP); GD.reg('gauge', GAUGE);
 // 頭と体の装備。体には、体につける部品すべてが入る（同時に付けられるのは1つ）
-// fx：効果の文字（そうび画面）。しくみは js/gimmick.js（GIM）
+// 効果（しくみと、そうび画面の文字）は js/gimmick.js（GIM）。頭は数字の強化、体は動きが変わる能力（2026-12-25 作者）
+// card：一覧のカードに出す名前（全部同じ大きさの字で出すため、7文字までを | で2行にする。なければ name をそのまま・cardSpan）
 const HEADS = {
   none: { name: 'なし' },
   crown: { name: '王様の王冠', role: '8つの山の金の王冠。正面に赤い宝石' },
-  helm: { name: '騎士の兜', role: '青い羽かざりの兜' },
-  witch: { name: '魔導士の帽子', role: 'とんがった紫の帽子' },
   // ここから下は 20種の装備（docs/gear.md）。番号を通信で送るので、末尾に足すだけ
-  wizard: { name: 'ウィザードハット', role: '先に金の星がゆれる、つばの広い紺の帽子' },
-  valkyrie: { name: 'ヴァルキリーサークレット', role: '青いひし形の宝石と、白銀の羽の金の輪' },
-  viking: { name: 'バイキングホーン兜', role: '鋲を打った紺の兜。両わきに大きなツノ' },
-  goggle: { name: 'スナイパーゴーグル', role: '額に2つ、右目の前に1つのレンズ' },
-  silk: { name: 'スチームシルクハット', role: 'ゴーグルと歯車をつけた、こげ茶の高い帽子' },
-  explorer: { name: '探検ライトヘルメット', role: '正面にライト、くちばしの下にあごひもの探検帽' },
-  knight: { name: '重装ナイトヘルム', role: '銀の兜に赤い房。暗い中で目が光る' },
+  wizard: { name: 'ウィザードハット', card: 'ウィザード|ハット', role: '先に金の星がゆれる、つばの広い紺の帽子' },
+  valkyrie: { name: 'ヴァルキリーサークレット', card: 'ヴァルキリー|サークレット', role: '青いひし形の宝石と、白銀の羽の金の輪' },
+  viking: { name: 'バイキングホーン兜', card: 'バイキング|ホーン兜', role: '鋲を打った紺の兜。両わきに大きなツノ' },
+  goggle: { name: 'スナイパーゴーグル', card: 'スナイパー|ゴーグル', role: '額に2つ、右目の前に1つのレンズ' },
+  silk: { name: 'スチームシルクハット', card: 'スチーム|シルクハット', role: 'ゴーグルと歯車をつけた、こげ茶の高い帽子' },
+  explorer: { name: '探検ライトヘルメット', card: '探検ライト|ヘルメット', role: '正面にライト、くちばしの下にあごひもの探検帽' },
+  knight: { name: '重装ナイトヘルム', card: '重装|ナイトヘルム', role: '銀の兜に赤い房。暗い中で目が光る' },
   box: { name: 'ダンボール兜', role: '穴からのぞく、手作りの箱の兜' },
-  robo: { name: 'ヒーローロボヘルム', role: '紺と白のペンギンロボ。水色の窓に目が光る' },
+  robo: { name: 'ヒーローロボヘルム', card: 'ヒーロー|ロボヘルム', role: '紺と白のペンギンロボ。水色の窓に目が光る' },
   // 2回目の15種（js/gear2.js。docs/gear.md「2回目の15種」）
-  head_propeller_cap: { name: 'プロペラ・パイロットキャップ', role: '青い飛行帽。てっぺんの黄色いプロペラが回る', fx: [['sp', 'ふわふわ：空中でジャンプ長押し。ゆっくり真下へおりる']] },
-  head_toy_soldier: { name: 'おもちゃの兵隊帽', role: '赤いポンポンと金の紋の、背の高い黒い帽子', fx: [['sp', 'マーチ：続けて当てるほど、足と攻撃が速くなる（5段まで）'], ['set', '頭と体を そろえると強い']] },
-  head_bulb_helmet: { name: 'ぴかぴかワーク・電球メット', role: '黄色い安全帽の上で電球が光る。うしろに電池の箱', fx: [['sp', 'フラッシュ：スキル・必殺技で光り、まわりの相手をひるませる'], ['sp', '足もとを明るく照らす']] },
-  head_space_radar: { name: 'スペース・レーダーヘルメット', role: '白とオレンジの宇宙ヘルメット。レーダーの皿が回る', fx: [['sp', 'レーダー：宝箱やかぎの方を向く。近いほど点滅が速い']] },
-  head_origami_samurai: { name: 'おりがみかぶと', role: '青と白の折り紙のかぶと。額に金の丸', fx: [['sp', '紙ひこうき：空中でもう一度ジャンプ。前へまっすぐ飛ぶ'], ['set', '頭と体を そろえると強い']] },
-  head_block_crown: { name: 'つみきの城かんむり', role: '赤・青・黄のつみきを並べた、城の形の冠', fx: [['sp', 'つみきガード：止まる・攻撃の間、4回まで ふっとばずダメージも減る'], ['down', '足の速さ'], ['set', '頭と体を そろえると強い']] },
-  head_artist_beret: { name: '芸術家のベレー', role: '深い赤のふっくらしたベレー帽', fx: [['sp', 'ペイント：回避とダッシュの跡に絵の具。ふんだ相手は すべって おそくなる'], ['set', '頭と体を そろえると強い']] },
-  head_pirate_hat: { name: '海賊の三角帽', role: '金のふちの三角帽と、赤いバンダナ', fx: [['up', 'ふっとばす力'], ['sp', 'お宝：そろえると、宝箱のアイテムが1つ多い'], ['set', '頭と体を そろえると強い']] },
-  head_ninja_band: { name: '忍者のはちまき', role: '金の板がついた、紺の太いはちまき', fx: [['sp', '身代わり：回避するとけむりと丸太。CPUのねらいを引きつける'], ['set', '頭と体を そろえると強い']] },
-  head_rescue_helmet: { name: 'レスキューヘルメット', role: 'ライトと赤いサイレンつきのヘルメット', fx: [['up', '炎に強い'], ['sp', '泡ジェット：スキル・回避で前へ泡を出し、相手を押し出す'], ['set', '頭と体を そろえると強い']] },
-  head_cowboy_hat: { name: 'カウボーイハット', role: 'つばの反った茶色い帽子。前に金の星', fx: [['up', 'ロックできる距離・弾の速さ'], ['sp', '早撃ち：最初の一撃が速く、遠くの相手に強い'], ['set', '頭と体を そろえると強い']] },
-  head_chef_hat: { name: 'コック帽', role: '雲のようにふくらんだ白い帽子', fx: [['up', '回復薬の回復量・スタミナの回復'], ['sp', 'あったか：攻撃を受けていないと、少しずつHPが回復'], ['set', '頭と体を そろえると強い']] },
-  head_diver_cap: { name: 'ダイバーキャップ', role: '丸いゴーグルと、黄色いシュノーケル', fx: [['up', 'ふっとびにくい'], ['sp', 'すいすい：ほふくと、お腹ですべるのが速い'], ['set', '頭と体を そろえると強い']] },
-  head_matsuri_hachimaki: { name: 'ねじりはちまき', role: '赤と白をよった、おまつりのはちまき', fx: [['sp', 'わっしょい：当てる・倒すとたまり、しばらく足と攻撃が強くなる'], ['set', '頭と体を そろえると強い']] },
+  head_propeller_cap: { name: 'プロペラ・パイロットキャップ', card: 'プロペラ|キャップ', role: '青い飛行帽。てっぺんの黄色いプロペラが回る' },
+  head_toy_soldier: { name: 'おもちゃの兵隊帽', card: 'おもちゃの|兵隊帽', role: '赤いポンポンと金の紋の、背の高い黒い帽子' },
+  head_bulb_helmet: { name: 'ぴかぴかワーク・電球メット', card: 'ぴかぴか|電球メット', role: '黄色い安全帽の上で電球が光る。うしろに電池の箱' },
+  head_space_radar: { name: 'スペース・レーダーヘルメット', card: 'レーダー|ヘルメット', role: '白とオレンジの宇宙ヘルメット。レーダーの皿が回る' },
+  head_origami_samurai: { name: 'おりがみかぶと', role: '青と白の折り紙のかぶと。額に金の丸' },
+  head_block_crown: { name: 'つみきの城かんむり', card: 'つみきの|城かんむり', role: '赤・青・黄のつみきを並べた、城の形の冠' },
+  head_artist_beret: { name: '芸術家のベレー', card: '芸術家の|ベレー', role: '深い赤のふっくらしたベレー帽' },
+  head_pirate_hat: { name: '海賊の三角帽', role: '金のふちの三角帽と、赤いバンダナ' },
+  head_ninja_band: { name: '忍者のはちまき', card: '忍者の|はちまき', role: '金の板がついた、紺の太いはちまき' },
+  head_rescue_helmet: { name: 'レスキューヘルメット', card: 'レスキュー|ヘルメット', role: 'ライトと赤いサイレンつきのヘルメット' },
+  head_cowboy_hat: { name: 'カウボーイハット', card: 'カウボーイ|ハット', role: 'つばの反った茶色い帽子。前に金の星' },
+  head_chef_hat: { name: 'コック帽', role: '雲のようにふくらんだ白い帽子' },
+  head_diver_cap: { name: 'ダイバーキャップ', card: 'ダイバー|キャップ', role: '丸いゴーグルと、黄色いシュノーケル' },
+  head_matsuri_hachimaki: { name: 'ねじりはちまき', card: 'ねじり|はちまき', role: '赤と白をよった、おまつりのはちまき' },
 };
 const BODIES = {
   none: { name: 'なし' },
-  cape: { name: '勇者の赤マント', role: '金の留め具の赤いマント。厚くて重い布' },
+  cape: { name: '勇者の赤マント', card: '勇者の|赤マント', role: '金の留め具の赤いマント。厚くて重い布' },
   kcape: { name: '騎士のマント', role: '青いマント。厚くて重い布' },
-  pack: { name: '冒険おもちゃリュック', role: '木の定規がのぞく革のリュック。走るとはねる' },
+  pack: { name: '冒険おもちゃリュック', card: '冒険|リュック', role: '木の定規がのぞく革のリュック。走るとはねる' },
   tread: { name: 'キャタピラ', role: '鋲つきの桶に乗る。履帯が左右べつべつに回る', vw: -.6 },
-  armor: { name: '重装ナイトアーマー', role: '銀の鎧。肩当てと小手は腕といっしょに動く', vw: -.5 },
+  armor: { name: '重装ナイトアーマー', card: '重装|ナイトアーマー', role: '銀の鎧。肩当てと小手は腕といっしょに動く', vw: -.5 },
   wings: { name: 'カッコいい翼', role: '金の骨と白銀の羽。ふだんは たたみ、空中でひらく' },
   neck: { name: 'ネックレス', wip: true, role: '首かざり' },
   // ここから下は 20種の装備（docs/gear.md）。番号を通信で送るので、末尾に足すだけ
-  zenmai: { name: 'スチームゼンマイ', role: '背中のねじ巻き。走ると速く回る' },
-  jet: { name: 'ジェットパック', role: '銀の筒から青い炎。速いほど大きくなる' },
-  scarf: { name: 'アサシンマフラー', role: 'えんじ色の布が2本たなびく。腰に革のベルトと小袋', vw: -.5 },
-  robe: { name: '魔導ローブケープ', role: '紺に金のふちのローブ。腰に魔法の本', vw: -.5 },
-  boxarmor: { name: 'ダンボール甲冑', role: '体がすっぽり入る箱。ふたがパタパタゆれる', vw: -.5 },
+  zenmai: { name: 'スチームゼンマイ', card: 'スチーム|ゼンマイ', role: '背中のねじ巻き。走ると速く回る' },
+  jet: { name: 'ジェットパック', card: 'ジェット|パック', role: '銀の筒から青い炎。速いほど大きくなる' },
+  scarf: { name: 'アサシンマフラー', card: 'アサシン|マフラー', role: 'えんじ色の布が2本たなびく。腰に革のベルトと小袋', vw: -.5 },
+  robe: { name: '魔導ローブケープ', card: '魔導|ローブケープ', role: '紺に金のふちのローブ。腰に魔法の本', vw: -.5 },
+  boxarmor: { name: 'ダンボール甲冑', card: 'ダンボール|甲冑', role: '体がすっぽり入る箱。ふたがパタパタゆれる', vw: -.5 },
   // 2回目の15種（js/gear2.js。docs/gear.md「2回目の15種」）
-  body_toy_soldier: { name: 'おもちゃの兵隊服', role: '金の肩章の赤い上着。背中の小太鼓が足音に合わせて鳴る', fx: [['sp', 'マーチ：続けて当てるほど、足と攻撃が速くなる（5段まで）'], ['set', '頭と体を そろえると強い']] },
-  body_origami_samurai: { name: 'おりがみ陣羽織', role: '紙を折った青い陣羽織。背中に大きなクリップ', fx: [['sp', '紙ひこうき：空中でもう一度ジャンプ。前へまっすぐ飛ぶ'], ['set', '頭と体を そろえると強い']] },
-  body_block_armor: { name: 'つみきアーマー', role: '木のつみきを革で留めた、おもちゃの鎧', vw: -.5, fx: [['sp', 'つみきガード：止まる・攻撃の間、4回まで ふっとばずダメージも減る'], ['down', '足の速さ'], ['set', '頭と体を そろえると強い']] },
-  body_artist_smock: { name: '芸術家のスモック', role: '生成りの仕事着。赤いリボンタイ', fx: [['sp', 'ペイント：回避とダッシュの跡に絵の具。ふんだ相手は すべって おそくなる'], ['set', '頭と体を そろえると強い']] },
-  body_pirate_vest: { name: '海賊のベスト', role: '金ボタンのベストと、斜め掛けの革ベルト', fx: [['up', 'ふっとばす力'], ['sp', 'お宝：そろえると、宝箱のアイテムが1つ多い'], ['set', '頭と体を そろえると強い']] },
-  body_ninja_dogi: { name: '忍者の胴着', role: '紺の胴着と赤い帯。背中に大きな巻物', fx: [['sp', '身代わり：回避するとけむりと丸太。CPUのねらいを引きつける'], ['set', '頭と体を そろえると強い']] },
-  body_rescue_vest: { name: 'レスキューベスト', role: '光る線のベストと、赤い消火タンク', fx: [['up', '炎に強い'], ['sp', '泡ジェット：スキル・回避で前へ泡を出し、相手を押し出す'], ['set', '頭と体を そろえると強い']] },
-  body_cowboy_vest: { name: 'カウボーイのベスト', role: '革のベストと赤いスカーフ。腰に投げ縄', fx: [['up', 'ロックできる距離・弾の速さ'], ['sp', '早撃ち：最初の一撃が速く、遠くの相手に強い'], ['set', '頭と体を そろえると強い']] },
-  body_chef_apron: { name: 'コックのエプロン', role: '白い前かけ。背中に大きな赤いリボン', fx: [['up', '回復薬の回復量・スタミナの回復'], ['sp', 'あったか：攻撃を受けていないと、少しずつHPが回復'], ['set', '頭と体を そろえると強い']] },
-  body_marine_gear: { name: 'マリンギア', role: '浮き輪と、2本の黄色いボンベ', fx: [['up', 'ふっとびにくい'], ['sp', 'すいすい：ほふくと、お腹ですべるのが速い'], ['set', '頭と体を そろえると強い']] },
-  body_matsuri_happi: { name: 'おまつりハッピ', role: '背中に「祭」の青いはっぴ', fx: [['sp', 'わっしょい：当てる・倒すとたまり、しばらく足と攻撃が強くなる'], ['set', '頭と体を そろえると強い']] },
-  body_roller_dash: { name: 'ローラーダッシュ・ギア', role: '背中を守るベストと、4輪のローラー', fx: [['up', '走り続けると速くなる'], ['sp', 'ローラー：すべるように走り、急に曲がるとドリフト'], ['down', '急には止まれない']] },
+  body_toy_soldier: { name: 'おもちゃの兵隊服', card: 'おもちゃの|兵隊服', role: '金の肩章の赤い上着。背中の小太鼓が足音に合わせて鳴る' },
+  body_origami_samurai: { name: 'おりがみ陣羽織', card: 'おりがみ|陣羽織', role: '紙を折った青い陣羽織。背中に大きなクリップ' },
+  body_block_armor: { name: 'つみきアーマー', card: 'つみき|アーマー', role: '木のつみきを革で留めた、おもちゃの鎧', vw: -.5 },
+  body_artist_smock: { name: '芸術家のスモック', card: '芸術家の|スモック', role: '生成りの仕事着。赤いリボンタイ' },
+  body_pirate_vest: { name: '海賊のベスト', role: '金ボタンのベストと、斜め掛けの革ベルト' },
+  body_ninja_dogi: { name: '忍者の胴着', role: '紺の胴着と赤い帯。背中に大きな巻物' },
+  body_rescue_vest: { name: 'レスキューベスト', card: 'レスキュー|ベスト', role: '光る線のベストと、赤い消火タンク' },
+  body_cowboy_vest: { name: 'カウボーイのベスト', card: 'カウボーイ|のベスト', role: '革のベストと赤いスカーフ。腰に投げ縄' },
+  body_chef_apron: { name: 'コックのエプロン', card: 'コックの|エプロン', role: '白い前かけ。背中に大きな赤いリボン' },
+  body_marine_gear: { name: 'マリンギア', role: '浮き輪と、2本の黄色いボンベ' },
+  body_matsuri_happi: { name: 'おまつりハッピ', card: 'おまつり|ハッピ', role: '背中に「祭」の青いはっぴ' },
+  body_roller_dash: { name: 'ローラーダッシュ・ギア', card: 'ローラー|ダッシュ', role: '背中を守るベストと、4輪のローラー' },
 };
 const HLIST = Object.keys(HEADS), BLIST = Object.keys(BODIES);
+HLIST.splice(2, 0, 'none', 'none');   // 消した装備（騎士の兜・魔導士の帽子。2026-12-25）の番号は空けておく（前の版の端末と、通信の番号がずれないように）
 const okWeapon = id => WEAPONS[id] ? id : OLD_W[id] || 'none';
 const okHead = id => HEADS[id] && !HEADS[id].wip ? id : 'none';
 const okBody = id => BODIES[id] && !BODIES[id].wip ? id : 'none';
@@ -1488,20 +1488,8 @@ function buildPenguin(o) {
   return P;
 }
 // 頭と背中の装備
-const GM = {};
-function gearMats() {
-  if (GM.gold) return GM;
-  GM.gold = toonMat(0xf5c330, { shade: 0xd99a5a, gloss: .9 });
-  GM.ruby = toonMat(0xe0243f, { shade: 0x9a6070, gloss: 1 });
-  GM.steel = toonMat(0xc9d0da, { shade: 0x8c97b0, gloss: 1 });
-  GM.blue = toonMat(0x2e63b8, { shade: 0x9aa8d8 });
-  GM.witch = toonMat(0x5b3a94, { shade: 0x9d90c8 });
-  GM.witchB = toonMat(0x4a2f7a, { shade: 0x9d90c8 });
-  for (const v of Object.values(GM)) SHARED.add(v);
-  return GM;
-}
 function buildGear(P, o) {
-  const gm = gearMats(), head = P.head, back = P.back, g = penguinGeos();
+  const head = P.head, back = P.back;
   // 新しい装備（js/gear.js）：形を付ける場所（頭の組・頭の骨についていく組 up など）へ置き、動く所（布）は P.gear に入れて毎コマ gearTick で動かす。
   // P が組だけ（ずかんの回転台・小さな絵）のときは、動かさずに元の形のまま見せる
   // armR・armL：ヒレの付け根の骨（袖）。組だけのときは、立っているときのヒレと同じ向きに置く
@@ -1523,20 +1511,6 @@ function buildGear(P, o) {
   if (P.mats) P.mats[2].uniforms.uColor.value.set((P.gear.find(r => r.arm) || { arm: 0xffffff }).arm);   // ヒレの色（鎧の黒い下地）
   if (P.body) { const r = P.gear.find(r => r.fit); fitBody(P, r); fitArms(P, r && r.arms || [0, 0]); }
   const cl = P.face && P.gear.find(r => r.clip); if (cl) boxClip(P, cl);
-
-  // 前からある装備（代わりができたら消す）
-  if (o.head === 'helm') {
-    const h = tm(new THREE.SphereGeometry(.46, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gm.steel, head, 0, -.15, 0, 1, .92, 1);
-    h.material = toonMat(0xc9d0da, { shade: 0x8c97b0, gloss: 1, side: THREE.DoubleSide });
-    tm(new THREE.TorusGeometry(.46, .03, 8, 32), gm.steel, head, 0, -.15, 0, 1, 1, 1).rotation.x = Math.PI / 2;
-    tm(new THREE.BoxGeometry(.05, .2, .045), gm.steel, head, 0, -.25, .47, 1, 1, 1).rotation.x = .25;
-    tm(g.sphere, gm.blue, head, 0, .36, -.06, .045, .13, .27);
-  } else if (o.head === 'witch') {
-    tm(new THREE.CylinderGeometry(.56, .56, .035, 32), gm.witchB, head, 0, -.03, 0);
-    const hat = new THREE.Group(); hat.position.set(.02, 0, -.02); hat.rotation.set(-.1, 0, .16); head.add(hat);
-    tm(new THREE.ConeGeometry(.31, .82, 24), gm.witch, hat, 0, .4, 0);
-    tm(new THREE.CylinderGeometry(.3, .31, .08, 24), gm.gold, hat, 0, .03, 0);
-  }
 }
 
 // 箱に入る体（ダンボール甲冑）：体の形を箱の内がわまで平らにした写しに取りかえる。fit は [名前, 点を動かす関数]（体の座標）。なければ元の形
@@ -2546,7 +2520,7 @@ class Fighter {
     const g0 = this.gp || (this.gp = this.pos.clone()), d = dt > 0 ? Math.hypot(this.pos.x - g0.x, this.pos.z - g0.z) / dt : 0, k = 1 - Math.exp(-10 * dt); g0.copy(this.pos);
     this.gv = (this.gv || 0) + ((d > 40 ? 0 : d) - (this.gv || 0)) * k; this.ga = (this.ga || 0) + ((this.ground || this.lad || this.clb || this.sld ? 0 : 1) - (this.ga || 0)) * k;
     { const L = p.gear.reduce((m, r) => Math.max(m, r.lift || 0), 0), on = L && !this.lad && !this.clb && !this.sld && !this.crawl ? 1 : 0; this.lfk = (this.lfk === undefined ? on : this.lfk) + (on - (this.lfk || 0)) * k; this.lft = L * this.lfk; }
-    const S = { P: p, t: clock, floor: this.gfl, v: this.gv, air: this.ga, fly: this.fly || 0, lift: this.lfk }; GIM.vis(this, dt, S);   // fly：飛行・ホバリングの強さ（this.fly はテストが動かす。プロペラとおりがみは GIM.vis が入れる）
+    const S = { P: p, t: clock, floor: this.gfl, v: this.gv, air: this.ga, fly: this.fly || 0, lift: this.lfk }; GIM.vis(this, dt, S);   // fly：飛行・ホバリングの強さ（this.fly はテストが動かす。ジェットパックとおりがみは GIM.vis が入れる）
     for (const r of p.gear) if (r.tick) { r.tick(dt, S); if (r.arms) fitArms(p, r.arms); }
   }
   get W() { return this.Wd; }
@@ -2905,8 +2879,8 @@ class Fighter {
   get SK() { return this.Wd.sk; }
   get SP() { return this.Wd.sp; }
   // 技ゲージをためる（ストック3つまで。試合の外ではためない）
-  addG(v) { if (!isMenu()) this.gauge = Math.min(GAUGE.stock, this.gauge + v * (this.pw ? 1 + this.pw.gauge : 1)); }
-  get staMax() { return STA.max + (this.pw ? this.pw.sta : 0); }   // スタミナの最大（強さの倍率で変わる）
+  addG(v) { if (!isMenu()) this.gauge = Math.min(GAUGE.stock, this.gauge + v * (this.pw ? 1 + this.pw.gauge : 1) * GIM.gauge(this)); }
+  get staMax() { return STA.max * GIM.smax(this) + (this.pw ? this.pw.sta : 0); }   // スタミナの最大（頭の装備・強さの倍率で変わる）
   get stocks() { return Math.floor(this.gauge + 1e-6); }
   useSta(n) { if (isMenu()) return true; if (this.sta < n) { this.staFail = .4; return false; } this.sta -= n; this.staT = STA.delay; return true; }
   // 技を始める。lv：1 ふつう、2 ためきり、3 ジャストカウンター（ガードした直後のカウンター）
@@ -3250,6 +3224,7 @@ class Fighter {
     if (!this.alive || isMenu()) return false;   // 試合の外ではダメージなし
     // 復活してすぐの無敵・味方の攻撃（チーム戦）・時間切れのあと（撃破数のルールは点数を決めたあとで変えない）はダメージなし
     if (this.spawnT > 0 || ally(this, src) || (!online && mode === 'cpu' && gs !== 'play')) return false;
+    dmg *= GIM.guard(this);   // 頭の装備：受けるダメージ（やけど・ガードで受ける分も）
     if (this.pw) dmg *= 1 - this.pw.guard;   // 強さの倍率：受けるダメージを減らす（やけど・ガードで受ける分も）
     if (!silent && this.iT > 0) { if (this.state === 'dodge' && this.stepK && !this.mkDone) this.mikiri(src); return false; }   // ステップでよけた：見切り
     if (!silent && this.state === 'guard' && this.facing(kbv, src) && !(x && x.ub)) { this.block(dmg, src, kbv, x); return false; }
@@ -4844,7 +4819,7 @@ const treasures = () => {
   return L.map(o => o.position || o);
 };
 const GIM = GimKit({ THREE, SHARED, IMP, fx, particle, fxBill, sparks, puff, dmgText, toast, sfx, V3, rnd, pick, clamp, angDiff, hitList, ally, xr, applyHit, groundAt, toonMat, addOutline, disposeTree,
-  E: { scene, treasures, isMenu: () => isMenu(), get solo() { return !!SOLO.run && !SOLO.run.fly; }, get clock() { return clock; }, get lockT() { return lockT; }, get fighters() { return fighters; } } });
+  E: { scene, treasures, isMenu: () => isMenu(), get solo() { return !!SOLO.run && !SOLO.run.fly; }, get clock() { return clock; }, get lockT() { return lockT; }, setLock: t => setLock(t), get fighters() { return fighters; } } });
 GD.reg('gim', GIM.N);
 
 // ---------- lock-on & camera ----------
@@ -5189,22 +5164,22 @@ function updateLabels(dt) {
 // 席0はあなた（装備は「そうび」で選んだもの）。CPUの見た目と武器はここで決める
 const ROSTER = [
   { name: 'ペンピン', player: true, x: 0, z: 15, yaw: Math.PI, weapon: 'burning_sword', head: 'crown', body: 'cape', potion: 1, bomb: 2 },
-  { name: 'ナイト', x: -15, z: 0, yaw: Math.PI / 2, weapon: 'frost_sword', head: 'helm', body: 'kcape', potion: 1, bomb: 1, agg: 1, skill: .55 },
-  { name: 'マジョリン', x: 15, z: 0, yaw: -Math.PI / 2, weapon: 'twin_fang', head: 'witch', body: 'none', potion: 1, bomb: 1, agg: 1.1, skill: .45 },
+  { name: 'ナイト', x: -15, z: 0, yaw: Math.PI / 2, weapon: 'frost_sword', head: 'knight', body: 'kcape', potion: 1, bomb: 1, agg: 1, skill: .55 },
+  { name: 'マジョリン', x: 15, z: 0, yaw: -Math.PI / 2, weapon: 'twin_fang', head: 'wizard', body: 'none', potion: 1, bomb: 1, agg: 1.1, skill: .45 },
   { name: 'ボウケン', x: 0, z: -15, yaw: 0, weapon: 'blue_blaster', head: 'none', body: 'pack', potion: 1, bomb: 1, agg: .9, skill: .4 },
 ];
 // CPUの名簿（2026-12-16 作者「CPUを増やして、それぞれに武器を固定させて、ランダムで戦いに出る」）。
 // CPUと対戦・対人戦の空いた席では、試合ごとにこの中から3羽をランダムに選ぶ。れんしゅう・タイトル・ロビーは先頭の3羽（ROSTER と同じ）。
 // 対人戦はホストが選んだ番号（試合の roster の c）を送るので、足すときは末尾に（番号がずれないように）。名前はすべて仮
 const CPUS = [
-  { name: 'ナイト', weapon: 'frost_sword', head: 'helm', body: 'kcape', agg: 1, skill: .55 },
-  { name: 'マジョリン', weapon: 'twin_fang', head: 'witch', body: 'none', agg: 1.1, skill: .45 },
+  { name: 'ナイト', weapon: 'frost_sword', head: 'knight', body: 'kcape', agg: 1, skill: .55 },
+  { name: 'マジョリン', weapon: 'twin_fang', head: 'wizard', body: 'none', agg: 1.1, skill: .45 },
   { name: 'ボウケン', weapon: 'blue_blaster', head: 'none', body: 'pack', agg: .9, skill: .4 },
-  { name: 'ゴウケン', weapon: 'volcano_blade', head: 'helm', body: 'pack', agg: 1, skill: .5 },
+  { name: 'ゴウケン', weapon: 'volcano_blade', head: 'viking', body: 'pack', agg: 1, skill: .5 },
   { name: 'ユキマル', weapon: 'blizzard_blade', head: 'none', body: 'cape', agg: .9, skill: .45 },
   { name: 'イナズマ', weapon: 'bolt_fang', head: 'none', body: 'kcape', agg: 1.15, skill: .45 },
   { name: 'キラリ', weapon: 'flash_blaster', head: 'crown', body: 'none', agg: .95, skill: .45 },
-  { name: 'ホムラ', weapon: 'burning_sword', head: 'witch', body: 'cape', agg: 1.05, skill: .5 },
+  { name: 'ホムラ', weapon: 'burning_sword', head: 'silk', body: 'cape', agg: 1.05, skill: .5 },
   { name: 'ゲンコツ', weapon: 'iron_knuckle', head: 'none', body: 'pack', agg: 1.15, skill: .5 },   // グローブ（2026-12-18）
 ];
 GD.reg('cpus', CPUS);
@@ -5340,7 +5315,7 @@ function resumePlay() {
   setPause(false); if (mode !== 'practice') return;
   const ch = player.refit(save.eq);
   if (PRAC.atk !== atkWas) toast(PRAC.atk ? '相手が1羽ずつ攻撃してくる（ロックした相手が先）' : '相手は攻撃しない');
-  else if (ch) { const f = [HEADS[player.head], BODIES[player.body]].flatMap(o => o.fx || []).find(q => q[0] === 'sp'); if (f) toast(f[1]); }   // 能力の使い方
+  else if (ch) { const f = GIM.text('body', player.body, true).find(q => q[0] === 'sp'); if (f) toast(f[1]); }   // 能力の使い方
 }
 function renderPause(v) {
   pauseV = v;
@@ -5350,7 +5325,7 @@ function renderPause(v) {
   const PLAY = '<path class="f" d="M6 4l14 8-14 8z"/>', bt = (id, c, t, p) => `<button class="pbt ${c}" id="${id}">${svg(p)}${t}</button>`;
   if (v === 'eq') {
     // そうび（れんしゅうだけ）：一覧と説明はホームの「そうび」と同じ物（renderEquip）。3Dは止まっているので見せない
-    pauseEl.innerHTML = `<div class="pzp gear"><div class="pzh">${back}<b>そうび</b><div class="ptabs" id="pz-slots"></div></div><div id="pz-pick"></div>${bt('pz-go', 'go1', 'つづける', PLAY)}${x}</div>`;
+    pauseEl.innerHTML = `<div class="pzp gear"><div class="pzh">${back}<b>そうび</b><div class="ptabs" id="pz-slots"></div></div><div id="pz-pick"></div><div class="pzf"><div class="eqi" id="pz-inf"></div>${bt('pz-go', 'go1', 'つづける', PLAY)}</div>${x}</div>`;
     EQ.det = false; renderEquip();
     $('#pz-b').addEventListener('click', () => renderPause('')); $('#pz-go').addEventListener('click', resumePlay);
   } else if (v) {
@@ -5744,8 +5719,6 @@ const ICO = (() => {
     head: {
       none: box,
       crown: g('<path d="M7 33L9 13l8 9 7-13 7 13 8-9 2 20z" fill="#ffc928"/><rect x="7" y="33" width="34" height="6" rx="2" fill="#f2b632"/><circle cx="24" cy="36" r="2.6" fill="#e0243f"/>', '#7a4b00'),
-      helm: g('<path d="M10 32c0-13 6-21 14-21s14 8 14 21v5H10z" fill="#c9d4e3"/><path d="M10 29h28v5H10z" fill="#5d7fb8"/><path d="M17 21h14v4H17z" fill="#1b2f57"/><path d="M24 11c2-6 9-8 14-5-5 1-8 4-9 8z" fill="#3f78c9"/>'),
-      witch: g('<path d="M25 4l10 27H13z" fill="#6b3fa0"/><ellipse cx="24" cy="34" rx="20" ry="5.5" fill="#7d4cb8"/><path d="M15 26h18v4H15z" fill="#ffc928"/>', '#2a1640'),
     },
     body: {
       none: box,
@@ -5759,7 +5732,11 @@ const ICO = (() => {
   };
 })();
 const BLADE_HEX = { none: '#e8eef6', fire: '#ff9b3d', ice: '#bff3ff', thunder: '#ffe12e', wind: '#8ee8c2' };
-// 小さな絵（アイコン）：3Dの形をそのまま小さな絵にする（1つにつき1回だけ描いて覚えておく）。build(sc) は場面に形を置いて、あとで捨てる物の一覧を返す
+// 小さな絵（アイコン）：ふだんは img/gear/ の絵を使う（その場で3Dから全部描くと、そうび画面を最初に開くときに止まるため。2026-12-25）。
+// **形・色を変えたら `bash tools/test/run.sh thumbs.js` で作り直す**（`"thumbs.js check"` は、作り直しわすれを調べる）。工房で色を変えた武器だけ、今までどおりその場で描く
+const THUMB_LIVE = Net.mock && /[?&]thumbs/.test(location.search);   // 絵を作る道具のとき
+const thumbUrl = (kind, id) => `img/gear/${kind}-${id}.webp`;
+// その場で描く：3Dの形をそのまま小さな絵にする（1つにつき1回だけ描いて覚えておく）。build(sc) は場面に形を置いて、あとで捨てる物の一覧を返す
 const THUMB = {};
 function thumb(key, build) {
   if (key in THUMB) return THUMB[key];
@@ -5785,6 +5762,7 @@ function thumb(key, build) {
 }
 function weaponThumb(id) {
   if (!WK || !WK.has(id)) return null;
+  if (!THUMB_LIVE && !GD.look[id]) return thumbUrl('weapon', id);
   return thumb('w:' + id, sc => {
     const w = buildWeapon(id), off = w.userData.off;
     if (w.userData.glove) {
@@ -5815,6 +5793,7 @@ function weaponThumb(id) {
 // 頭と体の装備（js/gear.js で作った物）：頭は少し横から、体はうしろ（表）から
 function gearThumb(kind, id) {
   if (!GK || !GK.has(kind, id)) return null;
+  if (!THUMB_LIVE) return thumbUrl(kind, id);
   return thumb(kind + ':' + id, sc => {
     const it = new THREE.Group(), turn = new THREE.Group(); buildGear({ head: it, back: it, torso: it }, { head: kind === 'head' ? id : 'none', body: kind === 'body' ? id : 'none' });
     const bb = new THREE.Box3().setFromObject(it), c = bb.getCenter(V3(0, 0, 0)), z = bb.getSize(V3(0, 0, 0));
@@ -5837,10 +5816,10 @@ function gearIcon(kind, id) {
   return (kind === 'head' ? ICO.head : ICO.body)[id] || ICO.head.none;
 }
 const KIND = { head: { name: '頭', list: HEADS }, body: { name: '体', list: BODIES }, weapon: { name: '武器' }, sub: { name: 'サブ武器' } };
-// 装備の効果（そうび画面に出す文字）。武器・頭・体の表に fx: [['up', 'こうげき ＋10%'], ['down', 'すばやさ －5%'], ['sp', '特殊能力の説明']] と書くと出る。
-// ['set', '…'] は そろいの装備のしるし。2回目の15種には中身がある（しくみは js/gimmick.js）。ほかの装備と武器はまだ決めていない（2026-12-24 作者：補正・特殊能力・デメリットを付ける予定。上がるだけの物があってもよい・ともだち対戦でも効く）
-const FXM = { up: '▲', down: '▼', sp: '★', set: '＋' };
-const fxHtml = it => `<span class="fxs">${it && it.fx && it.fx.length ? it.fx.map(([k, t]) => `<span class="${k}">${FXM[k]} ${esc(t)}</span>`).join('') : '<span class="no">なし</span>'}</span>`;
+// 装備の効果の文字（そうび・ずかん）。頭と体は GIM.text（実際の数字から作る）、武器は表に fx: [['up', '…']] と書くと出る（まだ全部なし）。full は くわしく（数字つき）
+const FXM = { up: '▲', down: '▼', sp: '★' };
+const fxOf = (kind, id, full) => kind === 'head' || kind === 'body' ? GIM.text(kind, id, full) : (WEAPONS[id] || {}).fx || [];
+const fxHtml = (L, no = 'なし') => `<span class="fxs">${L.length ? L.map(([k, t]) => `<span class="${k}">${FXM[k]} ${esc(t)}</span>`).join('') : `<span class="no">${no}</span>`}</span>`;
 // 武器の種類ごとに、その種類で選べる属性の武器
 const variants = t => WLIST.filter(id => wType(id) === t);
 // 武器を1本ずつ並べる（そうび・ずかん）
@@ -5849,8 +5828,12 @@ const fitN = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? .55 : 1),
 // 「プロペラ・パイロットキャップ」のように長い名前は、・ で2行にする（1行だと 5px になって読めない）
 const fitSpan = t => { const i = t.length > 10 ? t.indexOf('・') : -1; return i < 0 ? `<span style="--n:${fitN(t)}">${esc(t)}</span>` : `<span class="two" style="--n:${Math.max(fitN(t.slice(0, i + 1)), fitN(t.slice(i + 1)))}">${esc(t.slice(0, i + 1))}<br>${esc(t.slice(i + 1))}</span>`; };
 // アイテム欄の武器の名前：長い名前は「バーニング／ソード」のように2行にする
-const slotName = t => { const m = t.length > 5 && t.match(/^(.+?)(ソード|ブレード|ファング|ブラスター)$/); return m ? `<span class="two" style="--n:${Math.max(fitN(m[1]), fitN(m[2]))}">${esc(m[1])}<br>${esc(m[2])}</span>` : fitSpan(t); };
-const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}${fitSpan(wName(id))}${WEAPONS[id] && WEAPONS[id].box ? '<em class="box">宝箱</em>' : wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
+const WCUT = /^(.+?)(ソード|ブレード|ファング|ブラスター|スナイパー|ナックル|バズーカ)$/;
+const slotName = t => { const m = t.length > 5 && t.match(WCUT); return m ? `<span class="two" style="--n:${Math.max(fitN(m[1]), fitN(m[2]))}">${esc(m[1])}<br>${esc(m[2])}</span>` : fitSpan(t); };
+// 一覧のカードの名前：どのカードも同じ大きさの字で、多くて2行（作者 2026-12-25「文字の大きさがバラバラ」）。1行は7文字まで入る。それより長い行だけ小さくする（--n）
+const cardOf = (kind, id) => { const o = KIND[kind] && KIND[kind].list && KIND[kind].list[id]; return o ? o.card || o.name : id; };
+const cardSpan = t => { const L = t.includes('|') ? t.split('|') : t.length > 7 && WCUT.test(t) ? t.match(WCUT).slice(1) : [t]; return `<span style="--n:${Math.max(7, ...L.map(fitN))}">${L.map(esc).join('<br>')}</span>`; };
+const weaponCell = (id, sel) => `<button class="cell wc${sel ? ' sel' : ''}" data-id="${id}" aria-pressed="${!!sel}">${gearIcon('weapon', id)}${cardSpan(wName(id))}${WEAPONS[id] && WEAPONS[id].box ? '<em class="box">宝箱</em>' : wElem(id) !== 'none' ? `<em class="el ${wElem(id)}">${ELEM[wElem(id)].name}</em>` : ''}</button>`;
 // おしらせ（2026-12-17 作者「ベータ版なので更新しなくていい。ボタンと表示だけ残す」→ 空にした。前のおしらせは docs/changelog.md。出したいときは工房の「おしらせ」から足す）
 const NEWS = [];
 // 工房で足したおしらせ（日付の新しい順。同じ日ならコードのおしらせより前）
@@ -5939,6 +5922,7 @@ function goHome(msg, card) {
   syncGs();
 }
 function renderHome() {
+  setTimeout(warmThumbs, 800);   // ホームの絵が出てから
   $('#h-name').textContent = myName();
   $('#h-wins').textContent = `CPU戦 ${save.wins.cpu}勝・対人戦 ${save.wins.online}勝`;
 }
@@ -6405,13 +6389,17 @@ function viewCamera(dt) {
 // ホームの「そうび」と、れんしゅうのポーズの「そうび」（paused）で同じ物を使う。ちがうのは、書く所（EQK）と、ポーズでは3Dのペンペンにさわらないこと（付けかえるのは「つづける」のとき＝resumePlay）
 // top：ポーズの一覧のスクロールの位置（つづけて試すときに、開くたびに一番上にもどらないように）
 const EQ = { slot: 'weapon', wf: 'all', det: false, top: {} };
-const EQK = () => paused ? { slots: $('#pz-slots'), pk: $('#pz-pick'), id: 'pe' } : { slots: $('#e-slots'), pk: $('#e-pick'), id: 'e' };
+// inf：選んだ物の名前・効果・「くわしく」。一覧をせまくしないように、ホームでは左のペンペンの上、ポーズでは「つづける」の横に出す（2026-12-25 作者「白いバーが常に下にあるから選びにくい」）
+const EQK = () => paused ? { slots: $('#pz-slots'), pk: $('#pz-pick'), inf: $('#pz-inf'), id: 'pe' } : { slots: $('#e-slots'), pk: $('#e-pick'), inf: $('#e-inf'), id: 'e' };
 // 技を見せる：カメラを横へ回して少し引き、終わったら正面へもどす（lob.show：見せている残りの秒）
 function showAct(k) { lob.show = .9; lob.back = 0; lob.to = -1.15; lob.zoom = Math.max(lob.zoom, k === 'sp' ? 2 : 1.35); lobAct(k); }
+// 小さな絵を先に読んでおく（そうびを開いたときに、絵があとから出てこないように）
+let thWarm = false;
+function warmThumbs() { if (thWarm || THUMB_LIVE) return; thWarm = true; for (const k of ['head', 'body']) for (const id of Object.keys(KIND[k].list)) { const u = gearThumb(k, id); if (u) new Image().src = u; } for (const id of WLIST) { const u = weaponThumb(id); if (u) new Image().src = u; } }
 function goEquip() { gs = 'equip'; EQ.det = false; Object.assign(lob, { a: 0, p: .1, zoom: 1, idle: 0, to: null, show: 0 }); zkClear(); if (player) player.hidden = false; renderEquip(); syncGs(); }
 function renderEquip() {
   const e = save.eq;
-  const rows = [['head', HEADS[e.head].name, gearIcon('head', e.head)], ['body', BODIES[e.body].name, gearIcon('body', e.body)], ['weapon', wName(e.weapon), gearIcon('weapon', e.weapon)],
+  const rows = [['head', cardOf('head', e.head).replace('|', ''), gearIcon('head', e.head)], ['body', cardOf('body', e.body).replace('|', ''), gearIcon('body', e.body)], ['weapon', wName(e.weapon), gearIcon('weapon', e.weapon)],
     ['sub', e.sub === 'none' ? 'なし' : wName(e.sub), e.sub === 'none' ? ICO.head.none : gearIcon('weapon', e.sub)]];
   // サブ武器の枠を選んでいる間は、サブ武器を持たせて見せる
   const show = EQ.slot === 'sub' && e.sub !== 'none' ? e.sub : e.weapon;
@@ -6431,31 +6419,28 @@ function equipSet(kind, id) {
 }
 let pickKey = '';   // 同じ一覧を描き直すときは、スクロールの位置を残す
 function renderPick() {
-  const k = EQ.slot, { pk, id: q } = EQK(), wpn = k === 'weapon' || k === 'sub', id = save.eq[k], none = id === 'none';
-  if (EQ.det && wpn && !(k === 'sub' && none)) { pickKey = ''; renderDetail(pk, id); return; }
-  EQ.det = false;
+  const k = EQ.slot, { pk } = EQK(), wpn = k === 'weapon' || k === 'sub', id = save.eq[k], none = id === 'none' && k !== 'weapon';
+  if (EQ.det && !none) { pickKey = ''; renderInf(); renderDetail(pk, k, id); return; }
+  EQ.det = false; renderInf();
   const key = k + (wpn ? EQ.wf : ''), old = pk.querySelector('.grid'), top = key === pickKey && old ? old.scrollTop : paused ? EQ.top[key] || 0 : -1; pickKey = key;
-  let head, cells, inf, pair = null;
+  // 同じ一覧なら、選んだしるしだけを変える（全部作りなおすと、押すたびに重い）
+  const same = key + (k === 'sub' ? '/' + save.eq.weapon : '');
+  if (old && old.dataset.same === same) { old.querySelectorAll('.cell').forEach(b => { const on = b.dataset.id === id; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); }); return; }
+  let head, cells;
   if (wpn) {
     // 持っている武器を1本ずつ並べる。上のボタンで種類ごとに絞り込める（サブ武器は先頭に「なし」。メインの武器は出さない）
     const sub = k === 'sub', types = ['all', ...Object.keys(WT).filter(tk => !WT[tk].wip && !WT[tk].box)];   // 宝箱の武器（box）は、そうびでは選べない
     if (!types.includes(EQ.wf)) EQ.wf = 'all';
     const list = WLIST.filter(w => owned('weapon', w) && !WEAPONS[w].box && (EQ.wf === 'all' || wType(w) === EQ.wf) && !(sub && (w === 'none' || w === save.eq.weapon)));
     head = `<div class="ech">${types.map(tk => `<button class="${EQ.wf === tk ? 'sel' : ''}" data-f="${tk}" aria-pressed="${EQ.wf === tk}">${tk === 'all' ? 'すべて' : WT[tk].name}</button>`).join('')}</div>`;
-    cells = (sub ? `<button class="cell wc${none ? ' sel' : ''}" data-id="none" aria-pressed="${none}">${ICO.head.none}${fitSpan('なし')}</button>` : '') + list.map(w => weaponCell(w, w === id)).join('');
-    const t = wType(id), e = wElem(id), W = !WT[t].noSk && wStats(id);
-    inf = sub && none ? '<h3>サブ武器なし</h3><p>試合中に持ち替えられる、2本目の武器です</p><p>近い武器と遠い武器の組み合わせがおすすめ</p>'
-      : `<h3>${esc(wName(id))}<small>${e === 'none' ? '' : `［${ELEM[e].name}］`}${t === 'none' ? '' : WT[t].name}</small></h3><p><i>スキル</i>${esc(W.sk.name)}<i>必殺技</i>${esc(W.sp.name)}</p><p><i>効果</i>${fxHtml(WEAPONS[id])}</p><button class="ybtn" id="${q}-det">くわしく</button>`;
+    cells = (sub ? `<button class="cell wc${none ? ' sel' : ''}" data-id="none" aria-pressed="${none}">${ICO.head.none}${cardSpan('なし')}</button>` : '') + list.map(w => weaponCell(w, w === id)).join('');
   } else {
-    const L = KIND[k].list, it = L[id];
-    head = `<div class="ettl">${k === 'body' ? '体につける物を1つ' : '頭にかぶる物を1つ'}</div>`;
-    cells = Object.keys(L).map(x => `<button class="cell${x === id ? ' sel' : ''}${L[x].wip ? ' wip' : ''}" data-id="${x}" aria-pressed="${x === id}">${gearIcon(k, x)}${fitSpan(L[x].name)}${L[x].wip ? '<em>準備中</em>' : ''}</button>`).join('');
-    // そろいの装備：頭と体をいっぺんに付けるボタン（能力は、そろえると全部効くため）
-    pair = GIM.pair(k, id); const has = pair && save.eq[k === 'head' ? 'body' : 'head'] === pair, role = it.role || 'ペンペンそのままの姿';
-    inf = `<h3>${none ? `${KIND[k].name}の装備なし` : esc(it.name)}</h3><p class="rl" style="--n:${fitN(role)}">${esc(role)}</p><p class="wfx"><i>効果</i>${fxHtml(it)}</p>${pair ? `<button class="ybtn" id="${q}-set"${has ? ' disabled' : ''}>${has ? 'セット中' : 'セットで付ける'}</button>` : ''}`;
+    const L = KIND[k].list;
+    head = `<div class="ettl">${k === 'body' ? '体につける物を1つ' : '頭にかぶる物を1つ'}<small>${k === 'body' ? '動きが変わる能力がつく' : '数字が上がる・下がる'}</small></div>`;
+    cells = Object.keys(L).map(x => `<button class="cell${x === id ? ' sel' : ''}${L[x].wip ? ' wip' : ''}" data-id="${x}" aria-pressed="${x === id}">${gearIcon(k, x)}${cardSpan(cardOf(k, x))}${L[x].wip ? '<em>準備中</em>' : ''}</button>`).join('');
   }
-  pk.innerHTML = `${head}<div class="grid wgrid">${cells}</div><div class="einf${pair ? ' st' : ''}">${inf}</div>`;
-  const g = pk.querySelector('.grid');
+  pk.innerHTML = `${head}<div class="grid wgrid">${cells}</div>`;
+  const g = pk.querySelector('.grid'); g.dataset.same = same;
   requestAnimationFrame(() => moreHint(g));
   if (top >= 0) g.scrollTop = top;   // 開いたとき・種類を変えたときは一番上から（選んだ物まで飛ばすと、上の素手・片手剣が隠れて「ない」ように見えた）
   pk.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { EQ.wf = b.dataset.f; renderPick(); }));
@@ -6464,16 +6449,22 @@ function renderPick() {
     if (L && L[x].wip) { toast(`${L[x].name}はまだ作っていません（ずかんで予定が見られます）`); return; }
     equipSet(k, x);
   }));
-  const b1 = pk.querySelector(`#${q}-det`), b2 = pk.querySelector(`#${q}-set`);
-  if (b1) b1.addEventListener('click', () => { EQ.det = true; renderPick(); });
-  if (b2) b2.addEventListener('click', () => { save.eq[k === 'head' ? 'body' : 'head'] = pair; equipSet(k, id); });
 }
-// くわしい説明：右側を全部使って大きな字で。「見る」で左のペンペンが技をやってみせる
-function renderDetail(pk, id) {
-  const t = wType(id), e = wElem(id), W = wStats(id), q = EQK().id;
+// 選んだ物の名前・効果（短い文字）・「くわしく」
+function renderInf() {
+  const k = EQ.slot, { inf, id: q } = EQK(), wpn = k === 'weapon' || k === 'sub', id = save.eq[k], none = id === 'none' && k !== 'weapon'; let h, t;
+  if (none) { h = k === 'sub' ? 'サブ武器なし' : `${KIND[k].name}の装備なし`; t = k === 'sub' ? '試合中に持ち替えられる2本目の武器' : 'ペンペンそのままの姿'; }
+  else if (wpn) { const W = wStats(id), e = wElem(id); h = `${esc(wName(id))}${e === 'none' ? '' : `<small>［${ELEM[e].name}］</small>`}`; t = `<span><i>スキル</i>${esc(W.sk.name)}</span> <span><i>必殺技</i>${esc(W.sp.name)}</span>`; }
+  else { h = esc(KIND[k].list[id].name); t = `<i>効果</i>${fxHtml(fxOf(k, id), 'これから付ける')}`; }
+  inf.innerHTML = `<div><h3 style="--n:${fitN(none ? h : wpn ? wName(id) + '［炎' : KIND[k].list[id].name)}">${h}</h3><p>${t}</p></div>${none || EQ.det ? '' : `<button class="ybtn" id="${q}-det">くわしく</button>`}`;
+  const b = $(`#${q}-det`); if (b) b.addEventListener('click', () => { EQ.det = true; renderPick(); });
+}
+// くわしい説明：右側を全部使って大きな字で（効果は数字つき）。「見る」で左のペンペンが技をやってみせる
+function renderDetail(pk, k, id) {
+  const wpn = k === 'weapon' || k === 'sub', t = wpn ? wType(id) : 'none', e = wpn ? wElem(id) : 'none', W = wpn && wStats(id), q = EQK().id, it = wpn ? WEAPONS[id] : KIND[k].list[id];
   const row = (k, n, tx, v) => `<div><span class="k">${k}</span><p>${n ? `<b>${esc(n)}</b>` : ''}${tx}</p>${v && !paused ? `<button class="ybtn" data-show="${v}">▶ 見る</button>` : ''}</div>`;
-  pk.innerHTML = `<div class="edh">${gearIcon('weapon', id)}<h3>${esc(wName(id))}<small>${e === 'none' ? '' : `［${ELEM[e].name}］`}${t === 'none' ? '' : WT[t].name}</small></h3><button class="ybtn" id="${q}-list">一覧へもどる</button></div>
-    <div class="edet">${row('スキル', W.sk.name, esc(W.sk.note), 'skl')}${row('必殺技', W.sp.name, esc(W.sp.note), 'sp')}${row('効果', '', fxHtml(WEAPONS[id]))}${t === 'none' ? '' : row('属性', ELEM[e].name, ELEM[e].note)}${row('使い方', WT[t].name, esc(WT[t].role))}${row('見た目', '', esc(WEAPONS[id].desc))}</div>`;
+  pk.innerHTML = `<div class="edh">${gearIcon(wpn ? 'weapon' : k, id)}<h3>${esc(it.name)}<small>${wpn ? (e === 'none' ? '' : `［${ELEM[e].name}］`) + (t === 'none' ? '' : WT[t].name) : KIND[k].name + 'の装備'}</small></h3><button class="ybtn" id="${q}-list">一覧へもどる</button></div>
+    <div class="edet">${wpn ? row('スキル', W.sk.name, esc(W.sk.note), 'skl') + row('必殺技', W.sp.name, esc(W.sp.note), 'sp') : ''}${row('効果', k === 'body' && fxOf(k, id).length ? fxOf(k, id)[0][1] : '', fxHtml(fxOf(k, id, true), wpn ? 'なし' : 'これから付ける'))}${t === 'none' ? '' : row('属性', ELEM[e].name, ELEM[e].note) + row('使い方', WT[t].name, esc(WT[t].role))}${row('見た目', '', esc(wpn ? it.desc : it.role || ''))}</div>`;
   pk.querySelector(`#${q}-list`).addEventListener('click', () => { EQ.det = false; renderPick(); });
   pk.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => showAct(b.dataset.show)));
 }
@@ -6499,7 +6490,7 @@ function renderZukan() {
   $('#z-tabs').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zk.tab = b.dataset.z; zk.id = ''; zk.hold = zk.det = false; renderZukan(); }));
   const all = ['weapon', 'head', 'body'].flatMap(k => zkItems(k).map(o => ({ ...o, k }))).filter(o => o.id !== 'none'), got = all.filter(o => !o.wip && owned(o.k, o.id)).length; $('#z-num').innerHTML = `あつめた数 <b>${got} / ${all.length}</b>`;
   const g = $('#z-list'), top = g.dataset.tab === zk.tab ? g.scrollTop : 0; g.dataset.tab = zk.tab;
-  g.innerHTML = items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}${fitSpan(zkName(zk.tab, o.id))}${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('');
+  g.innerHTML = items.map(o => zk.tab === 'weapon' && !o.wip ? weaponCell(o.id, o.id === zk.id) : `<button class="cell${o.id === zk.id ? ' sel' : ''}${o.wip ? ' wip' : ''}" data-id="${o.id}" aria-pressed="${o.id === zk.id}">${gearIcon(zk.tab, o.id)}${cardSpan(zk.tab === 'weapon' ? zkName(zk.tab, o.id) : cardOf(zk.tab, o.id))}${o.box ? '<em class="box">宝箱</em>' : o.wip ? '<em>準備中</em>' : ''}</button>`).join('');
   g.scrollTop = top; requestAnimationFrame(() => moreHint(g));
   g.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { zk.id = b.dataset.id; renderZukan(); }));
   zkInfo(); zkShow();
@@ -6517,7 +6508,7 @@ function zkInfo() {
   $('#z-more').addEventListener('click', () => { zk.det = !zk.det; zkInfo(); });
   if (zk.det) {
     const row = (k, n, tx) => `<div><span class="k">${k}</span><p>${n ? `<b>${esc(n)}</b>` : ''}${tx}</p></div>`;
-    $('#z-det').innerHTML = (W ? row('スキル', W.sk.name, esc(W.sk.note)) + row('必殺技', W.sp.name, esc(W.sp.note)) : '') + row('効果', '', wip ? '未定' : fxHtml(it)) + (t && t !== 'none' ? row('属性', ELEM[e].name, ELEM[e].note) : '')
+    $('#z-det').innerHTML = (W ? row('スキル', W.sk.name, esc(W.sk.note)) + row('必殺技', W.sp.name, esc(W.sp.note)) : '') + row('効果', '', wip ? '未定' : fxHtml(fxOf(tab, id, true), wpn ? 'なし' : 'これから付ける')) + (t && t !== 'none' ? row('属性', ELEM[e].name, ELEM[e].note) : '')
       + (t ? row('使い方', WT[t].name, esc(WT[t].role)) + row('見た目', '', esc(it.desc)) : row('とくちょう', '', esc(it.role || ''))) + row('入手', '', get + (box ? '。試合中に宝箱から出たときだけ、アイテム欄の4つ目のマスで使える' : ''));
     $('#z-det').scrollTop = 0;
   }
@@ -6732,7 +6723,7 @@ function leaveRoom(msg) {
 function sendState(f, force) {
   if (!online || !match || !room) return;
   const now = performance.now(), code = STATES.indexOf(f.state);
-  const fl = (f.iT > 0 ? 1 : 0) | (f.burnT > 0 ? 2 : 0) | (f.slowT > 0 ? 4 : 0) | (f.shockT > 0 ? 8 : 0) | GIM.flags(f);   // 16 飛んでいる・32 フィーバー（GIM）
+  const fl = (f.iT > 0 ? 1 : 0) | (f.burnT > 0 ? 2 : 0) | (f.slowT > 0 ? 4 : 0) | (f.shockT > 0 ? 8 : 0) | GIM.flags(f);   // 16 飛んでいる・32 フィーバー・64 身代わりが出た（GIM）
   const key = `${code}|${f.atkId}|${f.weapon}|${f.head}|${f.body}|${Math.ceil(f.hp)}|${fl}`;
   // スナイパーがねらっている間は、向きとねらいの上下をこまかく送る（相手の画面の赤い線がずれないように）
   const aim = WT[f.wt].scope && (f.state === 'charge' || f.state === 'special');
@@ -6756,7 +6747,7 @@ function applyHit(o, dmg, src, kbv, effect, cw, nf, x, pk) {
   // 強さの倍率（1人用の自分だけ。自分の爆風が自分に当たるときは増やさない）。引きよせ（ロケットパンチ）の距離は変えない
   if (src && src.pw && src !== o) { dmg *= powMul(src, pk); if (kbv && !(x && x.pull) && src.pw.knock) kbv = kbv.clone().multiplyScalar(1 + src.pw.knock); }
   dmg = GIM.deal(src, o, dmg); kbv = GIM.push(src, o, kbv, x);   // 装備の特殊能力
-  if (o.owned) { const hit = o.hurt(dmg, src, false, kbv, effect, cw, nf, x || null); if (hit) GIM.landed(src, o, x); return hit; }
+  if (o.owned) { const hit = o.hurt(dmg, src, false, kbv, effect, cw, nf, x || null); if (hit) GIM.landed(src, o, x, dmg); return hit; }
   if (!o.alive) return false;
   const ev = { k: 'hit', to: o.id, by: src ? src.id : null, d: r2(dmg), kb: kbv ? [r2(kbv.x), r2(kbv.z)] : null, e: effect || null };
   if (cw && cw !== 1) ev.w = r2(cw);
@@ -6770,7 +6761,7 @@ function applyHit(o, dmg, src, kbv, effect, cw, nf, x, pk) {
   if (src && src !== o) src.dealt += dmg;
   o.flash = .12; hitSnd(o, effect);
   dmgText(o, dmg, '#ffffff');
-  sparks(o.pos.clone().add(V3(0, .9, 0)), EFX_COL[effect] || 0xfff2b0, 10, 5); GIM.landed(src, o, x);
+  sparks(o.pos.clone().add(V3(0, .9, 0)), EFX_COL[effect] || 0xfff2b0, 10, 5); GIM.landed(src, o, x, dmg);
   return true;
 }
 // 届いた当たりの追加（グローブ）を、決まった名前と範囲の数字だけにする
@@ -7777,7 +7768,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { GIM, get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
+if (Net.mock) window.__dbg = { GIM, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
