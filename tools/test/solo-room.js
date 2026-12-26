@@ -2,6 +2,14 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 
+// 王冠・マントの細かさに左右されず、同じ装備でマップの重さを測る。
+async function prepare(page) {
+  await require('./font.js')(page);
+  await page.addInitScript(() => localStorage.setItem('penpen-save', JSON.stringify({
+    eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' },
+  })));
+}
+
 async function room(checks) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
@@ -15,7 +23,7 @@ async function room(checks) {
     };
     await page.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript',
       path: __dirname + '/.cache/three.min.js' }));
-    await require('./font.js')(page);
+    await prepare(page);
     await page.goto('http://localhost:8765/index.html?mock');
     await page.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
     await page.click('#t-tap'); await page.click('#h-solo'); await page.waitForSelector('#solo-go');
@@ -64,6 +72,7 @@ async function room(checks) {
   }
 }
 module.exports = room;
+module.exports.prepare = prepare;
 
 if (require.main === module) room(async (page, ok) => {
     // 影の描画も含めて数える。
