@@ -76,7 +76,7 @@ window.WeaponKit2 = function (L) {
   // ----- ペンペンマーク（お腹のチューリップと同じ線 MARK の点を間引く。とがりと谷は残す） -----
   const thinMark = step => MARK.filter((p, i, A) => { const n = A.length, a = A[(i + n - 1) % n][1], b = A[(i + 1) % n][1]; return (p[1] - a) * (b - p[1]) <= 0 || abs(p[0]) < 1e-6 || i % step === 0; });
   const TUL = thinMark(3), TUM = thinMark(2);
-  // **ペンペンマーク**：お腹のマークと同じ、3つとがった1枚の形。**花びらに割らない・石で隠さない**（作者 2026-12-27「別のマークになっている」）。かっこよさは、ふちの面取り・厚み・はめこむ素材・つやで出す
+  // ペンペンマーク（1枚の形）：お腹のマークと同じ、3つとがった形。ふちの面取り・厚み・はめこむ素材・つやを付ける。花びらに割る形は下の tulip。どちらを使うか・石や色や形をどうするかは、武器ごとにかっこいい方を選ぶ（docs/weapons.md「ペンペンマークの考え方」）
   //   m 置き方・h 高さ・mt ふちの材質・o { face まん中にはめこむ材質（なしは1枚板）, d 厚み, fold まん中で折る（左右の明るさだけ変える）, line 輪郭線, U, W }
   function mark(B, m, h, mt, o = {}) {
     const d = o.d || h * .16, U = o.U || [0, 1, 0], W = o.W || [-1, 0, 0], S = scale(TUM, h), X = Tris(), Y = Tris(), cy = -.12 * h, fm = o.face || mt, bev = h * .035;
@@ -89,7 +89,7 @@ window.WeaponKit2 = function (L) {
     if (!o.fold) for (const [x0, w] of [[-.2, .11], [-.045, .035]]) Y.quad(m((x0 - .1) * h, -.3 * h, z + .0012), m((x0 - .1 + w) * h, -.3 * h, z + .0012), m((x0 + .1 + w) * h, .02 * h, z + .0012), m((x0 + .1) * h, .02 * h, z + .0012), tone(fm, .62));
     B.on(fm).add(Y.geo(), undefined, undefined, false);
   }
-  // 面を割ったマーク（アイアンソードだけ。**ほかの武器では使わない** → 上の mark を使う）：外の輪 → 面取り → まん中（石の下）へ高くなる面。3枚の花びらそれぞれの左を明るく・右を暗く
+  // 花びらに面を割ったマーク（アイアンソード＋盾）：外の輪 → 面取り → まん中（石の下）へ高くなる面。3枚の花びらそれぞれの左を明るく・右を暗く
   function tulip(B, m, P, h, d0, d1, d2, mt, U, W, cy = -.13) {
     const S = scale(P, h), I = ins(S, h * .035), X = Tris(), cs = [tone(mt, .62), tone(mt, .12), tone(mt, -.62)], n = I.length, c = [0, cy * h];
     rings(X, m, [[S, d0], [S, d1 - h * .03, tone(mt, -.75)], [I, d1, cs]], U, W);
