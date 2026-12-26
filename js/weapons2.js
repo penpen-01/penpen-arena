@@ -282,7 +282,8 @@ window.WeaponKit2 = function (L) {
     const at = (i, sd, k, s) => { const q = R[i], w = sd > 0 ? q.l : q.r; return m(K[i][0] + sd * q.nx * w * k, K[i][1] + sd * q.ny * w * k, d0 + s * q.h * (1 - k)); };
     const kk = (b, i) => b >= L.length ? 0 : b ? L[b][1] * Math.sqrt(max(0, 1 - R[i].t / L[b][2])) : 1;
     L.forEach(([mt, , , hi, lo], b) => { const X = Tris(); for (const s of o.back === false ? [1] : [1, -1]) for (const sd of [1, -1]) for (let i = 1; i < n; i++) { const k0 = kk(b, i - 1), k1 = kk(b, i), j0 = kk(b + 1, i - 1), j1 = kk(b + 1, i); if (k0 - j0 < 1e-4 && k1 - j1 < 1e-4) continue; Q(X, at(i - 1, sd, k0, s), at(i, sd, k1, s), at(i, sd, j1, s), at(i - 1, sd, j0, s), tone(mt, (sd > 0 ? hi : lo) + (o.alt ? (i % 2 ? o.alt : -o.alt) : 0)), m.f.map(v => v * s)); }
-      B.on(mt).add(X.geo(), undefined, undefined, !b && o.line !== false && o.back !== false); });
+      B.on(mt).add(X.geo(), undefined, undefined, L.length < 2 && o.line !== false && o.back !== false); });
+    if (o.back !== false && o.line !== false && L.length > 1) { const H = Tris(); for (const s of [1, -1]) for (const sd of [1, -1]) for (let i = 1; i < n; i++) Q(H, at(i - 1, sd, 1, s), at(i, sd, 1, s), at(i, sd, 0, s), at(i - 1, sd, 0, s), 0, m.f.map(v => v * s)); const g = H.geo(); outlineNormals(g); B.add(g, C.ink); }   // 輪郭線：色の層に関係なく、ふちから まん中の折れ目まで（層のふちで切ると、ななめから見た片側の線が消える）
     if (o.back === false && o.line !== false) { const e = (i, sd) => [K[i][0] + sd * R[i].nx * (sd > 0 ? R[i].l : R[i].r), K[i][1] + sd * R[i].ny * (sd > 0 ? R[i].l : R[i].r)], P = K.map((_, i) => e(i, -1)); for (let i = n - 2; i >= 0; i--) P.push(e(i, 1)); around(B, P, m, d0 + .001); }   // 面にのせる形：まわりのふち線
   }
   // 面にはる細い線（ひび・ルーン・すじ）。L = [[a, b]…]、太さは w0 → w1。m の面の高さ d
@@ -811,6 +812,45 @@ window.WeaponKit2 = function (L) {
     return { parts: B.done(), tipZ: .5, tipY: by, len: .72, gun: true };
   }
 
+  // ===== フラッシュブラスター（太陽の光線銃） =====
+  // 胴：うしろは大きな太陽の円盤（金のふち・光る光線の面・花びらを割った金のマークに黄色い石）、前は真珠色のくさび形で、円盤から光線が3本のびる
+  // うしろのふちから光線のとげ。筒のまわりに、光線を面で割った太陽の輪。銃口は八つの星形。上は、金のツメがつかむ光の結晶
+  const ringM = (cy, z0, a, k = 0, y0 = 0) => { const c = cos(a), s = sin(a), m = (x, y, d) => [c * y + s * x, cy + s * y - c * x, z0 + d + (y - y0) * k]; m.f = [0, 0, 1]; return m; };   // 筒のまわりに放射に置く（y が外）
+  function sunGun(R) {
+    const B = Bag(), gd = R.frame, pe = R.panel, gl = R.glow, gw = R.ray, dk = R.dark, by = .115, { U, W } = GUO, sm = s => sideM(s), cy = .112, cz = -.09;
+    // 前の胴（真珠色）
+    const P0 = [[.042, -.06], [.19, -.07], [.204, .0], [.196, .07], [.168, .15], [.158, .214], [.076, .214], [.066, .16], [.038, .1], [.034, .02]];
+    slab(B, pe, P0, [[0, 0], [0, .038, [.1, -.35, -.85]], [.013, .052, [.9, .1, -.6]]], [[.45, .89], [.07, .1, .125, .137], [-.12, .5, -.12, .5, -.12]], GUO);
+    for (const s of [1, -1]) for (const [a, l, w] of [[.3, .235, .017], [-.02, .272, .021], [-.36, .205, .016]]) { const c = cos(a), n = sin(a), f = t => [cy + n * t, cz + c * t], m = sm(s); leaf(B, m, [[...f(.07), w * .7], [...f(.12), w], [...f(l * .72), w * .62], [...f(l), 0]], .011, s > 0 ? [[gd, 1, 1.01, -.45, .5], [gl, .5, .85, 0, .45]] : [[gd, 1, 1.01, .5, -.45], [gl, .5, .85, .45, 0]], { back: false, d: .0555 }); }
+    // うしろの光線のとげ
+    for (const [a, l, w] of [[132, .17, .019], [157, .14, .016], [181, .137, .018], [205, .142, .016], [229, .172, .019]]) { const c = cos(a / 180 * PI), n = sin(a / 180 * PI), f = t => [cy + n * t, cz + c * t]; leaf(B, midM, [[...f(.07), w], [...f(.092), w * 1.05], [...f(mix(.092, l, .5)), w * .62], [...f(l), 0]], .022, [[gd, 1, 1.01, .45, -.5], [gl, .55, .85, .4, 0]]); }
+    // 太陽の円盤
+    const D = ngonP(12, .09, .5, cy, cz), T0 = slab(B, gd, D, [[0, 0], [0, .05, [.4, -.1, -.75]], [.008, .062, [.8, .25, -.55]], [.017, .062, [.25, .15, 0]], [.022, .053, [-.8, -.4, .3]]], null, GUO), N = 24;
+    for (const s of [1, -1]) { const X = Tris(), Y = Tris(), m = sm(s), e = i => { const a = i / N * PI * 2; return [cy + cos(a) * .069, cz + sin(a) * .069]; }; panel(B, gd, T0, .0532, -.5, { ...GUO, s: [s] }); for (let i = 0; i < N; i++) T3(i % 2 ? X : Y, m(cy, cz, .062), m(...e(i - .5), .0545), m(...e(i + .5), .0545), i % 2 ? tone(gw, -.25) : tone(gl, -.55), m.f); B.on(gw).flat(X.geo()); B.on(gl).flat(Y.geo());
+      const M = place([s * .058, cy + .003, cz], [s, 0, 0], [0, 1, 0]); tulip(B, M, TUS, .104, 0, .012, .019, gd, U, W); jewel(B, place([s * .073, cy - .013, cz], [s, 0, 0], [0, 1, 0]), .0185, .018, R.gem, gd, 8); }
+    gunGrip(B, R, { n: 3 }); gunTrigger(B, R, [[.045, .125], [-.012, .135], [-.05, .112], [-.078, .06], [-.074, .02], [-.064, -.02]]);
+    // 上：光の結晶と、金のツメ
+    slab(B, gd, [[.18, -.03], [.21, -.018], [.206, .1], [.17, .135]], [[0, 0], [0, .02, [.3, -.1, -.6]], [.006, .026, [.6, .2, -.4]]], .05, GUO);
+    pipe(B, gl, .228, [[0, -.066], [.03, -.012, -.1], [.032, .06, .15], [0, .158, .35]], 6, { amp: .75 });
+    for (const [z, r] of [[.0, .036], [.066, .037]]) pipe(B, gd, .228, [[r * .8, z - .013], [r, z - .008, -.5], [r, z + .008, .15], [r * .8, z + .013, .5]], 6);
+    // 筒
+    pipe(B, gd, by, [[.05, .2], [.06, .214, -.4], [.06, .238, .15], [.046, .252, .5]], 12); pipe(B, pe, by, [[.044, .248], [.04, .31, 0]], 12); pipe(B, gl, by, [[.04, .305], [.04, .37, .1]], 12, { amp: .4 }); pipe(B, pe, by, [[.04, .365], [.044, .43, 0]], 12);
+    for (const z of [.306, .366]) pipe(B, gd, by, [[.04, z - .01], [.052, z - .006, -.45], [.052, z + .006, .15], [.04, z + .01, .4]], 12);
+    // 太陽の輪
+    const hz = .336; pipe(B, gd, by, [[.07, hz - .012], [.088, hz - .009, -.35], [.088, hz + .009, .15], [.07, hz + .012, .5], [.064, hz, -.6], [.07, hz - .012, -.7]], 16, { a0: PI / 16 });
+    for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * PI * 2; sweep(B, gd, [[cos(a) * .035, by + sin(a) * .035, hz, .008], [cos(a) * .072, by + sin(a) * .072, hz, .008]], 4, { ref: [0, 0, 1], ...GUO }); }
+    for (let i = 0; i < 8; i++) { const l = i % 2 ? .13 : .164, w = i % 2 ? .018 : .021, m = ringM(by, hz, i / 8 * PI * 2 + PI / 2, .3, .085), u = cos(i / 8 * PI * 2 + .9) > 0; leaf(B, m, [[0, .08, w], [0, .092, w], [0, mix(.092, l, .5), w * .58], [0, l, 0]], .017, [[gd, 1, 1.01, u ? .5 : -.1, u ? 0 : -.55], [gl, .56, .88, .5, .05]]); }
+    // 銃口：八つの星
+    const st = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * PI * 2 + PI / 2, r = i % 2 ? .05 : .086; return [cos(a) * r, sin(a) * r]; }), ci = k => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * PI * 2 + PI / 2; return [cos(a) * k, sin(a) * k]; }), X = Tris(), fx = (x, y, d) => [x, by + y, .446 + d], bx = (x, y, d) => [-x, by + y, .446 - d];
+    const cs = tn(gd, [.65, .1, -.55]), fc = q => i => { const a = (i + .5) / 16 * PI * 2 + PI / 2, up = sin(a) * .7 - cos(a) * .5 * q + (i % 2 ? -.35 : .35) * (cos(a) * q > 0 ? -1 : 1) * 0; return tone(gd, clamp(up * .7 + (i % 2 ? .22 : -.18), -.75, .8)); };
+    rings(X, fx, [[st, 0], [st, .008, cs], [ci(.043), .036, fc(1)], [ci(.034), .036, tone(gd, .7)], [ci(.032), .008, tone(gd, -.8)]], [0, 1, 0], [-1, 0, 0]); rings(X, bx, [[st, 0], [st, .006, cs], [ci(.04), .016, fc(-1)]], [0, 1, 0], [1, 0, 0]); B.on(gd).add(X.geo()); fx.f = [0, 0, 1]; around(B, st, fx, .004);
+    pipe(B, gl, by, [[.034, .458], [.02, .47, -.5], [0, .474, .1]], 12, { amp: .2, line: false });
+    // 照門：花びらを割った金のマークに黄色い石
+    slab(B, gd, [[.18, -.146], [.214, -.142], [.214, -.096], [.18, -.088]], [[0, 0], [0, .026, [.3, -.1, -.6]], [.006, .032, [.7, .2, -.4]]], .1, GUO);
+    for (const [m, w] of sightM(.246, -.119, 0)) { tulip(B, m, TUS, .118, .002, .012, .019, gd, U, w); jewel(B, (() => { const j = (x, y, d) => m(x, y - .014, d + .016); j.f = m.f; return j; })(), .0165, .017, R.gem, null, 6); }
+    return { parts: B.done(), tipZ: .5, tipY: by, len: .72, gun: true };
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun }, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun, sun: sunGun }, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };

@@ -1014,7 +1014,7 @@ window.WeaponKit = function (L) {
     },
     // フラッシュブラスター：真珠色の胴に金。筒のまわりに光の輪と光線、銃口は星形。光る所は金色、黄色い宝石
     flash_blaster: {
-      gun: { body: M.gold, panel: M.pearl, barrel: M.goldL, ring: M.gold, glow: M.lumen, grip: M.wrapL, gem: M.topaz, mark: M.gold, muzzle: 'star', halo: { m: M.lumenW, r: .075, n: 8 } },
+      gun: { kit: 'sun', frame: M.gold, trim: M.gold, panel: M.pearl, dark: M.dark, glow: M.lumen, ray: M.lumenW, grip: M.wrapL, gem: M.topaz },
     },
     // サイクロンブラスター：白い胴に銀のふち。筒のまわりに緑に光る羽根車、胴の横に風の渦。緑の宝石
     cyclone_blaster: {
