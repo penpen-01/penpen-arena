@@ -1005,10 +1005,7 @@ window.WeaponKit = function (L) {
     },
     // ゲイルファング：白い羽の刃（峰に細かい羽の切れこみ、面に羽のすじ）と、うすい緑に光る刃先。根元を風の輪が巻く。緑の宝石、銀の金具
     gale_fang: {
-      dual: { blade: { len: .64, w: .1, ws: .045, curve: .14, notches: [.22, .3, .38, .46, .54, .62, .7, .78].map((a, i) => [a, .026 - i * .0015]), edge: .03, flat: M.plume, edgeM: M.gale,
-          decals: [{ m: M.gale, w: .016, taper: .25, lines: [[[.14, .62], [.32, .5], [.5, .25], [.68, -.05]], [[.34, .78], [.5, .62], [.66, .38], [.82, .08]]] }] },
-        spineM: M.mint, spikeM: M.mint, mark: M.gold, gem: M.emerald, guardM: M.silver, grip: M.wrapG, metal: M.silver, bowM: M.silver,
-        curl: { m: M.mint, r: .075, turns: 1.2, w: .026 } },
+      dual: { kit: 'gale', blade: { flat: M.plume, edge: M.gale }, mint: M.mint, leaf: M.emerald, dark: M.wrapG, frame: M.silver, gem: M.emerald, grip: M.wrapG },
     },
     // ----- 銃（gun のひな形）。ブラスター：片手で持つ光線銃。glow が弾の色 -----
     // ブルーブラスター：紺の胴に金のふち、銀の筒に金の輪。照門は金の王冠、横に青い宝石。光る所は水色
