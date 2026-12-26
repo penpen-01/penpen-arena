@@ -809,6 +809,11 @@ G.cine.start({ face: { x: boss.pos.x, z: boss.pos.z }, onEnd() { G.boss.show(bos
 
 **わけ**：作者が 6c を遊んで「悪いところはない」。そのうえで直したい所（企画書「作者が 6c を遊んだ感想」）。順番は **6c2（これ）→ 6c3（城の作り直し）→ 6d**。**城とリフトは 6c3 で変えるので、ここではさわらない**。
 
+**0. 始める前に**（2026-12-26 Claude。休んでいた間に本体が変わったので `main` を `solo` に入れた）
+- 今の本体で `terrain.js`・`foe.js`・`power.js`・`ghost.js`・`solo-*.js` を回した。NG は**重さの3件だけ**（`solo-maze.js` 150,418枚・`solo-room.js` 150,510枚・`solo-climb.js` 152,116枚）。原因はマップではなく、**ペンペンの新しい装備（始めの王冠と赤マント）の形が細かくなったこと**（装備なしで測ると約 1.8万枚へる。`solo-maze.js` と `solo-room.js` は合格した）
+- **重さはマップの分を見たいので、`solo-*.js` は装備なしで測る**：`page.goto` の前に `addInitScript` で `localStorage` の `penpen-save` に `{ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } }` を入れる。上限（`calls` 450・`triangles` 15万）は**上げない**
+- 「ひとりで」の画面と結果の画面・視点（肩ごしに固定）も新しくなっている。`solo.js` をそれに合わせて直す必要はない（テストは通っている）
+
 座標は、`棚` と書いたものだけ `SHELF` の図面（棚の左端・奥行きの中央から）、ほかは部屋の座標。数字は `MAP` に置く。
 
 **1. らせんスライダーの入口**（Claude の座標のまちがい。通路 x -25〜-22 とテラス x -32〜-24 が 1m しか重なっていない）
