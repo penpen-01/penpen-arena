@@ -5837,19 +5837,27 @@ const BLADE_HEX = { none: '#e8eef6', fire: '#ff9b3d', ice: '#bff3ff', thunder: '
 const THUMB_LIVE = Net.mock && /[?&]thumbs/.test(location.search);   // 絵を作る道具のとき
 const thumbUrl = (kind, id) => `img/gear/${kind}-${id}.webp`;
 // その場で描く：3Dの形をそのまま小さな絵にする（1つにつき1回だけ描いて覚えておく）。build(sc) は場面に形を置いて、あとで捨てる物の一覧を返す
+// 大きさと位置は build で合わせなくてよい：広い画角で1回描いて絵の端を測り、2回目で四角にぴったり入れる（はしが切れない・小さく写らない。2026-12-27）
 const THUMB = {};
 function thumb(key, build) {
   if (key in THUMB) return THUMB[key];
   THUMB[key] = null;
-  const S = 480, rt = new THREE.WebGLRenderTarget(S, S), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 20);
-  const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), uk = outlineM.uniforms.uK.value; let del = [];
+  const S = 480, D = 3.6, rt = new THREE.WebGLRenderTarget(S, S), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 20), th = 2 * Math.tan(30 * Math.PI / 180);
+  const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), uk = outlineM.uniforms.uK.value, px = new Uint8Array(S * S * 4); let del = [];
+  const draw = q => { outlineM.uniforms.uK.value = th * q / 160 * 1.3; renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px); };   // q：画面のうち見える割合（輪郭線の太さを、どの絵でも同じにする）
   try {
     sc.fog = new THREE.Fog(0, 1e4, 2e4);   // 本編と同じ描き方（霧あり）を使う
     del = build(sc);
-    cam.position.set(0, 0, 2.75); cam.lookAt(0, 0, 0);
-    outlineM.uniforms.uK.value = 2 * Math.tan(15 * Math.PI / 180) / 160 * 1.3;
-    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam);
-    const px = new Uint8Array(S * S * 4); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px);
+    cam.position.set(0, 0, D); cam.lookAt(0, 0, 0);
+    let q = 1, x0 = 0, y0 = 0;
+    for (let n = 0; n < 2; n++) {   // 2回測る（1回目は小さく写って端があらいため）
+      draw(q); let l = S, r = -1, t = S, b = -1;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (px[(y * S + x) * 4 + 3] > 60) { if (x < l) l = x; if (x > r) r = x; if (S - 1 - y < t) t = S - 1 - y; if (S - 1 - y > b) b = S - 1 - y; }
+      if (r < 0) break;
+      const k = Math.max(r - l + 1, b - t + 1) / S * 1.06, cx = x0 + (l + r + 1) / 2 / S * q, cy = y0 + (t + b + 1) / 2 / S * q; q *= k; x0 = cx - q / 2; y0 = cy - q / 2;
+      cam.setViewOffset(S, S, x0 * S, y0 * S, q * S, q * S);
+    }
+    draw(q);
     const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), img = x.createImageData(S, S);
     for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);   // 上下を戻す
     x.putImageData(img, 0, 0);
@@ -5860,50 +5868,36 @@ function thumb(key, build) {
   rt.dispose(); for (const o of del) disposeTree(o);
   return THUMB[key];
 }
+// 形の本当の大きさ（点を1つずつ見る。Box3.setFromObject は、かたむけた物を大きく見つもる）
+function tightBox(o) {
+  const bb = new THREE.Box3(), v = V3(0, 0, 0); o.updateMatrixWorld(true);
+  o.traverse(m => { const a = m.isMesh && !m.userData.ol && m.geometry.attributes.position; if (a) for (let i = 0; i < a.count; i++) bb.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); });
+  return bb;
+}
+// 武器を見せる置き方（小さな絵・ずかんで同じ）。正面（+z）から見て、2つの物が重ならないように並べ、真ん中を原点に合わせて返す
+function layWeapon(id) {
+  const g = new THREE.Group(), w = buildWeapon(id), u = w.userData, off = u.off, R = Math.PI / 2;
+  const put = (o, x, y, z, tilt, k, face) => { const t = new THREE.Group(); t.add(o); face(o); t.position.set(x, y, z); t.rotation.z = tilt; t.scale.setScalar(k); g.add(t); return t; };
+  const up = sd => o => { o.rotation.order = 'YXZ'; o.rotation.set(-R, -R * sd, 0); }, side = o => o.rotation.set(0, R, 0);   // up：刃を上に、面を前に（sd = -1 で裏の面。銃は これで銃口が右を向く）。side：銃口を右へ、上を上に
+  if (u.glove) for (const [o, x, sd] of [[w, -.27, -1], [off, .27, 1]]) put(o, x, 0, 0, 0, 1, o => { o.rotation.order = 'YXZ'; o.rotation.set(0, sd * R, Math.PI - sd * .16); });   // グローブ：拳を上・手の甲を前に
+  else if (u.gun || u.snipe || u.rocket) put(w, 0, 0, 0, u.gun ? .12 : u.snipe ? .42 : .22, 1, u.gun ? up(-1) : side);
+  else if (u.pair) for (const [o, sd] of [[w, 1], [off, -1]]) put(o, sd * .17, 0, 0, -sd * .62, 1, up(sd));   // 双剣：V の形にひらく
+  else { put(w, 0, 0, 0, -.72, 1, up(1)); if (off) put(off, .5, .02, .06, -.08, 1.2, () => {}); }   // 剣は刃先を右上へ。盾は あいている右下へ
+  const c = tightBox(g).getCenter(V3(0, 0, 0)), box = new THREE.Group(); g.position.copy(c).negate(); box.add(g);
+  return box;
+}
 function weaponThumb(id) {
   if (!WK || !WK.has(id)) return null;
   if (!THUMB_LIVE && !GD.look[id]) return thumbUrl('weapon', id);
-  return thumb('w:' + id, sc => {
-    const w = buildWeapon(id), off = w.userData.off;
-    if (w.userData.glove) {
-      // グローブ：左右を並べて立てる（拳を上・手の甲を前に。少し外へかたむける）
-      for (const [o, x, sd] of [[w, -.24, -1], [off, .24, 1]]) { o.rotation.order = 'YXZ'; o.rotation.set(0, sd * Math.PI / 2, Math.PI - sd * .16); o.position.set(x, -.02, 0); o.scale.setScalar(1.02); sc.add(o); }
-    } else {
-      // 剣：刃先を右上へななめに。盾は左下の後ろに小さく
-      const hold = new THREE.Group(), diag = new THREE.Group();
-      w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.updateMatrixWorld(true);
-      // 真ん中が絵の中心に来るように。長い武器（大剣）は小さくして絵からはみ出さないように
-      if (w.userData.gun) { hold.rotation.y = Math.PI / 2; hold.updateMatrixWorld(true); }   // 銃：銃口を右へ、上を上に
-      if (w.userData.snipe || w.userData.rocket) { w.rotation.set(0, Math.PI / 2, 0); hold.rotation.y = 0; hold.updateMatrixWorld(true); }   // ロケランも同じ（右の横〔にぎりとマークの側〕）   // スナイパー：銃口を右へ、上を上に（右の横〔ボルトの側〕が見える）
-      const bb = new THREE.Box3().setFromObject(hold), sz = bb.getSize(V3(0, 0, 0)), cn = bb.getCenter(V3(0, 0, 0));
-      hold.position.y = -cn.y; diag.scale.setScalar(Math.min(1, 1.42 / sz.y));
-      if (w.userData.gun) { hold.position.x = -cn.x; diag.scale.setScalar(Math.min(1.9, 1.3 / sz.x)); }
-      if (w.userData.snipe || w.userData.rocket) { hold.position.x = -cn.x; diag.scale.setScalar(1.45 / sz.x); }
-      diag.add(hold); diag.rotation.z = w.userData.gun ? .12 : w.userData.snipe ? .42 : w.userData.rocket ? .22 : -Math.PI / 4; sc.add(diag);
-      if (off && w.userData.pair) {
-        // 双剣：2本目を逆のななめにして、X に交差させる（裏の面を見せる）
-        const h2 = new THREE.Group(), d2 = new THREE.Group();
-        off.rotation.x = -Math.PI / 2; h2.add(off); h2.rotation.y = Math.PI / 2; h2.position.y = hold.position.y;
-        d2.add(h2); d2.scale.copy(diag.scale); d2.rotation.z = Math.PI / 4; d2.position.z = -.05; sc.add(d2);
-      } else if (off) { off.scale.setScalar(.78); off.position.set(-.3, -.14, -.35); off.rotation.y = .35; sc.add(off); }
-    }
-    return off ? [w, off] : [w];
-  });
+  return thumb('w:' + id, sc => { const o = layWeapon(id); sc.add(o); return [o]; });
 }
 // 頭と体の装備（js/gear.js で作った物）：頭は少し横から、体はうしろ（表）から
 function gearThumb(kind, id) {
   if (!GK || !GK.has(kind, id)) return null;
   if (!THUMB_LIVE) return thumbUrl(kind, id);
   return thumb(kind + ':' + id, sc => {
-    const it = new THREE.Group(), turn = new THREE.Group(); buildGear({ head: it, back: it, torso: it }, { head: kind === 'head' ? id : 'none', body: kind === 'body' ? id : 'none' });
-    const bb = new THREE.Box3().setFromObject(it), c = bb.getCenter(V3(0, 0, 0)), z = bb.getSize(V3(0, 0, 0));
-    it.position.copy(c).negate(); turn.add(it); turn.rotation.set(.22, kind === 'head' ? -.35 : Math.PI - .4, 0); turn.scale.setScalar(1.3 / Math.max(z.x, z.y)); sc.add(turn);
-    const vw = kind === 'body' && BODIES[id].vw;   // 前から撮る物（ローブの本・マフラーの結び目が見えるように）。回したあとの大きさで、絵にぴったり入れる
-    if (vw != null) {
-      turn.rotation.set(.22, vw, 0); turn.scale.setScalar(1); turn.updateMatrixWorld(true); bb.makeEmpty();
-      it.traverse(o => { const a = o.geometry && o.geometry.attributes.position; if (a) for (let i = 0; i < a.count; i++) bb.expandByPoint(z.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); }); bb.getCenter(c); bb.getSize(z);
-      const k = Math.min(1.42 / z.x, 1.2 / z.y); turn.scale.setScalar(k); turn.position.set(-c.x * k, -c.y * k, 0);
-    }
+    const it = new THREE.Group(), turn = new THREE.Group(), vw = kind === 'body' ? BODIES[id].vw : null; buildGear({ head: it, back: it, torso: it }, { head: kind === 'head' ? id : 'none', body: kind === 'body' ? id : 'none' });
+    tightBox(it).getCenter(it.position).negate(); turn.add(it); turn.rotation.set(.22, vw != null ? vw : kind === 'head' ? -.35 : Math.PI - .4, 0); sc.add(turn);   // vw：前から撮る物（ローブの本・マフラーの結び目が見えるように）
     return [it];
   });
 }
@@ -6454,7 +6448,8 @@ function lobbyTick(dt) {
   }
   separate(); updateProjs(dt);
   if (studioOn && player) { ped.position.copy(player.home); ped.children[1].material.opacity = .28 + Math.sin(clock * 2.4) * .08; }
-  if (zk.turn) zk.turn.rotation.y += dt * (reduce ? .3 : .8);
+  if (zk.turn && zk.sway != null) zk.turn.rotation.y = zk.face + Math.sin(zk.sway += dt * (reduce ? .35 : .9)) * .6;   // 武器：正面を中心に左右へゆっくり振る（1回転させると、横を向いた間は細くて見えない）
+  else if (zk.turn) zk.turn.rotation.y += dt * (reduce ? .3 : .8);
 }
 // 画面の中の area（ペンペンを置く場所）の真ん中にペンペンが来るように、カメラの中心と距離を決める
 let viewKey = '';
@@ -6484,7 +6479,7 @@ function viewCamera(dt) {
     if (lob.back) { lob.zoom += (1 - lob.zoom) * Math.min(1, dt * 5); if (Math.abs(lob.a) < .01 && lob.zoom < 1.01) { lob.to = null; lob.back = 0; } }
   }
   lob.a -= camDX * .008; lob.p = clamp(lob.p + camDY * .005, -.12, 1.15);
-  if (lob.idle > 6 && !reduce && gs === 'zukan') lob.a += dt * .2;   // しばらく触らないと、ゆっくり回って見せる
+  if (lob.idle > 6 && !reduce && gs === 'zukan' && !(zk.turn && zk.sway != null)) lob.a += dt * .2;   // しばらく触らないと、ゆっくり回って見せる
   const want = gs === 'zukan' && zk.turn ? V3(f.home.x, f.home.y + zk.h / 2 - .1, f.home.z) : V3(f.pos.x, f.home.y + .95 + (gs === 'equip' && lob.show ? Math.max(0, f.pos.y - f.home.y) * .7 : 0), f.pos.z);
   lob.focus.lerp(want, Math.min(1, dt * (gs === 'equip' && lob.show ? 14 : 6)));
   const cp = Math.cos(lob.p), d = lob.fit * lob.zoom;
@@ -6583,8 +6578,8 @@ document.addEventListener('scroll', e => { const t = e.target; if (t.classList &
 addEventListener('resize', () => document.querySelectorAll('#e-pick .grid,#pz-pick .grid,#z-list').forEach(moreHint));
 
 // ----- ずかん -----
-// turn：武器だけを見せる回転台、h：画面に収める高さ、hold：ペンペンに持たせて見る
-const zk = { det: false, tab: 'weapon', id: 'burning_sword', hold: false, turn: null, h: 2.4 };
+// turn：品物だけを見せる回転台、h：画面に収める高さ、hold：ペンペンに持たせて見る、sway：左右に振る時計（武器だけ。null なら1回転しつづける）、face：正面の向き
+const zk = { det: false, tab: 'weapon', id: 'burning_sword', hold: false, turn: null, h: 2.4, sway: null, face: 0 };
 function goZukan() { gs = 'zukan'; zk.det = false; Object.assign(lob, { a: -.42, p: .16, zoom: 1, to: null, show: 0 }); renderZukan(); syncGs(); }
 function zkItems(tab) {
   if (tab === 'weapon') return [...WLIST.map(id => ({ id })), ...Object.keys(WT).filter(t => WT[t].wip).map(t => ({ id: t, wip: true, box: WT[t].box }))];
@@ -6626,7 +6621,7 @@ function zkInfo() {
   const eb = $('#z-eq'); if (eb) eb.addEventListener('click', () => { if (wpn && save.eq.sub === id) save.eq.sub = save.eq.weapon === 'none' ? 'none' : save.eq.weapon; save.eq[tab] = id; writeSave();   /* サブ武器と同じならサブと入れかえる */ toast(`${zkName(tab, id)}をそうびしました`); zkInfo(); });
   $('#z-wip').hidden = !wip; if (wip) $('#z-wip i').innerHTML = gearIcon(tab, id);
 }
-function zkClear() { if (zk.turn) { scene.remove(zk.turn); disposeTree(zk.turn); zk.turn = null; } }
+function zkClear() { if (zk.turn) { scene.remove(zk.turn); disposeTree(zk.turn); zk.turn = null; } zk.sway = null; }
 // まん中の3D：ふだんは品物だけを回転台で、「持たせてみる／着けてみる」でペンペンに付けて見せる
 function zkShow() {
   const f = player; if (!f) return;
@@ -6638,28 +6633,11 @@ function zkShow() {
     if (wip) { f.hidden = true; return; }
     f.setWeapon(zk.hold || wType(id) === 'none' ? id : e.weapon);
     if (zk.hold || wType(id) === 'none') return;
-    // 武器だけ：刃を上に向けて、ペンペンの1.3倍の大きさで回す
-    const w = buildWeapon(id), s = 1.3, L = w.userData.len * s, off = w.userData.off;
-    const turn = new THREE.Group(), tilt = new THREE.Group(), hold = new THREE.Group();
-    // 刃を上に向け、刃の面（つばのマーク）が正面を向くように置く
-    w.rotation.x = -Math.PI / 2; hold.add(w); hold.rotation.y = -Math.PI / 2; hold.scale.setScalar(s); hold.position.y = .25 * s;
-    tilt.add(hold); tilt.rotation.z = .22; turn.add(tilt); turn.position.set(f.home.x, f.home.y + .15, f.home.z);
-    if (w.userData.gun) { hold.rotation.y = Math.PI / 2; hold.scale.setScalar(s * 1.5); hold.position.set(-.35, .85, 0); tilt.rotation.z = .1; }   // 銃：横にねかせて、銃口を右へ
-    if (w.userData.rocket) { w.rotation.x = 0; hold.rotation.y = Math.PI / 2; hold.position.set(0, .95, 0); tilt.rotation.z = .12; }   // ロケラン：横にねかせて、筒の口を右へ
-    if (w.userData.glove) {
-      // グローブ：左右を並べて立てる（拳を上・手の甲を前に）
-      hold.remove(w); tilt.rotation.z = 0;
-      for (const [o, x, sd] of [[w, -.36, -1], [off, .36, 1]]) { o.rotation.order = 'YXZ'; o.rotation.set(0, sd * Math.PI / 2, Math.PI - sd * .16); o.position.set(x, 1.05, 0); o.scale.setScalar(s * 1.05); turn.add(o); }
-    }
-    else if (off && w.userData.pair) {
-      // 双剣：2本を逆にかたむけて、刃の中ほどで交差させる
-      const h2 = new THREE.Group(), t2 = new THREE.Group(), a = .35, dx = L * .5 * Math.tan(a);
-      off.rotation.x = -Math.PI / 2; h2.add(off); h2.rotation.y = Math.PI / 2; h2.scale.setScalar(s); h2.position.y = .25 * s;
-      t2.add(h2); t2.rotation.z = -a; t2.position.set(-dx, 0, -.06); tilt.rotation.z = a; tilt.position.x = dx; turn.add(t2);
-    }
-    // 盾があれば、剣の後ろに立てる
-    else if (off) { off.scale.setScalar(s); off.position.set(0, .25 * s + L * .3, -.2); turn.add(off); }
-    zk.h = Math.max(2.1, L + .4); zk.turn = turn; scene.add(turn); f.hidden = true;
+    // 武器だけ：重ならない置き方（layWeapon）で、どの武器も台の上に同じくらいの大きさで見せる
+    const o = layWeapon(id), z = tightBox(o).getSize(V3(0, 0, 0)), k = Math.min(1.7 / z.y, 1.95 / z.x), turn = new THREE.Group();
+    o.scale.setScalar(k); o.position.y = .2 + z.y * k / 2 + Math.max(0, 1.3 - z.y * k) * .5; turn.add(o); turn.position.set(f.home.x, f.home.y, f.home.z);
+    zk.sway = 0; turn.rotation.y = zk.face = lob.a;   // 今のカメラの方を向いて始める
+    zk.h = 2.1; zk.turn = turn; scene.add(turn); f.hidden = true;
   } else {
     if (KIND[tab].list[id].wip) { f.hidden = true; return; }
     if (zk.hold) { f.setWeapon(e.weapon); f.setGear(tab === 'head' ? id : e.head, tab === 'body' ? id : e.body); cheer(f); return; }
