@@ -1033,7 +1033,7 @@ window.WeaponKit = function (L) {
     // ----- グローブ（glove のひな形）。ヒレの先にかぶせる大きな拳と手甲。左右で1組 -----
     // アイアンナックル：紺の手に銀の鎧の板、こぶしに金の板ととげ。手の甲に金のペンペンマークと大きな青い宝石。紺の手首に革のベルト、銀の手甲に王冠のふちと金の羽
     iron_knuckle: {
-      glove: { metal: M.steel, plate: M.silver, palm: M.navy, body: M.gold, panel: M.navy, strap: M.leather, gem: M.sapphire, mark: M.gold, cuff: M.steel, inner: M.navy, stud: M.gold },
+      glove: { kit: 'crown', frame: M.gold, metal: M.steel, plate: M.silver, palm: M.navy, strap: M.leather, gem: M.sapphire },
     },
   };
 

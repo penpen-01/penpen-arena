@@ -1015,6 +1015,52 @@ window.WeaponKit2 = function (L) {
   // 小さな輪（ランプのふち）：m の面に、外の半径 r0・内の半径 r1・高さ h
   function rings2(B, mt, m, r0, r1, d, h, n = 10) { const X = Tris(), c = r => ngonP(n, r), U = m(0, 1, 0).map((v, i) => v - m(0, 0, 0)[i]), W = m(-1, 0, 0).map((v, i) => v - m(0, 0, 0)[i]); rings(X, m, [[c(r0), d], [c(r0), h * .7, tone(mt, -.6)], [c(mix(r0, r1, .4)), h, tn(mt, [.75, .25, -.4])], [c(r1), d, tn(mt, [.2, -.3, -.8])]], U, W); B.on(mt).add(X.geo()); }
 
+  // 面取りのある箱（m の座標で 半分の大きさ hx・hy・hd、角の面取り b）。色は面の向きで決める
+  function bbox(B, mt, m, hx, hy, hd, b, o = {}) {
+    const U = o.U, W = o.W, cs = tn(mt, o.cs || [.6, .05, -.55]), oc = (x, y, c) => [[x, -y + c], [x, y - c], [x - c, y], [-x + c, y], [-x, y - c], [-x, -y + c], [-x + c, -y], [x - c, -y]], P = oc(hx, hy, b), I = oc(hx - b, hy - b, b * .7), X = Tris(), g = (a, k) => o.tp ? a.map(([x, y]) => [x * (k > 0 ? o.tp : 1), y * (k > 0 ? o.tp : 1)]) : a, m2 = (x, y, d) => m(x, y, d); m2.f = m.f.map(v => -v);
+    rings(X, m, [[I, -hd], [P, -hd + b, cs], [g(P, 1), hd - b, cs], [g(I, 1), hd, cs]], U, W); fill(X, m, g(I, 1), hd, shade(m.f, U, W, cs)); fill(X, m2, I, -hd, shade(m2.f, U, W, cs)); B.on(mt).add(X.geo(), undefined, undefined, o.line);
+  }
+
+  // ===== アイアンナックル（鎧のグローブ） =====
+  // 拳：紺の手に、面取りした銀の指の板。こぶしには金の板と、面を割った とげ4本。手の甲：金のふちの銀の板の上に、紺をはめこんだ大きな金のマークと青い石
+  // 手首：紺の帯・革のベルトと金の留め金。手甲：拳へ向かう金の王冠のふち・8面の銀の筒・金のふち。前とうしろに、面を割った金の羽（中は紺）
+  // 左手の形（+x が手の甲・−y が拳の先・+z が人さし指の側）。右手は x で鏡うつし
+  function crownFist(R) {
+    const B = Bag(), C2 = Bag(), gd = R.frame, me = R.metal, pl = R.plate, nv = R.palm, UW = { U: [.75, .1, .5], W: [0, .7, .35] }, { U, W } = UW;
+    const zr = (cx, cy, cz, a) => { const c = cos(a), s = sin(a), m = (x, y, d) => [cx + x * c - y * s, cy + x * s + y * c, cz + d]; m.f = [0, 0, 1]; return m; };
+    const xM = x0 => () => { const m = (y, z, d) => [x0 + d, y, z]; m.f = [1, 0, 0]; return m; };
+    // 手のひらと、手の甲の板（金のふち → 銀の板 → 高い まん中）
+    bbox(B, nv, zr(-.02, -.1, 0, 0), .106, .116, .15, .024, UW);
+    const H = [[-.222, -.132], [-.222, .132], [-.19, .172], [-.05, .176], [.01, .13], [.016, 0], [.01, -.13], [-.05, -.176], [-.19, -.172]], o1 = x => ({ s: [1], m: xM(x), U: [0, 0, 1], W: [0, 1, 0] });
+    slab(B, gd, H, [[0, 0], [0, .05, [.3, -.2, -.7]], [.01, .062, [.8, .25, -.5]]], .1, o1(.052)); slab(B, me, ins(ccw(H), .0165), [[0, 0], [0, .012, -.7], [.014, .026, [.85, .3, -.45]]], [[.55, .83], [-.15, -.1, .035, .06], [.02, .5, .02, .5, .02]], o1(.112));
+    around(B, ccw(ins(ccw(H), .0165)), xM(.112)(), .006); { const X = Tris(), m = xM(.052)(), b = (y, z, d) => m(y, z, d); b.f = [-1, 0, 0]; fill(X, b, ccw(H), 0, tone(gd, -.7)); B.flat(X.geo()); }   // 板のうら
+    // 指：ふし3つ × 4本
+    const FZ = [.124, .0415, -.0415, -.122], FS = [1, 1.02, .97, .89];
+    FZ.forEach((z, i) => { const s = FS[i], w = .0375 * (i > 2 ? .95 : 1); bbox(B, pl, zr(.043, -.244, z, -.12), .068 * s, .05, w, .013, UW); bbox(B, me, zr(-.07, -.234, z, .6), .046 * s, .045, w - .003, .012, UW); bbox(B, me, zr(-.124, -.17, z, 1.3), .036 * s, .035, w - .005, .011, UW); });
+    // こぶしの金の板と、とげ
+    bbox(B, gd, zr(.092, -.274, 0, -.54), .025, .037, .164, .01, UW);
+    FZ.forEach((z, i) => { const m = place([.106, -.29, z * .97], [.62, -1, 0], [0, 0, 1]), X = Tris(), r = .029 * FS[i], h = .062 * FS[i], p = [[r, 0], [0, r], [-r, 0], [0, -r]], k = [.1, .6, -.05, -.55]; p.forEach((q, j) => X.tri(m(...q, -.004), m(...p[(j + 1) % 4], -.004), m(0, 0, h), tone(gd, k[j]))); B.on(gd).add(X.geo()); });
+    // 親指：つけ根と、人さし指の上に かぶさる先
+    bbox(B, me, zr(-.035, -.085, .166, .3), .058, .068, .04, .015, UW); bbox(B, pl, (() => { const f = place([-.128, -.2, .098], [0, -.35, -1], [-1, 0, 0]); return f; })(), .044, .04, .066, .013, { ...UW, tp: .86 });
+    // 手の甲のマーク：金のふちに紺をはめこんで、まん中に大きな青い石（とがりは拳の先へ）
+    { const m = place([.137, -.116, 0], [1, 0, 0], [0, -1, 0]); mark(B, m, .215, gd, { P: TUM, d: .032, face: nv, core: [], U: [0, 0, 1], W: [0, 1, 0] }); jewel(B, place([.158, -.092, 0], [1, 0, 0], [0, 0, 1]), .042, .036, R.gem, gd, 8); }
+    // 手首：帯・ベルト・留め金
+    const yp = (mt, prof, n = 12, o) => pipe(C2, mt, 0, prof, n, { m: (x, y, z) => [x, z, -y], a0: PI / n, amp: .3, ...o });
+    yp(nv, [[.126, -.02], [.142, -.006, -.4], [.144, .07, .05]]); yp(R.strap, [[.142, .008], [.152, .014, -.3], [.152, .046, .1], [.142, .052, .4]]);
+    slab(C2, gd, [[.004, -.034], [.056, -.034], [.056, .034], [.004, .034]], [[0, 0], [0, .014, [.3, -.2, -.7]], [.005, .019, [.8, .2, -.5]], [.013, .019, .2], [.0155, .012, -.7]], -.85, { ...o1(.143) }); slab(C2, gd, [[.024, -.036], [.036, -.036], [.036, .01], [.024, .01]], [[0, 0], [0, .021, [.7, .2, -.5]]], .3, o1(.143));
+    // 手甲：8面の銀の筒・中は紺・上のふちは金
+    yp(me, [[.146, .06], [.158, .13, -.12], [.168, .185, .08], [.182, .236, .28]], 8, { amp: .55 }); yp(nv, [[.17, .25], [.152, .17, -.2], [.138, .07, -.5]], 8, { amp: .3, line: false });
+    yp(gd, [[.172, .218], [.191, .224, -.5], [.196, .244, .1], [.184, .256, .5], [.168, .25, .3]], 8, { amp: .5 });
+    // 王冠のふち：拳へ向かう8つのとがり（まん中で折れる。谷で となりとつながる）
+    { const X = Tris(), n = 8, p = (a, r, y) => [sin(a) * r, y, cos(a) * r]; for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI * 2, h = PI / n, b = p(a, .176, .134), t = p(a, .17, .052); for (const s of [1, -1]) { const e = p(a + s * h, .162, .134), v = p(a + s * h, .16, .098), o = [sin(a), 0, cos(a)], c = tone(gd, clamp(sin(a + s * .5) * .35 + cos(a) * .2 + s * .3, -.6, .7)); Q(X, b, e, v, t, c, o); Q(X, v, t, p(a, .15, .054), p(a + s * h, .148, .1), tone(gd, -.7), [0, -1, 0]); } } C2.on(gd).add(X.geo()); }
+    yp(gd, [[.158, .122], [.18, .128, -.45], [.182, .144, .1], [.164, .15, .5]], 8, { amp: .5 });
+    for (const a of [-.5, .5]) rivet(C2.on(gd), place([cos(a) * .172, .19, sin(a) * .172], [cos(a), -.15, sin(a)]), .0125, tone(gd, .3), 6);
+    // 前とうしろの羽：大きい羽と小さい羽（金に紺をはめる）
+    for (const s of [1, -1]) { const f = K => K.map(([y, z, w, v]) => s > 0 ? [y, z, w, v] : [y, -z, v === undefined ? w : v, w]), hi = s > 0 ? [.5, -.45] : [-.45, .5], md = (y, z, d) => [d, y, z]; md.f = [1, 0, 0];
+      leaf(C2, md, smo(f([[.12, .15, .03, .03], [.17, .19, .042, .036], [.23, .222, .034, .028], [.285, .28, 0, 0]]), 2), .024, [[gd, 1, 1.01, ...hi], [nv, .56, .84, hi[0] * .6, hi[1] * .6]]); leaf(C2, md, f([[.1, .15, .02, .02], [.115, .19, .026, .024], [.145, .222, .016, .016], [.178, .262, 0, 0]]), .018, [[gd, 1, 1.01, hi[0] - .1, hi[1] - .1]]); }
+    return { parts: B.done(), cuff: C2.done(), tipY: -.3, len: .62, glove: true };
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun, sun: sunGun, wind: windGun }, snipe: { crown: crownRifle }, rocket: { crown: crownCannon }, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun, sun: sunGun, wind: windGun }, snipe: { crown: crownRifle }, rocket: { crown: crownCannon }, glove: { crown: crownFist }, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };
