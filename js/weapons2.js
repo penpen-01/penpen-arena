@@ -253,7 +253,7 @@ window.WeaponKit2 = function (L) {
   // 段のある板。steps = [[縮める幅, まん中からの厚み, 明るさ]…]（明るさは数か [明るい, ふつう, 暗い]＝面の向きで選ぶ）。cap：いちばん上の面の明るさ（fill と同じ書き方。null はふさがない）。返り値：いちばん上の輪
   //   o { s 作る側 [1, -1], m(s) 置き方, U 上・W 左の向き, line 輪郭線, x0 }
   function slab(B, mt, P, steps, cap, o = {}) {
-    const P0 = ccw(P), X = Tris(), U = o.U || [0, 1, 0], W = o.W || [0, 0, 1], Ls = steps.map(([d]) => d ? insT(P0, d) : P0), top = steps.length - 1;
+    const P0 = ccw(P), X = Tris(), U = o.U || [0, 1, 0], W = o.W || [0, 0, 1], Ls = steps.map(([d]) => d ? o.sharp ? ins(P0, d, .22) : insT(P0, d) : P0), top = steps.length - 1;
     for (const s of o.s || [1, -1]) { const m = o.m ? o.m(s) : sideM(s, o.x0); rings(X, m, steps.map(([, d, c], i) => [s > 0 ? Ls[i] : Ls[i].slice().reverse(), d, c === undefined ? 0 : tn(mt, c)]), U, W); if (cap !== null) fill(X, m, Ls[top], steps[top][1], capC(mt, cap)); }
     B.on(mt).add(X.geo(), undefined, undefined, o.line); return Ls[top];
   }
@@ -693,6 +693,44 @@ window.WeaponKit2 = function (L) {
     return { parts: B.done(), tipZ: .60, len: .936, edge: -1, pair: true };
   }
 
+  // ===== ボルトファング（稲妻の牙） =====
+  // 刃：雷雲の黒を面で割った刃に、稲妻の形に折れた黄色の刃先（外は明るく・内は濃い2色）。面を太い稲妻が走る
+  // つばと拳の弓も稲妻の形に角ばらせる。マーク：とがり3本を稲妻に変えて、黄色に光らせる。まん中は紫の石
+  function boltFang(R) {
+    const B = Bag(), fl = { ...R.blade.flat, sp: 0x8f74de }, vt = R.blade.edge, vl = R.glow, dk = R.spineM, gd = R.frame, { U, W } = EDO, F = fang(.62, .12, .095, .04), sm = edM, tb = .0195;
+    // 刃先：根元はなめらかに、そこから3回 稲妻に折れる
+    const ES = [[0, 0], [.1, 0], [.19, .006], [.3, .03], [.39, .062], [.352, .004], [.45, .018], [.55, .034], [.637, .057], [.606, .003], [.68, .014], [.775, .028], [.852, .046], [.832, .003], [.9, .006]], E = ES.map(([s, o]) => { const [a, z] = F.at(s, 1); return [a + o, z + o * .25]; }), tip = F.at(1, 1); E.push([tip[0] - .004, tip[1] + .004]);
+    const CS = [[0, .026], [.09, .028], [.18, .03], [.27, .03], [.348, .029], [.3482, .029], [.43, .031], [.52, .03], [.6, .028], [.6002, .028], [.665, .03], [.75, .027], [.826, .02], [.8262, .02], [.89, .015], [.955, .009]], C = CS.map(([s, o]) => { const [a, z] = F.at(s, 1); return [a - o, z]; });
+    edgeRibbon(B, C, E, tb, .0015, vt, vt, i => i > 14 ? [.2, -.3] : [[.1, .1, .1, .25, .45, -.5, .1, .25, .45, -.5, .1, .25, .45, -.5, .1][i - 1], [-.55, -.55, -.5, -.45, -.4, -.9, -.55, -.45, -.4, -.9, -.55, -.45, -.4, -.9, -.6][i - 1]], .48);
+    // 面：稲妻（まん中）の両がわを、大きな三角に割る
+    const BT = [[0, .02], [.13, -.12], [.3, .42], [.35, -.12], [.53, .4], [.585, -.05], [.8, .3]].map(([s, f]) => F.at(s, f));
+    for (const s of [1, -1]) { const m = sm(s), Y = Tris(), o = [-s, 0, 0], P = (L, d) => L.map(([a, z]) => m(a, z, d)), th = .0225;
+      facets(Y, P(C, tb), P([BT[0], BT[1], BT[1], BT[2], BT[2], BT[3], BT[3], BT[4], BT[4], BT[5], BT[5], BT[6], BT[6], BT[6], BT[6]], th).concat([m(...C[15], tb)]), fl, s > 0 ? [.12, .34, .02, .22, .42, .06, .28, -.05, .36, .12, .46, .04, .24, .36] : [-.2, .1, -.4, .2, 0, -.3, .14, -.45, .05, -.3, .18, -.1], o);
+      facets(Y, P(BT.concat([C[15]]), th), [0, .15, .3, .45, .6, .75, .87].map(q => m(...F.at(q, -.75), .0195)), fl, s > 0 ? [-.35, -.6, -.2, -.5, -.05, -.65, -.3, -.55, -.15, -.45] : [0, -.3, .14, -.2, .08, -.4, .04, -.25, .18, -.1], o); B.on(fl).add(Y.geo(), undefined, undefined, false);
+      vein(B, vt, m, BT, .027, .01, th + .0018, -.45); vein(B, vl, m, BT, .015, .005, th + .0038); for (const [a, b] of [[2, [.44, .62]], [3, [.43, -.42]], [4, [.66, .55]], [5, [.66, -.35]], [1, [.21, -.5]]]) vein(B, vt, m, [BT[a], F.at(...b)], .01, .003, th + .0022, .1); }
+    // 峰：黒い鉄。稲妻のようにずれる段が3つ
+    { const o = s => F.at(s, -.45), P = [o(-.02), o(.15), o(.3), o(.45), o(.6), o(.75), F.at(.84, -.4), F.at(.92, -.75)], q = (s, h) => { const [a, z] = F.at(s, -1); return [a - h, z]; };
+      P.push(q(.84, .004), q(.8, .012), q(.735, .036), q(.725, .012), q(.6, .012), q(.52, .044), q(.505, .014), q(.38, .014), q(.29, .048), q(.275, .014), q(-.02, .014)); slab(B, dk, P, [[0, 0], [0, .02, [.3, -.05, -.6]], [.0055, .0275, [.75, .3, -.5]]], [[1, 0], [-.05], [-.25, .1]], EDO); for (const s of [1, -1]) around(B, ccw(P), sm(s), .0225); }
+    // つば：稲妻の形に折れた金の板
+    const GP = [[-.03, .044], [.055, .036], [.05, .056], [.105, .05], [.096, .074], [.155, .128], [.082, .1], [.086, .083], [.035, .092], [-.045, .092], [-.05, .08], [-.108, .1], [-.09, .05], [-.05, .056]];
+    slab(B, gd, GP, [[0, 0], [0, .024, [.3, -.1, -.7]], [.0055, .0315, [.8, .25, -.55]]], [[1, 0], [-.02, .06], [-.15, .12, .3]], { ...EDO, sharp: 1 }); for (const s of [1, -1]) around(B, ccw(GP), sm(s), .0235);
+    // マーク：黒い台に、とがりが稲妻の、黄色に光る板。まん中に紫の石
+    const mc = .004, mz = .126, mh = .142, MR = [[.24, -.43], [.41, -.24], [.47, -.05], [.4, .15], [.51, .18], [.46, .58], [.29, .31], [.35, .28], [.18, 0], [.12, .21], [.22, .25]], MP = [[0, -.5], ...MR, [0, .76], [-.12, .42], [-.04, .38], [-.18, 0], ...[[-.35, .28], [-.29, .31], [-.46, .58], [-.51, .18], [-.4, .15], [-.47, -.05], [-.41, -.24], [-.24, -.43]]];
+    { const D = ins(ccw(scale(MP, mh)), -.0085, .3).map(([x, y]) => [x + mc, y + mz]); slab(B, fl, D, [[0, 0], [0, .029, [.1, -.35, -.7]], [.004, .034, [.6, .2, -.4]]], -.2, EDO); for (const s of [1, -1]) around(B, D, sm(s), .024); }
+    for (const s of [1, -1]) { const m0 = place([s * .032, -mc, mz], [s, 0, 0], [0, 0, 1]), m = (x, y, d) => m0(x, y, d); m.f = m0.f; const S = ccw(scale(MP, mh)), J = insT(S, .0045), X = Tris(), Y = Tris(), n = J.length, c = [0, -.12 * mh]; rings(X, m, [[S, 0], [S, .008, tone(vt, -1)], [J, .0125, [.6, .25, -.75].map(t => tone(vt, t))]], U, W);
+      fill(Y, m, J, .0125, [[1, 0], [-.24 * mh, 0, .24 * mh], [tone(vt, .2), tone(vl, .2), tone(vt, -.1), tone(vt, -.55)]]); B.on(vt).add(X.geo(), undefined, undefined, false); B.on(vt).flat(Y.geo());
+      jewel(B, place([s * .043, -mc, mz - .115 * mh], [s, 0, 0], [0, 0, 1]), .021, .021, R.gem, gd, 6); }
+    // 拳の弓：稲妻の形に折れた黒い板と、黄色い稲妻のとげ
+    const BP = [[-.066, .08], [-.105, .078], [-.142, .025], [-.124, .012], [-.156, -.05], [-.137, -.062], [-.144, -.112], [-.105, -.158], [-.03, -.208], [-.03, -.176], [-.09, -.134], [-.112, -.1], [-.108, -.046], [-.122, -.038], [-.097, .02], [-.112, .03], [-.08, .062]];
+    for (const [P, a, z] of [[[[.02, .016], [-.02, .03], [-.016, .01], [-.064, .012], [-.022, -.012], [-.026, .0], [.016, -.012]], -.13, .034], [[[.02, .016], [-.022, .022], [-.016, .004], [-.066, -.006], [-.02, -.022], [-.024, -.008], [.018, -.014]], -.145, -.042], [[[.018, .016], [-.022, .01], [-.014, -.006], [-.058, -.03], [-.01, -.032], [-.014, -.018], [.02, -.01]], -.132, -.118]]) slab(B, vt, P.map(([x, y]) => [x + a, y + z]), [[0, 0], [0, .0085, [0, -.4, -.9]], [.003, .012, [.5, .15, -.6]]], .1, { ...EDO, sharp: 1 });
+    slab(B, dk, BP, [[0, 0], [0, .0125, [.2, -.15, -.65]], [.005, .018, [.75, .3, -.5]]], [[1, 0], [-.12], [-.2, .05]], { ...EDO, sharp: 1 });
+    // 柄：黒紫の革に紫の帯。金の輪。柄頭は六角の輪
+    wrapX(B, R.grip, -.138, .05, .0235, 2, { band: R.band, n: 8, w: .02, t0: .08, t1: .04 });
+    const rg = (z, r, w) => turn(B, gd, [[r * .75, z - w], [r, z - w * .5], [r, z + w * .5], [r * .75, z + w]], 6, [-.5, .2, .6].map(t => tone(gd, t))); rg(-.143, .034, .012);
+    hoop(B, dk, 0, -.192, .05, .0255, .016, 6, 0);
+    return { parts: B.done(), tipZ: .60, len: .936, edge: -1, pair: true };
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang }, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang }, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };

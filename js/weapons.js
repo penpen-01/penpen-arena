@@ -52,6 +52,7 @@ window.WeaponKit = function (L) {
     voltL: { c: 0xfff7b0, glow: 1 },
     amethyst: { c: 0x9a5cff, sh: 0x8a6ac8, gl: 1, sp: 0xf4eaff },
     wrapV: { c: 0x2c2440, sh: 0xaaa0c4 },
+    violet: { c: 0x5b3aa6, sh: 0xa49ac8, gl: .4 },
     // 風
     plume: { c: 0xeefaf4, sh: 0xa6cdbf, gl: 1 },
     mint: { c: 0x8ee8c2, sh: 0x86c4ae, gl: 1, sp: 0xf0fff8 },
@@ -1000,9 +1001,7 @@ window.WeaponKit = function (L) {
     },
     // ボルトファング：黒い刃に、稲妻の形に折れて光る黄色の刃先と、刃の面を走る稲妻。紫の宝石、黒紫の巻き、黄色いとげ
     bolt_fang: {
-      dual: { blade: { len: .62, w: .095, ws: .04, curve: .12, notches: [[.3, .036], [.42, .042], [.54, .038], [.66, .028]], edge: .028, zig: { n: 3, s0: .14, s1: .88, amp: .05, back: .28 }, flat: M.storm, edgeM: M.volt,
-          decals: [{ m: M.voltL, w: .014, taper: .4, lines: [[[.12, -.2], [.3, .35], [.34, -.25], [.55, .3], [.59, -.2], [.8, .15]]] }] },
-        spineM: M.dark, spikeM: M.volt, mark: M.gold, gem: M.amethyst, guardM: M.gold, grip: M.wrapV, metal: M.gold, bowM: M.storm },
+      dual: { kit: 'bolt', blade: { flat: M.storm, edge: M.volt }, glow: M.voltL, spineM: M.dark, frame: M.gold, gem: M.amethyst, grip: M.wrapV, band: M.violet },
     },
     // ゲイルファング：白い羽の刃（峰に細かい羽の切れこみ、面に羽のすじ）と、うすい緑に光る刃先。根元を風の輪が巻く。緑の宝石、銀の金具
     gale_fang: {
