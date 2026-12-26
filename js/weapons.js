@@ -983,10 +983,7 @@ window.WeaponKit = function (L) {
     // spine：峰の飾り、fin：ヒレ（len 長さ、wid 幅、bend 反り、ang 向き〔度〕、kind 形）、block / plate：鍔元の金具、frame：窓のふち、pommel：柄頭の形 -----
     // ヘビーブレード：鋼の刃に暗い樋。峰はのこぎりの歯と、斜めの線のかどにペンペンの角（金）。暗い鉄のヒレに金のふち、円盤の柄頭
     heavy_blade: {
-      great: { blade: { len: 1.42, spine: .13, e0: .11, flare: .035, belly: .004, tipY: .0, clip: .8, clipBow: -.012, edge: .044, flat: M.gunmetal, edgeM: M.edge,
-          decals: [{ m: M.groove, w: .03, taper: .6, lines: [[[-.09, .5], [-.09, 1.2]]] }, { m: M.groove, w: .008, lines: [[[-.04, .5], [-.04, 1.0]]] }] },
-        spineM: M.dark, spine: { studs: [.42, .56, .7, .84, .98], horn: M.gold }, hookM: M.gold, block: M.gold, plate: M.dark, gem: M.sapphire, frame: M.gold,
-        fin: { len: .27, wid: .05, bend: .05, ang: -38, kind: 'fin', m: M.dark, rim: M.gold }, grip: M.leather, metal: M.gold, pommel: 'disc', blockGem2: 1 },
+      great: { kit: 'heavy', blade: { flat: M.gunmetal, edgeM: M.edge }, edge2: M.steel, groove: M.groove, spineM: M.dark, frame: M.gold, panel: M.navy, plate: M.dark, gem: M.sapphire, grip: M.leather },
     },
     // ボルケーノブレード：黒い溶岩の刃。刃先はぎざぎざに光り、面に溶岩のひび。峰は岩のこぶの間から溶岩がのぞく。ヒレは炎の舌
     volcano_blade: {
