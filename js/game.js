@@ -832,11 +832,17 @@ varying vec3 vN; varying vec3 vV; varying vec2 vUv;
 #ifdef HAS_VCOL
 attribute vec3 tcol; varying vec3 vCol;
 #endif
+#ifdef HAS_VSH
+attribute vec4 tsh; varying vec4 vSh;
+#endif
 ${BOX_VD}
 void main() {
   vUv = uv;
   #ifdef HAS_VCOL
   vCol = tcol;
+  #endif
+  #ifdef HAS_VSH
+  vSh = tsh;
   #endif
   vec3 objectNormal = normal, transformed = position;
   ${BOX_VR}
@@ -861,6 +867,9 @@ varying vec3 vN; varying vec3 vV; varying vec2 vUv;
 #ifdef HAS_VCOL
 varying vec3 vCol;
 #endif
+#ifdef HAS_VSH
+varying vec4 vSh;
+#endif
 ${BOX_FD}
 void main() {
   ${BOX_FM}
@@ -871,15 +880,20 @@ void main() {
   #ifdef HAS_VCOL
   base *= vCol;
   #endif
+  #ifdef HAS_VSH
+  vec3 shd = vSh.rgb, spc = mix(vec3(1.0), base, 0.18); float gls = vSh.a;
+  #else
+  vec3 shd = uShade, spc = uSpec; float gls = uGloss;
+  #endif
   vec3 N = normalize(vN);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(vV);
   vec3 L = normalize(uLight);
   float lit = smoothstep(-0.07, 0.03, dot(N, L));
-  vec3 c = mix(base * uShade, base, lit);
+  vec3 c = mix(base * shd, base, lit);
   float s = pow(max(dot(N, normalize(L + V)), 0.0), 70.0);
   // つや：真っ白を足すのではなく「つや色」に寄せる（黄色い部品が白飛びしないように）
-  c = mix(c, uSpec, uGloss * smoothstep(0.5, 0.58, s) * 0.75);
+  c = mix(c, spc, gls * smoothstep(0.5, 0.58, s) * 0.75);
   c += smoothstep(0.7, 0.92, 1.0 - max(dot(N, V), 0.0)) * lit * 0.07;
   float t = max(uTint.r, max(uTint.g, uTint.b));
   c = mix(c, uTint / max(t, 0.001) * 0.95, clamp(t * t * 0.9 + t * 0.35, 0.0, 0.85));
@@ -896,6 +910,7 @@ function toonMat(color, o) {
   }]);
   if (o.map) { defines.HAS_MAP = ''; uniforms.tMap.value = o.map; }
   if (o.vcol) defines.HAS_VCOL = '';
+  if (o.vsh) defines.HAS_VSH = '';   // 影の色とつやも形の点ごとに持つ（tsh。武器：金・鉄・革・宝石を1つの材質で描く）
   const m = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: TOON_V, fragmentShader: TOON_F, fog: true, side: o.side || THREE.FrontSide, transparent: op < 1, depthWrite: op >= 1 });
   m.emissive = uniforms.uTint.value;
   if (o.skin) m.skinning = true;   // 骨つきの形だけに使う（骨のない形と同じ材質を使い回さない。r128 は形ごとに切りかえない）
@@ -1009,10 +1024,10 @@ const TULIP = [[0, .5184], [.0198, .5004], [.0288, .4896], [.036, .4788], [.0432
   [.144, .468], [.1494, .4572], [.1512, .4464], [.1548, .4356], [.1566, .4248], [.1584, .4068], [.1584, .3888], [.1566, .3708], [.1548, .36],
   [.153, .3492], [.1494, .3384], [.144, .3276], [.1386, .3168], [.1314, .306], [.1242, .2952], [.1134, .2844], [.1008, .2736], [.0828, .2628],
   [.0576, .252], [.0324, .2448], [0, .2412]];
-// 武器の部品キット（js/weapons.js）
-const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP, shadowOf, shadowMesh }) : null;
 // 頭と体の装備の部品キット（js/gear.js）
 const GK = window.GearKit ? GearKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth, TULIP, lite }) : null;
+// 武器の部品キット（js/weapons.js。作り直した武器の形は js/weapons2.js で、装備の部品の道具 GK.tools を使う）
+const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP, shadowOf, shadowMesh, tools: GK && GK.tools }) : null;
 // 工房で変えた武器の色（GD.look：{ 武器: { 'sword.blade.flat': '#rrggbb' } }）。元の色の材質の名前は GD.lookBase に残す（工房が読む）
 GD.lookBase = {};
 if (WK) {

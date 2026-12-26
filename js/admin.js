@@ -53,6 +53,7 @@ const LK = {
   flat: '刃の面', edge: '刃先', edgeM: '刃先', groove: '溝', m: '色', inlay: '刃の溝', arm: 'つばの腕', accent: '飾り', accent2: '飾り2', mark: 'マーク', mark2: 'マークの内側', gem: '宝石', grip: 'にぎり', metal: '金具',
   rim: 'ふち', field: '盾の面', trim: '盾の飾りのふち', rivet: 'びょう', decoM: '盾の飾り', decoM2: '盾の飾り2', spineM: '峰', hookM: '峰の先', block: 'つばもと', plate: 'つばもとの板', frame: '窓のふち',
   spikeM: 'とげ', guardM: 'つば', bowM: '拳の守り', body: 'ふち・金具', panel: '胴', barrel: '筒', ring: '輪', glow: '光る所', rockM: '峰の岩', glowM: '岩のすき間', crystalM: '結晶', horn: '角', pommelM: '柄頭', back: '盾の裏', strap: '盾のベルト',
+  'sword.panel': 'マークの台',   // 場所ごとに呼び名を変えたい物は「グループ.名前」で書く
   sword: '剣', shield: '盾', great: '大剣', dual: '双剣', gun: '銃', snipe: 'スナイパー', scope: 'スコープの筒', lens: 'スコープのレンズ', blade: '刃', fin: 'ヒレ', spine: '峰', decals: '模様', halo: '光の輪', fan: '羽根車', swirl: '風の渦', curl: '風の輪',
 };
 
@@ -221,7 +222,7 @@ R.look = () => {
   const hex = n => '#' + n.toString(16).padStart(6, '0');
   const groups = {};
   for (const path of Object.keys(B)) { const g = path.split('.')[0]; (groups[g] = groups[g] || []).push(path); }
-  const label = path => { const ks = path.split('.').slice(1).filter(k => !/^\d+$/.test(k)); const a = ks.map(k => LK[k] || k); if (a.length > 1 && a[a.length - 1] === '色') a.pop(); return a.join('・'); };
+  const label = path => { if (LK[path]) return LK[path]; const ks = path.split('.').slice(1).filter(k => !/^\d+$/.test(k)); const a = ks.map(k => LK[k] || k); if (a.length > 1 && a[a.length - 1] === '色') a.pop(); return a.join('・'); };
   return `<p class="hint">武器の部品ごとの色。形は変えられません（コードで作ります）。変えた色は右（スマホは上）のプレビューに出ます。光る所の色は、銃の弾の色とは別です。</p>
     <div class="row"><label class="f" style="min-width:220px"><span>武器</span><select id="lookId">${ids.map(id => `<option value="${id}"${id === pvId ? ' selected' : ''}>${esc(wName(id))}</option>`).join('')}</select></label>
     ${Object.keys(L).length ? `<button class="btn mini bad" data-lookreset="${esc(pvId)}">この武器の色を全部元にもどす</button>` : ''}</div>`

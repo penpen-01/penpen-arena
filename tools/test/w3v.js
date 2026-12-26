@@ -27,7 +27,7 @@ const V = {
       const cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha();
       for (const [name, o, kind] of parts) {
         const sc = new THREE.Scene(); sc.fog = new THREE.Fog(0xffffff, 1e4, 2e4); const root = new THREE.Group(); root.add(o); sc.add(root); if (w.gun) root.rotation.x = -Math.PI / 2;   // 銃は手に合わせて回してあるのを、もどす
-        root.updateMatrixWorld(true); let ol = null; root.traverse(m => { if (m.userData.ol) ol = m.material; });
+        root.updateMatrixWorld(true); let ol = null; root.traverse(m => { if (m.userData.ol && !m.userData.sh) ol = m.material; });
         const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
         let vs = V[kind];
         if (kind === 'glove') vs = [['手の甲', [1, 0, 0], [0, -1, 0]], ['横', [0, 0, 1], [0, -1, 0]], ['拳の先から', [0, -1, 0], [1, 0, 0]], ['ななめ', [1, -.45, .8], [0, -1, 0]]];

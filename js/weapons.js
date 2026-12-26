@@ -4,6 +4,7 @@
 // 座標：武器は z が刃の向き（手で持つところが 0 付近）、y が刃の幅の向き、x が刃の面の向き。盾は x 横・y 上・z 前
 window.WeaponKit = function (L) {
   const { THREE, toonMat, outlineM, SHARED, TULIP, shadowOf, shadowMesh } = L;
+  const K2 = window.WeaponKit2 ? window.WeaponKit2(L) : null;   // 作り直した武器の形（js/weapons2.js）。レシピの kit に作り方の名前を書く
 
   // ----- 材質：c 色、sh 影の色（掛け算）、gl つや、sp つやの色、glow 自分で光る（影でも暗くならない） -----
   const MC = {};
@@ -962,11 +963,10 @@ window.WeaponKit = function (L) {
   // ----- レシピ（名前はすべて仮） -----
   const M = MAT;
   const RECIPES = {
-    // アイアンソード：騎士の基本形。鋼の刃・暗い樋・角の金飾り・青い宝石。盾は紺地に金のマーク
+    // アイアンソード（2026-12-27 作り直した。形は js/weapons2.js）：鋼の木の葉の刃と彫った樋。ペンペンのツノのつば、紺の台にのせた金のマーク、王冠のツメの柄頭。盾は鉄のふちと紺の面に、金の王冠
     iron_sword: {
-      sword: { blade: { prof: 'straight', len: 1, w: .088, tip: .2, th: .026, bev: .02, flat: M.steel, edge: M.edge, inlay: { m: M.groove, s0: .1, s1: .66, w: .017 } },
-        guard: 'horn', arm: M.dark, accent: M.gold, mark: M.gold, gem: M.sapphire, grip: M.leather, metal: M.gold, pommel: 'orb' },
-      shield: { rim: M.steel, field: M.navy, trim: M.gold, mark: M.gold, gem: M.sapphire, rivet: M.gold, deco: 'none' },
+      sword: { kit: 'knight', blade: { flat: M.steel, edge: M.edge, inlay: { m: M.groove } }, arm: M.dark, accent: M.gold, mark: M.gold, panel: M.navy, gem: M.sapphire, grip: M.leather, metal: M.gold },
+      shield: { kit: 'crown', rim: M.steel, field: M.navy, trim: M.gold, mark: M.gold, gem: M.sapphire, rivet: M.gold, back: M.leather, strap: M.strap },
     },
     // バーニングソード：炎の波打つ刃（焼けた鉄の色に、光る刃先と溶岩の筋）。黒鉄のつばから炎の舌。盾は深紅で上に炎
     burning_sword: {
@@ -1061,7 +1061,7 @@ window.WeaponKit = function (L) {
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : R.rocket ? rocket(R.rocket) : R.glove ? glove(R.glove) : sword(R.sword), sh: R.shield ? shield(R.shield) : null });
+      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : R.rocket ? rocket(R.rocket) : R.glove ? glove(R.glove) : (R.sword.kit ? K2.sword[R.sword.kit] : sword)(R.sword), sh: R.shield ? (R.shield.kit ? K2.shield[R.shield.kit] : shield)(R.shield) : null });
       if (c.sw.glove) {
         // グローブ：右手（g）は左手の形を x で鏡うつし、左手（off）はそのまま。どちらもヒレの先（hand）に置く。tip は右の拳の先
         // 手首（userData.wrist）：拳だけが入る。手首を曲げても、手甲はヒレにそったまま（手甲の口がうしろへ向かない）

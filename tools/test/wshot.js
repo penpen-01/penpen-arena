@@ -25,7 +25,7 @@ const S = 640;
     const r = __dbg.WK.build(id); if (!r) return { err: 'no recipe ' + id };
     const R = __dbg.renderer, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .05, 50), rt = new THREE.WebGLRenderTarget(S, S);
     sc.fog = new THREE.Fog(0, 1e4, 2e4); sc.add(r.g); r.g.updateMatrixWorld(true);
-    let ol = null; r.g.traverse(m => { if (m.userData.ol) ol = m.material; });
+    let ol = null; r.g.traverse(m => { if (m.userData.ol && !m.userData.sh) ol = m.material; });
     // 向きごとに、箱の8つの角が画面の中に入るいちばん近い距離にする（1割の余白）
     const box = new THREE.Box3().setFromObject(r.g), c = box.getCenter(new THREE.Vector3()), tn = Math.tan(12 * Math.PI / 180);
     const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(i => new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(c));
