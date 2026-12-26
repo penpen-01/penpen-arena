@@ -991,11 +991,7 @@ window.WeaponKit = function (L) {
     },
     // ブリザードブレード：氷の刃。刃先は段のついた白い霜、面に青く光るルーン。峰から氷の結晶がならんで生え、ヒレも結晶。柄頭は雪の結晶
     blizzard_blade: {
-      great: { blade: { len: 1.44, spine: .125, e0: .11, flare: .01, belly: .004, tipY: .0, clip: .8, clipBow: .012, edge: .042, steps: [[.3, .5], [.46, .45], [.62, .4]], hook: [.09, .075], flat: M.frost, edgeM: M.rime,
-          decals: [{ m: M.rune, w: .012, lines: [[[-.01, .46], [-.01, 1.2]]] }, { m: M.rune, w: .03, lines: [[[-.01, .6], [-.01, .64]], [[-.01, .8], [-.01, .84]], [[-.01, 1], [-.01, 1.04]]] }] },
-        spineM: M.silver, hookM: M.ice, spine: { crystals: [[.46, .1, .5], [.6, .14, .55], [.76, .17, .6], [.92, .13, .65], [1.06, .09, .7]], crystalM: M.ice },
-        block: M.silver, plate: M.glacier, gem: M.aqua, frame: M.silver,
-        fin: { len: .25, wid: .045, bend: .04, ang: -40, kind: 'crystal', m: M.ice, rim: M.silver, crystals: [[.55, .1, 20], [.9, .12, -10]], crystalM: M.ice }, grip: M.wrapB, metal: M.silver, pommel: 'snow' },
+      great: { kit: 'blizzard', blade: { flat: M.frost, edge: M.rime }, rune: M.rune, ice: M.ice, arm: M.bsteel, frame: M.silver, panel: M.glacier, gem: M.aqua, grip: M.wrapB },
     },
     // ----- 双剣（dual のひな形）。blade：刃（len 長さ、w 刃の側の幅、ws 峰の側の幅、curve 反り、notches 峰の切れこみ [s, 深さ]、edge 帯の幅）。2本で1組（左手も同じ形） -----
     // ツインファング：鋼の牙の刃に光る刃先、暗い峰とぎざぎざ。金の王冠と青い宝石、紺の交差巻き、暗い鉄の弓と輪に銀のとげ
