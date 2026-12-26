@@ -1010,7 +1010,7 @@ window.WeaponKit = function (L) {
     // ----- 銃（gun のひな形）。ブラスター：片手で持つ光線銃。glow が弾の色 -----
     // ブルーブラスター：紺の胴に金のふち、銀の筒に金の輪。照門は金の王冠、横に青い宝石。光る所は水色
     blue_blaster: {
-      gun: { body: M.gold, panel: M.navy, barrel: M.steel, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold },
+      gun: { kit: 'blue', frame: M.gold, trim: M.gold, panel: M.navy, barrel: M.steel, dark: M.dark, glow: M.plasma, grip: M.wrapB, gem: M.sapphire },
     },
     // フラッシュブラスター：真珠色の胴に金。筒のまわりに光の輪と光線、銃口は星形。光る所は金色、黄色い宝石
     flash_blaster: {
