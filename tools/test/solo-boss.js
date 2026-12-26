@@ -19,11 +19,11 @@ const out = __dirname + '/out/solo-boss-';
     const save = (file, url) => fs.writeFileSync(out + file + '.png', Buffer.from(url.split(',')[1], 'base64'));
     await page.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript',
       path: __dirname + '/.cache/three.min.js' }));
-    await require('./font.js')(page);
-    await page.addInitScript(() => localStorage.getItem('penpen-save') || localStorage.setItem('penpen-save', JSON.stringify({ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } })));   // 装備なしで測る（装備の効果と形の細かさが混ざらないように）
+    await require('./solo-room.js').prepare(page);
     await page.goto('http://localhost:8765/index.html?mock');
     await wait(() => window.__dbg && __dbg.gs === 'title');
     await page.click('#t-tap'); await page.click('#h-solo'); await page.waitForSelector('#solo-go');
+    await page.evaluate(require('./solo-climb.js'));
     await ev(() => {
       const G = PenGame, start = G.solo.start, E = G.enemy;
       __dbg.freeze(true);
@@ -43,9 +43,13 @@ const out = __dirname + '/out/solo-boss-';
         document.querySelector('#solo-go').click();
         for (const e of E.list) e.damage(100);
         __step(121);
-        G.player.pos.set(-39, 43.3, 68); // 鍵に上から触れる
+        G.player.pos.set(84,26,48);
         __step();
-        if (!document.querySelector('#solo-key')) throw new Error('鍵が取れない');
+        G.player.pos.set(-39,43,65);
+        __clearSummit();
+        G.player.pos.set(-39,43,68);
+        __step();
+        if (document.querySelector('#solo-key')?.textContent!=='2/2') throw new Error('鍵が取れない');
         G.player.pos.set(50.4, 0, 86);
         __step(); __step(65);
         for (let i = 0; i < 200 && !G.cine.active; i++) __step(1, { move: { x: .95, z: -.3 } });

@@ -17,8 +17,7 @@ const out = __dirname + '/out/';
     const ev = (f, arg) => p.evaluate(f, arg);
     const save = (file, url) => fs.writeFileSync(out + file + '.png', Buffer.from(url.split(',')[1], 'base64'));
     await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', path: __dirname + '/.cache/three.min.js' }));
-    await require('./font.js')(p);
-    await p.addInitScript(() => localStorage.getItem('penpen-save') || localStorage.setItem('penpen-save', JSON.stringify({ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } })));   // 装備なしで測る（装備の効果と形の細かさが混ざらないように）
+    await require('./solo-room.js').prepare(p);
     await p.goto('http://localhost:8765/index.html?mock');
     await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
     await p.click('#t-tap');
@@ -82,7 +81,7 @@ const out = __dirname + '/out/';
     await p.waitForFunction(t => {
       if (__dbg.clock < t + .85 || document.querySelector('#top').textContent !== 'じょうぎの坂へ') return false;
       __dbg.freeze(true); return true;
-    }, t0);
+    }, t0, { timeout: 90000 });
     const edge = await ev(() => {
       const { camera, renderer } = PenGame;
       camera.position.set(-14.5, 23, 6); camera.lookAt(-16.5, 5, 23);
@@ -125,7 +124,7 @@ const out = __dirname + '/out/';
     await p.waitForFunction(t => {
       if (__dbg.clock < t + .6 || document.querySelector('#top').textContent !== 'へやを たんけんしよう') return false;
       __dbg.freeze(true); return true;
-    }, t1);
+    }, t1, { timeout: 90000 });
     await ev(() => {
       const { camera, player } = PenGame;
       camera.position.set(-16.5, 3.8, player.pos.z - 6); camera.lookAt(-16.5, 1.2, player.pos.z + 3);

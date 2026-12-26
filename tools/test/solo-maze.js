@@ -17,7 +17,7 @@ const out = __dirname + '/out/';
     const ev = (f, arg) => p.evaluate(f, arg);
     const save = (file, url) => fs.writeFileSync(out + file + '.png', Buffer.from(url.split(',')[1], 'base64'));
     await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', path: __dirname + '/.cache/three.min.js' }));
-    await require('./font.js')(p);
+    await require('./solo-room.js').prepare(p);
     // 作者が表の数字を1つ変える場合を、テスト側で配信するときだけ再現する。
     async function open(shift) {
       if (shift) {
@@ -25,7 +25,6 @@ const out = __dirname + '/out/';
         await p.route('**/js/solo.js*', r => r.fulfill({ contentType: 'application/javascript',
           body: src.replace('floor: { x: 22,', 'floor: { x: 24,') }));
       }
-      await p.addInitScript(() => localStorage.getItem('penpen-save') || localStorage.setItem('penpen-save', JSON.stringify({ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } })));   // 装備なしで測る（装備の効果と形の細かさが混ざらないように）
       await p.goto('http://localhost:8765/index.html?mock');
       await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
       await p.click('#t-tap'); await p.click('#h-solo'); await p.waitForSelector('#solo-go');
@@ -321,8 +320,8 @@ const out = __dirname + '/out/';
       return { top: G.solo.top, locked: G.solo.root.getObjectByName('rug-door').visible,
         arrow: G.solo.root.getObjectByName('shelf-arrow').visible, x: G.player.pos.x };
     });
-    ok(goal.top === 'かぎが かかっている' && goal.locked && goal.arrow && goal.x === 50.5,
-      '鍵なしでは門が開かず本棚へ案内（開錠とクリアは solo-boss.js）', goal);
+    ok(goal.top === 'かぎが たりない 0/2' && goal.locked && goal.arrow && goal.x === 50.5,
+      '鍵なしでは門が開かず矢印が出る（開錠とクリアは solo-boss.js）', goal);
     await open(true);
     const shifted = await measure();
     ok(original[0] === -12 && original[1] === -12 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
