@@ -1,5 +1,6 @@
 // 監修用：武器を作り直したとき、前の形と新しい形を同じカメラで並べる（前の形は git の前の版のコードをそのまま読んで撮る）
 // argv: 武器 出力の頭 [前の版（git のコミット。なしは HEAD）] [まとまり only,wear,near,cam]
+//   前の版は layWeapon のある版から（2026-12-27 の公開より後）。盾のない武器の only は、ずかんと同じ置き方で撮る
 //   only 武器だけ・wear 装備をつけたペンペン（いくつかの組）・near 寄り・cam 試合のカメラ。NEW=1 で新しい形だけ（作っている途中に早く見る）。DIRS='[[x,y,z],...]' で only の向きを変える
 // 出力：out/<頭>-only.png・-wear.png・-near.png・-cam.png（日本語は IPAゴシック）。何も動かさないので、いつも同じ絵になる
 const THREE_JS = __dirname + '/.cache/three.min.js', SP = __dirname + '/out', ROOT = __dirname + '/../..';
@@ -34,8 +35,11 @@ const SETS = [['none', 'none', '装備なし'], ['crown', 'cape', '王様の王�
       const nt = g => (g.index ? g.index.count : g.attributes.position.count) / 3, cnt = { t: 0, all: 0, n: 0 };
       { f.setWeapon(id, true); for (const w of [f.p.wpn, f.p.off]) if (w) w.traverse(m => { if (!m.isMesh) return; const t = nt(m.geometry); cnt.n++; cnt.all += t; if (!m.userData.ol) { cnt.t += t; } if (m.castShadow && !m.userData.sh) { cnt.n++; cnt.all += D.shLite ? nt(D.shLite(m.geometry)) : t; } }); }
       if (sets.includes('only')) {
-        out.only = []; const w = D.WK.build(id);
-        for (const [o, blade] of [[w.g, 1], [w.pair ? null : w.off, 0]]) if (o) {
+        out.only = []; const w = D.WK.build(id), LAY = D.layWeapon && (!w.off || w.pair || w.glove);
+        if (LAY) {   // 剣＋盾のほか：ずかんと同じ置き方（layWeapon）で 正面・ななめ・うしろ・寄り
+          const sc = scn(), o = D.layWeapon(id), z = D.tightBox(o).getSize(new T.Vector3()), r = Math.max(z.x, z.y), o0 = new T.Vector3(); sc.add(o);
+          for (const [l, dir, k] of [['正面', [0, 0, 1], 1], ['ななめ', [.8, .4, 1], 1], ['うしろ', [-.3, .15, -1], 1], ['寄り', [.3, .25, 1], .5]]) out.only.push([l, shot(sc, o0, dir, r * .55 * k / Math.tan(9 * Math.PI / 180), 18, [0, 1, 0], 0xe3e8f1)]);
+        } else for (const [o, blade] of [[w.g, 1], [w.pair ? null : w.off, 0]]) if (o) {
           const sc = scn(), hold = new T.Group(); hold.add(o); sc.add(hold); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); hold.updateMatrixWorld(true);
           const bx = new T.Box3().setFromObject(hold), c = bx.getCenter(new T.Vector3()), z = bx.getSize(new T.Vector3()), r = Math.max(z.x, z.y, z.z), d = r * .56 / Math.tan(9 * Math.PI / 180), up = blade ? [0, 0, 1] : [0, 1, 0];
           const V = DIRS ? DIRS.map(d => [d.join(' '), d]) : blade ? [['平らな面', [-1, 0, 0]], ['ななめ', [-1, -.6, .3]], ['刃の側', [0, -1, 0]]] : [['おもて', [0, 0, 1]], ['ななめ', [-.75, .3, 1]], ['うら', [.25, .2, -1]]];

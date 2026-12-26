@@ -881,7 +881,7 @@ void main() {
   base *= vCol;
   #endif
   #ifdef HAS_VSH
-  vec3 shd = vSh.rgb, spc = mix(vec3(1.0), base, 0.18); float gls = vSh.a;
+  vec3 shd = vSh.rgb, spc = mix(vec3(1.0), base, 0.18); float gls = max(vSh.a, 0.0);
   #else
   vec3 shd = uShade, spc = uSpec; float gls = uGloss;
   #endif
@@ -895,6 +895,9 @@ void main() {
   // つや：真っ白を足すのではなく「つや色」に寄せる（黄色い部品が白飛びしないように）
   c = mix(c, spc, gls * smoothstep(0.5, 0.58, s) * 0.75);
   c += smoothstep(0.7, 0.92, 1.0 - max(dot(N, V), 0.0)) * lit * 0.07;
+  #ifdef HAS_VSH
+  c = mix(c, base * 0.97, step(vSh.a, -0.5) * 0.9);   // 光る所（つやが -1）：影もつやも付けず、いつも明るい色のまま
+  #endif
   float t = max(uTint.r, max(uTint.g, uTint.b));
   c = mix(c, uTint / max(t, 0.001) * 0.95, clamp(t * t * 0.9 + t * 0.35, 0.0, 0.85));
   gl_FragColor = vec4(c, uOpacity);
@@ -7855,7 +7858,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
+if (Net.mock) window.__dbg = { layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ

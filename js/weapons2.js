@@ -9,14 +9,14 @@ window.WeaponKit2 = function (L) {
   const MT = toonMat(0xffffff, { vcol: true, vsh: true }); SHARED.add(MT);
 
   // 色：レシピの材質 m（c 色・sh 影の色）を、t だけ明るく（+。つや色へ）・暗く（-。影の色へ）する。工房で色を変えても、明暗はいっしょに変わる
-  const tone = (m, t) => { const c = new T.Color(m.c); return (t >= 0 ? c.lerp(new T.Color(m.sp || 0xffffff), t) : c.multiply(new T.Color(1, 1, 1).lerp(new T.Color(m.sh === undefined ? 0xc9d0e6 : m.sh), -t))).getHex(); };
+  const tone = (m, t) => { const c = new T.Color(m.c); return (t >= 0 ? c.lerp(new T.Color(m.sp || 0xffffff), t) : m.glow ? c.lerp(c.clone().multiply(c), -t) : c.multiply(new T.Color(1, 1, 1).lerp(new T.Color(m.sh === undefined ? 0xc9d0e6 : m.sh), -t))).getHex(); };   // 光る色を暗くするときは、にごらないように同じ色みのまま濃くする
 
   // ----- 形をまとめる入れ物。on(材質) のあとに足した部品は、その材質の影の色とつやになる -----
   //   add(形, 色, 置き方)：輪郭線つき。ふち線（gear.js の inkLine）は輪郭線だけに入れる。flat(形)：面にはった薄い物（輪郭線なし）
   function Bag() {
     const pos = [], nor = [], col = [], tsh = [], op = [], on = []; let S = [1, 1, 1, 0];
     const B = {
-      on(m) { S = [...hex3(m.sh === undefined ? 0xc9d0e6 : m.sh), m.gl || 0]; return B; },
+      on(m) { S = m.glow ? [1, 1, 1, -1] : [...hex3(m.sh === undefined ? 0xc9d0e6 : m.sh), m.gl || 0]; return B; },   // glow：光る所（影もつやも付かない）
       add(g, c, m, line = true) {
         if (g.index) g = g.toNonIndexed(); if (m) g.applyMatrix4(m);
         const ink = c === C.ink && !!g.attributes.onrm; if (!g.attributes.onrm) outlineNormals(g);
@@ -211,5 +211,6 @@ window.WeaponKit2 = function (L) {
       const V = Tris(), sq = [[.024, -.082], [.017, -.102], [-.017, -.102], [-.024, -.082]]; sq.forEach((a, i) => { const b = sq[(i + 1) % 4]; if (i < 3) Q(V, [a[0], .088, a[1]], [b[0], .088, b[1]], [b[0], -.118, b[1]], [a[0], -.118, a[1]], tone(bl, [.05, .22, -.5][i]), [a[0] + b[0], 0, i === 1 ? -1 : 0]); }); for (const [y, o] of [[.088, 1], [-.118, -1]]) Q(V, ...sq.map(a => [a[0], y, a[1]]), tone(bl, o > 0 ? .3 : -.6), [0, o, 0]); B.on(bl).add(V.geo()); }
     return { parts: B.done(), h: .56 };
   }
-  return { sword: { knight: sword }, shield: { crown: shield } };
+  // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
+  return { sword: { knight: sword }, shield: { crown: shield }, great: {}, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {} };
 };

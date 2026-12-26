@@ -1055,13 +1055,15 @@ window.WeaponKit = function (L) {
   };
 
 
-  const cache = {};
+  const cache = {}, OLD = { sword, great, dual, gun, snipe, rocket, glove, shield };
+  // 1本ぶんの形：レシピに kit があれば作り直した形（js/weapons2.js）、なければ上のひな形
+  const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
   return {
     has: id => !!RECIPES[id],
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {
       const R = RECIPES[id]; if (!R) return null;
-      const c = cache[id] || (cache[id] = { sw: R.great ? great(R.great) : R.dual ? dual(R.dual) : R.gun ? gun(R.gun) : R.snipe ? snipe(R.snipe) : R.rocket ? rocket(R.rocket) : R.glove ? glove(R.glove) : (R.sword.kit ? K2.sword[R.sword.kit] : sword)(R.sword), sh: R.shield ? (R.shield.kit ? K2.shield[R.shield.kit] : shield)(R.shield) : null });
+      const c = cache[id] || (cache[id] = mkW(R));
       if (c.sw.glove) {
         // グローブ：右手（g）は左手の形を x で鏡うつし、左手（off）はそのまま。どちらもヒレの先（hand）に置く。tip は右の拳の先
         // 手首（userData.wrist）：拳だけが入る。手首を曲げても、手甲はヒレにそったまま（手甲の口がうしろへ向かない）
@@ -1095,7 +1097,7 @@ window.WeaponKit = function (L) {
     // ロケットランチャーの筒の中のロケットと同じ形（飛ぶロケットに使う。形と材質は武器と使い回すので、こわさない）。z がロケットの先
     shell(id) {
       const R = RECIPES[id]; if (!R || !R.rocket) return null;
-      const c = cache[id] || (cache[id] = { sw: rocket(R.rocket), sh: null }), g = meshes(c.sw.shell); g.scale.setScalar(RKT_S); return g;
+      const c = cache[id] || (cache[id] = mkW(R)), g = meshes(c.sw.shell); g.scale.setScalar(RKT_S); return g;
     },
     RECIPES, MAT,
   };
