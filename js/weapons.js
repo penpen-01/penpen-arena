@@ -1023,7 +1023,7 @@ window.WeaponKit = function (L) {
     // ----- スナイパー（snipe のひな形）。両手で持つ長い銃。glow が弾の色、lens がスコープのレンズ -----
     // ブルースナイパー：紺の機関部と台じりに金のふち、銀の長い筒に金の輪と金の制退器。こい紺のスコープに水色に光るレンズ。台じりの横に金のペンペンマーク、横に青い宝石
     blue_sniper: {
-      snipe: { body: M.gold, panel: M.navy, barrel: M.steel, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold, scope: M.scopeN, lens: M.plasma },
+      snipe: { kit: 'crown', frame: M.gold, panel: M.navy, barrel: M.steel, dark: M.dark, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, scope: M.scopeN },
     },
     // ----- ロケットランチャー（rocket のひな形）。右の肩にかつぐ太い筒。宝箱の武器（1本だけ・属性なし） -----
     // クラウンバズーカ：紺の筒に金の帯と金の背骨、口は王冠のとげのある金のラッパ、うしろは銀の噴射口に金の羽根と水色の光。横の箱に金のペンペンマークと青い宝石、上に残りの弾のランプ3つ。ロケットの先は赤
