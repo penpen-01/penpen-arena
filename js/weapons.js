@@ -1018,7 +1018,7 @@ window.WeaponKit = function (L) {
     },
     // サイクロンブラスター：白い胴に銀のふち。筒のまわりに緑に光る羽根車、胴の横に風の渦。緑の宝石
     cyclone_blaster: {
-      gun: { body: M.silver, panel: M.plume, barrel: M.silver, ring: M.silver, glow: M.gale, grip: M.wrapG, gem: M.emerald, mark: M.gold, fan: { m: M.mint, n: 6 }, swirl: { m: M.gale } },
+      gun: { kit: 'wind', frame: M.silver, trim: M.silver, panel: M.plume, mint: M.mint, deep: M.wrapG, dark: M.dark, glow: M.gale, grip: M.wrapG, gem: M.emerald },
     },
     // ----- スナイパー（snipe のひな形）。両手で持つ長い銃。glow が弾の色、lens がスコープのレンズ -----
     // ブルースナイパー：紺の機関部と台じりに金のふち、銀の長い筒に金の輪と金の制退器。こい紺のスコープに水色に光るレンズ。台じりの横に金のペンペンマーク、横に青い宝石

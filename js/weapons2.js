@@ -851,6 +851,41 @@ window.WeaponKit2 = function (L) {
     return { parts: B.done(), tipZ: .5, tipY: by, len: .72, gun: true };
   }
 
+  // ===== サイクロンブラスター（竜巻の銃） =====
+  // 胴：しずくの形の白いから。横の丸いくぼみに、台風の渦（光る羽根3枚）と、銀のふちに緑の石をはめたマーク。うしろと上に、流れる羽
+  // 筒：ねじれた羽根6枚の羽根車が、銀の輪の中にある。銃口は、先へいくほど広がる竜巻（ずらして重ねた輪と、すき間の光）
+  function windGun(R) {
+    const B = Bag(), sv = R.frame, wh = R.panel, mn = R.mint, gl = R.glow, dp = R.deep, by = .115, { U, W } = GUO, sm = s => sideM(s), cy = .118, cz = -.062;
+    const P0 = [[.034, -.035], [.048, -.1], [.082, -.15], [.13, -.17], [.176, -.152], [.204, -.1], [.21, -.03], [.202, .05], [.182, .12], [.158, .17], [.152, .206], [.08, .206], [.07, .16], [.046, .1], [.032, .035]];
+    slab(B, wh, P0, [[0, 0], [0, .04, [.1, -.45, -1]], [.012, .053, [.9, -.1, -.75]]], [[.45, .89], [.098, .118, .135, .142], [-.15, .5, -.15, .5, -.15]], GUO);
+    // 丸いくぼみと、台風の渦
+    { const Q2 = cut(cut(ins(ccw(P0), .0135), -1, -.08, -.083), 0, 1, -.02); panel(B, mn, Q2, .0552, [[.5, .87], [.06, .075, .125], [-.12, .4, -.12, -.3]], GUO); vein(B, dp, sm(1), [[.0846, -.02], [.0716, .148]], .006, .004, .0575, .1); vein(B, dp, sm(-1), [[.0846, -.02], [.0716, .148]], .006, .004, .0575, .1); }   // 下の半分は緑
+    const D = ngonP(14, .08, .5, cy, cz); slab(B, sv, D, [[0, .04], [0, .056, -.7], [.006, .062, [.7, .1, -.55]], [.013, .062, .15], [.0165, .0545, [-.8, -.4, .2]]], null, GUO); panel(B, dp, ins(ccw(D), .0162), .0548, [[.5, .87], [-.02, .03], [-.1, .16, -.1]], GUO); for (const s of [1, -1]) around(B, ccw(D), sm(s), .053);
+    for (const s of [1, -1]) { const m = sm(s); for (let j = 0; j < 3; j++) { const K = []; for (let i = 0; i <= 6; i++) { const t = i / 6, a = j / 3 * PI * 2 + t * 2.1, r = .036 + .02 * t ** .8; K.push([cy + cos(a) * r, cz + sin(a) * r, .0095 * sin(PI * (.25 + .75 * t)) ** .8 * (i > 5 ? 0 : 1)]); } leaf(B, m, K, .006, [[gl, 1, 1.01, .5, -.1]], { back: false, d: .057 }); }
+      mark(B, place([s * .058, cy + .002, cz], [s, 0, 0], [0, 1, 0]), .062, sv, { P: TUS, d: .013, face: R.gem, cut: 1, U, W });
+      // 前へ流れる風のすじ
+      for (const [L, w] of [[[[.158, .012], [.168, .05], [.163, .1], [.148, .145]], .009], [[[.125, .022], [.132, .07], [.128, .12], [.118, .182]], .011], [[[.1, .03], [.1, .065], [.104, .1], [.108, .135]], .008]]) { const S2 = smo(L, 3); vein(B, sv, m, S2.map(([a, b]) => [a - .0028, b]), w, .002, .0552, -.75); vein(B, mn, m, S2, w, .002, .0572, .1); } }
+    // うしろへ流れる羽と、上の羽
+    const fe = (y, z, a, l, w, t = 0) => { const c = cos(a / 180 * PI), n = sin(a / 180 * PI), f = (u, v) => [y + n * l * u + c * v * l, z + c * l * u - n * v * l]; leaf(B, midM, [[...f(0, 0), w * .7], [...f(.35, .05), w], [...f(.72, .04), w * .7], [...f(1, -.03), 0]], .02, [[mn, 1, 1.01, .35 + t, -.5], [wh, .6, .88, .5, -.35]]); };
+    fe(.155, -.12, 158, .125, .024); fe(.125, -.13, 180, .096, .021); fe(.092, -.115, 203, .118, .021);
+    fe(.15, .17, 148, .175, .024); fe(.165, .105, 150, .17, .027); fe(.172, .035, 150, .15, .026);
+    gunGrip(B, R, { n: 4 }); gunTrigger(B, R, [[.045, .11], [.0, .125], [-.045, .118], [-.074, .08], [-.078, .03], [-.066, -.02]]);
+    // 筒の根元
+    pipe(B, sv, by, [[.05, .194], [.058, .204, -.4], [.058, .222, .15], [.046, .238, .5]], 12); pipe(B, wh, by, [[.047, .232], [.038, .3, 0]], 12); pipe(B, mn, by, [[.04, .27], [.05, .276, -.5], [.048, .29, .1], [.038, .296, .4]], 12);
+    // 羽根車
+    const hz = .335; pipe(B, sv, by, [[.03, .3], [.046, .312, -.3], [.046, .356, .1], [.03, .37, .5]], 12);
+    pipe(B, sv, by, [[.106, hz - .02], [.12, hz - .014, -.35], [.12, hz + .014, .15], [.106, hz + .02, .5], [.1, hz, -.7], [.106, hz - .02, -.8]], 18, { a0: 0 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .2, c = cos(a), n = sin(a), m = (x, y, d) => { const t = .5 + (y - .04) * 7, u = x * cos(t) - d * sin(t); return [c * y + n * u, by + n * y - c * u, hz + x * sin(t) + d * cos(t)]; }; m.f = [0, 0, 1]; const up = n > -.2; leaf(B, m, [[0, .038, .013], [0, .06, .021], [0, .084, .027], [0, .103, .022]], .009, [[mn, 1, 1.5, up ? .5 : 0, up ? -.2 : -.6], [gl, .4, 1.4, .3, -.1]]); }
+    // 竜巻の銃口：広がる輪をずらして重ねる。すき間は光
+    pipe(B, gl, by, [[.034, .36], [.056, .474, .1]], 10, { amp: .45 });
+    [[.372, .044], [.4, .053], [.43, .063], [.462, .075]].forEach(([z, r], i) => pipe(B, i % 2 ? sv : wh, by, [[r * .74, z - .008], [r * .97, z + .0005, -.45], [r, z + .009, .2], [r * .8, z + .0145, .6]].concat(i > 2 ? [[r * .7, z + .0145, .3], [r * .5, z - .02, -.7]] : []), 10, { a0: i * .16 }));
+    pipe(B, gl, by, [[.045, .452], [.02, .458, -.3], [0, .462, .3]], 10, { amp: .25, line: false });
+    // 照門
+    slab(B, sv, [[.19, -.146], [.214, -.142], [.214, -.096], [.19, -.088]], [[0, 0], [0, .026, [.3, -.1, -.6]], [.006, .032, [.7, .2, -.4]]], .1, GUO);
+    for (const [m, w] of sightM(.246, -.119, 0)) mark(B, m, .116, sv, { P: TUS, d: .018, face: R.gem, cut: 1, U, W: w });
+    return { parts: B.done(), tipZ: .5, tipY: by, len: .72, gun: true };
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun, sun: sunGun }, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun, sun: sunGun, wind: windGun }, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };
