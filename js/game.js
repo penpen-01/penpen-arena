@@ -3588,7 +3588,7 @@ class Fighter {
     if (this.flA) { m.rotation.x -= this.flA; m.position.z -= this.flZ; this.flA = this.flZ = 0; }   // はね台の1回転（前のコマの分を戻してから）
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
     if (this.winT && this.state === 'idle') { const h = Math.abs(Math.sin(clock * 7)); m.position.y = h * .28; if (h < .15 && this.hopT !== Math.floor(clock * 7 / Math.PI)) { this.hopT = Math.floor(clock * 7 / Math.PI); this.sqv -= 1.6; } }   // 勝ったら跳ねて喜ぶ
-    const P = this.pose(t);
+    const P = this.pose(t); if (GIM.reeling(this)) P.lean = 0;   // ローラーのよろけ：体は GIM.reel が動かす
     m.position.y += P.hop;
     // 技の動きはキーどおりにそのまま、それ以外はなめらかに寄せる
     const k = P.keyed ? 1 : Math.min(1, dt * 14), k2 = P.keyed ? 1 : Math.min(1, dt * 20);
@@ -3673,7 +3673,7 @@ class Fighter {
     this.tint(dt);
     // 歩くときは足を交互に上げる
     for (let i = 0; i < 2; i++) { const st = Math.max(0, Math.sin(this.phase + i * Math.PI)); p.feet[i].position.y = st * .1; p.feet[i].rotation.x = -st * .35; }
-    GIM.skate(this, dt, spd);   // ローラー：片足ずつすべる
+    GIM.skate(this, dt, spd); GIM.reel(this, dt);   // ローラー：片足ずつすべる・よろけ
     if (this.hidden) return;
     const E = ELEM[this.el];
     if (this.el !== 'none' && this.wt !== 'none' && Math.random() < dt * (this.el === 'fire' ? 16 : 7))
@@ -4132,6 +4132,7 @@ class Fighter {
     let e = 'normal', mo = 0;
     if (this.cerA) e = this.cerE;   // 勝利画面の演出が決める
     else if (this.exprT > 0) e = this.exprF;
+    else if (GIM.reeling(this)) e = 'hurt';   // ローラーのよろけ（おっとっと）
     else if (s === 'stun' && this.stunDur >= .5) e = 'dizzy';
     else if (this.flash > 0 || s === 'stun') e = 'hurt';
     else if (this.slOn && this.slK >= 1) e = this.slCr ? 'normal' : 'happy';   // お腹で滑っている（わーい）・ほふく（ふつうの丸い目。2026-12-19 作者）

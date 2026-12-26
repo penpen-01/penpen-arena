@@ -1,8 +1,9 @@
 // 監修用：装備の移動のモーションを、試合の画面でコマ送りにして並べる（列＝時間・行＝見る向き）
-// argv：体 出力の頭 場面 武器 [コマの間（1/60秒いくつ分）]。場面＝run（走り続けた1周）・start（歩き出し）・dash・side（ロックして横へ）・turn（折り返し）・stop・brace（キャタピラの踏んばり）
+// argv：体 出力の頭 場面 武器 [コマの間（1/60秒いくつ分）]。場面＝run（走り続けた1周）・start（歩き出し）・dash・side（ロックして横へ）・turn（折り返し）・stop・brace（キャタピラの踏んばり）・reelR／reelL（ロックして右／左へ回避したあとの、ローラーのよろけ）
 const fs = require('fs'), { chromium } = require('playwright');
 const [body = 'body_roller_dash', pre = 'gm', scene = 'run', wpn = 'iron_sword', every = '8', views = 'back,side,front'] = process.argv.slice(2), N = 8;
 const VW = { back: ['うしろ（試合のカメラ）', 0, 4.2, 2.1], side: ['横', Math.PI / 2, 3.8, 1.1], front: ['前', Math.PI, 3.9, 1.1], diag: ['ななめうしろ', .8, 4, 1.6] };
+if (/^reel/.test(scene)) for (const k in VW) VW[k][2] *= 1.32;   // 剣を上げるので少し引く
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [], W = 300, H = 300;
   const p = await b.newPage({ viewport: { width: W, height: H } }); p.on('pageerror', e => errs.push(e.message));
@@ -12,7 +13,7 @@ const VW = { back: ['うしろ（試合のカメラ）', 0, 4.2, 2.1], side: ['�
   await p.setViewportSize({ width: W, height: H });
   await p.addStyleTag({ content: '#game > :not(canvas), #hud, .tag, .dmg, .lab, #rot { display: none !important }' });
   const info = await p.evaluate(([body, scene, wpn]) => {
-    const D = __dbg, G = D.GIM, me = D.player, foe = D.fighters[1], LZ = 36; D.freeze(true);   // LZ：柵の外の何もない所 D.fighters.forEach(f => { if (f !== me) { f.pos.set(60 + f.slot * 4, 0, 60); f.sync(); f.update = () => {}; } });
+    const D = __dbg, G = D.GIM, me = D.player, foe = D.fighters[1], LZ = 36; D.freeze(true); D.fighters.forEach(f => { if (f !== me) { f.pos.set(60 + f.slot * 4, 0, 60); f.sync(); f.update = () => {}; } });   // LZ：柵の外の何もない所
     me.setGear('none', body); me.setWeapon(wpn, true); me.pos.set(-20, 0, LZ); me.yaw = Math.PI / 2; me.iT = me.spawnT = 0; D.setLock(null);
     const go = window.__go = (n, i) => { for (let j = 0; j < n; j++) { D.step(1, i); D.fx(1 / 60); if (window.__wrap && me.pos.x > 14) me.pos.x -= 28; } };
     const E = { move: { x: 1, z: 0 } }; window.__in = E; go(20, {});
@@ -20,6 +21,7 @@ const VW = { back: ['うしろ（試合のカメラ）', 0, 4.2, 2.1], side: ['�
     if (scene === 'run') { go(150, E); me.pos.set(.5, 0, 13); go(1, E); } else if (scene === 'dash') { go(100, E); window.__in = { ...E, dash: true }; go(40, window.__in); me.pos.set(-5.5, 0, 13); go(3, window.__in); }
     else if (scene === 'turn') { go(110, E); me.pos.set(-2, 0, 13); window.__in = { move: { x: -1, z: 0 } }; go(2, window.__in); } else if (scene === 'stop') { go(110, E); me.pos.set(-4, 0, 13); window.__in = {}; }
     else if (scene === 'side') { foe.pos.set(-1, 0, 4); foe.sync(); D.setLock(foe); go(60, E); me.pos.set(.5, 0, 13); go(4, E); me.pos.x = .5; me.sync(); }
+    else if (scene === 'reelR' || scene === 'reelL') { const x = scene === 'reelR' ? 1 : -1; foe.pos.set(0, 0, 2); foe.sync(); D.setLock(foe); go(30, {}); me.pos.set(x > 0 ? -2 : 5, 0, 13); go(17, { move: { x, z: 0 }, dodge: true }); window.__in = {}; }
     else if (scene === 'brace') { me.pos.set(.5, 0, 13); go(1, { jump: true, jumpH: true }); window.__in = { jumpH: true }; }
     return JSON.stringify([me.pos.toArray(), me.p.root.visible, me.p.sl.position.toArray(), me.gm.sk, me.gm.sp, me.iT, me.spawnT]);
   }, [body, scene, wpn]);

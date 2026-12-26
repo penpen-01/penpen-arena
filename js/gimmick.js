@@ -21,7 +21,7 @@ window.GimKit = T => {
     paint: { life: 4.5, r: .8, slow: .4, gap: .75, max: 14 },                                             // 芸術家：絵の具の残る秒・半径・おそくなる割合・置く間かく・1羽の数
     ninja: { life: 1.8, cd: 8, lure: 11 },                                                                // 忍者（攻撃をぎりぎりで よけたら身代わり。evade）：身代わりの残る秒・次に出せるまでの秒・CPUなどを引きつける距離
     chef: { sec: 3, hp: 1 },                                                                              // コック：何秒ごとに・いくつ回復するか
-    roll: { lo: .5, up: .7, dash: .6, sec: 2.2, side: .3, grip: 5, stop: 3, drift: .55 },              // ローラー：歩き出しの速さの割合・走り続けたときの速さ（歩き・ダッシュ。＋）・そこまでの秒・横の速さ（−）・曲がり・止まりのすべりにくさ・ドリフトの角度
+    roll: { lo: .5, up: .7, dash: .6, sec: 2.2, side: .3, grip: 5, stop: 3, drift: .55, reel: .5 },   // ローラー：歩き出しの速さの割合・走り続けたときの速さ（歩き・ダッシュ。＋）・そこまでの秒・横の速さ（−）・曲がり・止まりのすべりにくさ・ドリフトの角度・横へ回避したあとの よろけの秒
     dive: { sec: .25 },                                                                                   // ダイバー：ダッシュを始めてから浮き輪にのって、ロックされなくなるまでの秒
     // 体：ふつうの強化（.1 で 10%。頭より大きめ。動きが変わる体の、おまけの数字もここ）
     body: {
@@ -45,8 +45,8 @@ window.GimKit = T => {
     gauge: ['技ゲージのたまり', '技ゲージのたまり', '技ゲージのたまる速さ'], push: ['ふっとばす力', 'ふっとばす力', 'ふっとばす力'], kb: ['ふっとびにくい', 'ふっとびやすい', 'ふっとぶ距離', 1], potion: ['回復薬', '回復薬', '回復薬の回復量'],
     lock: ['ロックの距離', 'ロックの距離', 'ロックできる距離'], shot: ['弾の速さ', '弾の速さ', '弾の速さ'],
     rate: ['攻撃の速さ', '攻撃の速さ', '攻撃の速さ'], dodge: ['回避が長い', '回避が短い', '回避の距離'], burn: ['やけどしない', 'やけど', 'やけどしない', 2] };   // 4つ目が 2：数字を書かない
-  // 羽ごとの様子。wasG 前のコマで床にいたか・rv ローラーの速さ・run 走り続けた割合・dec 身代わりが出ている残り（通信のしるし）・jn 翼で跳んだ回数・flap 羽ばたきの残り・hidOn 消えようとしているか・hid 消えた割合・bx 箱がまだ受けられるダメージ・bs 箱のいたみ（0〜2）・brOn/br キャタピラが踏んばっているか・その割合・flOn/fl ダイバーが浮き輪にのっているか・その割合・sk/sa/sp ローラーのすべる姿勢（SK）の強さ・こぐ強さ・こぐ回り
-  const st = f => f.gm || (f.gm = { wasG: true, fly: 0, flying: false, out: false, glide: null, beat: 0, flash: 0, hit: 0, decCd: 0, lock: 0, dec: 0, jn: 0, flap: 0, hidOn: false, hid: 0, bx: lv(f, 'box') ? N.box.hp : 0, bs: 0, ch: 0, br: 0, brT: 0, brOn: false, fl: 0, flOn: false, sk: 0, skw: 0, sw: 0,
+  // 羽ごとの様子。wasG 前のコマで床にいたか・rv ローラーの速さ・run 走り続けた割合・dec 身代わりが出ている残り（通信のしるし）・jn 翼で跳んだ回数・flap 羽ばたきの残り・hidOn 消えようとしているか・hid 消えた割合・bx 箱がまだ受けられるダメージ・bs 箱のいたみ（0〜2）・brOn/br キャタピラが踏んばっているか・その割合・flOn/fl ダイバーが浮き輪にのっているか・その割合・sk/sa/sp ローラーのすべる姿勢（SK）の強さ・こぐ強さ・こぐ回り・rl よろけ（reel）・rw その姿勢の強さ・dg 回避していたか
+  const st = f => f.gm || (f.gm = { wasG: true, fly: 0, flying: false, out: false, glide: null, beat: 0, flash: 0, hit: 0, decCd: 0, lock: 0, dec: 0, jn: 0, flap: 0, hidOn: false, hid: 0, bx: lv(f, 'box') ? N.box.hp : 0, bs: 0, ch: 0, br: 0, brT: 0, brOn: false, fl: 0, flOn: false, sk: 0, skw: 0, sw: 0, rl: null, rw: 0, dg: false,
     rv: V3(0, 0, 0), run: 0, dr: 0, px: null, pz: 0, pdt: 0, pnt: 0, ps: V3(0, 0, 0), pOn: false, aim: null, near: 0, rT: 0, eT: 0, e2: 0, e4: 0, e5: 0, ld: 0, nf: 0 });
 
   // ===== 見た目の道具 =====
@@ -178,8 +178,54 @@ window.GimKit = T => {
     g.skw = w * a;
     if (w <= 0) unskate(f);
   }
+  // ===== ローラーのよろけ（2026-12-27 作者）：横へ回避したあと、少しの間 何もできない =====
+  // 流れる向き（回避した向き）へ片足がすべって出て、体は反対へ倒れかける → ヒレを回してこらえ、いきおいで流れる向きへ振れもどる → 足をそろえて、ふんばって止まる
+  // 状態は stun（動けない・攻撃は受ける）。よろけの間だけ g.rl = { d 長さ, t 前のコマの経過, th 流れる向き（体の向きから）, v 流れ始めの速さ }。別の攻撃でひるむと、そちらが勝つ
+  // [u（0〜1）, 体のかたむき（＋で流れる向きへ）, 腰のずれ, 沈み, ひねり, 前かがみ, 前の足のずれ, つま先の上がり（−で上）, つま先を流れる向きへ（0〜1）, うしろの足のずれ, かかとの上がり, ヒレを上げる高さ, ヒレの回す大きさ, ヒレの回り]
+  const RLK = [
+    [0, .14, 0, .06, 0, .1, 0, 0, 0, 0, 0, .7, 0, -.62],
+    [.2, -.38, .09, .03, .08, -.03, .19, -.5, .8, .03, 0, 1.5, .85, -.02],
+    [.36, -.45, .1, .05, .1, -.05, .23, -.55, .9, .03, 0, 1.6, .95, .2],
+    [.56, .29, -.05, .1, -.1, .16, .13, 0, .45, -.12, .4, 1.5, .9, .56],
+    [.74, -.13, .02, .17, .05, .1, .05, 0, .15, -.04, 0, 1.45, .25, .85],
+    [.88, .04, 0, .09, 0, .04, .01, 0, 0, 0, 0, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .6, 0, 1]];
+  // キーの間をなめらかに通る（始めと終わりは止まる）
+  function along(K, u, out) {
+    const n = K.length; let i = 0; while (i < n - 2 && K[i + 1][0] <= u) i++;
+    const A = K[i], B = K[i + 1], h = B[0] - A[0], x = clamp((u - A[0]) / h, 0, 1), x2 = x * x, x3 = x2 * x, tan = (j, c) => j > 0 && j < n - 1 ? (K[j + 1][c] - K[j - 1][c]) / (K[j + 1][0] - K[j - 1][0]) * h : 0;
+    for (let c = 1; c < A.length; c++) out[c] = (2 * x3 - 3 * x2 + 1) * A[c] + (x3 - 2 * x2 + x) * tan(i, c) + (3 * x2 - 2 * x3) * B[c] + (x3 - x2) * tan(i + 1, c);
+    return out;
+  }
+  const reeling = f => { const r = f.gm && f.gm.rl; return !!(r && f.state === 'stun'); };
+  function reelStart(f, th, d) { const g = st(f); g.rl = { d, t: 0, th }; g.run = 0; if (hidden(f)) return; sfx('step', f, .8); }
+  const RO = [], WZ = [.115, -.075], WY = -.122;   // WZ・WY：車輪のまん中（js/gear2.js の WHL）
+  function reel(f, dt) {
+    const g = f.gm, p = f.p, on = reeling(f); if (!g || !(on || g.rw > 0)) return;
+    g.rw = clamp(g.rw + (on ? dt / .05 : -dt / .1), 0, 1); if (on) { g.ru = clamp(f.st / g.rl.d, 0, 1); g.rth = g.rl.th; }
+    const sl = p.sl; if (!g.sk) { sl.quaternion.identity(); sl.position.set(0, 0, 0); p.feet.forEach((F, i) => { const s = i ? 1 : -1; F.position.set(.26 * s, 0, .12); F.rotation.set(0, .5 * s, 0); }); }
+    if (g.rw <= 0) { g.sw = 1; unskate(f); return; }
+    const w = g.rw * g.rw * (3 - 2 * g.rw), K = along(RLK, g.ru, RO), th = g.rth, ex = Math.sin(th), ez = Math.cos(th), ld = ex >= 0 ? 1 : 0;   // ld：流れる向きの側の足（前の足）
+    // 体：流れる向きと反対へ（tilt がマイナス）。軸は 流れる向きに直角な横の線
+    VT.set(ez, 0, -ex); Q1.setFromAxisAngle(VT, K[1]); EU.set(K[5], K[4] * (ld ? 1 : -1), 0); Q2.setFromEuler(EU); Q1.multiply(Q2);
+    sl.quaternion.slerp(Q1, w); VT.set(ex * K[2], 0, ez * K[2]); sl.position.lerp(VT, w);
+    const k = 1 - K[3] * w; p.torso.scale.y *= k; p.torso.scale.x /= Math.sqrt(k); p.torso.scale.z /= Math.sqrt(k);
+    // 足：床の上の場所と向きから逆に計算する（車輪はいつも床につく。つま先・かかとを上げるときは、残りの車輪で立つ）
+    const m = p.model; m.updateMatrix(); sl.updateMatrix(); const MI = reel.m || (reel.m = new THREE.Matrix4()); MI.multiplyMatrices(m.matrix, sl.matrix).invert(); Q3.setFromRotationMatrix(MI);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1, F = p.feet[i], a = i === ld, o = a ? K[6] : K[9], pt = a ? K[7] : K[10], c = Math.cos(pt), n = Math.sin(pt);
+      const y = WY - Math.min(WY * c - WZ[0] * n, WY * c - WZ[1] * n), yw = .5 * s + (a ? angDiff(.5 * s, th) * K[8] : 0);
+      VT.set(.26 * s + ex * o, y, .12 + ez * o).applyMatrix4(MI); EU.set(pt, yw, 0); Q2.setFromEuler(EU).premultiply(Q3); F.position.lerp(VT, w); F.quaternion.slerp(Q2, w);
+    }
+    // ヒレ：横へ上げて、左右たがいちがいに大きく回す（両手持ちの武器は にぎったまま）
+    if (p.two) return; const aw = w * clamp((1 - g.ru) / .16, 0, 1);
+    p.flips.forEach((L, i) => {
+      const a = i === ld ? 1 : -1, ph = K[13] * TAU / 2, E = K[11] + K[12] * Math.cos(ph) * a, o = K[12] * Math.sin(ph) * a, q = L.pivot.rotation, mx = (v, t) => v + (t - v) * aw;   // o：前後への回し（＋で武器の先が外へ）。内へは小さく（剣が顔や体の前を通らないように）
+      q.set(mx(q.x, -.15), mx(q.y, L.s * o * (o > 0 ? .8 : .2)), mx(q.z, L.s * (E - L.spread)));
+    });
+  }
   // 体と足の組を元にもどす（すべり終わり・浮き輪から下りた・地形の動きや勝利画面に入る・装備を変える）
-  function unskate(f) { const g = f.gm, p = f.p; if (!g || !(g.sk || g.sw) || !p.sl) return; g.sk = g.sw = g.skw = 0; p.sl.quaternion.identity(); p.sl.position.set(0, 0, 0); p.feet.forEach((F, i) => { const s = i ? 1 : -1; F.position.set(.26 * s, 0, .12); F.rotation.set(0, .5 * s, 0); }); }
+  function unskate(f) { const g = f.gm, p = f.p; if (!g || !(g.sk || g.sw || g.rw) || !p.sl) return; g.sk = g.sw = g.skw = g.rw = 0; g.rl = null; p.sl.quaternion.identity(); p.sl.position.set(0, 0, 0); p.feet.forEach((F, i) => { const s = i ? 1 : -1; F.position.set(.26 * s, 0, .12); F.rotation.set(0, .5 * s, 0); }); }
   // 浮き輪で泳ぐ（ダイバー）：体は浮き輪まで床にしずみ（sync）、少し前へのり出して、波にゆられる。足は床の下でバタ足
   function swim(f, dt) {
     const g = f.gm, p = f.p; if (!g.fl) { if (g.sw) unskate(f); return; } g.sw = 1; const w = g.fl, t = E.clock, y = .372;
@@ -203,7 +249,7 @@ window.GimKit = T => {
     block: ['つみき', { inv: '回避の無敵がへる割合' }], paint: ['芸術家', { life: '絵の具の残る秒', r: '半径', slow: 'おそくなる割合', gap: '置く間かく', max: '1羽の数' }],
     ninja: ['忍者', { life: '身代わりの残る秒', cd: '次に出せるまでの秒', lure: '引きつける距離' }], chef: ['コックさん', { sec: '何秒ごとに', hp: '回復する数' }],
     dive: ['ダイバー', { sec: '浮き輪にのるまでの秒' }],
-    roll: ['ローラー', { lo: '歩き出しの速さ（割合）', up: '走り続けたときの速さ', dash: 'ダッシュの速さ', side: '横の速さ（へる割合）', sec: '最高の速さまでの秒', grip: '曲がりやすさ', stop: '止まりやすさ', drift: 'ドリフトになる角度' }],
+    roll: ['ローラー', { lo: '歩き出しの速さ（割合）', up: '走り続けたときの速さ', dash: 'ダッシュの速さ', side: '横の速さ（へる割合）', sec: '最高の速さまでの秒', grip: '曲がりやすさ', stop: '止まりやすさ', drift: 'ドリフトになる角度', reel: '横の回避のあとの よろけの秒' }],
     hs: Object.fromEntries(Object.entries(HST).map(([k, a]) => [k, a[3] === 1 ? a[2] + 'を へらす割合' : a[2]])),   // 数字の名前（頭と体）
   };
 
@@ -221,7 +267,7 @@ window.GimKit = T => {
     paint: q => ['ペイント', '回避とダッシュの跡に絵の具。ふんだ相手は おそくなる'],
     ninja: q => ['身代わり', 'ぎりぎりでよけると丸太が出て、相手のロックが外れる'],
     chef: q => ['自動回復', `${n1(q.sec)}秒ごとに HPが${n1(q.hp)}回復`],
-    roll: q => ['ローラー', '走り続けると だんだん速くなる', '歩き出しと横の動きが おそい。急には止まれない'],
+    roll: q => ['ローラー', '走り続けると だんだん速くなる', '歩き出しと横の動きが おそい。急には止まれない。横へ回避すると よろける'],
     dive: q => ['浮き輪', 'ダッシュしている間、浮き輪で床を泳ぐ。ロックされない'],
   };
   // 効果の文字：full は くわしく（数字つき）、なければ短い文字。[[しるし（up・down・sp）, 文字]]。効果がなければ空
@@ -237,6 +283,7 @@ window.GimKit = T => {
     // 始め：時間を進める
     pre(f, dt, inp) {
       const g = st(f); for (const k of ['dec', 'decCd', 'pnt', 'flap']) if (g[k] > 0) g[k] = Math.max(0, g[k] - dt);
+      if (g.rl) { if (f.state !== 'stun' || f.stunDur !== g.rl.d || f.st < g.rl.t) g.rl = null; else g.rl.t = f.st; }   // よろけの途中で別の攻撃にひるんだ：そちらの動きへ
       if (f.clb || f.lad || f.heldT > 0) { g.flying = g.hov = g.hidOn = g.flOn = false; g.glide = null; }
       if (lv(f, 'tread') && !E.isMenu() && 'jumpH' in inp) {   // CPU は jumpH を送らない（すぐ跳ぶ）
         const ok = f.ground && f.state === 'idle' && !f.crawl && !f.sld && !f.clb && !f.lad && !(f.heldT > 0) && !(f.swapT > 0);
@@ -261,7 +308,7 @@ window.GimKit = T => {
     // 回避・ステップの長さ（向きが決まったあと）・無敵の時間
     dodgeK(f) { let k = 1 + hs(f, 'dodge'); if (lv(f, 'tread')) { const c = f.dodgeDir.dot(f.fwd()), w = c * c; k *= 1 + N.tread.dodge * w - N.tread.dside * (1 - w); } return Math.max(.1, k); },
     dodgeInv: f => lv(f, 'block') ? 1 - N.block.inv : 1,
-    unseen, afloat, draw, skate, skateArm, unskate, skating: f => !!(f.gm && f.state === 'idle' && (lv(f, 'roll') && f.ground || f.gm.fl > 0)),   // skating：歩きのゆれを止める
+    unseen, afloat, draw, skate, reel, reeling, skateArm, unskate, skating: f => !!(f.gm && f.state === 'idle' && (lv(f, 'roll') && f.ground || f.gm.fl > 0)),   // skating：歩きのゆれを止める
     brace: f => { const g = f.gm; return g && g.br ? g.br * (.2 + (g.brT >= N.tread.hold ? .02 * Math.sin(E.clock * 70) : 0)) : 0; },   // 踏んばりの沈み（体のつぶれ）
     sink: f => f.gm ? f.gm.fl : 0,   // 浮き輪で床にしずんでいる割合（sync が体を下げる）
     // 横の動き（状態ごとの速さが決まったあと、ふっとびを足す前）：滑空・ホバリングの横・ローラーと絵の具の すべり
@@ -292,6 +339,10 @@ window.GimKit = T => {
       const hov = p && air && !g.out && !high && (menu ? f.isPlayer : !!inp.jumpH) && f.vy < .5 && (menu || f.sta > 0);
       if (hov) { f.vel.multiplyScalar(N.prop.move); if (!menu) { f.sta -= N.prop.sta * dt; f.staT = Math.max(f.staT, .35); if (f.sta <= 0) { f.sta = 0; g.out = true; } } }
       g.hov = hov; g.flying = !!hov || !!g.glide || g.flap > 0 || (menu && o > 0 && air);
+      // よろけ（ローラー）：横へ回避したあと。流れながら止まる（まっすぐ前・うしろへの回避、双剣のステップでは出ない）
+      if (f.state === 'dodge') g.dg = !f.stepK;
+      else if (g.dg) { g.dg = false; if (lv(f, 'roll') && idle && f.ground && !menu && N.roll.reel > 0) { const th = angDiff(f.yaw, Math.atan2(f.dodgeDir.x, f.dodgeDir.z)); if (Math.abs(Math.sin(th)) > .8) { f.state = 'stun'; f.st = 0; f.stunDur = N.roll.reel; reelStart(f, th, N.roll.reel); g.rl.v = f.dodgeDir.clone().multiplyScalar(3.4); } } }
+      if (reeling(f)) { const k = 1 - clamp(f.st / f.stunDur / .72, 0, 1); f.vel.copy(g.rl.v).multiplyScalar(k * k); g.rv.copy(f.vel); g.px = null; g.wasG = f.ground; return; }
       // すべり：いまの速さから、行きたい速さへ少しずつ近づける
       const r = lv(f, 'roll'), slip = r || g.pnt > 0; if (!menu && slip && f.ground && free) {
         if (g.px !== null && g.pdt > 0) { const real = Math.hypot(f.pos.x - g.px, f.pos.z - g.pz) / g.pdt, want = g.rv.length(); if (want > 3 && real < want * .45) { g.rv.multiplyScalar(.5); g.run = 0; } }   // 壁に当たった
@@ -338,8 +389,8 @@ window.GimKit = T => {
     ate(f) { if (f.body !== 'body_chef_apron' || hidden(f)) return; for (let i = 0; i < 9; i++) particle(at(f, rnd(-.4, .4), rnd(.8, 1.6), rnd(-.4, .4)), 0xffffff, V3(rnd(-.2, .2), rnd(.8, 1.5), rnd(-.2, .2)), rnd(.6, 1), rnd(.12, .22), 0); for (let i = 0; i < 7; i++) put(i % 3 ? heart : IMP.star, at(f, rnd(-.6, .6), rnd(.7, 1.5), rnd(-.5, .5)), i % 3 ? 0xff4f62 : 0xffd23c, rnd(.7, 1.1), rnd(.14, .22), { vel: V3(rnd(-.4, .4), rnd(1, 1.8), rnd(-.4, .4)), bill: true }); },
     reset(f) { unskate(f); f.gm = null; },
     // ---- 通信：フラグに足すしるし（古い端末は読まない） ----
-    flags(f) { const g = f.gm; return g && f.alive ? (g.flying ? 16 : 0) | (g.dec > 0 ? 64 : 0) | (g.hidOn ? 128 : 0) | (g.bs ? 256 << (g.bs - 1) : 0) | (g.flOn ? 1024 : 0) | (g.brOn ? 2048 : 0) : 0; },   // 32 は前の版のフィーバー（もう使わない）
-    net(f, fl) { const g = st(f); g.flying = !!(fl & 16); g.hidOn = !!(fl & 128) && !!lv(f, 'scarf'); g.flOn = !!(fl & 1024) && !!lv(f, 'dive'); g.brOn = !!(fl & 2048) && !!lv(f, 'tread'); const b = fl & 512 ? 2 : fl & 256 ? 1 : 0, d = !!(fl & 64); if (b !== g.bs && lv(f, 'box')) torn(f, b); if (d && !g.dOn) swap(f); g.dOn = d; },
+    flags(f) { const g = f.gm; return g && f.alive ? (g.flying ? 16 : 0) | (g.dec > 0 ? 64 : 0) | (g.hidOn ? 128 : 0) | (g.bs ? 256 << (g.bs - 1) : 0) | (g.flOn ? 1024 : 0) | (g.brOn ? 2048 : 0) | (reeling(f) ? 4096 : 0) : 0; },   // 32 は前の版のフィーバー（もう使わない）
+    net(f, fl) { const g = st(f); g.flying = !!(fl & 16); g.hidOn = !!(fl & 128) && !!lv(f, 'scarf'); g.flOn = !!(fl & 1024) && !!lv(f, 'dive'); g.brOn = !!(fl & 2048) && !!lv(f, 'tread'); if (!(fl & 4096)) g.rl = null; else if (!g.rl && lv(f, 'roll')) { const v = f.net; reelStart(f, v && Math.hypot(v.vx, v.vz) > .5 ? angDiff(f.yaw, Math.atan2(v.vx, v.vz)) : Math.PI / 2, N.roll.reel); } const b = fl & 512 ? 2 : fl & 256 ? 1 : 0, d = !!(fl & 64); if (b !== g.bs && lv(f, 'box')) torn(f, b); if (d && !g.dOn) swap(f); g.dOn = d; },
     // ---- 見た目（Fighter.gearTick から。どの端末の羽でも同じ）：S に装備の動く所の様子を入れ、まわりの効果を出す ----
     vis(f, dt, S) {
       const g = st(f), menu = E.isMenu(), show = !hidden(f) && !menu && dt > 0; let k;
@@ -358,7 +409,7 @@ window.GimKit = T => {
       }
       g.br += ((g.brOn ? 1 : 0) - g.br) * (1 - Math.exp(-(g.brOn ? 14 : 22) * dt)); if (g.br < .004) g.br = 0;
       if (show && g.brOn && Math.random() < dt * 22) puff(f.pos, 0xe8d2ad, 1);
-      S.float = g.fl; S.brace = g.br; S.skate = g.sk || 0;
+      S.float = g.fl; S.brace = g.br; S.skate = g.sk || g.rw || 0;
       g.fly += ((g.flying && f.alive ? 1 : 0) - g.fly) * (1 - Math.exp(-9 * dt)); if (g.fly < .002) g.fly = 0; S.fly = Math.max(S.fly, g.fly);
       for (const [q, v] of [['beat', 1.6], ['hit', 3], ['flash', 1]]) if (g[q] > 0) g[q] = Math.max(0, g[q] - dt * v);
       if (!f.owned && f.state === 'attack' && f.body === 'body_toy_soldier') g.beat = Math.max(g.beat, .6);
@@ -372,6 +423,11 @@ window.GimKit = T => {
       if (f.head === 'head_bulb_helmet') lamp(f, g.flash > 0 ? 1 : 0);
       if (g.fly > .05 && lv(f, 'prop') && (g.e2 -= dt) <= 0) { g.e2 = .16; ring(f, 0xffffff, .8, .4, .1); }
       if (g.fly > .4 && lv(f, 'ori') && (g.e2 -= dt) <= 0) { g.e2 = .05; for (const s of [-1, 1]) particle(at(f, s * .75, .95, -.5), 0xffffff, V3(0, 0, 0), .35, .06, 0); }
+      // よろけ：すべって出た足から火花・体が振れるたびに汗が飛ぶ
+      if (reeling(f)) {
+        const u = f.st / g.rl.d, e = Math.sin(g.rl.th) >= 0 ? 1 : -1; if (u < .4) for (let i = 0; i < 2; i++) particle(at(f, e * (.26 + u), .05, .12), pick([0xffd23c, 0xff8a2a, 0x7fe0ff]), V3(f.vel.x * .3 + rnd(-1.4, 1.4), rnd(.8, 2.4), f.vel.z * .3 + rnd(-1.4, 1.4)), rnd(.2, .32), rnd(.04, .07), 8);
+        const n = u < .12 ? 0 : u < .45 ? 1 : 2; if (n && n !== g.rs) for (let i = 0; i < 4; i++) { const s = n === 1 ? e : -e; particle(at(f, s * rnd(.1, .3) - (n === 1 ? e * .35 : 0), rnd(1.35, 1.6), rnd(-.1, .2)), i % 2 ? 0xffffff : 0x8fdcff, V3(Math.cos(f.yaw) * s * rnd(.8, 2.2), rnd(1.6, 3), -Math.sin(f.yaw) * s * rnd(.8, 2.2)), rnd(.4, .55), rnd(.07, .11), 9); } g.rs = n;
+      }
       // 絵の具：回避とダッシュの跡
       if ((k = lv(f, 'paint'))) { const run = f.state === 'dodge' || (f.owned ? f.dash : S.v > 8.6); if (run && !g.pOn) { g.pOn = true; g.ps.set(1e9, 0, 0); } if (!run) g.pOn = false; else if (Math.hypot(f.pos.x - g.ps.x, f.pos.z - g.ps.z) > N.paint.gap) { g.ps.copy(f.pos); dropPaint(f, k); } }
       if (f.body === 'body_marine_gear' && !g.fl && S.v > 2 && (g.e4 -= dt) <= 0) { g.e4 = .22; particle(at(f, rnd(-.2, .2), 1.05, -.62), pick([0xffffff, 0x9fdcff]), V3(rnd(-.3, .3), rnd(1, 1.8), rnd(-.3, .3)), rnd(.6, .9), rnd(.08, .15), 0); }
