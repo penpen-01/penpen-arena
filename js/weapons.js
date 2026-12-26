@@ -987,11 +987,7 @@ window.WeaponKit = function (L) {
     },
     // ボルケーノブレード：黒い溶岩の刃。刃先はぎざぎざに光り、面に溶岩のひび。峰は岩のこぶの間から溶岩がのぞく。ヒレは炎の舌
     volcano_blade: {
-      great: { blade: { len: 1.4, spine: .13, e0: .11, flare: .02, belly: .01, tipY: .02, clip: .79, clipBow: .02, edge: .046, jag: { p: .12, amp: .7 }, hook: [.11, .085], flat: M.iron, edgeM: M.blaze,
-          decals: [{ m: M.lava, w: .016, taper: .35, lines: [[[-.02, .45], [.03, .55], [-.04, .66], [.02, .78], [-.03, .9], [.01, 1.04], [-.02, 1.16]], [[.03, .55], [.075, .62]], [[-.04, .66], [-.09, .74]], [[.02, .78], [.07, .86]], [[-.03, .9], [-.085, .98]]] }] },
-        spineM: M.ember, hookM: M.iron, spine: { rocks: [[.42, .045, .11], [.55, .06, .13], [.69, .05, .12], [.82, .065, .14], [.96, .045, .11], [1.08, .035, .09]], rockM: M.iron, glowM: M.lava },
-        block: M.goldD, plate: M.ember, gem: M.ruby, frame: M.goldD,
-        fin: { len: .27, wid: .05, bend: .07, ang: -36, kind: 'flame', m: M.ember, rim: M.blaze }, grip: M.wrapR, metal: M.goldD, pommel: 'rock', pommelM: M.iron },
+      great: { kit: 'volcano', rock: M.iron, step: M.ember, fire: M.fire, blaze: M.blaze, lava: M.lava, frame: M.goldD, gem: M.ruby, grip: M.wrapR, band: M.crimson },
     },
     // ブリザードブレード：氷の刃。刃先は段のついた白い霜、面に青く光るルーン。峰から氷の結晶がならんで生え、ヒレも結晶。柄頭は雪の結晶
     blizzard_blade: {

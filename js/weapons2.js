@@ -46,11 +46,11 @@ window.WeaponKit2 = function (L) {
 
   // ----- 2D の輪（前から見て左回りの点の並び）を何段も重ねて、面取りのある板を作る -----
   // 輪を内がわへ d だけ縮める（点の数は同じ）
-  function ins(P, d) {
+  function ins(P, d, lim = .5) {
     const n = P.length;
     return P.map((p, i) => {
       const a = P[(i + n - 1) % n], b = P[(i + 1) % n], e = [p[0] - a[0], p[1] - a[1]], g = [b[0] - p[0], b[1] - p[1]], le = hypot(...e) || 1, lg = hypot(...g) || 1;
-      const n1 = [-e[1] / le, e[0] / le], n2 = [-g[1] / lg, g[0] / lg], m = [n1[0] + n2[0], n1[1] + n2[1]], l = hypot(...m) || 1, k = d / max(.5, (m[0] * n1[0] + m[1] * n1[1]) / l);
+      const n1 = [-e[1] / le, e[0] / le], n2 = [-g[1] / lg, g[0] / lg], m = [n1[0] + n2[0], n1[1] + n2[1]], l = hypot(...m) || 1, k = d / max(lim, (m[0] * n1[0] + m[1] * n1[1]) / l);
       return [p[0] + m[0] / l * k, p[1] + m[1] / l * k];
     });
   }
@@ -541,6 +541,68 @@ window.WeaponKit2 = function (L) {
     return { parts: B.done(), tipZ: 1.266, len: 2.234, edge: -1 };
   }
 
+  // ----- 岩と溶岩の道具（ボルケーノ） -----
+  // 岩の板：ふちの面取り → 1点へ集まる大きな面（面ごとに明るさを変える）。P は (a, z) の輪、m(s) は置き方、th まん中の高さ
+  const RK0 = [.32, .02, -.35, .14, -.15, .42, -.45, .22, -.05];
+  // へこんだ形でも、どの角へも線が引ける点（面を1点へ集めても裏返らない所）をさがす
+  const hub = P => { const n = P.length, d = (x, y) => { let r = 9; P.forEach((p, i) => { const q = P[(i + 1) % n], l = hypot(q[0] - p[0], q[1] - p[1]); if (l > 1e-5) r = min(r, ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / l); }); return r; }, xs = P.map(p => p[0]), ys = P.map(p => p[1]), a = min(...xs), b = max(...xs), c = min(...ys), e = max(...ys); let o = [0, 0], r = -9; for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) { const x = mix(a, b, i / 12), y = mix(c, e, j / 12), v = d(x, y); if (v > r) { r = v; o = [x, y]; } } return o; };
+  function rock(B, mt, P, d0, d1, th, seed = 0, o = {}) {
+    const P0 = ccw(P), J = ins(P0, o.bev || .012, .22), n = P0.length, X = Tris(), U = o.U || EDO.U, W = o.W || EDO.W, h = hub(J), cx = h[0] + (o.ox || 0), cy = h[1] + (o.oy || 0);
+    for (const s of o.s || [1, -1]) { const m = (o.m || edM)(s), q = l => s > 0 ? l : l.slice().reverse(), A = q(P0), D = q(J); rings(X, m, [[A, d0], [A, d1, [.25, -.15, -.6].map(t => tone(mt, t))], [D, mix(d1, th, .6), [.75, .3, -.5].map(t => tone(mt, t))]], U, W);
+      D.forEach((p, i) => { const e = (i + 1) % n, k = s > 0 ? i : (n * 2 - 2 - i) % n; X.tri(m(cx, cy, th), m(...p, mix(d1, th, .6)), m(...D[e], mix(d1, th, .6)), tone(mt, RK0[(k + seed) % 9])); }); }
+    B.on(mt).add(X.geo(), undefined, undefined, o.line);
+  }
+  // 岩にあいた、マークの形の溶岩だまり：岩の輪 P（でこぼこ）→ マークの線 S の穴 → 中は 赤 → 橙 → 黄
+  function lavaPool(B, m, mt, P, S, d0, d1, d2, core, U, W) {
+    const n = S.length, P0 = ccw(P), O = S.map(([x, y]) => { const l = hypot(x, y) || 1, u = x / l, v = y / l; let r = 9, e = 0; P0.forEach((p, i) => { const q = P0[(i + 1) % P0.length], ex = q[0] - p[0], ey = q[1] - p[1], c = u * ey - v * ex, t = (p[0] * ey - p[1] * ex) / c, k = (p[0] * v - p[1] * u) / c; if (t > 0 && k >= -1e-6 && k <= 1 + 1e-6 && t < r) { r = t; e = i; } }); return [u * r, v * r, e]; });
+    const X = Tris(), R = O.map(p => [p[0], p[1]]), J = R.map(([x, y]) => [x * .93, y * .93]), S1 = scale(S, 1.05), F = insT(S, .004);
+    rings(X, m, [[R, d0], [R, d1, [.1, -.3, -.7].map(t => tone(mt, t))], [J, d2, [.75, .3, -.45].map(t => tone(mt, t))]], U, W);
+    J.forEach((p, i) => { const e = (i + 1) % n; X.quad(m(...p, d2), m(...J[e], d2), m(...S1[e], d2 + .004), m(...S1[i], d2 + .004), tone(mt, RK0[O[i][2] % 9] * .8)); }); B.on(mt).add(X.geo(), undefined, undefined, false); around(B, R, m, mix(d0, d1, .5));
+    const V = Tris(); rings(V, m, [[S1, d2 + .004], [F, d1 - .004, [.1, -.2, -.6].map(t => tone(core[0][0], t))]], U, W); B.on(core[0][0]).flat(V.geo());
+    core.forEach(([cm, k, t], j) => { const Y = Tris(), A = scale(F, k, -.02 * j / 2), D = core[j + 1] ? scale(F, core[j + 1][1], -.02 * (j + 1) / 2) : null, z = d1 - .004; if (D) A.forEach((p, i) => { const e = (i + 1) % n; Y.quad(m(...p, z), m(...A[e], z), m(...D[e], z), m(...D[i], z), tone(cm, t)); }); else fill(Y, m, A, z, tone(cm, t)); B.on(cm).flat(Y.geo()); });
+  }
+
+  // ===== ボルケーノブレード（割れた岩の大剣） =====
+  // 刃：赤く光る溶岩の上に、割れた岩の板がのる（すき間がひびになって光る）。ぎざぎざの刃先は、根元の赤から先の黄へ
+  // 峰：面で割った岩のかたまりが6つ。すき間から溶岩が光る。メダル：岩にあいた、マークの形の溶岩だまり。つばは黒い岩に古い金のわく、ヒレは岩のツノ
+  function volcanoBlade(R) {
+    const B = Bag(), rk = R.rock, gd = R.frame, { U, W } = EDO, tb = .02, sm = edM;
+    // 刃先（ぎざぎざ）
+    const E = [], C = []; for (let i = 0; i < 8; i++) { const z = .3 + .124 * i, w = .118 + .0045 * i; E.push([w, z], [w + .05, z + .082]); C.push([w - .032, z + .006], [w - .008, z + .078]); }
+    E.push([.15, 1.3], [.166, 1.378], [.112, 1.402], [.108, 1.472], [.05, 1.49], [.022, 1.548], [-.1, 1.612], [-.092, 1.51], [-.132, 1.425], [-.104, 1.36], [-.13, 1.27]); C.push([.12, 1.3], [.12, 1.35], [.082, 1.382], [.07, 1.43], [.024, 1.455], [-.004, 1.498], [-.05, 1.515], [-.058, 1.48], [-.084, 1.41], [-.074, 1.36], [-.095, 1.28]);
+    const hot = i => clamp((E[i][1] - .3) / 1.15, 0, 1); edgeRibbon(B, C, E, tb, .002, R.lava, R.blaze, i => [mix(-1, .5, hot(i)) + (i % 2 ? .12 : -.12), mix(-1, .15, hot(i)) + (i % 2 ? .1 : -.1)], .45);
+    const base = [[-.1, .13], [.086, .13], ...C, [-.1, 1.27]]; panel(B, R.fire, base, tb, [[0, 1], [.55, .95], [-.75, -.35, 0]], EDO);
+    // 割れた岩の板。K：まん中の大きなひび、L：刃の側・S：峰の側の横のひび
+    const K = [[-.012, .4], [.034, .54], [-.034, .67], [.036, .8], [-.022, .94], [.042, 1.07], [-.016, 1.2], [.02, 1.33]], Lz = [[.092, .32], 0, [.104, .69], [.108, .84], 0, [.118, 1.04], 0, [.125, 1.3]], Sz = [[-.1, .36], [-.1, .5], 0, [-.1, .84], [-.1, .9], 0, [-.1, 1.24], [-.078, 1.39]];
+    const PL = [[Lz[0], Lz[2], K[2], K[1], K[0]], [Lz[2], Lz[3], K[3], K[2]], [Lz[3], Lz[5], K[5], K[4], K[3]], [Lz[5], Lz[7], K[7], K[6], K[5]], [Sz[0], K[0], K[1], Sz[1]], [Sz[1], K[1], K[2], K[3], Sz[3]], [Sz[3], K[3], K[4], Sz[4]], [Sz[4], K[4], K[5], K[6], Sz[6]], [Sz[6], K[6], K[7], Sz[7]], [K[7], [.118, 1.31], [.074, 1.42], [-.004, 1.485], [-.044, 1.497], Sz[7]], [[-.1, .13], [.086, .13], [.09, .315], K[0], [-.1, .35]]];
+    PL.forEach((P, i) => rock(B, rk, ins(ccw(P), .0088, .22), tb - .002, .028, .04, i * 2 + 1, { line: false, bev: .009 }));
+    for (const s of [1, -1]) { vein(B, R.lava, sm(s), K, .013, .008, tb + .0028, .1); for (const [a, b] of [[K[2], Lz[2]], [K[3], Lz[3]], [K[5], Lz[5]], [K[1], Sz[1]], [K[3], Sz[3]], [K[4], Sz[4]], [K[6], Sz[6]], [K[7], Lz[7]], [K[7], Sz[7]]]) vein(B, R.lava, sm(s), [a, b], .009, .004, tb + .0028, 0); }
+    // 峰：光る芯と、岩のかたまり
+    slab(B, R.fire, [[-.085, .13], [-.085, 1.25], [-.125, 1.225], [-.132, .13]], [[0, 0], [0, .036, [.1, -.2, -.6]], [.005, .041, [.25, 0, -.4]]], [[0, 1], [.55, .9], [-.55, -.2, .1]], EDO);
+    [[.13, .32, .032, .012], [.335, .485, .048, .03], [.5, .665, .064, .05], [.68, .8, .05, .03], [.815, .985, .07, .055], [1.0, 1.11, .05, .03], [1.125, 1.265, .036, .018]].forEach(([z0, z1, h, k], i) => { const zm = mix(z0, z1, i % 2 ? .62 : .4), b = i % 2 ? .008 : -.006; rock(B, rk, [[-.082, z0 + .01], [-.076 + b * .5, zm], [-.084, z1 - .008], [-.112, z1], [-.128 - h * .75, z1 - .026], [-.13 - h, zm + b], [-.126 - h * .55, z0 + .014], [-.11, z0]], 0, .034 + k * .2, .056 + k * .35, i * 4, { bev: .013, ox: -.006 }); });
+    // 根元の段・刃の根元のツノ（ふちが光る岩）
+    leaf(B, sm(1), [[.075, .235, .034], [.12, .232, .034], [.166, .255, .025], [.2, .295, .013], [.21, .345, 0]], .042, [[R.blaze, 1, 1.01, .1, -.5], [rk, .72, .95, .35, -.1]]);
+    slab(B, R.step, [[-.14, .165], [.1, .165], [.104, .2], [.084, .222], [-.12, .222], [-.14, .2]], [[0, 0], [0, .048, [.05, -.3, -.7]], [.009, .057, [.45, .05, -.5]]], [[1, 0], [-.05, .06], [-.35, -.05, -.2]], EDO);
+    // メダル：岩にあいた、マークの形の溶岩だまり
+    const mc = [-.006, .356]; for (const s of [1, -1]) { const m0 = place([0, -mc[0], mc[1]], [s, 0, 0], [0, 0, 1]); lavaPool(B, m0, rk, [[-.03, -.128], [.052, -.122], [.106, -.068], [.114, .02], [.092, .086], [.03, .128], [-.05, .122], [-.104, .074], [-.118, -.012], [-.092, -.086]], scale(TUL, .152).map(([x, y]) => [x, y + .004]), .035, .064, .078, [[R.fire, 1, -.1], [R.blaze, .9, 0], [R.lava, .72, .2]], U, W); }
+    // つば：古い金のわくに黒い岩
+    const BK = sym2([[0, -.004], [.1, .0], [.168, .046], [.21, .1], [.18, .16], [.09, .172], [0, .19]]), bt = slab(B, gd, BK, [[0, 0], [0, .05, [.35, -.1, -.75]], [.012, .063, [.8, .25, -.55]], [.028, .063, [.3, .3, .3]], [.034, .052, [-.8, -.4, .3]]], null, EDO);
+    for (const s of [1, -1]) around(B, ccw(BK), sm(s), .05);
+    for (const s of [1, -1]) { const X = Tris(), T0 = [.3, -.1, .1, -.3, 0, .2, -.35, .05, -.2, .15, -.4, .25]; bt.forEach((p, i) => { const q = bt[(i + 1) % bt.length]; T3(X, sm(s)(0, .09, .06), sm(s)(...p, .052), sm(s)(...q, .052), tone(rk, T0[i % 12]), [-s, 0, 0]); }); B.on(rk).flat(X.geo());
+      for (const L of [[[.05, .09], [.085, .108], [.115, .092], [.158, .112]], [[-.05, .09], [-.08, .074], [-.115, .096], [-.155, .1]]]) { vein(B, R.fire, sm(s), L, .018, .01, .0605); vein(B, R.lava, sm(s), L, .009, .004, .0628, .1); }
+      jewel(B, place([s * .063, 0, .09], [s, 0, 0], [0, 0, 1]), .037, .032, R.gem, gd, 8); }
+    // ヒレ：ふちの光る岩のツノ（角ばった炎の形）
+    for (const k of [1, -1]) { const m = (a, b, d) => [d, k * a, b]; m.f = [1, 0, 0]; leaf(B, m, [[.15, .09, .05, .044], [.215, .055, .062, .05], [.262, .015, .04, .06], [.3, -.03, .058, .036], [.342, -.085, .03, .036], [.352, -.12, .03, .014], [.392, -.18, 0, 0]], .042, k > 0 ? [[R.blaze, 1, 1.01, .15, -.6], [rk, .7, .93, .42, -.1]] : [[R.blaze, 1, 1.01, -.2, -.3], [rk, .7, .93, .15, -.4]], { alt: .08 }); }
+    // 柄：黒い革に赤い帯。古い金の輪
+    wrapX(B, R.grip, -.448, -.004, .036, 4, { band: R.band, n: 8, w: .03, t0: .06, t1: .06 });
+    const rg = (z, r, w) => turn(B, gd, [[r * .8, z - w], [r, z - w * .6], [r * 1.08, z], [r, z + w * .6], [r * .8, z + w]], 10, [-.75, -.2, .3, .65].map(t => tone(gd, t))); rg(-.216, .049, .021); rg(-.462, .05, .02); rg(.004, .05, .016);
+    // 柄頭：溶岩の光る岩のかたまりと、赤い石、炎の先
+    const PZ = -.553; rock(B, rk, [[-.05, .075], [.04, .08], [.078, .03], [.072, -.04], [.032, -.078], [-.038, -.076], [-.08, -.03], [-.076, .038]].map(([a, z]) => [a, z + PZ]), 0, .032, .05, 3, { bev: .014 });
+    for (const s of [1, -1]) { for (const L of [[[.02, .02], [.045, .035], [.058, .058]], [[-.022, .018], [-.05, .012], [-.07, .03]], [[-.012, -.025], [-.03, -.045], [-.026, -.066]], [[.025, -.012], [.05, -.02], [.06, -.045]]]) vein(B, R.lava, sm(s), L.map(([a, z]) => [a, z + PZ]), .013, .005, .0525); jewel(B, place([s * .053, 0, PZ], [s, 0, 0], [0, 0, 1]), .026, .024, R.gem, gd, 8); }
+    { const m = (a, b, d) => [d, a, b]; m.f = [1, 0, 0]; for (const k of [1, -1]) flame(B, R, m, [[k * .012, -.605, .028], [k * .02, -.645, .026], [k * .008, -.68, .013], [k * .018, -.72, 0]], .022, { k: 2, n: 1 }); }
+    return { parts: B.done(), tipZ: 1.25, len: 2.214, edge: -1 };
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade }, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade }, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };
