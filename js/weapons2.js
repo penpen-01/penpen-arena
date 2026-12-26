@@ -655,6 +655,44 @@ window.WeaponKit2 = function (L) {
     return { parts: B.done(), tipZ: 1.28, len: 2.254, edge: -1 };
   }
 
+  // ----- 双剣（牙の刃）の道具。(a, z)：a は刃の側が +。中心の線は先へいくほど峰の側へ反る -----
+  // 刃の線：c 中心・e 刃の線・p 峰の線・at(s, f) f は +1 刃・-1 峰
+  const fang = (L, cv, w, ws, zb = .09) => { const c = s => -cv * s * s, e = s => w * (.6 + .55 * sin(PI * s)) * (1 - s ** 4), p = s => ws * (1 - .6 * s) * (s > .95 ? (1 - s) / .05 : 1), z = s => zb + L * s * (s > .94 ? 1 + (s - .94) * .5 : 1); return { c, e, p, z, at: (s, f) => [c(s) + (f > 0 ? f * e(s) : f * p(s)) - (s > .94 ? (s - .94) * .1 : 0), z(s)] }; };
+  // 平たい輪（刃と同じ面に立つ）
+  function hoop(B, mt, a, z, r0, r1, th, n, a0 = .5) { const X = Tris(), b = (r0 - r1) * .3, { U, W } = EDO, cs = tn(mt, [.65, .1, -.5]); for (const s of [1, -1]) { const m = edM(s), P = r => { const l = ngonP(n, r, a0, a, z); return s > 0 ? l : l.reverse(); }; rings(X, m, [[P(r0), 0], [P(r0), th - b, tn(mt, [.1, -.3, -.7])], [P(r0 - b), th, cs], [P(r1 + b), th, tone(mt, .15)], [P(r1), th - b, cs.slice().reverse()], [P(r1), 0, tn(mt, [-.7, -.4, 0])]], U, W); } B.on(mt).add(X.geo()); }
+  // 拳を守る弓：つばの峰の側から、外へふくらんで柄頭へ。K = [[a, z, 幅, 厚み]…]
+  const bow = (B, mt, K, o = {}) => sweep(B, mt, K.map(([a, z, w, t]) => [0, -a, z, w, t]), o.n || 6, { U: EDO.U, W: EDO.W, cs: o.cs || [.6, .1, -.5], a0: o.a0 });
+
+  // ===== ツインファング（鋼の牙） =====
+  // 刃：先へ反る牙の形。白い刃先は2段の面取り、峰にそって彫った樋、ななめのつや。峰：黒い鉄の大きなギザギザ3つ
+  // つば：前へ反るペンペンのツノと、まん中で折った金のペンペンマーク（1枚）。拳の弓は太い黒鉄に、大きな銀の牙が3本
+  function twinFang(R) {
+    const B = Bag(), fl = R.blade.flat, ed = R.blade.edge, gv = R.groove, dk = R.spineM, gd = R.frame, { U, W } = EDO, F = fang(.62, .12, .1, .04), sm = edM;
+    const st = [0, .1, .2, .3, .4, .5, .6, .7, .8, .88, .945, 1], sk = s => .16 * sin(PI * s) * (1 - s * .5);
+    const rows = st.map((s, i) => { const th = .019 * (1 - .55 * s ** 2) * (s === 1 ? 0 : 1), E = F.at(s, 1), S1 = F.at(min(1, s - sk(s) * .5), -.75), bv = min(.034, (F.e(s) + F.p(s)) * .52), g = s > .08 && s < .78 ? .0095 * (1 - .5 * s) : 0, gs = clamp(s - sk(s) * .25, 0, 1), G = F.at(gs, .14), q = (p, x) => [x, -p[0], p[1]];
+      return [q(E, s === 1 ? 0 : .0012), q([E[0] - bv * .5, E[1] - .004], th * .62), q([E[0] - bv, E[1] - .008], th), q([G[0] + g, G[1]], th * 1.05), q(G, th * 1.05 - (g ? .0075 : 0)), q([G[0] - g, G[1]], th * 1.05), q(S1, th)]; });
+    const gl = i => i === 5 ? .7 : 0;
+    loft(B, rows, [{ m: ed, t: () => .35 }, { m: R.edge2, t: i => gl(i) ? .3 : -.08 }, { m: fl, t: i => gl(i) || (i % 2 ? .08 : 0), line: false }, { m: gv, t: () => -.85, line: false }, { m: gv, t: () => .15, line: false }, { m: fl, t: i => gl(i) ? .1 : i % 2 ? -.35 : -.45, line: false }]);
+    // 峰：黒い鉄。手前へかかる大きなギザギザ3つ
+    { const o = s => F.at(s, -.45), P = [o(-.02), o(.15), o(.3), o(.45), o(.6), o(.75), F.at(.84, -.4), F.at(.92, -.75)], q = (s, h) => { const [a, z] = F.at(s, -1); return [a - h, z]; };
+      P.push(q(.84, .006), q(.75, .01), q(.625, .045), q(.61, .012), q(.53, .012), q(.4, .05), q(.385, .013), q(.305, .013), q(.17, .053), q(.155, .013), q(-.02, .013)); const top = slab(B, dk, P, [[0, 0], [0, .019, [.3, -.05, -.6]], [.0055, .0265, [.75, .3, -.5]]], [[1, 0], [-.05], [-.25, .1]], EDO); for (const s of [1, -1]) around(B, ccw(P), sm(s), .0215); }
+    // 刃の根元の台と、金のマーク（1枚。とがりごとに、まん中で折る）。下はつばの金具にさしこむ
+    const mc = .004, mz = .118, mh = .128, MP = TUS.map(([x, y]) => [x, y > 0 ? y * 1.3 : y]); slab(B, dk, scale(MP, mh * 1.17).map(([x, y]) => [x + mc, y + mz]), [[0, 0], [0, .026, [0, -.35, -.7]], [.006, .032, [.55, .1, -.5]]], -.2, EDO);
+    for (const s of [1, -1]) around(B, ccw(scale(MP, mh * 1.17).map(([x, y]) => [x + mc, y + mz])), sm(s), .022);
+    for (const s of [1, -1]) tulip(B, place([s * .029, -mc, mz], [s, 0, 0], [0, 0, 1]), MP, mh, .001, .011, .027, gd, U, W, -.2);
+    // つば：刃の側へ、前へ反るツノ。峰の側は弓の根元
+    sweep(B, gd, [[0, .086, .066, .018, .026], [0, .02, .062, .021, .029], [0, -.05, .062, .021, .028], [0, -.088, .072, .018, .023], [0, -.112, .098, .011, .014], [0, -.118, .135, 0, 0]], 6, { U, W, cs: [.6, .12, -.5] });
+    for (const s of [1, -1]) jewel(B, place([s * .025, .066, .065], [s, 0, 0], [0, 0, 1]), .0125, .013, R.gem, gd, 6);
+    // 弓と、銀の牙
+    const K = [[-.082, .07, .016, .017], [-.112, .03, .0145, .017], [-.127, -.03, .014, .0165], [-.12, -.095, .0135, .016], [-.092, -.15, .013, .0155], [-.04, -.19, .012, .014]]; bow(B, dk, K);
+    for (const [a, z, u, v, l, w] of [[-.108, .036, -.94, .34, .066, .0165], [-.128, -.036, -.99, .02, .07, .0175], [-.11, -.112, -.88, -.46, .062, .016]]) leaf(B, sm(1), [[a, z, w], [a + u * l * .5 + .1 * l, z + v * l * .5, w * .72], [a + u * l, z + v * l + l * .28, 0]], .0125, [[R.spike, 1, 1.01, -.45, .5]]);
+    // 柄：紺の革に銀の帯を交差。金の輪。柄頭は黒鉄の輪
+    wrapX(B, R.grip, -.138, .05, .0235, 2, { band: R.band, n: 8, w: .02, t0: .05, t1: .04 });
+    const rg = (z, r, w) => turn(B, gd, [[r * .75, z - w], [r, z - w * .5], [r, z + w * .5], [r * .75, z + w]], 8, [-.5, .2, .6].map(t => tone(gd, t))); rg(.04, .033, .011); rg(-.143, .033, .012);
+    hoop(B, dk, 0, -.19, .046, .0245, .0155, 9);
+    return { parts: B.done(), tipZ: .60, len: .936, edge: -1, pair: true };
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang }, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };

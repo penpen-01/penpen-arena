@@ -996,8 +996,7 @@ window.WeaponKit = function (L) {
     // ----- 双剣（dual のひな形）。blade：刃（len 長さ、w 刃の側の幅、ws 峰の側の幅、curve 反り、notches 峰の切れこみ [s, 深さ]、edge 帯の幅）。2本で1組（左手も同じ形） -----
     // ツインファング：鋼の牙の刃に光る刃先、暗い峰とぎざぎざ。金の王冠と青い宝石、紺の交差巻き、暗い鉄の弓と輪に銀のとげ
     twin_fang: {
-      dual: { blade: { len: .62, w: .1, ws: .04, curve: .12, notches: [[.3, .036], [.42, .042], [.54, .038], [.66, .028]], edge: .03, flat: M.steel, edgeM: M.edge, groove: M.groove },
-        spineM: M.dark, spikeM: M.silver, mark: M.gold, gem: M.sapphire, guardM: M.gold, grip: M.wrapB, metal: M.gold, bowM: M.dark },
+      dual: { kit: 'twin', blade: { flat: M.gunmetal, edge: M.edge }, edge2: M.edge, groove: M.groove, spineM: M.dark, frame: M.gold, gem: M.sapphire, spike: M.silver, grip: M.wrapB, band: M.navy },
     },
     // ボルトファング：黒い刃に、稲妻の形に折れて光る黄色の刃先と、刃の面を走る稲妻。紫の宝石、黒紫の巻き、黄色いとげ
     bolt_fang: {
