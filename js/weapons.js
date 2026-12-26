@@ -976,9 +976,8 @@ window.WeaponKit = function (L) {
     },
     // フロストソード：氷の刃（段のついた結晶の形・白い刃先・青く光るルーン）。銀のつばに氷の結晶。盾は氷の青で上に結晶
     frost_sword: {
-      sword: { blade: { prof: 'crystal', len: 1.02, w: .084, tip: .3, th: .028, bev: .022, seg: 64, flat: M.frost, edge: M.rime, inlay: { m: M.rune, s0: .08, s1: .6, w: .01 } },
-        guard: 'crystal', arm: M.bsteel, accent: M.ice, mark: M.gold, gem: M.aqua, grip: M.wrapB, metal: M.silver, pommel: 'crystal', bladeCrystals: 1 },
-      shield: { rim: M.silver, field: M.glacier, trim: M.silver, mark: M.gold, gem: M.aqua, rivet: M.silver, deco: 'crystal', decoM: M.ice },
+      sword: { kit: 'frost', blade: { flat: M.frost, edge: M.rime }, rune: M.rune, ice: M.ice, arm: M.bsteel, metal: M.silver, panel: M.glacier, gem: M.aqua, grip: M.wrapB },
+      shield: { kit: 'frost', rim: M.silver, brace: M.bsteel, field: M.glacier, snow: M.rime, ice: M.ice, mark: M.aqua, gem: M.sapphire, rivet: M.silver, back: M.leather, strap: M.strap },
     },
     // ----- 大剣（great のひな形）。blade：刃（len 長さ、spine 峰の位置、e0 刃の帯の内側、flare 先への広がり、belly ふくらみ、tipY 先の位置、clipBow 斜めの線のへこみ、edge 帯の幅）
     // spine：峰の飾り、fin：ヒレ（len 長さ、wid 幅、bend 反り、ang 向き〔度〕、kind 形）、block / plate：鍔元の金具、frame：窓のふち、pommel：柄頭の形 -----
