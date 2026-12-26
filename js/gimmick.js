@@ -21,7 +21,7 @@ window.GimKit = T => {
     paint: { life: 4.5, r: .8, slow: .4, gap: .75, max: 14 },                                             // 芸術家：絵の具の残る秒・半径・おそくなる割合・置く間かく・1羽の数
     ninja: { life: 1.8, cd: 8, lure: 11 },                                                                // 忍者（攻撃をぎりぎりで よけたら身代わり。evade）：身代わりの残る秒・次に出せるまでの秒・CPUなどを引きつける距離
     chef: { sec: 3, hp: 1 },                                                                              // コック：何秒ごとに・いくつ回復するか
-    roll: { lo: .5, up: .3, dash: .15, sec: 2.2, side: .3, grip: 4.5, stop: 2.6, drift: .55 },              // ローラー：歩き出しの速さの割合・走り続けたときの速さ（歩き・ダッシュ。＋）・そこまでの秒・横の速さ（−）・曲がり・止まりのすべりにくさ・ドリフトの角度
+    roll: { lo: .5, up: .7, dash: .6, sec: 2.2, side: .3, grip: 5, stop: 3, drift: .55 },              // ローラー：歩き出しの速さの割合・走り続けたときの速さ（歩き・ダッシュ。＋）・そこまでの秒・横の速さ（−）・曲がり・止まりのすべりにくさ・ドリフトの角度
     dive: { sec: .25 },                                                                                   // ダイバー：ダッシュを始めてから浮き輪にのって、ロックされなくなるまでの秒
     // 体：ふつうの強化（.1 で 10%。頭より大きめ。動きが変わる体の、おまけの数字もここ）
     body: {
@@ -377,7 +377,7 @@ window.GimKit = T => {
       if (f.body === 'body_marine_gear' && !g.fl && S.v > 2 && (g.e4 -= dt) <= 0) { g.e4 = .22; particle(at(f, rnd(-.2, .2), 1.05, -.62), pick([0xffffff, 0x9fdcff]), V3(rnd(-.3, .3), rnd(1, 1.8), rnd(-.3, .3)), rnd(.6, .9), rnd(.08, .15), 0); }
       if (lv(f, 'roll') && f.ground) {
         if (g.dr > 0) for (const s of [-1, 1]) particle(at(f, s * .28, .06, -.05), pick([0xffd23c, 0xff8a2a, 0x7fe0ff]), V3(-f.vel.x * .25 + rnd(-1.5, 1.5), rnd(1, 2.8), -f.vel.z * .25 + rnd(-1.5, 1.5)), rnd(.2, .35), rnd(.04, .08), 8);
-        if (S.v > 8.4 && (g.e5 -= dt) <= 0) { g.e5 = .3; const q = at(f, 0, .75, -.35), m = new THREE.Mesh(IMP.ring, new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.copy(q); m.rotation.y = f.yaw; E.scene.add(m); fx.push({ m, vel: V3(0, 0, 0), life: .32, max: .32, size: 1.05, grav: 0, grow: true }); }
+        if (S.v > 8.4 && (g.e5 -= dt) <= 0) { g.e5 = S.v > 13 ? .13 : .3; const q = at(f, 0, .75, -.35), m = new THREE.Mesh(IMP.ring, new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.copy(q); m.rotation.y = f.yaw; E.scene.add(m); fx.push({ m, vel: V3(0, 0, 0), life: .32, max: .32, size: 1.05, grav: 0, grow: true }); }
       }
     },
     // ---- 1コマに1回（絵の具・身代わり・明かり） ----
