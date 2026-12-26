@@ -1059,6 +1059,7 @@ window.WeaponKit = function (L) {
   // 1本ぶんの形：レシピに kit があれば作り直した形（js/weapons2.js）、なければ上のひな形
   const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
   return {
+    K2, meshes,   // 見本のシート用
     has: id => !!RECIPES[id],
     // 武器を作る。g：手に持つ形、off：もう片方の手に持つ物（盾・双剣のもう1本）、tip：刃先、len：長さ、edge：片刃の刃の側（-1 なら -y。0 は両刃）
     build(id) {

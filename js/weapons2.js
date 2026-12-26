@@ -54,6 +54,15 @@ window.WeaponKit2 = function (L) {
       return [p[0] + m[0] / l * k, p[1] + m[1] / l * k];
     });
   }
+  // とがった先・深い谷でも裏返らない縮め方：縮めすぎて元の線に近づいた点は、両どなりの線の交わる所へ寄せる（点の数は同じ）
+  function insT(P, d) {
+    const n = P.length, L = ins(P, d), near = q => { let r = 9; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], u = b[0] - a[0], v = b[1] - a[1], t = clamp(((q[0] - a[0]) * u + (q[1] - a[1]) * v) / (u * u + v * v || 1), 0, 1); r = min(r, hypot(q[0] - a[0] - u * t, q[1] - a[1] - v * t)); } return r; };
+    const ok = L.map(q => near(q) > d * .93), s0 = ok.indexOf(true); if (s0 < 0) return L;
+    for (let k = 1; k <= n; k++) { let i = (s0 + k) % n; if (ok[i]) continue; const run = []; let a = (i + n - 1) % n; while (!ok[i]) { run.push(i); i = (i + 1) % n; k++; }
+      const a0 = P[(a + n - 1) % n], a1 = P[a], b0 = P[i], b1 = P[(i + 1) % n], u = [a1[0] - a0[0], a1[1] - a0[1]], v = [b1[0] - b0[0], b1[1] - b0[1]], c = u[0] * v[1] - u[1] * v[0], w = [L[i][0] - L[a][0], L[i][1] - L[a][1]];
+      let t = abs(c) > 1e-9 ? (w[0] * v[1] - w[1] * v[0]) / c : 0; const q = [L[a][0] + u[0] * t, L[a][1] + u[1] * t], m = [(L[a][0] + L[i][0]) / 2, (L[a][1] + L[i][1]) / 2], g = hypot(q[0] - m[0], q[1] - m[1]) < hypot(...w) * 3 ? q : m; for (const j of run) L[j] = g; }
+    return L;
+  }
   // 段：steps = [[輪, 奥行き, 色か色の選び方], ...]。となりの段どうしを面でつなぐ（先に書いた方が外・奥）。色は つなぐ面ごと（後の段に書く）
   function rings(X, m, steps, U, W) {
     for (let k = 1; k < steps.length; k++) {
@@ -67,7 +76,20 @@ window.WeaponKit2 = function (L) {
   // ----- ペンペンマーク（お腹のチューリップと同じ線 MARK の点を間引く。とがりと谷は残す） -----
   const thinMark = step => MARK.filter((p, i, A) => { const n = A.length, a = A[(i + n - 1) % n][1], b = A[(i + 1) % n][1]; return (p[1] - a) * (b - p[1]) <= 0 || abs(p[0]) < 1e-6 || i % step === 0; });
   const TUL = thinMark(3), TUM = thinMark(2);
-  // 面を割ったマーク：外の輪 → 面取り → まん中（石の下）へ高くなる面。3枚の花びらそれぞれの左を明るく・右を暗く
+  // **ペンペンマーク**：お腹のマークと同じ、3つとがった1枚の形。**花びらに割らない・石で隠さない**（作者 2026-12-27「別のマークになっている」）。かっこよさは、ふちの面取り・厚み・はめこむ素材・つやで出す
+  //   m 置き方・h 高さ・mt ふちの材質・o { face まん中にはめこむ材質（なしは1枚板）, d 厚み, fold まん中で折る（左右の明るさだけ変える）, line 輪郭線, U, W }
+  function mark(B, m, h, mt, o = {}) {
+    const d = o.d || h * .16, U = o.U || [0, 1, 0], W = o.W || [-1, 0, 0], S = scale(TUM, h), X = Tris(), Y = Tris(), cy = -.12 * h, fm = o.face || mt, bev = h * .035;
+    const I = insT(S, bev), cs = [tone(mt, .75), tone(mt, .2), tone(mt, -.6)], steps = [[S, 0], [S, d - bev, [tone(mt, -.35), tone(mt, -.6), tone(mt, -.85)]], [I, d, cs]];
+    let F = I, z = d;
+    if (o.face) { F = insT(S, h * .088); const G2 = insT(S, h * .078), V = Tris(); z = d - h * .055; rings(V, m, [[I, d], [G2, d, tone(mt, .22)], [F, z, [tone(mt, -.75), tone(mt, -.5), tone(mt, .3)]]], U, W); B.on(mt).add(V.geo(), undefined, undefined, false); }   // ふちを1段残して、中をへこませる
+    rings(X, m, steps, U, W); B.on(mt).add(X.geo()); if (o.line !== false) around(B, S, m, d * .35);
+    F.forEach((p, i) => { const q = F[(i + 1) % F.length], mx = p[0] + q[0]; Y.tri(m(0, cy, z + (o.fold ? h * .045 : 0)), m(...p, z), m(...q, z), o.fold ? tone(fm, mx < 0 ? .3 : -.3) : tone(fm, .1)); });
+    // つや：ななめの帯を1本と細いのを1本（形の中におさまる所だけ）
+    if (!o.fold) for (const [x0, w] of [[-.2, .11], [-.045, .035]]) Y.quad(m((x0 - .1) * h, -.3 * h, z + .0012), m((x0 - .1 + w) * h, -.3 * h, z + .0012), m((x0 + .1 + w) * h, .02 * h, z + .0012), m((x0 + .1) * h, .02 * h, z + .0012), tone(fm, .62));
+    B.on(fm).add(Y.geo(), undefined, undefined, false);
+  }
+  // 面を割ったマーク（アイアンソードだけ。**ほかの武器では使わない** → 上の mark を使う）：外の輪 → 面取り → まん中（石の下）へ高くなる面。3枚の花びらそれぞれの左を明るく・右を暗く
   function tulip(B, m, P, h, d0, d1, d2, mt, U, W, cy = -.13) {
     const S = scale(P, h), I = ins(S, h * .035), X = Tris(), cs = [tone(mt, .62), tone(mt, .12), tone(mt, -.62)], n = I.length, c = [0, cy * h];
     rings(X, m, [[S, d0], [S, d1 - h * .03, tone(mt, -.75)], [I, d1, cs]], U, W);
@@ -212,5 +234,5 @@ window.WeaponKit2 = function (L) {
     return { parts: B.done(), h: .56 };
   }
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword }, shield: { crown: shield }, great: {}, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {} };
+  return { sword: { knight: sword }, shield: { crown: shield }, great: {}, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };
