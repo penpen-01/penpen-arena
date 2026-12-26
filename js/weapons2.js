@@ -75,18 +75,19 @@ window.WeaponKit2 = function (L) {
 
   // ----- ペンペンマーク（お腹のチューリップと同じ線 MARK の点を間引く。とがりと谷は残す） -----
   const thinMark = step => MARK.filter((p, i, A) => { const n = A.length, a = A[(i + n - 1) % n][1], b = A[(i + 1) % n][1]; return (p[1] - a) * (b - p[1]) <= 0 || abs(p[0]) < 1e-6 || i % step === 0; });
-  const TUL = thinMark(3), TUM = thinMark(2);
+  const TUL = thinMark(3), TUM = thinMark(2), TUS = thinMark(4);   // 細かさ：TUM（盾）・TUL（剣）・TUS（小さいマーク・台）
   // ペンペンマーク（1枚の形）：お腹のマークと同じ、3つとがった形。ふちの面取り・厚み・はめこむ素材・つやを付ける。花びらに割る形は下の tulip。どちらを使うか・石や色や形をどうするかは、武器ごとにかっこいい方を選ぶ（docs/weapons.md「ペンペンマークの考え方」）
-  //   m 置き方・h 高さ・mt ふちの材質・o { face まん中にはめこむ材質（なしは1枚板）, d 厚み, fold まん中で折る（左右の明るさだけ変える）, line 輪郭線, U, W }
+  //   m 置き方・h 高さ・mt ふちの材質・o { face まん中にはめこむ材質（なしは1枚板）, core さらに中の色 [[材質, 大きさの割合, 明るさ]…], d 厚み, fold まん中で折る（左右の明るさだけ変える）, line 輪郭線, U, W }
   function mark(B, m, h, mt, o = {}) {
-    const d = o.d || h * .16, U = o.U || [0, 1, 0], W = o.W || [-1, 0, 0], S = scale(TUM, h), X = Tris(), Y = Tris(), cy = -.12 * h, fm = o.face || mt, bev = h * .035;
+    const d = o.d || h * .16, U = o.U || [0, 1, 0], W = o.W || [-1, 0, 0], S = scale(o.P || TUM, h), X = Tris(), Y = Tris(), cy = -.12 * h, fm = o.face || mt, bev = h * .035;
     const I = insT(S, bev), cs = [tone(mt, .75), tone(mt, .2), tone(mt, -.6)], steps = [[S, 0], [S, d - bev, [tone(mt, -.35), tone(mt, -.6), tone(mt, -.85)]], [I, d, cs]];
     let F = I, z = d;
     if (o.face) { F = insT(S, h * .088); const G2 = insT(S, h * .078), V = Tris(); z = d - h * .055; rings(V, m, [[I, d], [G2, d, tone(mt, .22)], [F, z, [tone(mt, -.75), tone(mt, -.5), tone(mt, .3)]]], U, W); B.on(mt).add(V.geo(), undefined, undefined, false); }   // ふちを1段残して、中をへこませる
     rings(X, m, steps, U, W); B.on(mt).add(X.geo()); if (o.line !== false) around(B, S, m, d * .35);
-    F.forEach((p, i) => { const q = F[(i + 1) % F.length], mx = p[0] + q[0]; Y.tri(m(0, cy, z + (o.fold ? h * .045 : 0)), m(...p, z), m(...q, z), o.fold ? tone(fm, mx < 0 ? .3 : -.3) : tone(fm, .1)); });
+    const CO = [[fm, 1, .1], ...(o.core || [])];   // core：中へ向かって色が変わる（溶岩：赤 → 橙 → 黄。重ねずに、輪でつなぐ）
+    CO.forEach(([cm, k, t], j) => { const V = j ? Tris() : Y, A = scale(F, k, cy), D = CO[j + 1] ? scale(F, CO[j + 1][1], cy) : null; A.forEach((p, i) => { const e = (i + 1) % A.length, q = A[e], mx = p[0] + q[0], c = tone(cm, o.fold ? (mx < 0 ? .3 : -.3) : o.core ? t + (mx < 0 ? .08 : -.08) : t); if (D) V.quad(m(...p, z), m(...q, z), m(...D[e], z), m(...D[i], z), c); else V.tri(m(0, cy, z + (o.fold ? h * .045 : 0)), m(...p, z), m(...q, z), c); }); if (j) B.on(cm).flat(V.geo()); });
     // つや：ななめの帯を1本と細いのを1本（形の中におさまる所だけ）
-    if (!o.fold) for (const [x0, w] of [[-.2, .11], [-.045, .035]]) Y.quad(m((x0 - .1) * h, -.3 * h, z + .0012), m((x0 - .1 + w) * h, -.3 * h, z + .0012), m((x0 + .1 + w) * h, .02 * h, z + .0012), m((x0 + .1) * h, .02 * h, z + .0012), tone(fm, .62));
+    if (!o.fold && !o.core) for (const [x0, w] of [[-.2, .11], [-.045, .035]]) Y.quad(m((x0 - .1) * h, -.3 * h, z + .0012), m((x0 - .1 + w) * h, -.3 * h, z + .0012), m((x0 + .1 + w) * h, .02 * h, z + .0012), m((x0 + .1) * h, .02 * h, z + .0012), tone(fm, .62));
     B.on(fm).add(Y.geo(), undefined, undefined, false);
   }
   // 花びらに面を割ったマーク（アイアンソード＋盾）：外の輪 → 面取り → まん中（石の下）へ高くなる面。3枚の花びらそれぞれの左を明るく・右を暗く
@@ -233,6 +234,177 @@ window.WeaponKit2 = function (L) {
       const V = Tris(), sq = [[.024, -.082], [.017, -.102], [-.017, -.102], [-.024, -.082]]; sq.forEach((a, i) => { const b = sq[(i + 1) % 4]; if (i < 3) Q(V, [a[0], .088, a[1]], [b[0], .088, b[1]], [b[0], -.118, b[1]], [a[0], -.118, a[1]], tone(bl, [.05, .22, -.5][i]), [a[0] + b[0], 0, i === 1 ? -1 : 0]); }); for (const [y, o] of [[.088, 1], [-.118, -1]]) Q(V, ...sq.map(a => [a[0], y, a[1]]), tone(bl, o > 0 ? .3 : -.6), [0, o, 0]); B.on(bl).add(V.geo()); }
     return { parts: B.done(), h: .56 };
   }
+  // ===== ほかの武器でも使う道具（2026-12-27〜。形は どれも 面の色を1枚ずつ決める） =====
+  const ccw = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - p[1] * q[0]; }, 0) < 0 ? P.slice().reverse() : P;
+  function T3(X, p, q, r, c, o) { return dot(crs(sub(q, p), sub(r, p)), o) < 0 ? X.tri(r, q, p, c) : X.tri(p, q, r, c); }   // 外の向き o を向く三角
+  // 横から見た形 (y, z) を、まん中から外（x の向き s）へ d の所に置く
+  const sideM = (s, x0 = 0) => { const m = (y, z, d) => [s * (x0 + d), y, z]; m.f = [s, 0, 0]; return m; };
+  // 点の並び K（1つが何個の数でもよい）を、間に n 個ずつ足してなめらかにする
+  const smo = (K, n) => { const o = []; for (let i = 0; i < K.length - 1; i++) { const a = K[max(0, i - 1)], b = K[i], c = K[i + 1], d = K[min(K.length - 1, i + 2)]; for (let j = 0; j < n; j++) { const k = j / n; o.push(b.map((_, e) => b[e] + .5 * k * (c[e] - a[e] + k * (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e] + k * (3 * (b[e] - c[e]) + d[e] - a[e]))))); } } o.push(K[K.length - 1]); return o; };
+  const sym2 = R => R.concat(R.filter(p => abs(p[0]) > 1e-6).reverse().map(([x, y]) => [-x, y]));   // 右半分（下から上へ）→ 左右対称の輪
+  // 多角形を直線で切って、a·x + b·y ≥ c の側を残す
+  const cut = (P, a, b, c) => { const o = [], v = p => a * p[0] + b * p[1] - c; P.forEach((p, i) => { const q = P[(i + 1) % P.length], u = v(p), w = v(q); if (u >= 0) o.push(p); if (u * w < 0) { const t = u / (u - w); o.push([mix(p[0], q[0], t), mix(p[1], q[1], t)]); } }); return o; };
+  // 輪 P の中をぬる。col は色か、[[a, b], [境目…], [色…]]（a·x + b·y の境目で塗り分ける。つやの帯・明るい側と暗い側）
+  function fill(X, m, P, d, col) {
+    const paint = (Q0, c) => { if (Q0.length > 2) T.ShapeUtils.triangulateShape(Q0.map(p => new T.Vector2(p[0], p[1])), []).forEach(f => T3(X, ...f.map(i => m(Q0[i][0], Q0[i][1], d)), c, m.f)); };
+    if (!Array.isArray(col)) paint(P, col); else col[2].forEach((c, i) => { let q = P; if (i) q = cut(q, ...col[0], col[1][i - 1]); if (i < col[1].length) q = cut(q, -col[0][0], -col[0][1], -col[1][i]); paint(q, c); });
+  }
+  const tn = (mt, v) => Array.isArray(v) ? v.map(t => tone(mt, t)) : tone(mt, v), capC = (mt, c) => Array.isArray(c) ? [c[0], c[1], tn(mt, c[2])] : tone(mt, c);
+  // 段のある板。steps = [[縮める幅, まん中からの厚み, 明るさ]…]（明るさは数か [明るい, ふつう, 暗い]＝面の向きで選ぶ）。cap：いちばん上の面の明るさ（fill と同じ書き方。null はふさがない）。返り値：いちばん上の輪
+  //   o { s 作る側 [1, -1], m(s) 置き方, U 上・W 左の向き, line 輪郭線, x0 }
+  function slab(B, mt, P, steps, cap, o = {}) {
+    const P0 = ccw(P), X = Tris(), U = o.U || [0, 1, 0], W = o.W || [0, 0, 1], Ls = steps.map(([d]) => d ? insT(P0, d) : P0), top = steps.length - 1;
+    for (const s of o.s || [1, -1]) { const m = o.m ? o.m(s) : sideM(s, o.x0); rings(X, m, steps.map(([, d, c], i) => [s > 0 ? Ls[i] : Ls[i].slice().reverse(), d, c === undefined ? 0 : tn(mt, c)]), U, W); if (cap !== null) fill(X, m, Ls[top], steps[top][1], capC(mt, cap)); }
+    B.on(mt).add(X.geo(), undefined, undefined, o.line); return Ls[top];
+  }
+  // 平らな面だけ（板の上にはる別の素材）
+  function panel(B, mt, P, d, cap, o = {}) { const X = Tris(); for (const s of o.s || [1, -1]) fill(X, o.m ? o.m(s) : sideM(s, o.x0), P, d, capC(mt, cap)); B.on(mt).flat(X.geo()); }
+  // 角のある筒（軸は z・中心 (cx, cy)）。prof = [[半径, z, 明るさ]…]（z を増やしていくと面が外向き、減らすと内向き）。上の面は明るく・下の面は暗く（amp）。c0・c1：始め・終わりのふた
+  function pipe(B, mt, cy, prof, n, o = {}) {
+    const X = Tris(), a0 = o.a0 === undefined ? PI / n : o.a0, amp = o.amp === undefined ? .5 : o.amp, cx = o.cx || 0, m = o.m || ((x, y, z) => [x, y, z]), p = (i, r, z) => m(cx + cos(a0 + i / n * PI * 2) * r, cy + sin(a0 + i / n * PI * 2) * r, z);
+    for (let k = 1; k < prof.length; k++) for (let i = 0; i < n; i++) { const [r0, z0] = prof[k - 1], [r1, z1, t = 0] = prof[k], a = a0 + (i + .5) / n * PI * 2, v = sin(a) + .35 * cos(a) * (o.lx || 0), c = tone(mt, clamp(t + amp * (z1 < z0 ? -1 : 1) * (v > .8 ? 1.25 : v > .25 ? .6 : v > -.4 ? 0 : -1), -1, 1)); X.quad(p(i, r0, z0), p(i + 1, r0, z0), p(i + 1, r1, z1), p(i, r1, z1), c); }
+    for (const [c, q, s] of [[o.c0, prof[0], -1], [o.c1, prof[prof.length - 1], 1]]) if (c !== undefined) for (let i = 0; i < n; i++) { const a = p(i, q[0], q[1]), b = p(i + 1, q[0], q[1]), e = m(cx, cy, q[1]); s > 0 ? X.tri(e, a, b, tone(mt, c)) : X.tri(e, b, a, tone(mt, c)); }
+    B.on(mt).add(X.geo(), undefined, undefined, o.line);
+  }
+  // 曲がった棒（断面は n 角）。K = [[x, y, z, 太さ, 厚み]…]。厚みは ref の向き（なければ x）。太さ 0 で とがる
+  function sweep(B, mt, K, n, o = {}) {
+    const ref = o.ref || [1, 0, 0], U = o.U || [0, 1, 0], W = o.W || [0, 0, 1], cs = tn(mt, o.cs || [.55, .05, -.55]), a0 = o.a0 === undefined ? PI / n : o.a0, X = Tris();
+    const R = K.map((k, i) => { const t = nrm(sub(K[min(K.length - 1, i + 1)], K[max(0, i - 1)])), c = dot(ref, t), e = nrm([ref[0] - t[0] * c, ref[1] - t[1] * c, ref[2] - t[2] * c]), f = crs(t, e), th = k[4] === undefined ? k[3] : k[4]; return Array.from({ length: n }, (_, j) => { const u = cos(a0 + j / n * PI * 2) * th, v = sin(a0 + j / n * PI * 2) * k[3]; return [0, 1, 2].map(q => k[q] + e[q] * u + f[q] * v); }); });
+    for (let i = 1; i < K.length; i++) for (let j = 0; j < n; j++) { const h = (j + 1) % n, a = R[i - 1][j], b = R[i - 1][h], c = R[i][h], d = R[i][j], mid = [0, 1, 2].map(q => (a[q] + b[q] + c[q] + d[q]) / 4 - (K[i - 1][q] + K[i][q]) / 2); let N = nrm(crs(sub(c, a), sub(d, b))); if (dot(N, mid) < 0) N = N.map(v => -v); Q(X, a, b, c, d, shade(N, U, W, cs), mid); }
+    for (const i of [0, K.length - 1]) if (K[i][3] > .001 && !o.open) { const d = sub(K[i], K[i ? i - 1 : 1]); for (let j = 0; j < n; j++) T3(X, K[i].slice(0, 3), R[i][j], R[i][(j + 1) % n], cs[1], d); }
+    B.on(mt).add(X.geo(), undefined, undefined, o.line);
+  }
+  // 葉の形（まん中で折れた、先のとがる形。炎・羽・ツノ・結晶・花びらに使う）。K = [[a, b, 左の幅, 右の幅]…] を根元から先へ、m の面に置く。th まん中の高さ
+  //   L = [[材質, 幅の割合, 先（0〜1。ここまでで終わる）, 左の明るさ, 右の明るさ]…] 外から中へ。炎なら 赤 → 橙 → 黄。o { back: false 表だけ（面にのせる。ふち線は自動）, d 浮かせる, alt 段ごとの明暗 }
+  function leaf(B, m, K, th, L, o = {}) {
+    const n = K.length, wm = max(...K.map(k => k[2])), d0 = o.d || 0, len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + hypot(K[i][0] - K[i - 1][0], K[i][1] - K[i - 1][1]));
+    const R = K.map((k, i) => { const a = K[max(0, i - 1)], b = K[min(n - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; return { nx, ny, l: k[2], r: k[3] === undefined ? k[2] : k[3], h: th * Math.sqrt(k[2] / wm), t: len[i] / len[n - 1] }; });
+    const at = (i, sd, k, s) => { const q = R[i], w = sd > 0 ? q.l : q.r; return m(K[i][0] + sd * q.nx * w * k, K[i][1] + sd * q.ny * w * k, d0 + s * q.h * (1 - k)); };
+    const kk = (b, i) => b >= L.length ? 0 : b ? L[b][1] * Math.sqrt(max(0, 1 - R[i].t / L[b][2])) : 1;
+    L.forEach(([mt, , , hi, lo], b) => { const X = Tris(); for (const s of o.back === false ? [1] : [1, -1]) for (const sd of [1, -1]) for (let i = 1; i < n; i++) { const k0 = kk(b, i - 1), k1 = kk(b, i), j0 = kk(b + 1, i - 1), j1 = kk(b + 1, i); if (k0 - j0 < 1e-4 && k1 - j1 < 1e-4) continue; Q(X, at(i - 1, sd, k0, s), at(i, sd, k1, s), at(i, sd, j1, s), at(i - 1, sd, j0, s), tone(mt, (sd > 0 ? hi : lo) + (o.alt ? (i % 2 ? o.alt : -o.alt) : 0)), m.f.map(v => v * s)); }
+      B.on(mt).add(X.geo(), undefined, undefined, !b && o.line !== false && o.back !== false); });
+    if (o.back === false && o.line !== false) { const e = (i, sd) => [K[i][0] + sd * R[i].nx * (sd > 0 ? R[i].l : R[i].r), K[i][1] + sd * R[i].ny * (sd > 0 ? R[i].l : R[i].r)], P = K.map((_, i) => e(i, -1)); for (let i = n - 2; i >= 0; i--) P.push(e(i, 1)); around(B, P, m, d0 + .001); }   // 面にのせる形：まわりのふち線
+  }
+  // 面にはる細い線（ひび・ルーン・すじ）。L = [[a, b]…]、太さは w0 → w1。m の面の高さ d
+  function vein(B, mt, m, L, w0, w1, d, t = 0) {
+    const X = Tris(), n = L.length, E = L.map((p, i) => { const a = L[max(0, i - 1)], b = L[min(n - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, h = mix(w0, w1, i / (n - 1)) / 2, x = -(b[1] - a[1]) / l * h, y = (b[0] - a[0]) / l * h; return [[p[0] + x, p[1] + y], [p[0] - x, p[1] - y]]; });
+    for (let i = 1; i < n; i++) { const [a, b] = E[i - 1], [c, e] = E[i]; T3(X, m(...a, d), m(...b, d), m(...e, d), tone(mt, t), m.f); T3(X, m(...a, d), m(...e, d), m(...c, d), tone(mt, t), m.f); }
+    B.on(mt).flat(X.geo());
+  }
+  // 刃の面：rows[i][j] = [x, y, z]（+x の側だけ書く。-x の側も作る）。cols[j] = { m 材質, t(i, 側) 明るさ, line } が j 番と j+1 番の列の間の面
+  function loft(B, rows, cols) {
+    cols.forEach((c, j) => { const X = Tris(); for (const x of [1, -1]) for (let i = 1; i < rows.length; i++) { const f = p => [x * p[0], p[1], p[2]]; Q(X, f(rows[i - 1][j]), f(rows[i][j]), f(rows[i][j + 1]), f(rows[i - 1][j + 1]), tone(c.m, c.t(i, x)), [x, 0, 0]); } B.on(c.m).add(X.geo(), undefined, undefined, c.line !== false); });
+  }
+  // 折れ線の表 [[z, 値…]…] から、z の所の値を読む
+  const tab = (K, z, e = 1) => { if (z <= K[0][0]) return K[0][e]; for (let i = 1; i < K.length; i++) if (z <= K[i][0]) return mix(K[i - 1][e], K[i][e], (z - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][e]; };
+  // 柄の巻き。wrapA：ななめに重ねた革／wrapX：ひしがたに交差する帯。z0 → z1（z0 が柄頭の側）
+  function wrapA(B, mt, z0, z1, r, k, o = {}) {
+    const X = Tris(), n = o.n || 10, sl = o.sl === undefined ? .26 : o.sl, u = o.u || .0065, N = i => [cos(i / n * PI * 2), sin(i / n * PI * 2), 0];
+    for (let e = 0; e < k; e++) { const za = mix(z0, z1, e / k), zb = mix(z0, z1, (e + 1) / k) + .004, p = (i, q, z) => { const a = i / n * PI * 2; return [cos(a) * q, sin(a) * q, z + sl * q * sin(a)]; };
+      for (let i = 0; i < n; i++) { const v = [N(i), N(i + 1), N(i + 1), N(i)]; X.quad(p(i, r + u, za + .008), p(i + 1, r + u, za + .008), p(i + 1, r, zb), p(i, r, zb), tone(mt, .02), v); X.quad(p(i, r - .002, za), p(i + 1, r - .002, za), p(i + 1, r + u, za + .008), p(i, r + u, za + .008), tone(mt, o.hi || .3), v); } }
+    B.on(mt).add(X.geo());
+  }
+  function wrapX(B, mt, z0, z1, r, turns, o = {}) {
+    const n = o.n || 10, X = Tris(), Y = Tris(), c = (a, q, z) => [cos(a) * q, sin(a) * q, z], N = a => [cos(a), sin(a), 0], w = o.w || (z1 - z0) / turns * .3, m2 = o.band || mt;
+    for (let i = 0; i < n; i++) { const a = i / n * PI * 2, b = (i + 1) / n * PI * 2; X.quad(c(a, r, z0), c(b, r, z0), c(b, r, z1), c(a, r, z1), tone(mt, o.t0 === undefined ? -.35 : o.t0), [N(a), N(b), N(b), N(a)]); }
+    B.on(mt).add(X.geo()); const S = Math.round(turns * n), h = r + .005, cl = z => clamp(z, z0, z1);
+    for (const s of [1, -1]) for (let i = 0; i < S; i++) { const a = s * i / n * PI * 2, b = s * (i + 1) / n * PI * 2, za = mix(z0, z1, i / S), zb = mix(z0, z1, (i + 1) / S), v = [cos((a + b) / 2), sin((a + b) / 2), 0], up = tone(m2, o.t1 === undefined ? .22 : o.t1); Q(Y, c(a, h + s * .0008, cl(za - w / 2)), c(b, h + s * .0008, cl(zb - w / 2)), c(b, h + s * .0008, cl(zb + w / 2)), c(a, h + s * .0008, cl(za + w / 2)), up, v); }
+    B.on(m2).add(Y.geo(), undefined, undefined, false);
+  }
+  // 面を割った石（柄頭に入れる。軸は z、下へ向く）。Z = [[半径, z]…] を上から下へ
+  function gemDrop(B, mt, Z, n = 8) { const Y = Tris(), p = (i, k) => { const a = (i + (k % 2 ? .5 : 0)) / n * PI * 2; return [cos(a) * Z[k][0], sin(a) * Z[k][0], Z[k][1]]; }, T0 = [.55, .05, -.35, -.7, -.2, .25, -.55, 0];
+    for (let k = 1; k < Z.length; k++) for (let i = 0; i < n; i++) { const q = k % 2 ? 0 : 1, o = i2 => { const a = (i2 + .5) / n * PI * 2; return [cos(a), sin(a), k === Z.length - 1 ? -.6 : 0]; }; T3(Y, p(i, k - 1), p(i + 1, k - 1), p(i + q, k), tone(mt, T0[(i * 3 + k * 5) % 8]), o(i)); T3(Y, p(i + q, k), p(i + q + 1, k), p(i + 1, k - 1), tone(mt, T0[(i * 3 + k * 5 + 1) % 8]), o(i + .5)); }
+    B.on(mt).add(Y.geo()); }
+
+  // ===== バーニングソード（火の舌の刃） =====
+  // 刃：波打つ炎の形（前と同じ輪郭）。焼けた鉄の面に、まん中を彫って光る溶岩の割れ目。刃先は 橙 → 黄 の2段
+  // つば：黒鉄の爪から、3段（赤 → 橙 → 黄）の炎が燃え上がる。まん中は黒鉄のふちに溶岩をはめこんだペンペンマーク。柄頭：炎の花びらがつかむ赤い石
+  const FLM = [['fire', 1, 1.01, .2, -.25], ['blaze', .68, .93, .12, -.18], ['lava', .36, .74, .3, -.08]];
+  const flame = (B, R, m, K, th, o = {}) => leaf(B, m, smo(K, o.n || 3), th, FLM.slice(0, o.k || 3).map(([k, ...q]) => [R[k], ...q]), o);
+  function burnSword(R) {
+    const B = Bag(), b = R.blade, fl = b.flat, zg = .1, z0 = .075, W4 = 4, U = [0, 0, 1], W = [0, 1, 0];
+    // 刃の幅：ゆっくりふくらんで先でとがり、すっと引く波。上と下で半分ずらす
+    const wid = (s, sd) => { const u = s * W4 + (sd > 0 ? .1 : .6), f = u - Math.floor(u), w = f < .7 ? (f / .7) ** 1.7 : 1 - ((f - .7) / .3) ** .55, k = min(1, s / .1) * (1 - max(0, (s - .74) / .26)); return .088 * (1 - .12 * s) * (1 + .46 * (w - .4) * k) * (s < .8 ? 1 : max(0, cos((s - .8) / .2 * PI / 2)) ** .85); };
+    const CR = [[.21, 0, 0], [.3, .013, .016], [.35, -.014, .021], [.425, .016, .015], [.475, -.015, .02], [.55, .015, .013], [.6, -.014, .017], [.675, .01, .011], [.725, -.007, .011], [.82, .002, 0]];   // 割れ目 [z, まん中のずれ, 半分の幅]
+    const st = [0, .1, .15, .19, .225, .275, .32, .35, .4, .44, .475, .525, .57, .6, .65, .725, .775, .85, .9, .96, 1];
+    const S = st.map(s => { const z = z0 + s, tr = .028 * (1 - .35 * s) * (s > .8 ? 1 - (s - .8) / .2 * .85 : 1), w = [wid(s, 1), wid(s, -1)], e = w.map(v => max(0, v - .0255)), c = tab(CR, z, 1), h = min(tab(CR, z, 2), min(...e) * .8), x = y => tr * (1 - .45 * clamp(abs(y) / max(.001, y > 0 ? e[0] : e[1]), 0, 1)), g = h > .001 ? .012 : 0; return { z, w, e, c, h, tr, x, g }; });
+    const rows = S.map(({ z, w, e, c, h, tr, x, g }) => [[0, w[0], z], [x(e[0]) * .55, mix(w[0], e[0], .5), z], [x(e[0]), e[0], z], [x(c + h), c + h, z], [x(c) - g, c + h * .45, z], [x(c) - g, c - h * .5, z], [x(c - h), c - h, z], [x(e[1]), -e[1], z], [x(e[1]) * .55, -mix(w[1], e[1], .5), z], [0, -w[1], z]]);
+    const up = (i, sd) => S[i].w[sd] > S[i - 1].w[sd], hot = i => S[i].z > .8 ? .25 : 0;
+    loft(B, rows, [{ m: R.lava, t: i => up(i, 0) ? .45 : .05 }, { m: R.blaze, t: i => (up(i, 0) ? .1 : -.25) + hot(i) }, { m: fl, t: i => up(i, 0) ? .2 : -.02, line: false }, { m: R.fire, t: () => -.55, line: false }, { m: R.lava, t: i => i % 2 ? .3 : 0, line: false }, { m: R.fire, t: () => .1, line: false }, { m: fl, t: i => up(i, 1) ? -.28 : -.52, line: false }, { m: R.blaze, t: i => (up(i, 1) ? -.15 : -.45) + hot(i) }, { m: R.lava, t: i => up(i, 1) ? -.05 : -.35 }]);
+    // 割れ目から出る枝のひび
+    for (const x of [1, -1]) { const m = (y, z, d) => { let i = 1; while (i < S.length - 1 && S[i].z < z) i++; const a = S[i - 1], q = S[i], t = clamp((z - a.z) / (q.z - a.z), 0, 1); return [x * (mix(a.x(y), q.x(y), t) + d), y, z]; }; m.f = [x, 0, 0];
+      for (const L of [[[.028, .425], [.044, .455], [.047, .5]], [[-.03, .475], [-.046, .51], [-.045, .55]], [[.026, .55], [.041, .58], [.042, .61]], [[-.032, .35], [-.05, .378], [-.05, .41]], [[-.027, .6], [-.04, .63]], [[.028, .3], [.044, .33], [.046, .36]]]) vein(B, R.lava, m, L, .012, .003, .0022); }
+    // つばの左右：炎（うしろ）と、黒鉄の爪（手前）
+    for (const s of [1, -1]) { const m = (a, c, d) => [d, s * a, c]; m.f = [1, 0, 0];
+      flame(B, R, m, [[.1, .13, .02], [.118, .165, .026], [.112, .205, .018], [.13, .262, 0]], .02, { k: 2, n: 1 });
+      flame(B, R, m, [[.13, .07, .03], [.19, .045, .034], [.25, .055, .022], [.322, .1, 0]], .024, { n: 2 });
+      flame(B, R, m, [[.13, .08, .02], [.17, .03, .027], [.225, .0, .019], [.275, -.055, 0]], .02, { k: 2, n: 1 });
+      flame(B, R, m, [[.12, .07, .035], [.185, .095, .051], [.232, .165, .044], [.246, .25, .02], [.282, .33, 0]], .034, { n: 2 });
+      sweep(B, R.arm, [[0, s * .08, zg - .016, .032, .038], [0, s * .15, zg - .012, .028, .035], [0, s * .195, zg + .016, .022, .028], [0, s * .213, zg + .05, .012, .018], [0, s * .21, zg + .095, 0, 0]], 6, { U, W: [0, 1, 0], cs: [.42, .08, -.4] });
+      for (const [y, r] of [[.098, .041]]) sweep(B, R.metal, [[0, s * (y - .011), zg - .018, r * .93, r * 1.03], [0, s * (y + .011), zg - .017, r * .93, r * 1.03]], 8, { U, W: [0, 1, 0], cs: [.55, .1, -.5] }); }
+    // まん中：黒鉄の台 → 黒鉄のふちに溶岩をはめこんだマーク
+    const mh = .232, mz = .137;
+    slab(B, R.metal, scale(TUS, mh).map(([y, z]) => [y, z + mz]), [[0, 0], [0, .034, [-.2, -.4, -.7]], [.007, .041, [.6, .15, -.5]]], .1, { U, W });
+    for (const x of [1, -1]) { const m0 = place([0, 0, mz], [x, 0, 0], [0, 0, 1]), m = (p, q, d) => m0(p, q, d + .036); m.f = m0.f; mark(B, m, mh * .86, R.arm, { face: R.fire, P: TUS, core: [[R.blaze, .8, -.05], [R.lava, .56, .15]], d: .032, U, W }); }
+    // 柄：黒い革に、赤い帯を交差に巻く
+    wrapX(B, R.grip, -.2, .06, .033, 2, { band: R.band, w: .03, t0: .06, t1: .05 });
+    turn(B, R.metal, [[.03, .032], [.045, .036], [.051, .047], [.048, .06], [.036, .067]], 10, [-.75, -.3, .1, .55].map(t => tone(R.metal, t)));
+    // 柄頭：黒鉄の輪、赤い石、下へなびく炎の花びら4枚
+    turn(B, R.arm, [[.038, -.236], [.05, -.226], [.053, -.21], [.046, -.196], [.033, -.19]], 10, [-.4, .1, .35, .55].map(t => tone(R.arm, t)));
+    gemDrop(B, R.gem, [[.034, -.23], [.041, -.262], [.034, -.29], [.012, -.315], [0, -.32]], 6);
+    for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * PI * 2, m = (p, q, d) => [cos(a) * (.04 + d) - sin(a) * p, sin(a) * (.04 + d) + cos(a) * p, -.222 - q]; m.f = [cos(a), sin(a), 0]; flame(B, R, m, [[0, 0, .019], [.004, .035, .025], [-.004, .07, .015], [.008, .115, 0]], .013, { k: 2, n: 1 }); }
+    return { parts: B.done(), tipZ: .935, len: 1.48 };
+  }
+  // ===== バーニングの盾（燃え上がる盾） =====
+  // 上は本物の炎：大小5枚が 赤 → 橙 → 黄 に燃え上がる。黒鉄のふちは横に爪が出て、溶岩の割れ目が走る。まん中は炎の形に割った金の花びらと赤い石
+  const HF = sym2([[0, -.288], [.06, -.254], [.115, -.205], [.156, -.142], [.178, -.09], [.215, -.022], [.186, -.026], [.187, .045], [.196, .1], [.2, .145], [.1, .152], [0, .152]]);
+  function burnShield(S) {
+    const B = Bag(), U = [0, 1, 0], W = [-1, 0, 0], ir = S.rim, fd = S.field, m = (x, y, d) => [x, y, d + ZD(x, y)], bk = (x, y, d) => [x, y, d]; m.f = [0, 0, 1]; bk.f = [0, 0, -1];
+    const I = d => insT(HF, d), n = HF.length, X = Tris(), flip = l => l.slice().reverse();
+    // 炎：うしろの列（大）と前の列（小）
+    const fm = (x, y, d) => [x, y, d + ZD(x, min(y, .16)) - .026]; fm.f = [0, 0, 1];
+    flame(B, S, fm, [[-.165, .122, .04], [-.19, .17, .044], [-.192, .225, .03], [-.214, .268, .014], [-.2, .325, 0]], .022, { d: -.004, n: 2 });
+    flame(B, S, fm, [[.165, .122, .04], [.186, .165, .044], [.196, .215, .03], [.192, .255, .014], [.222, .302, 0]], .022, { d: -.004, n: 2 });
+    flame(B, S, fm, [[-.09, .12, .05], [-.108, .18, .055], [-.092, .245, .04], [-.112, .305, .019], [-.088, .37, 0]], .026, { n: 2 });
+    flame(B, S, fm, [[.094, .12, .05], [.112, .17, .053], [.1, .23, .038], [.122, .285, .018], [.108, .345, 0]], .026, { n: 2 });
+    flame(B, S, fm, [[0, .12, .066], [-.014, .185, .072], [.012, .262, .055], [.02, .338, .03], [-.008, .43, 0]], .034, { d: .004, n: 3 });
+    // ふち
+    const lit = (i, A) => { const [x, y] = A[i]; return x < -.12 && y > -.08 && y < .1 ? tone(ir, .5) : x > .05 && y < -.12 ? tone(ir, -.3) : x > .12 ? tone(ir, -.05) : tone(ir, .18); };
+    rings(X, (x, y, d) => d < -.03 ? bk(x, y, d) : m(x, y, d), [[HF, -.046], [HF, -.002, [tone(ir, .05), tone(ir, -.35), tone(ir, -.7)]], [I(.009), .014, [tone(ir, .62), tone(ir, .3), tone(ir, -.35)]], [I(.036), .017, lit], [I(.044), .001, [tone(ir, -.3), tone(ir, -.6), tone(ir, -.85)]]], U, W);
+    { const g = (x, y, d) => bk(x, y, -d), J = flip(I(.036)); rings(X, g, [[flip(HF), .046], [J, .046, tone(ir, .12)], [J, .04, tone(ir, -.8)]], U, [1, 0, 0]); } B.on(ir).add(X.geo());
+    // 溶岩の割れ目（ふち）：太い線と、まわりの赤い光
+    for (const s of [1, -1]) for (const L of [[[.169, .075], [.164, .03], [.174, .0], [.163, -.035], [.169, -.07]], [[.148, -.118], [.13, -.142], [.13, -.165], [.104, -.18], [.096, -.204]], [[.066, -.224], [.044, -.232], [.03, -.254], [.006, -.26]]]) { const q = L.map(([x, y]) => [s * x, y]); vein(B, S.fire, m, q, .016, .007, .0182); vein(B, S.lava, m, q, .0085, .003, .0194); }
+    // 深紅の面：左右で明るさを変え、下から炎の照り返し（ひと色ちがいの炎の形）
+    { const Y = Tris(), F = I(.042), Z = Tris(), cs = [[1, 0], [0], [tone(fd, .1), tone(fd, -.4)]], P = (p, k) => [p[0] * k, (p[1] + .03) * k - .03], K = [1, .55, 0];
+      for (let k = 1; k < 3; k++) F.forEach((p, i) => { const q = F[(i + 1) % n], a = P(p, K[k - 1]), b = P(q, K[k - 1]), c = (p[0] + q[0]) / 2 < 0 ? cs[2][0] : cs[2][1]; if (k < 2) Y.quad(m(...a, .001), m(...b, .001), m(...P(q, K[k]), .001), m(...P(p, K[k]), .001), c); else Y.tri(m(...a, .001), m(...b, .001), m(0, -.03, .001), c); });
+      B.on(fd).add(Y.geo(), undefined, undefined, false); around(B, I(.0445), m, .004); }
+    { const Y = Tris(), au = S.trim, a = I(.058), b = I(.061), c = I(.069), d = I(.072); rings(Y, m, [[a, 0], [b, .009, [tone(au, .7), tone(au, .1), tone(au, -.6)]], [c, .009, tone(au, .2)], [d, 0, [tone(au, -.2), tone(au, -.6), tone(au, -.8)]]], U, W); B.on(au).flat(Y.geo()); const V = Tris(); rings(V, m, [[I(.0535), .003], [a, .003, C.ink]], U, W); B.flat(V.geo()); }
+    // マーク：炎の形の花びら3枚と、赤い石
+    const my = -.045, pm = (x, y, d) => m(x, y + my, d); pm.f = m.f; const gd = S.mark, G3 = [[gd, 1, 1.01, .5, -.35], [S.markIn, .5, .8, .35, 0]];
+    for (const s of [1, -1]) leaf(B, pm, smo([[s * .012, -.072, .03], [s * .056, -.05, .05], [s * .088, .0, .045], [s * .087, .048, .026], [s * .112, .092, 0]], 2), .03, s > 0 ? G3.map(q => [q[0], q[1], q[2], q[3] - .12, q[4] - .12]) : G3, { back: false, d: .004 });
+    leaf(B, pm, smo([[0, -.078, .036], [-.004, -.02, .05], [.004, .04, .038], [.006, .078, .02], [-.004, .125, 0]], 2), .036, G3, { back: false, d: .012 });
+    jewel(B, (() => { const z = ZD(0, my - .03), g = (x, y, d) => [x, y + my - .03, d + z + .036]; g.f = [0, 0, 1]; return g; })(), .034, .03, S.gem, gd, 10);
+    // 炎の根元の帯（黒鉄。金の鋲3つ）
+    { const Y = Tris(), xs = [-.206, -.13, -.055, .055, .13, .206], yb = x => .112 - .45 * x * x, yt = x => yb(x) + .042 + .012 * (1 - abs(x) / .2), D1 = .034, V = (x, y, d) => m(x, y, d);
+      for (let i = 1; i < xs.length; i++) { const a = xs[i - 1], b = xs[i]; Q(Y, V(a, yb(a), 0), V(b, yb(b), 0), V(b, yb(b) + .007, D1), V(a, yb(a) + .007, D1), tone(ir, -.5), [0, -1, 1]); Q(Y, V(a, yb(a) + .007, D1), V(b, yb(b) + .007, D1), V(b, yt(b) - .009, D1), V(a, yt(a) - .009, D1), tone(ir, [0, .42, .2, .3, .1, -.05][i]), [0, 0, 1]); Q(Y, V(a, yt(a) - .009, D1), V(b, yt(b) - .009, D1), V(b, yt(b), .014), V(a, yt(a), .014), tone(ir, .6), [0, 1, 1]);
+        Q(Y, V(a, yb(a), -.05), V(b, yb(b), -.05), V(b, yt(b), -.05), V(a, yt(a), -.05), tone(ir, .15), [0, 0, -1]); Q(Y, V(a, yt(a), .014), V(b, yt(b), .014), V(b, yt(b), -.05), V(a, yt(a), -.05), tone(ir, .5), [0, 1, 0]); }
+      for (const s of [1, -1]) Q(Y, V(s * .206, yb(.206), -.05), V(s * .206, yb(.206), .02), V(s * .206, yt(.206), .02), V(s * .206, yt(.206), -.05), tone(ir, -.3), [s, 0, 0]); B.on(ir).add(Y.geo(), undefined, undefined, false);
+      { const P = xs.map(x => [x, yb(x)]).concat(flip(xs).map(x => [x, yt(x)])), bm = (x, y, d) => V(-x, y, -d); bm.f = [0, 0, -1]; around(B, P, m, D1 - .012); around(B, P, bm, .046); }
+      for (const s of [1, -1]) { const L = [[s * .168, yb(.168) + .02], [s * .12, yb(.12) + .03], [s * .1, yb(.1) + .018], [s * .052, yb(.05) + .026]]; vein(B, S.fire, m, L, .013, .006, D1 + .0013); vein(B, S.lava, m, L, .007, .003, D1 + .0025); }
+      rivet(B.on(S.rivet), place(V(0, yb(0) + .028, D1 - .002), [0, 0, 1]), .017, tone(S.rivet, .25), 6); }
+    // 裏
+    shieldBack(B, S, HF, .036, [[.062, .044, .142, .026], [-.1, .044, .118, .026]], S.rim);
+    return { parts: B.done(), h: .56 };
+  }
+  // 盾の裏（試合のカメラからよく見える）：革の当て布とぬい目・ベルト・持ち手。belts = [[高さ, 幅, 半分の長さ, うき]…]
+  function shieldBack(B, S, H, d0, belts, mt) {
+    const lt = S.back, bl = S.strap, E = Tris(), Z = Tris(), J = insT(H, d0).slice().reverse(), n = J.length, g = (x, y, d) => [x, y, -d];
+    J.forEach((p, i) => { const q = J[(i + 1) % n]; T3(E, g(0, -.03, .04), g(...p, .04), g(...q, .04), (p[0] + q[0]) / 2 > 0 ? tone(lt, .1) : tone(lt, -.25), [0, 0, -1]); }); B.on(lt).add(E.geo(), undefined, undefined, false);
+    const K = insT(H, d0 + .018).slice().reverse(), K2 = insT(H, d0 + .025).slice().reverse(); K.forEach((p, i) => { const q = K[(i + 1) % n], a = K2[i], b = K2[(i + 1) % n], l = hypot(q[0] - p[0], q[1] - p[1]), k = max(1, Math.round(l / .034)), L0 = (u, v, t) => [mix(u[0], v[0], t), mix(u[1], v[1], t)]; for (let e = 0; e < k; e++) { const t0 = (e + .22) / k, t1 = (e + .78) / k; Q(Z, g(...L0(p, q, t0), .0415), g(...L0(p, q, t1), .0415), g(...L0(a, b, t1), .0415), g(...L0(a, b, t0), .0415), tone(lt, .4), [0, 0, -1]); } }); B.on(lt).flat(Z.geo());
+    for (const [y, w, x0, hz] of belts) { const V = Tris(), k = 6, p = (i, e, o) => { const t = i / k * 2 - 1; return [t * x0, y + e * w / 2, -.044 - hz * (1 - t ** 4) - o]; }; for (let i = 0; i < k; i++) { Q(V, p(i, 1, .012), p(i + 1, 1, .012), p(i + 1, -1, .012), p(i, -1, .012), tone(bl, i > 3 ? .16 : .04), [0, 0, -1]); for (const e of [1, -1]) Q(V, p(i, e, .012), p(i + 1, e, .012), p(i + 1, e, 0), p(i, e, 0), tone(bl, e > 0 ? .3 : -.6), [0, e, 0]); } B.on(bl).add(V.geo()); for (const s of [1, -1]) rivet(B.on(S.rivet), place([s * (x0 - .02), y, -.0675], [0, 0, -1]), .012, tone(S.rivet, .3), 6); }
+    const V = Tris(), sq = [[.024, -.082], [.017, -.102], [-.017, -.102], [-.024, -.082]]; sq.forEach((a, i) => { const b = sq[(i + 1) % 4]; if (i < 3) Q(V, [a[0], .088, a[1]], [b[0], .088, b[1]], [b[0], -.118, b[1]], [a[0], -.118, a[1]], tone(bl, [.05, .22, -.5][i]), [a[0] + b[0], 0, i === 1 ? -1 : 0]); }); for (const [y, o] of [[.088, 1], [-.118, -1]]) Q(V, ...sq.map(a => [a[0], y, a[1]]), tone(bl, o > 0 ? .3 : -.6), [0, o, 0]); B.on(bl).add(V.geo());
+  }
+
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
-  return { sword: { knight: sword }, shield: { crown: shield }, great: {}, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
+  return { sword: { knight: sword, burn: burnSword }, shield: { crown: shield, burn: burnShield }, great: {}, dual: {}, gun: {}, snipe: {}, rocket: {}, glove: {}, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };

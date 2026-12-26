@@ -31,6 +31,7 @@ window.WeaponKit = function (L) {
     navy: { c: 0x2c4f90, sh: 0xa8b4d8, gl: .3 },
     // 炎
     ember: { c: 0x8e2a1c, sh: 0xb07a7a, gl: .6, sp: 0xffc890 },
+    fire: { c: 0xf2501e, sp: 0xffb070, glow: 1 },
     blaze: { c: 0xffa23a, glow: 1 },
     lava: { c: 0xffdc6a, glow: 1 },
     iron: { c: 0x3c3438, sh: 0xa89aa8, gl: .7, sp: 0xffd0a0 },
@@ -970,9 +971,8 @@ window.WeaponKit = function (L) {
     },
     // バーニングソード：炎の波打つ刃（焼けた鉄の色に、光る刃先と溶岩の筋）。黒鉄のつばから炎の舌。盾は深紅で上に炎
     burning_sword: {
-      sword: { blade: { prof: 'flame', len: 1, w: .088, tip: .2, th: .026, bev: .024, waves: 4, amp: .42, seg: 96, flat: M.ember, edge: M.blaze, inlay: { m: M.lava, s0: .1, s1: .7, w: .012, taper: 1 } },
-        guard: 'flame', arm: M.iron, accent: M.blaze, accent2: M.lava, mark: M.gold, gem: M.ruby, grip: M.wrapR, metal: M.goldD, pommel: 'flame' },
-      shield: { rim: M.iron, field: M.crimson, trim: M.goldD, mark: M.gold, gem: M.ruby, rivet: M.goldD, deco: 'flame', decoM: M.blaze, decoM2: M.lava },
+      sword: { kit: 'burn', blade: { flat: M.ember }, fire: M.fire, blaze: M.blaze, lava: M.lava, arm: M.iron, metal: M.goldD, gem: M.ruby, grip: M.wrapR, band: M.crimson },
+      shield: { kit: 'burn', rim: M.iron, field: M.crimson, trim: M.goldD, fire: M.fire, blaze: M.blaze, lava: M.lava, mark: M.gold, markIn: M.goldL, gem: M.ruby, rivet: M.gold, back: M.leather, strap: M.strap },
     },
     // フロストソード：氷の刃（段のついた結晶の形・白い刃先・青く光るルーン）。銀のつばに氷の結晶。盾は氷の青で上に結晶
     frost_sword: {
