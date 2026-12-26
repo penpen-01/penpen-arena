@@ -1028,7 +1028,7 @@ window.WeaponKit = function (L) {
     // ----- ロケットランチャー（rocket のひな形）。右の肩にかつぐ太い筒。宝箱の武器（1本だけ・属性なし） -----
     // クラウンバズーカ：紺の筒に金の帯と金の背骨、口は王冠のとげのある金のラッパ、うしろは銀の噴射口に金の羽根と水色の光。横の箱に金のペンペンマークと青い宝石、上に残りの弾のランプ3つ。ロケットの先は赤
     crown_bazooka: {
-      rocket: { body: M.gold, panel: M.navy, metal: M.gunmetal, inner: M.bore, ring: M.gold, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, mark: M.gold, pad: M.leather, lens: M.plasma, nose: M.ruby, fin: M.navy },
+      rocket: { kit: 'crown', frame: M.gold, panel: M.navy, metal: M.gunmetal, inner: M.bore, dark: M.dark, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, pad: M.leather, nose: M.ruby },
     },
     // ----- グローブ（glove のひな形）。ヒレの先にかぶせる大きな拳と手甲。左右で1組 -----
     // アイアンナックル：紺の手に銀の鎧の板、こぶしに金の板ととげ。手の甲に金のペンペンマークと大きな青い宝石。紺の手首に革のベルト、銀の手甲に王冠のふちと金の羽
