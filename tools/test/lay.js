@@ -25,7 +25,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   let q = await drag('#b-jump', [560, 90]); ok(near(q, [560, 90]), 'ジャンプが指についてくる ' + q);
   q = await drag('#b-jump', a0, async () => { ok(await ev(() => document.querySelector('#b-jump').classList.contains('ng')), '重なっている間は赤い'); await shot('ng'); }); ok(near(q, [560, 90]), '重なる所ではなすと、もどる ' + q);
   q = await drag('#b-lock', [842, 200]); ok(q[0] < 844 - 47 - 25 && q[0] > 740, '画面の外（内カメラの所）へは出ない ' + q);
-  q = await drag('#joy', [150, 230]); ok(near(q, [150, 230]), 'スティック ' + q); const s0 = await at('#slots'); q = await drag('#slots', [s0[0] - 60, s0[1]]); ok(near(q, [s0[0] - 60, s0[1]]), '下のマス ' + q);
+  q = await drag('#joy', [150, 230]); ok(near(q, [150, 230]), 'スティック ' + q); { const r = await at('#b-run'); ok(Math.abs(r[0] - 150) < 3 && r[1] < 170, 'ダッシュはスティックについてくる ' + r); q = await drag('#b-run', [300, 200]); ok(near(q, [300, 200]), 'ダッシュだけ動かせる ' + q); } const s0 = await at('#slots'); q = await drag('#slots', [s0[0] - 60, s0[1]]); ok(near(q, [s0[0] - 60, s0[1]]), '下のマス ' + q);
   q = await drag('#b-skl', [422, 30]); ok(q[1] > 200, '上のまん中（時間と点数の所）には置けない ' + q);
   await shot('moved'); await tap('#led-x'); ok(await ev(() => !Object.keys(__dbg.save.lay).length && !document.querySelector('#sets').hidden && !document.body.hasAttribute('data-led')), 'やめる：保存しないで せってい へ');
   await tap('#lay-go'); ok(near(await at('#b-jump'), j0), 'やめたので元の位置'); await drag('#b-jump', [560, 90]); await drag('#joy', [150, 230]); await tap('#led-ok');

@@ -721,7 +721,7 @@ const save = (() => {
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
   s.solo = s.solo && typeof s.solo === 'object' && s.solo.n > 0 && s.solo.best > 0 ? { n: s.solo.n | 0, best: +s.solo.best } : { n: 0, best: 0 };   // 1人用（子供部屋）：クリアした回数と、いちばん早いタイム（秒）
   { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
-  { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'run', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
+  { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'dash', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
   s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
@@ -6205,7 +6205,7 @@ function applyOpt() {
 // ---------- ボタンの配置（2026-12-24 作者「配置を自分で動かせるように」） ----------
 // save.lay：元の位置（CSS）からずらした量 { atk: [x, y], … }（px。「ボタンの大きさ」が中のとき）。動かしていない物は入れない。
 // 画面の大きさが変わって外へ出るときは、出すときだけ中へ寄せる（保存した数字は変えない）
-const LAY = { joy: '#joy', atk: '#b-atk', skl: '#b-skl', dodge: '#b-dodge', run: '#b-run', jump: '#b-jump', lock: '#b-lock', wpn: '#b-wpn', slots: '#slots' };
+const LAY = { joy: '#joy', atk: '#b-atk', skl: '#b-skl', dodge: '#b-dodge', dash: '#b-run', jump: '#b-jump', lock: '#b-lock', wpn: '#b-wpn', slots: '#slots' };
 const LAYE = {}; for (const k in LAY) LAYE[k] = $(LAY[k]);
 let lay = null, layD = null;   // lay：動かしている間の下書き（null なら試合）、layD：いま動かしている物
 const layZ = k => k === 'joy' || k === 'slots' ? 1 : BTNZ[save.opt.btn] || 1;
@@ -6220,13 +6220,15 @@ function layPut(k, v) {
   if (dx || dy) { x += dx; y += dy; set(); }
   return [x / z, y / z];
 }
-// ダッシュは後から足したボタン（2026-12-27）：前に動かした配置と重なるときは、空いている所へよける（保存はしない。自分で動かしたらその位置）
-const RUN_AT = [[0, -62], [-66, -20], [-62, -64], [66, -72], [-130, -20], [-130, -80], [0, -124]]; let runAt = null;
-function layApply() {
-  const S = lay || save.lay; for (const k in LAY) layPut(k, S[k]); runAt = null;
-  if (S.run || !Object.keys(S).length || !grect(LAYE.run).width || !layHit('run')) return;
-  for (const v of RUN_AT) { runAt = layPut('run', v); if (!layHit('run')) return; } runAt = null; layPut('run');
+// ダッシュ（スティックの真上。2026-12-27）：自分で動かしていなければ、スティックについていく。ほかと重なるときは、スティックのまわりの空いている所へよける（どちらも保存はしない）
+const RUN_AT = [[0, 0], [66, 22], [-66, 22], [98, 76], [0, -30], [98, 130], [-98, 76], [-98, 130], [0, -70], [150, 40], [150, 110]]; let runAt = null;
+function runPut() {
+  const S = lay || save.lay; runAt = null; if (S.dash || !Object.keys(S).length || !grect(LAYE.dash).width) return;
+  const z = layZ('dash'), j = S.joy || [0, 0];
+  for (const v of RUN_AT) { runAt = layPut('dash', [j[0] / z + v[0], j[1] / z + v[1]]); if (!layHit('dash')) return; }
+  runAt = layPut('dash', [j[0] / z, j[1] / z]);
 }
+function layApply() { const S = lay || save.lay; for (const k in LAY) layPut(k, S[k]); runPut(); }
 // 重なり：丸（ボタン・スティック・ポーズ）と四角（下のマス・左上の表示・上のまん中〔試合では時間と点数。ここでは「決定」の列〕）。少し（3px）ならよい
 function layHit(k) {
   const sh = (e, rect) => { const r = grect(e); return { rect, l: r.left, t: r.top, r: r.right, b: r.bottom, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, R: r.width / 2 }; };
@@ -6237,7 +6239,8 @@ function layHit(k) {
     return Math.hypot(a.x - b.x, a.y - b.y) < a.R + b.R - 3;
   };
   const me = sh(LAYE[k], k === 'slots');
-  return Object.keys(LAY).some(o => o !== k && hit(me, sh(LAYE[o], o === 'slots'))) || hit(me, sh($('#hp .hpb'), true)) || hit(me, sh($('#pausebtn'), false)) || hit(me, sh($('#ledb .lb'), true));
+  const S = lay || save.lay;   // スティックを動かす間は、ついてくるダッシュとの重なりは見ない
+  return Object.keys(LAY).some(o => o !== k && !(k === 'joy' && o === 'dash' && !S.dash) && hit(me, sh(LAYE[o], o === 'slots'))) || hit(me, sh($('#hp .hpb'), true)) || hit(me, sh($('#pausebtn'), false)) || hit(me, sh($('#ledb .lb'), true));
 }
 const layMsg = (t = '指で動かせます') => { $('#led-t').textContent = t; };
 function layOpen() {
@@ -6256,14 +6259,14 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) do
   e.stopPropagation(); if (e.cancelable) e.preventDefault();
   if (t === 'pointerdown') {
     const k = !layD && Object.keys(LAY).find(q => LAYE[q].contains(e.target)); if (!k) return;
-    const q = gpt(e); layD = { k, id: e.pointerId, x: q.x, y: q.y, v: (lay[k] || (k === 'run' && runAt) || [0, 0]).slice(), old: lay[k] }; LAYE[k].classList.add('mv'); layMsg();
+    const q = gpt(e); layD = { k, id: e.pointerId, x: q.x, y: q.y, v: (lay[k] || (k === 'dash' && runAt) || [0, 0]).slice(), old: lay[k] }; LAYE[k].classList.add('mv'); layMsg();
   } else if (layD && e.pointerId === layD.id) {
     const D = layD, el = LAYE[D.k];
     if (t === 'pointermove') {
-      const q = gpt(e), z = layZ(D.k); lay[D.k] = layPut(D.k, [D.v[0] + (q.x - D.x) / z, D.v[1] + (q.y - D.y) / z]); el.classList.toggle('ng', layHit(D.k)); return;
+      const q = gpt(e), z = layZ(D.k); lay[D.k] = layPut(D.k, [D.v[0] + (q.x - D.x) / z, D.v[1] + (q.y - D.y) / z]); if (D.k === 'joy') runPut(); el.classList.toggle('ng', layHit(D.k)); return;
     }
     // はなした所がほかの物と重なっていたら、動かす前の所へもどす（重なると押しまちがえるため）
-    if (t === 'pointercancel' || el.classList.contains('ng')) { if (D.old) lay[D.k] = D.old; else delete lay[D.k]; layPut(D.k, D.old || (D.k === 'run' ? runAt : null)); if (t === 'pointerup') { layMsg('重なるので、もどしました'); sfx('back'); } }
+    if (t === 'pointercancel' || el.classList.contains('ng')) { if (D.old) lay[D.k] = D.old; else delete lay[D.k]; layPut(D.k, D.old || (D.k === 'dash' ? runAt : null)); if (D.k === 'joy') runPut(); if (t === 'pointerup') { layMsg('重なるので、もどしました'); sfx('back'); } }
     el.classList.remove('mv', 'ng'); layD = null;
   }
 }, { capture: true, passive: false });

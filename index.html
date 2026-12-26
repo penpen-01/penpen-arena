@@ -121,7 +121,8 @@ html.nolab .btn[data-act]{font-size:0!important}html.nolab .btn{--iw:34px}html.n
 #b-atk{--r:28px;--b:34px;--w:100px;--fs:18px;--iw:44px;border:3px solid var(--ui-y);background:radial-gradient(circle at 50% 28%,#ff6a55,#d9282f 75%)}#b-atk svg{stroke:var(--ui-line);stroke-width:1.4}
 #b-skl{--r:138px;--b:28px}
 #b-dodge{--r:124px;--b:110px}
-#b-run{--r:114px;--b:188px}
+/* ダッシュ（切り替え式）：左の移動スティックの真上（2026-12-27 作者）。--l まん中の左から・--b 下から（スティックは「ボタンの大きさ」で変わらないので、--bz を掛けない） */
+#b-run{--l:96px;--b:176px;right:auto;left:calc(var(--l) - var(--w)*var(--bz,1)/2);bottom:var(--b)}
 #b-jump{--r:44px;--b:146px}
 #b-lock{--r:30px;--b:222px}
 #b-wpn{--r:206px;--b:96px}
@@ -224,7 +225,7 @@ html.pnarrow #rot{display:block;left:50%;top:96px;transform:translateX(-50%);fon
   html.lsm #b-atk{--r:18px;--b:18px;--w:82px;--fs:15px;--iw:36px}html.lsm.nolab #b-atk{--iw:46px}
   html.lsm #b-skl{--r:108px;--b:12px}
   html.lsm #b-dodge{--r:98px;--b:77px}
-  html.lsm #b-run{--r:96px;--b:142px}
+  html.lsm #b-run{--l:calc(74px + var(--sl));--b:140px}
   html.lsm #b-jump{--r:30px;--b:110px}
   html.lsm #b-lock{--r:160px;--b:126px}
   html.lsm #b-wpn{--r:172px;--b:60px}
