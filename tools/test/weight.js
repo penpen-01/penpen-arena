@@ -1,5 +1,5 @@
 // 重さ：1羽ぶんの三角形の数と描く回数（見える形・輪郭線・影）を、体・武器・装備ごとに数える。argv：show（表を全部出す）
-// 上限（LIM）をこえたら NG。足した装備や武器が重すぎないかを見る（決まりは docs/gear.md「重さの決まり」）
+// 上限（LIM＝[合計, 描く回数, 見える形]）をこえたら NG（武器は 2026-12-27 に全部作り直して下げた。決まりは docs/weapons.md）。足した装備や武器が重すぎないかを見る（決まりは docs/gear.md「重さの決まり」）
 const fs = require('fs'), { chromium } = require('playwright'), show = process.argv.includes('show');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 844, height: 390 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -13,7 +13,7 @@ const fs = require('fs'), { chromium } = require('playwright'), show = process.a
     for (const [k, L] of [['頭', Object.keys(window.PP.HEADS)], ['体', Object.keys(window.PP.BODIES)]]) for (const id of L) { if (id === 'none') continue; k === '頭' ? f.setGear(id, 'none') : f.setGear('none', id); R[k + ' ' + id] = cnt(f.p.gear.flatMap(q => Object.values(q.parts))); }
     return R;
   });
-  const LIM = { 体: [25000, 28], 武器: [32000, 30], 頭: [8000, 10], 装備: [18000, 18] }; let ng = 0; const rows = Object.entries(r).sort((a, b) => b[1].all - a[1].all);
-  for (const [k, v] of rows) { const l = k.startsWith('体（') ? LIM.体 : k.startsWith('武器') ? LIM.武器 : k.startsWith('頭') ? LIM.頭 : LIM.装備, bad = v.all > l[0] || v.n > l[1]; if (bad) ng++; if (show || bad) console.log((bad ? 'NG ' : '   ') + k.padEnd(28) + ` 合計 ${Math.round(v.all)}（見える ${Math.round(v.t)}・輪郭 ${Math.round(v.ol)}・影 ${Math.round(v.sh)}） ${v.n}回` + (show && v.L.length ? ' 大きい部品 ' + v.L.join(',') : '')); }
+  const LIM = { 体: [25000, 28], 武器: [12000, 15, 5000], 頭: [8000, 10], 装備: [18000, 18] }; let ng = 0; const rows = Object.entries(r).sort((a, b) => b[1].all - a[1].all);
+  for (const [k, v] of rows) { const l = k.startsWith('体（') ? LIM.体 : k.startsWith('武器') ? LIM.武器 : k.startsWith('頭') ? LIM.頭 : LIM.装備, bad = v.all > l[0] || v.n > l[1] || v.t > (l[2] || 1e9); if (bad) ng++; if (show || bad) console.log((bad ? 'NG ' : '   ') + k.padEnd(28) + ` 合計 ${Math.round(v.all)}（見える ${Math.round(v.t)}・輪郭 ${Math.round(v.ol)}・影 ${Math.round(v.sh)}） ${v.n}回` + (show && v.L.length ? ' 大きい部品 ' + v.L.join(',') : '')); }
   console.log(ng ? `NG ${ng}件` : 'OK 重さは上限の中', errs.join('\n') || 'NO ERRORS'); await b.close();
 })();

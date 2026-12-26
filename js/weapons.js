@@ -962,7 +962,7 @@ window.WeaponKit = function (L) {
     return { parts: K.done(), cuff: KC.done(), tipY: -.3, len: .62, glove: true };
   }
 
-  // ----- レシピ（名前はすべて仮） -----
+  // ----- レシピ（名前はすべて仮）。2026-12-27 に15本とも作り直した：形は js/weapons2.js（kit が作り方の名前）、ここは材質だけ。上のひな形（前の形）は、レシピに kit がないときだけ使う -----
   const M = MAT;
   const RECIPES = {
     // アイアンソード（2026-12-27 作り直した。形は js/weapons2.js）：鋼の木の葉の刃と彫った樋。ペンペンのツノのつば、紺の台にのせた金のマーク、王冠のツメの柄頭。盾は鉄のふちと紺の面に、金の王冠
@@ -980,8 +980,7 @@ window.WeaponKit = function (L) {
       sword: { kit: 'frost', blade: { flat: M.frost, edge: M.rime }, rune: M.rune, ice: M.ice, arm: M.bsteel, metal: M.silver, panel: M.glacier, gem: M.aqua, grip: M.wrapB },
       shield: { kit: 'frost', rim: M.silver, brace: M.bsteel, field: M.glacier, snow: M.rime, ice: M.ice, mark: M.aqua, gem: M.sapphire, rivet: M.silver, back: M.leather, strap: M.strap },
     },
-    // ----- 大剣（great のひな形）。blade：刃（len 長さ、spine 峰の位置、e0 刃の帯の内側、flare 先への広がり、belly ふくらみ、tipY 先の位置、clipBow 斜めの線のへこみ、edge 帯の幅）
-    // spine：峰の飾り、fin：ヒレ（len 長さ、wid 幅、bend 反り、ang 向き〔度〕、kind 形）、block / plate：鍔元の金具、frame：窓のふち、pommel：柄頭の形 -----
+    // ----- 大剣 -----
     // ヘビーブレード：鋼の刃に暗い樋。峰はのこぎりの歯と、斜めの線のかどにペンペンの角（金）。暗い鉄のヒレに金のふち、円盤の柄頭
     heavy_blade: {
       great: { kit: 'heavy', blade: { flat: M.gunmetal, edgeM: M.edge }, edge2: M.steel, groove: M.groove, spineM: M.dark, frame: M.gold, panel: M.navy, plate: M.dark, gem: M.sapphire, grip: M.leather },
@@ -994,7 +993,7 @@ window.WeaponKit = function (L) {
     blizzard_blade: {
       great: { kit: 'blizzard', blade: { flat: M.frost, edge: M.rime }, rune: M.rune, ice: M.ice, arm: M.bsteel, frame: M.silver, panel: M.glacier, gem: M.aqua, grip: M.wrapB },
     },
-    // ----- 双剣（dual のひな形）。blade：刃（len 長さ、w 刃の側の幅、ws 峰の側の幅、curve 反り、notches 峰の切れこみ [s, 深さ]、edge 帯の幅）。2本で1組（左手も同じ形） -----
+    // ----- 双剣。2本で1組（左手も同じ形） -----
     // ツインファング：鋼の牙の刃に光る刃先、暗い峰とぎざぎざ。金の王冠と青い宝石、紺の交差巻き、暗い鉄の弓と輪に銀のとげ
     twin_fang: {
       dual: { kit: 'twin', blade: { flat: M.gunmetal, edge: M.edge }, edge2: M.edge, groove: M.groove, spineM: M.dark, frame: M.gold, gem: M.sapphire, spike: M.silver, grip: M.wrapB, band: M.navy },
@@ -1003,34 +1002,34 @@ window.WeaponKit = function (L) {
     bolt_fang: {
       dual: { kit: 'bolt', blade: { flat: M.storm, edge: M.volt }, glow: M.voltL, spineM: M.dark, frame: M.gold, gem: M.amethyst, grip: M.wrapV, band: M.violet },
     },
-    // ゲイルファング：白い羽の刃（峰に細かい羽の切れこみ、面に羽のすじ）と、うすい緑に光る刃先。根元を風の輪が巻く。緑の宝石、銀の金具
+    // ゲイルファング：白い羽を6枚重ねた刃（ふちは緑に光る）と、濃い緑の峰。つばに風の輪が1つ、マークは花びらを羽に割って緑の石。銀の弓に流れる羽
     gale_fang: {
       dual: { kit: 'gale', blade: { flat: M.plume, edge: M.gale }, mint: M.mint, leaf: M.emerald, dark: M.wrapG, frame: M.silver, gem: M.emerald, grip: M.wrapG },
     },
-    // ----- 銃（gun のひな形）。ブラスター：片手で持つ光線銃。glow が弾の色 -----
+    // ----- 銃。ブラスター：片手で持つ光線銃。glow が弾の色 -----
     // ブルーブラスター：紺の胴に金のふち、銀の筒に金の輪。照門は金の王冠、横に青い宝石。光る所は水色
     blue_blaster: {
       gun: { kit: 'blue', frame: M.gold, trim: M.gold, panel: M.navy, barrel: M.steel, dark: M.dark, glow: M.plasma, grip: M.wrapB, gem: M.sapphire },
     },
-    // フラッシュブラスター：真珠色の胴に金。筒のまわりに光の輪と光線、銃口は星形。光る所は金色、黄色い宝石
+    // フラッシュブラスター：真珠色の胴に、金の太陽の円盤（うしろへ光線のとげ、前へ光線3本）。筒のまわりに太陽の輪、銃口は八つの星形。光る所は金色、黄色い宝石
     flash_blaster: {
       gun: { kit: 'sun', frame: M.gold, trim: M.gold, panel: M.pearl, dark: M.dark, glow: M.lumen, ray: M.lumenW, grip: M.wrapL, gem: M.topaz },
     },
-    // サイクロンブラスター：白い胴に銀のふち。筒のまわりに緑に光る羽根車、胴の横に風の渦。緑の宝石
+    // サイクロンブラスター：しずくの形の白い胴に、流れる緑の羽。横のくぼみに台風の渦、筒のまわりに羽根車、銃口は竜巻。マークは銀のふちに緑の石
     cyclone_blaster: {
       gun: { kit: 'wind', frame: M.silver, trim: M.silver, panel: M.plume, mint: M.mint, deep: M.wrapG, dark: M.dark, glow: M.gale, grip: M.wrapG, gem: M.emerald },
     },
-    // ----- スナイパー（snipe のひな形）。両手で持つ長い銃。glow が弾の色、lens がスコープのレンズ -----
+    // ----- スナイパー。両手で持つ長い銃。glow が弾の色とスコープのレンズ -----
     // ブルースナイパー：紺の機関部と台じりに金のふち、銀の長い筒に金の輪と金の制退器。こい紺のスコープに水色に光るレンズ。台じりの横に金のペンペンマーク、横に青い宝石
     blue_sniper: {
       snipe: { kit: 'crown', frame: M.gold, panel: M.navy, barrel: M.steel, dark: M.dark, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, scope: M.scopeN },
     },
-    // ----- ロケットランチャー（rocket のひな形）。右の肩にかつぐ太い筒。宝箱の武器（1本だけ・属性なし） -----
+    // ----- ロケットランチャー。右の肩にかつぐ太い筒。宝箱の武器（1本だけ・属性なし） -----
     // クラウンバズーカ：紺の筒に金の帯と金の背骨、口は王冠のとげのある金のラッパ、うしろは銀の噴射口に金の羽根と水色の光。横の箱に金のペンペンマークと青い宝石、上に残りの弾のランプ3つ。ロケットの先は赤
     crown_bazooka: {
       rocket: { kit: 'crown', frame: M.gold, panel: M.navy, metal: M.gunmetal, inner: M.bore, dark: M.dark, glow: M.plasma, grip: M.wrapB, gem: M.sapphire, pad: M.leather, nose: M.ruby },
     },
-    // ----- グローブ（glove のひな形）。ヒレの先にかぶせる大きな拳と手甲。左右で1組 -----
+    // ----- グローブ。ヒレの先にかぶせる大きな拳と手甲。左右で1組 -----
     // アイアンナックル：紺の手に銀の鎧の板、こぶしに金の板ととげ。手の甲に金のペンペンマークと大きな青い宝石。紺の手首に革のベルト、銀の手甲に王冠のふちと金の羽
     iron_knuckle: {
       glove: { kit: 'crown', frame: M.gold, metal: M.steel, plate: M.silver, palm: M.navy, strap: M.leather, gem: M.sapphire },
