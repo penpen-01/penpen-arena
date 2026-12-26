@@ -100,7 +100,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 形・輪郭線・影・舞台の描き方（`lite`・`bakeWorld`・`meshes`） → `weight.js`・`thumbs.js check`・`"play.js q"`。装備の移動のモーションのシートは `gmove.js`
   - 当たり・地形の動き・`PenGame` → `terrain.js`（当たりは全部の動きに効くので、変えたら `motion` も）。敵（`Foe`・`hitList`・敵の攻撃）→ `foe.js`（相手を探す所を変えたら `motion` も）。強さの倍率（`POW`・`applyHit`・弾）→ `power.js`。ムービー・ボス戦の窓口（`CINE`・`PenGame.cine`・`BOSS`・`PenGame.boss`）→ `boss.js`。ボス戦の見上げるカメラ（`BCAM`・`bossCamera`）→ `bcam.js`（カメラを変えたら `motion`・`cer.js` も）。地形の動きのモーション（`SLD`・`slideAnim`。滑る間は `model` の大きさと組 `sl` を使う）→ `tmotion.js`、よじ登り（`CLB`・`climbAnim`）→ `tclimb.js`、はしご（`LAD`・`ladderAnim`）→ `tladder.js`、ほふく・はねる（`CRW`・`BNC`）→ `tcrawl.js`（`restPose` を変えたら4つとも）。ペンペンの骨（`BONE`・`buildPenguin`・シェーダー）→ `tbone.js`（形や骨を変えたら `cer.js`・地形の動きの4つも）。ためしの部屋 → `trial.js`。乗って動く床・道にそった滑り台・滑り台のカメラ（`Mover`・`sliderMake`・`SLCAM`）→ `tmover.js`（当たりと Fighter の動きなので `terrain.js`・`motion`・`cer.js` も）。ベータの鍵（`BKEY`）→ `beta.js`。GPT の PR は `terrain.js`・`foe.js`・`power.js` と GPT の `solo*.js` を回す（ボス戦は `boss.js`・`bcam.js` も。マップを変えたら見えない壁の `ghost.js` も）
   - 歩く・止まる動き（`phase`・`calm`）→ `stop.js`。**勝利画面・`cerAnim`・Fighter の共通の動きを変えたら `cer.js`**（モーションのテストだけでは勝利画面のこわれは見つからない。2026-12-18 生き残りの勝利画面が固まった）
-  - ルール・HUD・結果 → `rules.js`。HUD・ポーズ → `pause.js`（`"pause.js ph"` で端末1つ）。れんしゅうの着がえ・相手の攻撃（`refit`・`PRAC`）→ `prac.js`（`ph` は約100秒）。そうびの一覧（`renderPick`）→ `prac.js`・`sub.js`・`phone.js 13`。せってい → `set.js`。ボタンの配置 → `lay.js`（`pt` も）。ずかん・あそびかた → `zukan.js`。タイトル → `title.js`。**画面を変えたら `phone.js 13`（iPhone の内カメラの余白・はみ出し・指のスライド）も**。画面・ボタン・文字 → `ui`。工房 → `kobo.js`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
+  - ルール・HUD・結果 → `rules.js`。HUD・ポーズ → `pause.js`（`"pause.js ph"` で端末1つ）。れんしゅうの着がえ・相手の攻撃（`refit`・`PRAC`）→ `prac.js`（`ph` は約100秒）。そうびの一覧（`renderPick`）→ `prac.js`・`sub.js`・`phone.js 13`。せってい → `set.js`。ボタンの配置 → `lay.js`（`pt` も）。ダッシュのボタン（`RUN`）→ `run-btn.js`。ずかん・あそびかた → `zukan.js`。タイトル → `title.js`。**画面を変えたら `phone.js 13`（iPhone の内カメラの余白・はみ出し・指のスライド）も**。画面・ボタン・文字 → `ui`。工房 → `kobo.js`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
   - `all`（約3分）は変えた所が広いとき（保存・HUD・`index.html`・`STATES` など）だけ。`all`・`cpu.js` はプッシュの前に1回だけ
   - 形やモーションを直している間は `edge.js` と `pose.js` だけで回す
   - **片刃の武器のモーションは `EDGE=1 ... pose.js` で刃を赤くして、うしろ・前・横から必ず見る**（`edge.js` だけでは峰が相手に向く形を見のがす）
@@ -124,7 +124,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 ## 次にやること（順番は企画書の「8. 作る順番」と「次に変えること」）
 
 **次にやる順番**（2026-12-27。ここがいちばん新しい。下の古い記録と食いちがうときは こちらが正）
-1. **ローラーのよろけ**（超高で。`docs/gear.md`「ローラーの作り直し」の「よろけ」。①横へ回避したあと を作ってシートを送った。OK をもらったら ②ドリフトのまま止まったとき に広げる）。最大の速さは上げた（ダッシュ 16.4m/秒。作者が試しているところ）
+1. **ローラーのよろけはできた**（`docs/gear.md`「ローラーの作り直し」の「よろけ」。①横へ回避したあと は作者「いいんじゃない？」、②ドリフトのまま止まったとき も作った。ふつうの移動を 12.2m/秒 に上げた。作者が試しているところ）。**切り替え式の「ダッシュ」ボタン**（PC は R。`RUN`・`#b-run`・テスト `run-btn.js`）も足した
 2. **武器の作り直し：Claude が直接作る**（超高で。Gemini は通さない。目標は**頭と体の装備に負けない見た目**）。まず**アイアンソード＋盾の1組だけ**形を作り、前の形・装備をつけたペンペンと並べた画像を送って、作者が届いているか決める。持つ位置・長さ・刃の向きは変えない。決まりと順番は `docs/design.md`「武器の作り直しは、Gemini を通さずに」
 3. **城の絵**（形の案。仕事6c3 の前に作者の OK がいる。`docs/solo.md`「仕事6c3」）
 4. **Codex は 仕事6d1**（走る列車・ベッドのリフトとトランポリン・机の下・ベッドの下）。PR が来たら先に見る（テスト → 画像を作者に → `solo` と `main`）。そのあと 6c3（城）→ 6d2 → 仕事8 → ボスの直し

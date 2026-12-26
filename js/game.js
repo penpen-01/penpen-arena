@@ -721,7 +721,7 @@ const save = (() => {
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
   s.solo = s.solo && typeof s.solo === 'object' && s.solo.n > 0 && s.solo.best > 0 ? { n: s.solo.n | 0, best: +s.solo.best } : { n: 0, best: 0 };   // 1人用（子供部屋）：クリアした回数と、いちばん早いタイム（秒）
   { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
-  { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
+  { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'run', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
   s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
@@ -4853,6 +4853,17 @@ function holdKey(k, down, hit, dt, th) {
   }
   HOLD[k] = t; return { tap, long, rel, holding };
 }
+// ダッシュの切り替え（2026-12-27 作者「回避を通さずに走るボタンを切り替え式で」）：押すと、進む間ずっとダッシュ。もう一度押す・止まる（stop 秒）・スタミナがなくなると切れる。
+// 立っているときに押せば、歩き出したところから走る。攻撃や回避では切れない（終わればまた走る）。mv 走り出したか・t 止まっている秒
+const RUN = { on: false, mv: false, t: 0, stop: .5 };
+function runOff() { RUN.on = RUN.mv = false; RUN.t = 0; }
+function runTick(hit, l, dt) {
+  if (hit) { if (RUN.on) { runOff(); sfx('back', null, .6); } else if (player.sta <= 0) sfx('deny', player, .5); else { RUN.on = true; RUN.mv = false; RUN.t = 0; sfx('tap'); } }
+  if (!RUN.on) return false;
+  if (l > .1) { RUN.mv = true; RUN.t = 0; } else if (RUN.mv && player.state === 'idle') RUN.t += dt;
+  if (RUN.t > RUN.stop || player.sta <= 0) runOff();
+  return RUN.on;
+}
 function playerInput(dt) {
   const P = (...ks) => ks.some(k => pressed.has(k)), H = (...ks) => ks.some(k => keys[k] || held.has(k));
   let ix = jx, iy = -jy;
@@ -4878,7 +4889,7 @@ function playerInput(dt) {
   // ロック：短く押すとロック（ロック中は次の相手へ）、0.4秒長押しでロックを外す（2026-12-16 作者「遠ざからないと外せない」）
   const lk = holdKey('lock', H('KeyL', 'Tab', 'btn:lock'), P('KeyL', 'Tab', 'btn:lock'), dt, .4);
   // stick：スティックそのまま（右が +x、上が +y）、drag：画面をなぞった量と、攻撃ボタンを押したまま指を動かした量。スナイパーのスコープでねらいを動かすのに使う
-  return { move, stick: { x: ix, y: iy }, drag: [camDX + aimDX, camDY + aimDY], item, swap, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: d.holding,
+  return { move, stick: { x: ix, y: iy }, drag: [camDX + aimDX, camDY + aimDY], item, swap, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: runTick(P('KeyR', 'btn:run'), l, dt) || d.holding,
     guard: H('KeyI', 'btn:wpn', 'mouse2'), step: P('KeyI', 'btn:wpn', 'mouse2'), jump: P('Space', 'btn:jump'), jumpH: H('Space', 'btn:jump'), lock: lk.tap || (lk.long && !lockT), unlock: lk.long && !!lockT };
 }
 
@@ -5071,7 +5082,7 @@ function scopeCamera(dt) {
 }
 
 // ---------- HUD ----------
-const hpFill = $('#hpfill'), hpBar = $('#hpbar'), hpLag = $('#hplag'), stEl = $('#st'), topEl = $('#top'), sklBtn = $('#b-skl'), wpnBtn = $('#b-wpn'), ammoEl = wpnBtn.querySelector('i');
+const hpFill = $('#hpfill'), hpBar = $('#hpbar'), hpLag = $('#hplag'), stEl = $('#st'), topEl = $('#top'), sklBtn = $('#b-skl'), wpnBtn = $('#b-wpn'), runBtn = $('#b-run'), ammoEl = wpnBtn.querySelector('i');
 const staEl = $('#sta'), staFill = $('#stafill'), gauEl = $('#gau');
 // 技ゲージ：ペンペンマーク（お腹のチューリップ）を3つ並べる。1つが1ストック
 const PM_D = 'M' + TULIP.concat(TULIP.slice(1, -1).reverse().map(([x, y]) => [-x, y])).map(([x, y]) => ((x + .17) * 100).toFixed(1) + ' ' + ((.53 - y) * 100).toFixed(1)).join('L') + 'Z';
@@ -5085,6 +5096,7 @@ const HIC = {
   lock: '<circle cx="12" cy="12" r="7"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/><circle class="f" cx="12" cy="12" r="1"/>',
   jump: '<path class="f" d="M12 2.500l7 7.500h-4v5H9v-5H5z"/><path d="M9 18.500h6M9 22h6"/>',
   dodge: '<path d="M4 5l7 7-7 7M12.500 5l7 7-7 7" stroke-width="3.600"/>',
+  run: '<circle class="f" cx="15.500" cy="3.800" r="2.300"/><path d="M13.500 8.500l-4 5.500 4.500 3-1 5M9.500 14l-1.500 4.500H3.500M13.500 8.500L8.500 7 5.500 10.500M13.500 8.500l2.500 4h4" stroke-width="2.600"/>',
   skl: '<path class="f" d="M12 2c1 6 3 8.500 9 10-6 1.500-8 4-9 10-1-6-3-8.500-9-10 6-1.500 8-4 9-10z"/><path d="M20 2v4M18 4h4"/>',
   atk: '<path d="M3 3l1 4 10.500 10.500 3-3L7 4z" fill="#fff"/><path d="M21 3l-1 4L9.500 17.500l-3-3L17 4z" fill="#fff"/><path d="M4 13l7 7-1.500 1.500L6.500 19l-3 3-1.500-1.500 3-3L2.500 14.500zM20 13l-7 7 1.500 1.500 3-2.500 3 3 1.500-1.500-3-3 2.500-3z" fill="#ffd426"/>',
   guard: '<path class="f" d="M12 2l8.500 3v6c0 5.500-3.500 9-8.500 11-5-2-8.500-5.500-8.500-11V5z"/>',
@@ -5141,6 +5153,7 @@ function updateHud() {
   sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
   sklBtn.classList.toggle('full', player.gauge >= GAUGE.special);
   const nsk = !!WT[player.wt].noSk; if (sklBtn.classList.contains('off') !== nsk) sklBtn.classList.toggle('off', nsk);   // ロケランを持っている間：スキル・必殺技はない
+  if (runBtn.classList.contains('on') !== RUN.on) { runBtn.classList.toggle('on', RUN.on); runBtn.setAttribute('aria-pressed', RUN.on); }   // ダッシュの切り替え：走る間は金色
   const act = WT[player.wt].act;
   if (wpnBtn.hidden !== !act) wpnBtn.hidden = !act;
   // 武器ボタンの名前は武器の技で変わる（盾・大剣：ガード、双剣：ステップ、銃：リロード、グローブ：つかむ）。見切りのあと反撃できる間も光らせる
@@ -5357,7 +5370,7 @@ function spawnRoster(list) {
   setLock(null); refreshSlots(); spect = false; cer = null; watchF = null; round = 1; roundBrk = false;
   for (const f of fighters) if (f.tag) f.tag.classList.toggle('ally', ally(f, player));   // チーム戦の味方は青い札
 }
-function beginCam() { const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
+function beginCam() { runOff(); const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
 function startLocal(m) {
   online = false; match = null; mode = m; PRAC.foe = null; GD.use();
   rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150;
@@ -5377,7 +5390,7 @@ function setPause(on) {
   if (on === paused || (on && !canPause())) return;
   paused = on;
   // 押したままのボタン・スティックをはなす（もどったときに勝手に動かない）
-  for (const k in keys) keys[k] = false; held.clear(); pressed.clear(); Object.assign(HOLD, { atk: -1, skl: -1, dodge: -1, lock: -1, sp: false });
+  for (const k in keys) keys[k] = false; held.clear(); pressed.clear(); Object.assign(HOLD, { atk: -1, skl: -1, dodge: -1, lock: -1, sp: false }); runOff();
   joyId = null; jx = jy = 0; knob.style.transform = ''; camId = aimPid = null;
   pauseEl.hidden = !on;
   if (on) { atkWas = PRAC.atk; renderPause(''); } else { pauseEl.innerHTML = ''; cv.focus?.(); }
@@ -6025,8 +6038,8 @@ const HELPW = {   // 武器の種類ごと：[攻撃, ため, 武器ボタン, �
 function renderHelp(el) {
   const row = (k, t, c = '') => `<div><span class="k"${c ? ` style="background:${c}"` : ''}>${k}</span><p>${t}</p></div>`;
   let h = '';
-  if (helpTab === 'ctl') h = `<div class="hops">${[['atk', '攻撃', 'J', '長押しで ため攻撃'], ['skl', 'スキル', 'K', '長押しで必殺技（ゲージ3つ）'], ['dodge', '回避', 'Shift', '押したままで ダッシュ'], ['jump', 'ジャンプ', 'Space', '空中でも攻撃できる'],
-    ['lock', 'ロック', 'L', 'もう一度で次の相手、長押しで外す'], ['guard', '武器ボタン', 'I', 'ガードなど。武器ごとに違う'], ['reload', '持ち替え', '1', '下の左はしのマスで サブ武器に'], ['grab', '道具', '2・3', '下のマスで 回復薬・爆弾'], ['eye', '視点', 'ドラッグ', '画面をなぞると回る'], ['skl', '技ゲージ', '', '当てる・受ける・時間でたまる']]
+  if (helpTab === 'ctl') h = `<div class="hops">${[['atk', '攻撃', 'J', '長押しで ため攻撃'], ['skl', 'スキル', 'K', '長押しで必殺技（ゲージ3つ）'], ['dodge', '回避', 'Shift', '押したままでも ダッシュ'], ['run', 'ダッシュ', 'R', '押すと走り続ける。もう一度で切れる'], ['jump', 'ジャンプ', 'Space', '空中でも攻撃できる'],
+    ['lock', 'ロック', 'L', 'もう一度で次の相手、長押しで外す'], ['guard', '武器ボタン', 'I', 'ガードなど。武器ごとに違う'], ['reload', '下のマス', '1・2・3', '左はしは持ち替え、ほかは回復薬・爆弾'], ['eye', '視点', 'ドラッグ', '画面をなぞると回る'], ['skl', '技ゲージ', '', '当てる・受ける・時間でたまる']]
     .map(([i, n, key, t]) => `<div><i>${hic(i)}</i><p><b>${n}${key ? `<kbd class="kb-only">${key}</kbd>` : ''}</b>${t}</p></div>`).join('')}</div>`;
   else if (helpTab === 'wpn') h = `<div class="ech">${Object.keys(HELPW).map(k => `<button class="${k === helpW ? 'sel' : ''}" data-hw="${k}" aria-pressed="${k === helpW}">${WT[k].name}</button>`).join('')}</div><div class="edet">${['攻撃', 'ため', 'ボタン', 'コツ'].map((n, i) => row(n, HELPW[helpW][i])).join('')}</div>`;
   else if (helpTab === 'elem') h = `<div class="edet wide">${Object.keys(ELEM).filter(k => WLIST.some(w => wElem(w) === k)).map(k => row(ELEM[k].name, ELEM[k].note, k === 'none' ? '#dfe9f8' : '#' + ELEM[k].col.toString(16).padStart(6, '0'))).join('')}</div>`;
@@ -6192,7 +6205,7 @@ function applyOpt() {
 // ---------- ボタンの配置（2026-12-24 作者「配置を自分で動かせるように」） ----------
 // save.lay：元の位置（CSS）からずらした量 { atk: [x, y], … }（px。「ボタンの大きさ」が中のとき）。動かしていない物は入れない。
 // 画面の大きさが変わって外へ出るときは、出すときだけ中へ寄せる（保存した数字は変えない）
-const LAY = { joy: '#joy', atk: '#b-atk', skl: '#b-skl', dodge: '#b-dodge', jump: '#b-jump', lock: '#b-lock', wpn: '#b-wpn', slots: '#slots' };
+const LAY = { joy: '#joy', atk: '#b-atk', skl: '#b-skl', dodge: '#b-dodge', run: '#b-run', jump: '#b-jump', lock: '#b-lock', wpn: '#b-wpn', slots: '#slots' };
 const LAYE = {}; for (const k in LAY) LAYE[k] = $(LAY[k]);
 let lay = null, layD = null;   // lay：動かしている間の下書き（null なら試合）、layD：いま動かしている物
 const layZ = k => k === 'joy' || k === 'slots' ? 1 : BTNZ[save.opt.btn] || 1;
@@ -6207,7 +6220,13 @@ function layPut(k, v) {
   if (dx || dy) { x += dx; y += dy; set(); }
   return [x / z, y / z];
 }
-function layApply() { const S = lay || save.lay; for (const k in LAY) layPut(k, S[k]); }
+// ダッシュは後から足したボタン（2026-12-27）：前に動かした配置と重なるときは、空いている所へよける（保存はしない。自分で動かしたらその位置）
+const RUN_AT = [[0, -62], [-66, -20], [-62, -64], [66, -72], [-130, -20], [-130, -80], [0, -124]]; let runAt = null;
+function layApply() {
+  const S = lay || save.lay; for (const k in LAY) layPut(k, S[k]); runAt = null;
+  if (S.run || !Object.keys(S).length || !grect(LAYE.run).width || !layHit('run')) return;
+  for (const v of RUN_AT) { runAt = layPut('run', v); if (!layHit('run')) return; } runAt = null; layPut('run');
+}
 // 重なり：丸（ボタン・スティック・ポーズ）と四角（下のマス・左上の表示・上のまん中〔試合では時間と点数。ここでは「決定」の列〕）。少し（3px）ならよい
 function layHit(k) {
   const sh = (e, rect) => { const r = grect(e); return { rect, l: r.left, t: r.top, r: r.right, b: r.bottom, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, R: r.width / 2 }; };
@@ -6237,14 +6256,14 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) do
   e.stopPropagation(); if (e.cancelable) e.preventDefault();
   if (t === 'pointerdown') {
     const k = !layD && Object.keys(LAY).find(q => LAYE[q].contains(e.target)); if (!k) return;
-    const q = gpt(e); layD = { k, id: e.pointerId, x: q.x, y: q.y, v: (lay[k] || [0, 0]).slice(), old: lay[k] }; LAYE[k].classList.add('mv'); layMsg();
+    const q = gpt(e); layD = { k, id: e.pointerId, x: q.x, y: q.y, v: (lay[k] || (k === 'run' && runAt) || [0, 0]).slice(), old: lay[k] }; LAYE[k].classList.add('mv'); layMsg();
   } else if (layD && e.pointerId === layD.id) {
     const D = layD, el = LAYE[D.k];
     if (t === 'pointermove') {
       const q = gpt(e), z = layZ(D.k); lay[D.k] = layPut(D.k, [D.v[0] + (q.x - D.x) / z, D.v[1] + (q.y - D.y) / z]); el.classList.toggle('ng', layHit(D.k)); return;
     }
     // はなした所がほかの物と重なっていたら、動かす前の所へもどす（重なると押しまちがえるため）
-    if (t === 'pointercancel' || el.classList.contains('ng')) { if (D.old) lay[D.k] = D.old; else delete lay[D.k]; layPut(D.k, D.old); if (t === 'pointerup') { layMsg('重なるので、もどしました'); sfx('back'); } }
+    if (t === 'pointercancel' || el.classList.contains('ng')) { if (D.old) lay[D.k] = D.old; else delete lay[D.k]; layPut(D.k, D.old || (D.k === 'run' ? runAt : null)); if (t === 'pointerup') { layMsg('重なるので、もどしました'); sfx('back'); } }
     el.classList.remove('mv', 'ng'); layD = null;
   }
 }, { capture: true, passive: false });
@@ -7602,7 +7621,7 @@ cineSkip.addEventListener('click', () => { if (CINE.on) cineStop(true); });
 const vOk = v => !!v && typeof v === 'object' && [v.x, v.y, v.z].every(n => typeof n === 'number' && isFinite(n));
 const numOk = n => typeof n === 'number' && isFinite(n);
 // ボタンの長押しの途中のままにしない（ムービーの前に押していた攻撃が、終わったとたんに「ため」にならないように）
-function resetHold() { for (const k in HOLD) HOLD[k] = k === 'sp' ? false : -1; }
+function resetHold() { for (const k in HOLD) HOLD[k] = k === 'sp' ? false : -1; runOff(); }
 // o：{ skip: false でスキップのボタンを出さない, auto: false でカットが終わっても続ける（end で終わる）, face: {x, z} 終わったらそちらを向く, onEnd(skipped, G) }
 function cineStart(o) {
   if (!SOLO.run || gs !== 'play' || !player || !player.alive) { console.error('[solo.js] ムービーは1人用の回の試合中だけ始められます'); return false; }

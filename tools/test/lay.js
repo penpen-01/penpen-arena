@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const boot = async () => { await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 }); await tap('#t-tap', 300); };
   const open = async () => { await tap('#h-set'); await tap('#st-ctl'); await tap('#lay-go'); };
   await p.goto('http://localhost:8765/index.html?mock'); await boot(); await tap('#h-set'); await tap('#st-ctl'); await shot('set'); await tap('#lay-go'); await shot('open');
-  ok(await ev(() => ['#joy', '#b-atk', '#b-skl', '#b-dodge', '#b-jump', '#b-lock', '#b-wpn', '#slots'].every(s => document.querySelector(s).getBoundingClientRect().width > 20)), '全部のボタンが出る（ガードのない武器でも）');
+  ok(await ev(() => ['#joy', '#b-atk', '#b-skl', '#b-dodge', '#b-run', '#b-jump', '#b-lock', '#b-wpn', '#slots'].every(s => document.querySelector(s).getBoundingClientRect().width > 20)), '全部のボタンが出る（ガードのない武器でも）');
   const a0 = await at('#b-atk'), j0 = await at('#b-jump');
   let q = await drag('#b-jump', [560, 90]); ok(near(q, [560, 90]), 'ジャンプが指についてくる ' + q);
   q = await drag('#b-jump', a0, async () => { ok(await ev(() => document.querySelector('#b-jump').classList.contains('ng')), '重なっている間は赤い'); await shot('ng'); }); ok(near(q, [560, 90]), '重なる所ではなすと、もどる ' + q);

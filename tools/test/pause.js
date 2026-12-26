@@ -18,7 +18,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
     const calm = () => ev(() => { for (const f of __dbg.fighters) if (!f.isPlayer) f.dummy = true; });
     // 重なり：見えている HUD の四角（ボタンは円）どうし。画面の外に出ていないか
     const over = () => ev(() => {
-      const ids = ['.hpb', '#top', '#score', '#pausebtn', '#tores', '#map', '#joy', '#b-atk', '#b-skl', '#b-dodge', '#b-jump', '#b-lock', '#b-wpn', '#slots'], out = [], L = [];
+      const ids = ['.hpb', '#top', '#score', '#pausebtn', '#tores', '#map', '#joy', '#b-atk', '#b-skl', '#b-dodge', '#b-run', '#b-jump', '#b-lock', '#b-wpn', '#slots'], out = [], L = [];
       for (const s of ids) { const e = document.querySelector(s), r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).display === 'none') continue; const c = e.matches('.btn,#pausebtn,#joy'); L.push({ s, r, c, x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }); if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(s + ' 画面の外'); }
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
         const a = L[i], b = L[j];
