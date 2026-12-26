@@ -25,6 +25,7 @@ const out = __dirname + '/out/';
         await p.route('**/js/solo.js*', r => r.fulfill({ contentType: 'application/javascript',
           body: src.replace('floor: { x: 22,', 'floor: { x: 24,') }));
       }
+      await p.addInitScript(() => localStorage.getItem('penpen-save') || localStorage.setItem('penpen-save', JSON.stringify({ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } })));   // 装備なしで測る（装備の効果と形の細かさが混ざらないように）
       await p.goto('http://localhost:8765/index.html?mock');
       await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
       await p.click('#t-tap'); await p.click('#h-solo'); await p.waitForSelector('#solo-go');

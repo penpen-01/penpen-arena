@@ -14,6 +14,7 @@ const SP = __dirname + '/out';
   const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) ng.push(m); };
   const ev = (f, a) => p.evaluate(f, a);
   const wait = async t => { const c0 = await ev(() => __dbg.clock); await p.waitForFunction(c => __dbg.clock > c, c0 + t, { timeout: 120000 }); };
+  await p.addInitScript(() => localStorage.getItem('penpen-save') || localStorage.setItem('penpen-save', JSON.stringify({ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } })));   // 装備なしで測る（装備の効果と形の細かさが混ざらないように）
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title', { timeout: 20000 });
   await p.click('#t-tap'); await p.waitForTimeout(300);
   ok(await ev(() => PenGame.v >= 4 && typeof PenGame.cine.start === 'function' && !PenGame.cine.active), '窓口がある（v4 から）');

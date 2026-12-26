@@ -17,6 +17,7 @@ const out = __dirname + '/out/';
     const ev = (f, arg) => p.evaluate(f, arg);
     await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', path: __dirname + '/.cache/three.min.js' }));
     await require('./font.js')(p);
+    await p.addInitScript(() => localStorage.getItem('penpen-save') || localStorage.setItem('penpen-save', JSON.stringify({ eq: { head: 'none', body: 'none', weapon: 'burning_sword', sub: 'none' } })));   // 装備なしで測る（装備の効果と形の細かさが混ざらないように）
     await p.goto('http://localhost:8765/index.html?mock');
     await p.waitForFunction(() => window.__dbg && __dbg.gs === 'title');
     await p.click('#t-tap');

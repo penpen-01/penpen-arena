@@ -1736,7 +1736,7 @@ function coreOf(o, p, def = .6) {
   if (!o.foe) return o.pos.clone().add(V3(0, def, 0));
   const lo = Math.min(def, o.h / 2); return V3(o.pos.x, clamp(p.y, o.pos.y + lo, o.pos.y + Math.max(lo, o.h - def)), o.pos.z);
 }
-const aimOk = o => !o.foe || o.lock !== false;
+const aimOk = o => (!o.foe || o.lock !== false) && !GIM.unseen(o);   // unseen：アサシンマフラーで すがたを消している
 
 // ---------- 効果音（音そのものは js/sound.js） ----------
 // f：音の出どころ（ペンペンなど pos を持つもの）。遠いほど小さく、画面の左右の位置に合わせて左右から鳴らす
@@ -2376,7 +2376,7 @@ class Fighter {
   constructor(o) {
     Object.assign(this, { name: o.name, isPlayer: !!o.player, hp: 100, max: 100, alive: true, pos: V3(o.x, 0, o.z), vy: 0, yaw: o.yaw || 0, ground: true,
       state: 'idle', st: 0, stunDur: 0, kb: V3(0, 0, 0), vel: V3(0, 0, 0), slowT: 0, burnT: 0, burnTick: 0, inv: { potion: o.potion, bomb: o.bomb, rocket: o.rocket || 0 }, inv0: { potion: o.potion, bomb: o.bomb, rocket: o.rocket || 0 }, rw: 0,
-      dodgeCd: 0, iT: 0, combo: 0, comboT: 0, flash: 0, lft: 0, lfk: 0, phase: 0, didHit: false, dodgeDir: V3(0, 0, 1), place: 0, atkId: 0,
+      dodgeCd: 0, dodgeK: 1, iT: 0, combo: 0, comboT: 0, flash: 0, lft: 0, lfk: 0, phase: 0, didHit: false, dodgeDir: V3(0, 0, 1), place: 0, atkId: 0,
       // sta：スタミナ、gauge：技ゲージ。mv：いまの技、mvLv：技の強さ（ため・カウンター）、hitI：技の何回目の当たりまで出したか
       sta: STA.max, staT: 0, staFail: 0, gauge: GAUGE.start, gFail: 0, mv: 'a1', mvLv: 1, hitI: 0, buf: 0, sBuf: 0, spBuf: 0,
       blockT: 0, guardEnd: 0, shockT: 0, blindT: 0, gb: 0, dash: false, chargeFull: false, rushTo: null, leapY: 0, leapV: 0, inMv: null, inAim: null,
@@ -2412,6 +2412,7 @@ class Fighter {
     Object.assign(this, { ldOn: false, ldS: null });
     // head / body：頭と体の装備。hidden：スタジオ表示（そうび・ずかん）で隠しているか
     this.head = okHead(o.head); this.body = okBody(o.body); this.hidden = false;
+    { const b = this.dummy ? 0 : GIM.bag(this.body); if (b) for (const v of [this.inv, this.inv0]) { v.potion += b; v.bomb += b; } }   // リュック：始めから1つずつ持っている
     this.p = buildPenguin({ head: this.head, body: this.body }); scene.add(this.p.root); this.setWeapon(o.weapon); this.sync();
     const sub = o.sub ? okWeapon(o.sub) : 'none';
     this.weapons = [this.weapon, sub !== 'none' && sub !== this.weapon ? sub : null];
@@ -2589,19 +2590,19 @@ class Fighter {
       if (c) {
         const up = c.tb > c.ta ? 1 : -1, rise = Math.abs(c.tb - c.ta);
         this.sldDir.set(-c.s * up, 0, -c.c * up);
-        this.sldV = Math.min(TERR.slideMax * GIM.slide(this), Math.max(this.sldV, TERR.slide0) + G * GIM.slide(this) * TERR.slideA * rise / Math.hypot(rise, 2 * c.hd) * dt);
+        this.sldV = Math.min(TERR.slideMax, Math.max(this.sldV, TERR.slide0) + G * TERR.slideA * rise / Math.hypot(rise, 2 * c.hd) * dt);
         this.sldT = TERR.slideOut;
         const gr = (c.tb - c.ta) / (2 * c.hd); this.sldNw.set(-gr * c.s, 1, -gr * c.c).normalize();   // 坂の面の向き（モーションで体を坂にそわせる）
       } else { this.sldV *= Math.exp(-4 * dt); if (this.ground) this.sldNw.set(0, 1, 0); }   // 坂を出たら少しずつ止まる
       const D = this.sldDir, side = mv.x * D.z - mv.z * D.x;
       this.vel.set(D.x * this.sldV + D.z * side * TERR.slideSteer, 0, D.z * this.sldV - D.x * side * TERR.slideSteer);
       this.faceTo(D, 10, dt);
-      if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; this.sqv += 2.2; sfx('jump', this, .8); }
+      if (inp.jump && this.ground) { this.vy = GIM.jumpV(this, 9.5); this.ground = false; this.sqv += 2.2; sfx('jump', this, .8); }
       if (this.sldT <= 0) this.sldV = 0;
     } else if (this.state === 'idle' && this.crawl) {
       // ほふく前進（低い隙間）：ゆっくり進むだけ。技・ジャンプ・回避は出せない（押した技は捨てる）
       this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
-      if (ml > .05) { const cs = sp * TERR.crawl * GIM.crawl(this); this.vel.set(mv.x * cs, 0, mv.z * cs); }
+      if (ml > .05) { const cs = sp * TERR.crawl; this.vel.set(mv.x * cs, 0, mv.z * cs); }
       if (ml > .1) this.faceTo(V3(mv.x, 0, mv.z), 10, dt);
     } else if (this.state === 'idle' && this.swapT > 0) {
       // 持ち替えの間：技は出せない（押した技はおぼえておき、持ち替えが終わったら出る）。ゆっくり歩ける
@@ -2630,12 +2631,12 @@ class Fighter {
         const was = this.dash;
         this.dash = !!inp.dash && ml > .1 && this.sta > 0 && this.ground;
         if (was && !this.dash) this.slideT = SLIDE_WIN;
-        if (this.dash && !isMenu()) { this.sta -= STA.dash * dt; this.staT = .35; if (Math.random() < .5) puff(this.pos, 0xe8d2ad, 1); }
+        if (this.dash && !isMenu()) { this.sta -= STA.dash * dt; this.staT = .35; if (Math.random() < .5 && !GIM.unseen(this)) puff(this.pos, 0xe8d2ad, 1); }
         const v = sp * (this.dash ? 1.6 : 1);
         if (ml > .05) this.vel.set(mv.x * v, 0, mv.z * v);
-        if (inp.jump && this.ground) { this.vy = 9.5; this.ground = false; this.sqv += 2.2; puff(this.pos, 0xe8d2ad, 4); sfx('jump', this, .8); }
+        if (inp.jump && this.ground) { this.vy = GIM.jumpV(this, 9.5); this.ground = false; this.sqv += 2.2; puff(this.pos, 0xe8d2ad, 4); sfx('jump', this, .8); }
         const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);
-        if (fd) this.faceTo(fd, 14, dt);
+        if (fd) this.faceTo(fd, GIM.turn(this, 14), dt);
       }
     } else if (this.state === 'attack' && act === 'step' && inp.step && this.dodgeCd <= 0 && this.doStep(mv, ml, tgtDir)) {
       // 双剣：攻撃の途中からステップ
@@ -2770,13 +2771,13 @@ class Fighter {
       }
     } else if (this.state === 'dodge' && this.stepK) {
       // ステップ（双剣）：短く速く動く。相手のほうを向いたまま。少し動いたら攻撃で止めて、すぐ攻撃できる
-      this.vel.copy(this.dodgeDir).multiplyScalar(STEP.v * (1 - this.st / STEP.dur) + 3);
+      this.vel.copy(this.dodgeDir).multiplyScalar((STEP.v * (1 - this.st / STEP.dur) + 3) * this.dodgeK);
       if (tgtDir) this.faceTo(tgtDir, 14, dt);
       if (Math.random() < .5) puff(this.pos, 0xe8d2ad, 1);
       if (this.buf > 0 && this.st >= .08) { this.stepK = false; this.state = 'idle'; this.st = 0; this.doAttack(tgt); }
       else if (this.st >= STEP.dur) { this.stepK = false; this.state = 'idle'; this.st = 0; }
     } else if (this.state === 'dodge') {
-      this.vel.copy(this.dodgeDir).multiplyScalar(17 * (1 - this.st / .3) + 3);
+      this.vel.copy(this.dodgeDir).multiplyScalar((17 * (1 - this.st / .3) + 3) * this.dodgeK);
       if (Math.random() < .5) puff(this.pos, 0xe8d2ad, 1);
       if (this.st >= .3) { this.state = 'idle'; this.st = 0; this.slideT = SLIDE_WIN; }   // 回避のあとも少しの間スライディング撃ちが出せる
     } else if (this.state === 'reload') {
@@ -2792,9 +2793,11 @@ class Fighter {
     if (this.state !== 'idle') this.dash = false;
     GIM.move(this, dt, inp, ml);
     this.vel.add(this.kb); this.kb.multiplyScalar(Math.exp(-7 * dt));
-    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    const px0 = this.pos.x, pz0 = this.pos.z; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     if (!this.ground) { this.pos.x += this.cv.x * dt; this.pos.z += this.cv.z * dt; }   // 動く床から跳んだ・落ちた：床の速さを空中でも引きつぐ
     pushOut(this.pos, .5, this.pos.y);
+    // 試合の舞台の柵：どの高さでも外へは出られない（柵は 1.8m で、ふつうのジャンプでも越えられた。2026-12-26）。元から外にいる羽（表彰など）は動かさない
+    if (mode !== 'solo') { const e = A - .5; if (Math.abs(px0) <= A) this.pos.x = clamp(this.pos.x, -e, e); if (Math.abs(pz0) <= A) this.pos.z = clamp(this.pos.z, -e, e); }
     const wall = pushC, wnx = pushNx, wnz = pushNz;   // ぶつかった壁（よじ登れる縁を見る）
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y), gc = gHit, gc0 = this.gc;
     if (leap) { this.pos.y = Math.max(g, this.leapY + 2.4 * Math.sin(Math.PI * (this.st - .2) / .55)); this.vy = 0; this.ground = false; }
@@ -2961,6 +2964,7 @@ class Fighter {
     if (!this.useSta(STA.dodge)) { if (this.isPlayer) sfx('deny', this, .5); return; }
     this.state = 'dodge'; this.st = 0; this.iT = .3; this.dodgeCd = .45; this.stepK = false; sfx('dodge', this); GIM.dodge(this);
     if (ml > .1) this.dodgeDir.set(mv.x / ml, 0, mv.z / ml); else this.dodgeDir.copy(this.fwd()).negate();
+    this.dodgeK = GIM.dodgeK(this); this.iT *= GIM.dodgeInv(this);   // 体の装備：回避の長さ・無敵の時間
     puff(this.pos, 0xe8d2ad, 8);
   }
   // ステップ（双剣の武器ボタン）：押した向きへ短く動く（押していなければうしろへ）。出したら true
@@ -2970,6 +2974,7 @@ class Fighter {
     if (ml > .1) this.dodgeDir.set(mv.x / ml, 0, mv.z / ml);
     else if (tgtDir && tgtDir.lengthSq() > .01) this.dodgeDir.copy(tgtDir).normalize().negate();
     else this.dodgeDir.copy(this.fwd()).negate();
+    this.dodgeK = GIM.dodgeK(this); this.iT *= GIM.dodgeInv(this);
     puff(this.pos, 0xe8d2ad, 5); return true;
   }
   // 見切り：ステップの無敵の間に攻撃を受けた。よけたことを見せて、少しの間（STEP.mk）攻撃すると反撃になる
@@ -3228,11 +3233,12 @@ class Fighter {
     if (this.pw) dmg *= 1 - this.pw.guard;   // 強さの倍率：受けるダメージを減らす（やけど・ガードで受ける分も）
     if (!silent && this.iT > 0) { if (this.state === 'dodge') { if (this.stepK && !this.mkDone) this.mikiri(src); GIM.evade(this, src); } return false; }   // ステップでよけた：見切り。忍者の胴着：回避でもステップでも身代わり
     if (!silent && this.state === 'guard' && this.facing(kbv, src) && !(x && x.ub)) { this.block(dmg, src, kbv, x); return false; }
+    if (effect === 'burn' && GIM.noBurn(this)) effect = null;   // レスキュー：やけどしない
     const tk = GIM.take(this, dmg, src, silent, kbv, effect, x); dmg = tk.dmg; kbv = tk.kbv;   // 装備の特殊能力（tk.arm：ふんばってひるまない・ダウンしない）
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
     if (!silent) this.clb = this.lad = null;   // よじ登り・はしごの途中で当たると落ちる
     if (src && src !== this) { src.dealt += dmg; this.lastBy = src; this.lastByT = clock; this.hits.push([src, clock, dmg]); if (this.hits.length > 40) this.hits.shift(); }   // hits：アシストを決めるための、受けた攻撃の記録
-    dmgText(this, dmg, silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));
+    dmgText(this, tk.box ? 'ガード' : dmg, tk.box ? '#ffcf8a' : silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));   // tk.box：ダンボール甲冑の箱が ぜんぶ受けた
     if (silent) sfx('burn', this, .7);
     else { hitSnd(this, effect); if (this.isPlayer) sfx('ouch', this); }
     if (!silent) {
@@ -3274,7 +3280,7 @@ class Fighter {
     this.place = fighters.filter(f => f.alive).length + 1; this.deaths++;
     // 倒したのは、とどめを刺した相手。自分の爆弾ややけどで倒れたときは、5秒以内に最後に当ててきた相手
     const by = src && src !== this ? src : this.lastBy && this.lastBy !== this && clock - this.lastByT < 5 ? this.lastBy : null;
-    if (by) { by.kills++; GIM.ko(by); }
+    if (by) by.kills++;
     // アシスト：とどめの羽のほかに、倒れる前の8秒以内に10ダメージ以上与えていた羽（ダメージは合計）
     const as = new Map();
     for (const [c, t, d] of this.hits) if (c !== by && c !== this && clock - t < RULE_N.assistSec) as.set(c, (as.get(c) || 0) + d);
@@ -4536,10 +4542,10 @@ function updateChests(dt) {
         if (!f.alive || !f.owned || Math.hypot(f.pos.x - c.x, f.pos.z - c.z) > 1.25 || f.pos.y > 1.2) continue;
         // まれにロケットランチャー（持っている間は出ない）。ほかは回復薬か爆弾
         const rk = f.inv.rocket <= 0 && f.wt !== 'rocket' && Math.random() < RKT.chest, k = rk ? 'rocket' : Math.random() < .5 ? 'potion' : 'bomb';
-        const n = rk ? 1 : 1 + GIM.items(f); if (rk) f.inv.rocket = WT.rocket.mag; else f.inv[k] += n;   // 海賊：おまけ
+        if (rk) f.inv.rocket = WT.rocket.mag; else f.inv[k]++;
         openChest(c);
         if (online) netEvent({ k: 'chest', i: chests.indexOf(c) });
-        if (f.isPlayer) { toast(rk ? `宝箱から ${wName(RKT_ID)} を手に入れた！（4つ目のマスで持ち替え）` : `宝箱から ${k === 'potion' ? '回復薬' : '爆弾'}${n > 1 ? ' ×' + n : ''} を手に入れた！`); refreshSlots(); }
+        if (f.isPlayer) { toast(rk ? `宝箱から ${wName(RKT_ID)} を手に入れた！（4つ目のマスで持ち替え）` : `宝箱から ${k === 'potion' ? '回復薬' : '爆弾'} を手に入れた！`); refreshSlots(); }
         else if (rk && !online) toast(`${f.name} が ${wName(RKT_ID)} を手に入れた！`);
         break;
       }
@@ -4565,19 +4571,22 @@ function aiInput(f, dt) {
   ai.t -= dt;
   // 光で目がくらんでいる間は、ふらふら歩くだけ
   if (ai.blind > 0) { ai.blind -= dt; inp.move = { x: Math.sin(clock * 2 + f.slot), z: Math.cos(clock * 1.7 + f.slot) }; return inp; }
+  if (GIM.unseen(ai.target)) ai.target = null;   // 姿を消した相手は見失う（最後に見た所へ行く）
   if (ai.t <= 0 || !ai.target || !ai.target.alive) {
     ai.t = rnd(1.5, 3); ai.strafe = Math.random() < .5 ? -1 : 1;
     // ねらう相手：近い相手。ただし、ほかの羽と戦っている相手は後回しにする（2羽ずつに分かれて戦い、横取りと混戦を減らす）。いまの相手は少し選びやすい
     let best = null, bs = 1e9;
     for (const o of fighters) {
-      if (o === f || !o.alive || ally(o, f)) continue;
+      if (o === f || !o.alive || ally(o, f) || GIM.unseen(o)) continue;
       const busy = fighters.filter(c => c !== f && c !== o && c.alive && !ally(c, o) && fighting(c, o)).length;
       const L = o.pos.distanceTo(f.pos) * (1 + 1.2 * busy) * (o === ai.target ? .75 : 1);
       if (L < bs) { bs = L; best = o; }
     }
     ai.target = best;
   }
-  const t = GIM.lure(f, ai.target) || ai.target; if (!t) return inp;   // 忍者の身代わりに引っかかる
+  const t = GIM.lure(f, ai.target) || ai.target;   // 忍者の身代わりに引っかかる
+  if (!t) { if (ai.see) { const x = ai.see.x - f.pos.x, z = ai.see.z - f.pos.z, l = Math.hypot(x, z); if (l < 1.2) ai.see = null; else inp.move = { x: x / l * .7, z: z / l * .7 }; } return inp; }
+  ai.see = { x: t.pos.x, z: t.pos.z };
   inp.face = t;
   const d = t.pos.clone().sub(f.pos); d.y = 0; const L = d.length(), n = d.clone().divideScalar(L || 1), R = f.mvD('a1').hits[0].r || 12;   // ロケランは届く距離がない（12 は仮。下で別に動かす）
   let mx = 0, mz = 0;
@@ -4819,7 +4828,7 @@ const treasures = () => {
   return L.map(o => o.position || o);
 };
 const GIM = GimKit({ THREE, SHARED, IMP, fx, particle, fxBill, sparks, puff, dmgText, toast, sfx, V3, rnd, pick, clamp, angDiff, hitList, ally, xr, applyHit, groundAt, toonMat, addOutline, disposeTree,
-  E: { scene, treasures, isMenu: () => isMenu(), get solo() { return !!SOLO.run && !SOLO.run.fly; }, get clock() { return clock; }, get lockT() { return lockT; }, setLock: t => setLock(t), get fighters() { return fighters; } } });
+  E: { scene, get player() { return player; }, treasures, isMenu: () => isMenu(), get solo() { return !!SOLO.run && !SOLO.run.fly; }, get clock() { return clock; }, get lockT() { return lockT; }, setLock: t => setLock(t), get fighters() { return fighters; } } });
 GD.reg('gim', GIM.N);
 
 // ---------- lock-on & camera ----------
@@ -5096,7 +5105,7 @@ function updateHud() {
   }
   if (!solo) for (const c of chests) if (c.active) { mx.fillStyle = '#f2c230'; mx.fillRect(X(c.x) - 5, X(c.z) - 5, 10, 10); }
   for (const f of fighters) {
-    if (!f.alive || f.isPlayer) continue;
+    if (!f.alive || f.isPlayer || (GIM.unseen(f) && !ally(f, player))) continue;
     mx.fillStyle = f === lockT ? '#ff2d1a' : ally(f, player) ? '#3a8dff' : '#d33a2c'; mx.beginPath(); mx.arc(X(f.pos.x), Z(f.pos.z), 7, 0, 7); mx.fill();
   }
   // 敵（1人用）：赤い点（大きい敵は大きく）。map: false の敵は出さない
@@ -5134,7 +5143,7 @@ function updateLabels(dt) {
   const placed = [];
   const list = fighters.filter(f => f.tag).map(f => ({ f, d: f.pos.distanceTo(camera.position) })).sort((a, b) => a.d - b.d);
   for (const { f, d } of list) {
-    const show = !isMenu() && (f.alive || f.st < 1) && (d < 30 || f === lockT);
+    const show = !isMenu() && (f.alive || f.st < 1) && (d < 30 || f === lockT) && !(GIM.unseen(f) && !ally(f, player));
     const s = show && toScreen(f.pos.clone().add(V3(0, f.p.head.children.length ? 2.35 : 2, 0)));
     if (!s || !s.ok) { f.tag.style.display = 'none'; continue; }
     const k = clamp(1.25 - d / 28, .65, 1);
@@ -5162,11 +5171,12 @@ function updateLabels(dt) {
 // ---------- match flow ----------
 // 席（スロット）ごとの見た目と初期位置。対人戦でも席番号でこの見た目を使う
 // 席0はあなた（装備は「そうび」で選んだもの）。CPUの見た目と武器はここで決める
+// potion・bomb：始めの持ち物。試合は何も持たずに始まる（2026-12-26 作者。アイテムは宝箱から。リュックだけ1つずつ＝GIM.bag）
 const ROSTER = [
-  { name: 'ペンピン', player: true, x: 0, z: 15, yaw: Math.PI, weapon: 'burning_sword', head: 'crown', body: 'cape', potion: 1, bomb: 2 },
-  { name: 'ナイト', x: -15, z: 0, yaw: Math.PI / 2, weapon: 'frost_sword', head: 'knight', body: 'kcape', potion: 1, bomb: 1, agg: 1, skill: .55 },
-  { name: 'マジョリン', x: 15, z: 0, yaw: -Math.PI / 2, weapon: 'twin_fang', head: 'wizard', body: 'none', potion: 1, bomb: 1, agg: 1.1, skill: .45 },
-  { name: 'ボウケン', x: 0, z: -15, yaw: 0, weapon: 'blue_blaster', head: 'none', body: 'pack', potion: 1, bomb: 1, agg: .9, skill: .4 },
+  { name: 'ペンピン', player: true, x: 0, z: 15, yaw: Math.PI, weapon: 'burning_sword', head: 'crown', body: 'cape', potion: 0, bomb: 0 },
+  { name: 'ナイト', x: -15, z: 0, yaw: Math.PI / 2, weapon: 'frost_sword', head: 'knight', body: 'kcape', potion: 0, bomb: 0, agg: 1, skill: .55 },
+  { name: 'マジョリン', x: 15, z: 0, yaw: -Math.PI / 2, weapon: 'twin_fang', head: 'wizard', body: 'none', potion: 0, bomb: 0, agg: 1.1, skill: .45 },
+  { name: 'ボウケン', x: 0, z: -15, yaw: 0, weapon: 'blue_blaster', head: 'none', body: 'pack', potion: 0, bomb: 0, agg: .9, skill: .4 },
 ];
 // CPUの名簿（2026-12-16 作者「CPUを増やして、それぞれに武器を固定させて、ランダムで戦いに出る」）。
 // CPUと対戦・対人戦の空いた席では、試合ごとにこの中から3羽をランダムに選ぶ。れんしゅう・タイトル・ロビーは先頭の3羽（ROSTER と同じ）。
@@ -5405,7 +5415,7 @@ function nextRound() {
     if (f.wi || f.wt === 'rocket') { f.wi = 0; f.setWeapon(f.weapons[0], true); }   // ラウンドの始めはメインの武器（ロケランもなくなる）
     f.ammoBy = {};
     Object.assign(f, { hp: f.max, sta: STA.max, gauge: GAUGE.start, ammo: WT[f.wt].mag || 0, state: 'idle', st: 0, iT: 0, spawnT: 0, winT: 0, combo: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, hs: 0, vy: 0, dash: false, rushTo: null, mkT: 0 });
-    Object.assign(f.inv, f.inv0); f.kb.set(0, 0, 0); f.pos.copy(f.home); f.yaw = f.homeYaw; f.p.root.visible = true; f.p.root.rotation.x = 0; f.sync();
+    GIM.reset(f); Object.assign(f.inv, f.inv0); f.kb.set(0, 0, 0); f.pos.copy(f.home); f.yaw = f.homeYaw; f.p.root.visible = true; f.p.root.rotation.x = 0; f.sync();
     if (f.cpu) { f.ai.target = null; f.ai.t = 0; }
   }
   refreshSlots(); beginCam(); timeLeft = RULE_N.roundSec; gs = 'play';
@@ -6723,7 +6733,7 @@ function leaveRoom(msg) {
 function sendState(f, force) {
   if (!online || !match || !room) return;
   const now = performance.now(), code = STATES.indexOf(f.state);
-  const fl = (f.iT > 0 ? 1 : 0) | (f.burnT > 0 ? 2 : 0) | (f.slowT > 0 ? 4 : 0) | (f.shockT > 0 ? 8 : 0) | GIM.flags(f);   // 16 飛んでいる・32 フィーバー・64 身代わりが出た（GIM）
+  const fl = (f.iT > 0 ? 1 : 0) | (f.burnT > 0 ? 2 : 0) | (f.slowT > 0 ? 4 : 0) | (f.shockT > 0 ? 8 : 0) | GIM.flags(f);   // 16 飛んでいる・64 身代わりが出た・128 姿を消している・256/512 箱のいたみ（GIM。32 はもう使わない）
   const key = `${code}|${f.atkId}|${f.weapon}|${f.head}|${f.body}|${Math.ceil(f.hp)}|${fl}`;
   // スナイパーがねらっている間は、向きとねらいの上下をこまかく送る（相手の画面の赤い線がずれないように）
   const aim = WT[f.wt].scope && (f.state === 'charge' || f.state === 'special');
@@ -6807,7 +6817,7 @@ function onEvent(e) {
     const o = byId(e.to), s = byId(e.by);
     if (!o || o.owned || o.koShown) return;
     o.koShown = true;
-    if (s && s !== o) { s.kills++; GIM.ko(s); }
+    if (s && s !== o) s.kills++;
     toast(s && s !== o ? `${s.name} が ${o.name} を撃破！` : `${o.name} がダウン！`);
     o.markDead();
   }
@@ -6926,7 +6936,7 @@ class Foe {
     if (!this.alive) return;
     this.alive = false; this.hp = 0; this.state = 'dead'; this.deadT = 0; this.heldT = 0; this.vel.set(0, 0, 0);
     const by = src && src !== this ? src : this.lastBy && clock - this.lastByT < 5 ? this.lastBy : null;
-    if (by && !by.foe) { by.kills++; GIM.ko(by); }
+    if (by && !by.foe) by.kills++;
     sfx('ko', this); sparks(this.pos.clone().setY(midOf(this, 0)), 0xffffff, 18 + Math.round(this.r * 6), 6);
     if (lockT === this) setLock(null);
     // solo.js：倒れた（アイテムを落とす など）。false を返すと、消える動きを solo.js が自分で作る（終わったら e.remove()）
@@ -7719,8 +7729,8 @@ let warm = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!save.opt.fps && now - last < 30) return;   // せってい：30コマ（電池がもつ）
-  if (dbgFreeze) { last = now; renderer.render(scene, camera); return; }   // テスト用：時間を止めて、その瞬間を撮る
-  if (paused) { last = now; renderer.render(scene, camera); return; }   // ポーズ：試合もゲームの時計も止める
+  if (dbgFreeze) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // テスト用：時間を止めて、その瞬間を撮る
+  if (paused) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // ポーズ：試合もゲームの時計も止める
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (gs === 'count') {
     const n = Math.ceil((match.startAt - Net.now()) / 1000);
@@ -7731,7 +7741,7 @@ function frame(now) {
     const act = gs === 'play';
     const pin = act && player.alive && !CINE.on ? playerInput(dt) : { move: { x: 0, z: 0 } };   // ムービーの間は操作できない
     if (pin.unlock) { setLock(null); toast('ロックを外しました'); sfx('tap'); } else if (pin.lock) cycleLock();
-    if (lockT && (!lockT.alive || lockT.pos.distanceTo(player.pos) > 26 * GIM.lockR(player))) setLock(null);
+    if (lockT && (!lockT.alive || lockT.pos.distanceTo(player.pos) > 26 * GIM.lockR(player) || GIM.unseen(lockT))) setLock(null);
     pin.face = lockT;
     player.update(dt, pin);
     const atk = act && mode === 'practice' && PRAC.atk && player.alive ? pracFoe() : null;   // れんしゅう：攻撃してくる1羽（「相手が攻撃する」のとき）
@@ -7763,7 +7773,7 @@ function frame(now) {
   updateFx(dt); updateTrails(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
   pressed.clear(); camDX = camDY = 0; aimDX = aimDY = 0;
   if (gs === 'title' && ++warm === 20) renderer.compile(scene, camera);   // 絵が出たあとに裏で3Dの準備を1回だけ（最初の試合で止まりにくくする）
-  if (draw3d) renderer.render(scene, camera);
+  if (draw3d) GIM.draw(() => renderer.render(scene, camera));   // draw：姿を消している羽を、描く間だけ影の色にする
 }
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする

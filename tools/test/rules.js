@@ -83,11 +83,11 @@ const SP = __dirname + '/out';
   r = await ev(() => [__dbg.fighters.length, __dbg.fighters[1].pos.z, document.querySelector('#top').textContent, document.querySelector('#score').textContent]);
   ok(r[0] === 2 && r[1] < -10 && r[2] === 'ラウンド1　1:30' && r[3].includes('○○'), '1対1：2羽・向かいの席・ラウンド1・1分30秒 ' + r);
   // ラウンド1：自分の勝ち → 次のラウンドで全部もどる
-  await ev(() => { const F = __dbg.fighters; F[0].hp = 40; F[0].inv.potion = 0; });
+  await ev(() => { const F = __dbg.fighters; F[0].hp = 40; F[0].inv.potion = 3; });
   await kill(1, 0);
   await p.waitForFunction(() => __dbg.gs === 'play' && /ラウンド2/.test(document.querySelector('#top').textContent), null, { timeout: 60000 });
   r = await ev(() => { const F = __dbg.fighters; return [F[0].rw, F[1].rw, F[0].hp, F[1].alive, F[1].hp, F[0].inv.potion, Math.hypot(F[1].pos.x - F[1].home.x, F[1].pos.z - F[1].home.z) < 3, document.querySelector('#score .me b').textContent]; });
-  ok(r.join() === '1,0,100,true,100,1,true,●○', 'ラウンド2：HP・アイテム・場所がもどる ' + r);
+  ok(r.join() === '1,0,100,true,100,0,true,●○', 'ラウンド2：HP・アイテム・場所がもどる ' + r);
   await shot('duel-r2');
   // ラウンド2：時間切れでHPの多い相手の勝ち（1−1）→ ラウンド3：自分の勝ちで2本先取
   await ev(() => { __dbg.fighters[0].hp = 30; __dbg.setTime(.3); });

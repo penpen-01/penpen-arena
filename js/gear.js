@@ -1251,17 +1251,26 @@ window.GearKit = function (L) {
       const B = Bag(); B.add(X.geo()); B.add(decal(L)); return B.geo();
     };
     const e = .02; K.push([flap((Z + Zb) / 2 - e, BA.up[0], -.12), 1, [1]], [flap((Z + Zb) / 2 - e, BA.up[0]), 2, [1]], [flap(W - e, BA.dn[0]), 3, [1]], [flap(W - e, BA.dn[0], .001), 4, [1]], [flap((Z + Zb) / 2 - e, BA.dn[0]), 5, [1]], [flap((Z + Zb) / 2 - e, BA.dn[0]), 6, [1]]);
+    // いたんだ箱（GIM の S.box）：7 は半分こわれたとき、8 はぜんぶこわれたときに出す、やぶれ穴とへこみの線。形は決まった数字（毎回同じ）
+    const hole = (L, m, x, y, r, k) => { const n = 9, p = (i, q) => { const a = i / n * PI * 2, w = r * q * (i % 2 ? 1 : .62 + .1 * sin(i * 5 + k)); return m(x + Math.cos(a) * w, y + sin(a) * w * .8, q > 1 ? .006 : .009); }; for (let i = 0; i < n; i++) { L.quad(m(x, y, .006), p(i, 1.22), p(i + 1 === n ? 0 : i + 1, 1.22), m(x, y, .006), 0xe6c998); L.quad(m(x, y, .009), p(i, 1), p(i + 1 === n ? 0 : i + 1, 1), m(x, y, .009), 0x3a2718); } };
+    const rip = (L, m, P) => { for (let i = 0; i < P.length - 1; i++) { let a = P[i], b = P[i + 1]; const w = .011 * (1 - i / P.length); if (b[1] < a[1]) [a, b] = [b, a]; L.quad(m(a[0] - w, a[1], .008), m(a[0] + w, a[1], .008), m(b[0] + w * .6, b[1], .008), m(b[0] - w * .6, b[1], .008), 0x4a3320); } };
+    const D1 = Tris(), D2 = Tris(); hole(D1, F, .36, .62, .075, 1); rip(D1, F, [[-.4, Y1 - .02], [-.36, .72], [-.41, .64], [-.37, .56]]); hole(D1, Wl[1], -.2, .5, .1, 2); rip(D1, Wl[1], [[.3, Y1 - .02], [.26, .7], [.32, .6], [.27, .5]]); rip(D1, Wl[2], [[.12, Y0 + .02], [.16, .32], [.11, .4]]); rip(D1, Wl[3], [[-.1, Y0 + .02], [-.14, .34], [-.08, .42]]);
+    hole(D2, F, -.3, .34, .1, 3); hole(D2, F, .2, .27, .06, 4); hole(D2, Wl[1], .22, .36, .12, 5); hole(D2, Wl[1], -.3, .28, .06, 6); hole(D2, Wl[2], -.1, .4, .09, 7); hole(D2, Wl[3], .12, .38, .1, 8); rip(D2, F, [[.1, Y0 + .01], [.06, .3], [.13, .38], [.08, .46]]);
+    K.push([decal(D1), 7, [1]], [decal(D2), 8, [1]]);
     return rig(K);
   }
   // ふたの付け根 [x, y, z, 向き（+z から左へ）, 下がる角]。1・2 上の左右、3 前、4 うしろ、5・6 下の左右
   const BAF = (() => { const { W, Z, Zb, Y0, Y1, up, dn } = BA, c = (Z - Zb) / 2; return [[W, Y1, c, PI / 2, up[1]], [-W, Y1, c, -PI / 2, up[1]], [0, Y0, Z, 0, dn[1]], [0, Y0, -Zb, PI, dn[1]], [W, Y0, c, PI / 2, dn[1]], [-W, Y0, c, -PI / 2, dn[1]]]; })();
   // arms：ふたの下を通っているヒレ（右・左）。本体が、その間だけ付け根を消す（ふたから突き出ないように）
   function flaps(put, arms) {
-    const M4 = Array.from({ length: 7 }, () => new T.Matrix4()), th = BAF.map(f => f[4]), om = th.map(() => 0), E = new T.Euler(0, 0, 0, 'YXZ'), Q = new T.Quaternion(), one = new T.Vector3(1, 1, 1), o = new T.Vector3(), iU = new T.Matrix4(), v = new T.Vector3(), o0 = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(); let on = false, last = '', bx = false;
+    const M4 = Array.from({ length: 9 }, () => new T.Matrix4()), th = BAF.map(f => f[4]), om = th.map(() => 0), E = new T.Euler(0, 0, 0, 'YXZ'), Q = new T.Quaternion(), one = new T.Vector3(1, 1, 1), o = new T.Vector3(), iU = new T.Matrix4(), v = new T.Vector3(), o0 = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(); let on = false, last = '', bx = false, hurt = 0;
+    // hurt：箱のいたみ（0〜2）。1 で上の左のふたと うしろのふたが取れる、2 で ふたが全部取れて、箱がつぶれて かたむく
+    const gone = i => hurt > 1 || (hurt === 1 && (i === 1 || i === 3));
     // bx：ダンボール兜と一緒のとき。兜のふたが同じ所に開くので、こちらの上のふた2枚は出さない（途中で消えて、先だけ宙に浮くため）
-    const set = () => { const key = bx + th.map(x => x.toFixed(3)).join(); if (key === last) return; last = key; BAF.forEach(([x, y, z, q], i) => bx && i < 2 ? M4[i + 1].makeScale(0, 0, 0) : M4[i + 1].compose(o.set(x, y, z), Q.setFromEuler(E.set(th[i], q, 0)), one)); put(M4); }; set();
+    const set = () => { const key = bx + '|' + hurt + th.map(x => x.toFixed(3)).join(); if (key === last) return; last = key; BAF.forEach(([x, y, z, q], i) => (bx && i < 2) || gone(i) ? M4[i + 1].makeScale(0, 0, 0) : M4[i + 1].compose(o.set(x, y, z), Q.setFromEuler(E.set(th[i], q, 0)), one));
+      if (hurt > 1) M4[0].compose(o.set(0, -.015, 0), Q.setFromEuler(E.set(.03, .02, .06)), new T.Vector3(1.02, .97, 1.02)); else M4[0].identity(); for (const k of [7, 8]) hurt > k - 7 ? M4[k].copy(M4[0]) : M4[k].makeScale(0, 0, 0); put(M4); }; set();
     return (dt, S) => {
-      if (!(dt > 0)) return; const P = S.P, U = P.up; bx = !!P.boxed; U.updateWorldMatrix(true, false); iU.copy(U.matrixWorld).invert();
+      if (!(dt > 0)) return; const P = S.P, U = P.up; bx = !!P.boxed; hurt = S.box || 0; U.updateWorldMatrix(true, false); iU.copy(U.matrixWorld).invert();
       // 箱の動き（箱の座標の速さ）：動く向きと反対の風で、ふたがあおられる
       a.set(0, .5, 0).applyMatrix4(U.matrixWorld); if (!on || a.distanceTo(o0) > 1.3) { o0.copy(a); on = true; } v.copy(a).sub(o0).multiplyScalar(1 / dt).clampLength(0, 12); const vl = v.length(); v.transformDirection(iU).multiplyScalar(vl); o0.copy(a);
       const n = max(1, Math.ceil(dt * 90)), h = dt / n, up = arms.map((_, i) => {   // 上のふた：ヒレの上に乗る（ふたの下がる角の上限）
