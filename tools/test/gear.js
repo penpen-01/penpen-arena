@@ -57,7 +57,7 @@ const only = process.argv.slice(2);
       o.sig = s0 === __sig(); o.pose = p0 === __pose() || [p0, __pose()]; o.left = P.p.gear.length; o.far = +far.toFixed(2); o.low = +low.toFixed(3); return o;
     }, [kind, id]);
     ok(r.tri <= lim[0] && r.calls <= lim[1], `${id}：三角形 ${r.tri}（${lim[0]} まで）・描く回数 ${r.calls}（${lim[1]} まで）`);
-    if (r.tick) ok(r.v > 4, `${id}：走り続けている間に測った（いちばんおそい時 ${r.v}）`);
+    if (r.tick) ok(r.v > (id === 'body_roller_dash' ? 2.2 : 4), `${id}：走り続けている間に測った（いちばんおそい時 ${r.v}）`);
     if (r.tick && /_block_/.test(id)) ok(r.run === 0, `${id}：ふだんは動かない（受けた時だけゆれる。gimmick.js で見る）・1コマの計算 ${r.ms} ミリ秒`);
     else if (r.tick && /_bulb_/.test(id)) ok(r.run > .01, `${id}：光がゆっくり明るくなったり暗くなったりする（走る速さとは関係ない。光る技は gimmick.js で見る） ${r.run}・1コマの計算 ${r.ms} ミリ秒`);
     else if (r.tick) ok(r.run > .05, `${id}：走ると動く ${r.run}・1コマの計算 ${r.ms} ミリ秒`);

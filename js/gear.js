@@ -4,7 +4,7 @@
 // build(id) が返す物：{ parts: { head | up | … : 付ける形 }, tick(dt, S) }。動く所のない装備は tick なし
 //   S（体のようす。game.js の Fighter.gearTick が作る）：P ペンペンの組・t 時計・floor 足もとの床の高さ・v 横の速さ（なめらかにした値）・air 空中にいるか（0〜1）・fly 飛行／ホバリングの強さ（0〜1。しくみはまだないので 0）
 window.GearKit = function (L) {
-  const { THREE: T, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth } = L;
+  const { THREE: T, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth, lite } = L;
   const { sin, cos, PI, max, min, abs, hypot, sqrt } = Math;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -52,7 +52,7 @@ window.GearKit = function (L) {
     };
     return B;
   }
-  const meshOf = (geo, m, shadow = true) => { const me = new T.Mesh(geo, m), o = new T.Mesh(geo, outlineM); o.userData.ol = true; me.castShadow = shadow; me.add(o); return me; };
+  const meshOf = (geo, m, shadow = true) => { const me = new T.Mesh(geo, m), o = new T.Mesh(geo, outlineM); o.userData.ol = true; me.castShadow = shadow; if (shadow) lite(me); me.add(o); return me; };
   // 三角形を並べて作る形：tri(a, b, c, 色, [法線 a, b, c])。法線がなければ面の向き
   function Tris() {
     const pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3();

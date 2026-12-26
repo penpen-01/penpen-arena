@@ -921,7 +921,7 @@ window.GearKit2 = function (K) {
     const s = once('marineVest', marineVest), fl = meshOf(once('float', float), M.armor()); fl.position.y = FLT.y; let x = 0, v = 0, was = 0;
     return { parts: back([meshOf(s.tex, s.m), meshOf(s.felt, M.felt()), meshOf(s.armor, M.armor()), fl]), tick(dt, S) {
       // 走るとぷかぷか・当てられると ふくらんで もどる（S.hit は当たった瞬間から 1 → 0）
-      const run = min(S.v / 6.4, 1.4) * (1 - S.air), h = min(dt, .04), hit = S.hit || 0; if (hit > was + .3) v += 3.2; was = hit; v += (-x * 240 - v * 11) * h; x += v * h; const k = 1 + x * .9; fl.scale.set(k, 1 + x * 1.6, k); fl.position.y = FLT.y + run * .035 * sin(S.t * 13) + S.air * .05; fl.rotation.z = run * .085 * sin(S.t * 10); fl.rotation.x = run * .06 * cos(S.t * 10);
+      const run = min(S.v / 6.4, 1.4) * (1 - S.air), h = min(dt, .04), hit = S.hit || 0; if (hit > was + .3) v += 3.2; was = hit; v += (-x * 240 - v * 11) * h; x += v * h; const k = 1 + x * .9; const w = S.float || 0; fl.scale.set(k * (1 + .12 * w), (1 + x * 1.6) * (1 + .2 * w), k * (1 + .12 * w)); fl.position.y = FLT.y + run * .035 * sin(S.t * 13) + S.air * .05; fl.rotation.z = run * .085 * sin(S.t * 10); fl.rotation.x = run * .06 * cos(S.t * 10) - .46 * w;   // 泳ぐときは少しふくらんで、水面に平らにうく
     } };
   };
 
@@ -1016,7 +1016,7 @@ window.GearKit2 = function (K) {
       // 車輪は進む速さに合わせて回る（空中では 空回りして ゆっくり止まる）
       this.w = S.air > .5 ? (this.w || 0) * Math.exp(-1.2 * dt) : S.v / .078; if (this.w * dt > .0005) A.forEach(q => { q.r += min(.9, this.w * dt); pose(q); });
       // 足は歩くように上げず、すべらせる
-      if (S.P.feet && S.lift > .5) S.P.feet.forEach((f, i) => { f.position.y *= .12; f.rotation.x *= .15; });
+      if (S.P.feet && S.lift > .5 && !S.skate) S.P.feet.forEach((f, i) => { f.position.y *= .12; f.rotation.x *= .15; });
     } };
   };
 

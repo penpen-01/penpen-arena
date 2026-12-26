@@ -3,7 +3,7 @@
 // ペンペンマーク（お腹のチューリップ）は、片手剣はつばの真ん中、盾は真ん中、大剣は刃の根元のメダル（宝石）、双剣は刃の根元の金の王冠に入れて「ペンペンの武器」だとわかるようにする
 // 座標：武器は z が刃の向き（手で持つところが 0 付近）、y が刃の幅の向き、x が刃の面の向き。盾は x 横・y 上・z 前
 window.WeaponKit = function (L) {
-  const { THREE, toonMat, outlineM, SHARED, TULIP } = L;
+  const { THREE, toonMat, outlineM, SHARED, TULIP, shadowOf, shadowMesh } = L;
 
   // ----- 材質：c 色、sh 影の色（掛け算）、gl つや、sp つやの色、glow 自分で光る（影でも暗くならない） -----
   const MC = {};
@@ -292,12 +292,20 @@ window.WeaponKit = function (L) {
     }
     geo.setAttribute('onrm', new T.BufferAttribute(out, 3));
   }
+  function join(geos) {
+    if (!geos.length) return null; const g = new T.BufferGeometry(), n = geos.reduce((s, q) => s + q.attributes.position.count, 0);
+    for (const k of ['position', 'onrm']) { const a = new Float32Array(n * 3); let o = 0; for (const q of geos) { a.set(q.attributes[k].array, o); o += q.attributes.position.count * 3; } g.setAttribute(k, new T.BufferAttribute(a, 3)); }
+    g.computeBoundingSphere(); SHARED.add(g); return g;
+  }
   function meshes(list) {
     const g = new T.Group();
     for (const { geo, mat: m, ol, tag } of list) {
-      const me = new T.Mesh(geo, m); me.castShadow = geo.boundingSphere.radius > .12; g.add(me); if (tag) me.userData.tag = tag;
-      if (ol) { const o = new T.Mesh(geo, outlineM); o.userData.ol = true; me.add(o); }
+      const me = new T.Mesh(geo, m); g.add(me); if (tag) me.userData.tag = tag;
     }
+    // 輪郭線と影は、部品ごとに描かずに1つにまとめる（見た目は同じ。描く回数が 約半分になる）
+    if (!list.one) list.one = { ol: join(list.filter(p => p.ol).map(p => p.geo)), sh: shadowOf(list.filter(p => p.geo.boundingSphere.radius > .12).map(p => p.geo)) };
+    if (list.one.ol) { const o = new T.Mesh(list.one.ol, outlineM); o.userData.ol = true; g.add(o); }
+    if (list.one.sh.attributes.position.count) g.add(shadowMesh(list.one.sh));
     return g;
   }
 

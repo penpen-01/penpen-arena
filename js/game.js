@@ -224,6 +224,26 @@ function segHit(o, d, max, skip) {
 }
 
 // ---------- world ----------
+// 動かない舞台の物を、材質ごとに1つの形にまとめる（2026-12-27。箱や牌を1つずつ描くと約270回になっていた）。色は点の色にうつすので、色ちがいも1つになる
+function bakeWorld(from) {
+  const src = scene.children.filter(o => !from.has(o) && !o.isLight), G = new Map(), v = V3(0, 0, 0), nm = new THREE.Matrix3();
+  for (const root of src) {
+    root.updateMatrixWorld(true);
+    root.traverse(m => {
+      if (!m.isMesh) return; const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; nm.getNormalMatrix(m.matrixWorld);
+      const L = Array.isArray(m.material) ? m.geometry.groups.map(q => [m.material[q.materialIndex], q.start, q.count]) : [[m.material, 0, P.count]];
+      for (const [t, a, n] of L) {
+        const k = [t.map ? t.map.uuid : '', t.roughness, t.metalness, t.side, m.castShadow, m.receiveShadow, !!root.userData.base].join(); let q = G.get(k); if (!q) G.set(k, q = { t, m, base: !!root.userData.base, p: [], n: [], u: [], c: [] });
+        for (let i = a; i < a + n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); q.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); q.n.push(v.x, v.y, v.z); q.u.push(U.getX(i), U.getY(i)); q.c.push(t.color.r, t.color.g, t.color.b); }
+      }
+    });
+  }
+  for (const root of src) { scene.remove(root); root.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
+  for (const q of G.values()) {
+    const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', q.p, 3], ['normal', q.n, 3], ['uv', q.u, 2], ['color', q.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    const t = q.t.clone(); t.map = q.t.map; t.color.set(0xffffff); t.vertexColors = true; const o = new THREE.Mesh(g, t); o.castShadow = q.m.castShadow; o.receiveShadow = q.m.receiveShadow; o.userData.base = q.base; scene.add(o);
+  }
+}
 function buildWorld() {
   const kraft = canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = '#c99f68'; x.fillRect(0, 0, w, h);
@@ -746,6 +766,40 @@ function buildWeapon(id) {
 }
 // 使い回す形と材質（装備を付け替えるときに捨てない）
 const SHARED = new WeakSet();
+// ---------- 影をかるくする（2026-12-27） ----------
+// 影は同じ形をもう1回描くので、影の間だけ かるい形に取りかえる（見える形は同じ）。影の地図は 1マス 約3〜6cm なので、5cm より細かい形は影に出ない。
+// lite(m)：m を影の間だけ かるい形（同じ点を使い、面だけへらす。骨・ゆれる布でもそのまま動く）で描く
+// shadowOf(geos)：形をいくつか合わせて かるくした、影だけの物（武器。部品ごとに描かずに1回ですむ）
+const SHC = .05; let SHD = false;
+const shRender = renderer.shadowMap.render;
+renderer.shadowMap.render = function (...a) { SHD = true; try { return shRender.apply(this, a); } finally { SHD = false; } };
+// 近い点（SHC のマス）を1つにまとめて、つぶれた面と重なった面を捨てた、点の番号の並び
+function thin(geo, cell) {
+  const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, at = i => I ? I.getX(i) : i, map = new Map(), rep = new Int32Array(P.count).fill(-1), out = [], seen = new Set(), q = v => Math.round(v / cell) + 512;
+  for (let i = 0; i < n; i++) { const v = at(i); if (rep[v] < 0) { const k = (q(P.getX(v)) * 1024 + q(P.getY(v))) * 1024 + q(P.getZ(v)), o = map.get(k); if (o === undefined) map.set(k, v); rep[v] = o === undefined ? v : o; } }
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = rep[at(i)], b = rep[at(i + 1)], c = rep[at(i + 2)]; if (a === b || b === c || a === c) continue;
+    const m = Math.min(a, b, c), t = m === a ? [a, b, c] : m === b ? [b, c, a] : [c, a, b], k = t.join(); if (seen.has(k)) continue; seen.add(k); out.push(a, b, c);
+  }
+  return out;
+}
+const LITE = new WeakMap();
+function liteOf(geo) {
+  let g = LITE.get(geo); if (g !== undefined) return g || geo;
+  const P = geo.attributes.position, n = P ? (geo.index ? geo.index.count : P.count) / 3 : 0;
+  if (n < 200 || geo.groups.length || geo.drawRange.count !== Infinity) { LITE.set(geo, null); return geo; }
+  const ix = thin(geo, SHC); if (!ix.length || ix.length > n * 2.4) { LITE.set(geo, null); return geo; }
+  g = new THREE.BufferGeometry(); for (const k of ['position', 'skinIndex', 'skinWeight']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(ix); if (!geo.boundingSphere) geo.computeBoundingSphere(); g.boundingSphere = geo.boundingSphere;
+  LITE.set(geo, g); geo.addEventListener('dispose', () => g.dispose()); return g;
+}
+function lite(m) { let g = m.geometry; Object.defineProperty(m, 'geometry', { get: () => SHD ? liteOf(g) : g, set: v => { g = v; }, configurable: true, enumerable: true }); return m; }
+const SHM = new THREE.MeshBasicMaterial({ color: 0 }); SHARED.add(SHM);
+function shadowOf(geos) {
+  const B = []; for (const g of geos) { const p = g.attributes.position, a = p.array; for (const i of thin(g, SHC * .7)) B.push(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B, 3)); g.computeBoundingSphere(); SHARED.add(g); return g;
+}
+function shadowMesh(geo) { const m = new THREE.Mesh(geo, SHM); m.castShadow = true; m.userData.ol = m.userData.sh = true; Object.defineProperty(m, 'visible', { get: () => SHD, set() {}, configurable: true, enumerable: true }); return m; }
 // 外した装備の形と材質を捨てる（使い回しているものは残す）
 function disposeTree(o) {
   o.traverse(m => {
@@ -903,7 +957,7 @@ function tm(geo, mat, parent, x, y, z, sx, sy, sz, ol) {
   if (sx !== undefined) m.scale.set(sx, sy, sz);
   // 小さい部品は影を落とさない（スマホの負担を減らす）
   if (!geo.boundingSphere) geo.computeBoundingSphere();
-  m.castShadow = geo.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) > .2;
+  m.castShadow = geo.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) > .2; if (m.castShadow) lite(m);
   parent.add(m);
   if (ol !== false) addOutline(m);
   return m;
@@ -956,9 +1010,9 @@ const TULIP = [[0, .5184], [.0198, .5004], [.0288, .4896], [.036, .4788], [.0432
   [.153, .3492], [.1494, .3384], [.144, .3276], [.1386, .3168], [.1314, .306], [.1242, .2952], [.1134, .2844], [.1008, .2736], [.0828, .2628],
   [.0576, .252], [.0324, .2448], [0, .2412]];
 // 武器の部品キット（js/weapons.js）
-const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP }) : null;
+const WK = window.WeaponKit ? WeaponKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, TULIP, shadowOf, shadowMesh }) : null;
 // 頭と体の装備の部品キット（js/gear.js）
-const GK = window.GearKit ? GearKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth, TULIP }) : null;
+const GK = window.GearKit ? GearKit({ THREE, toonMat, outlineNormals, outlineM, SHARED, surfR, bodyDepth, TULIP, lite }) : null;
 // 工房で変えた武器の色（GD.look：{ 武器: { 'sword.blade.flat': '#rrggbb' } }）。元の色の材質の名前は GD.lookBase に残す（工房が読む）
 GD.lookBase = {};
 if (WK) {
@@ -1274,7 +1328,8 @@ function beakGeo(part) {
 }
 // 足：上から見ると3本指の水かき。かかと（体の下）は厚く、指先に行くほど薄い。ふちは丸く、指の間に溝
 function footGeo() {
-  const NA = 120, FR = [.3, .55, .72, .84, .92, .97, 1], Z0 = -.02;
+  const FR = [.42, .7, .86, .95, 1], Z0 = -.02, AN = [];   // AN：まわりの角度。指のある前だけ細かく、丸いかかとは粗く
+  for (let a = -1.12; a < 1.12; a += .053) AN.push(a); for (let i = 0, n = 24, a0 = AN[AN.length - 1]; i < n; i++) AN.push(a0 + (Math.PI * 2 - 1.12 - a0) * (i + 1) / (n + 1)); const NA = AN.length;
   const toes = [-.62, 0, .62], gaps = [-.31, .31];
   const R = a => {
     let lobe = 0; toes.forEach((c, i) => { lobe = Math.max(lobe, (i === 1 ? 1.08 : 1) * Math.exp(-(((a - c) / .27) ** 2))); });
@@ -1291,7 +1346,7 @@ function footGeo() {
   FR.forEach(f => {
     const row = [];
     for (let j = 0; j < NA; j++) {
-      const a = j / NA * Math.PI * 2 - Math.PI, r = R(a) * f, x = Math.sin(a) * r, z = Z0 + Math.cos(a) * r * (Math.cos(a) < 0 ? .85 : 1);
+      const a = angDiff(0, AN[j]), r = R(a) * f, x = Math.sin(a) * r, z = Z0 + Math.cos(a) * r * (Math.cos(a) < 0 ? .85 : 1);
       let g = 0; for (const c of gaps) g = Math.max(g, Math.exp(-(((a - c) / .055) ** 2)) * smooth(.45, .75, f));
       const y = thick(z) * prof(f) * (1 - .3 * g);
       let c = mix(CH, C0, smooth(-.04, .1, z)); c = mix(c, CG, g * .9);
@@ -1333,9 +1388,12 @@ const PG = {};   // 部品の形（全員で使い回す）
 function penguinGeos() {
   const G = PG;
   if (G.body) return G;
-  G.body = new THREE.LatheGeometry(BODY_PROFILE, 48, Math.PI, Math.PI * 2);
+  // 段は、輪郭（と模様の貼り方）のずれが 約1mm におさまる所だけ残す（65段 → 約40段。見た目は同じで三角形がへる）
+  const BP = BODY_PROFILE, keep = [0]; for (let a = 0; a < BP.length - 1;) { let b = a + 1; while (b + 1 < BP.length && BP[b + 1].y - BP[a].y < .075) { const c = b + 1; let e = 0; for (let i = a + 1; i < c; i++) { const k = (i - a) / (c - a); e = Math.max(e, Math.hypot(BP[a].x + (BP[c].x - BP[a].x) * k - BP[i].x, BP[a].y + (BP[c].y - BP[a].y) * k - BP[i].y)); } if (e > .0011) break; b = c; } keep.push(a = b); }
+  G.body = new THREE.LatheGeometry(keep.map(i => BP[i]), 48, Math.PI, Math.PI * 2);
+  { const u = G.body.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, keep[i % keep.length] / (BP.length - 1)); }
   // 前後の厚みを整え、法線を計算し直す（つなぎ目の法線はそろえる）
-  const bp = G.body.attributes.position, NP = BODY_PROFILE.length;
+  const bp = G.body.attributes.position, NP = keep.length;
   for (let i = 0; i < bp.count; i++) bp.setZ(i, bp.getZ(i) * bodyDepth(bp.getY(i), bp.getZ(i)));
   G.body.computeVertexNormals();
   const bn = G.body.attributes.normal;
@@ -1399,7 +1457,7 @@ function skinMesh(geo, mat, parent, x, y, z, sx, sy, sz) {
   const m = new THREE.SkinnedMesh(geo, mat); m.position.set(x || 0, y || 0, z || 0);
   if (sx !== undefined) m.scale.set(sx, sy, sz);
   if (!geo.boundingSphere) geo.computeBoundingSphere();
-  m.castShadow = geo.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) > .2;
+  m.castShadow = geo.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) > .2; if (m.castShadow) lite(m);
   parent.add(m);
   const o = new THREE.SkinnedMesh(outlineNormals(geo), outlineSM); o.userData.ol = true; m.add(o);
   return m;
@@ -1736,7 +1794,7 @@ function coreOf(o, p, def = .6) {
   if (!o.foe) return o.pos.clone().add(V3(0, def, 0));
   const lo = Math.min(def, o.h / 2); return V3(o.pos.x, clamp(p.y, o.pos.y + lo, o.pos.y + Math.max(lo, o.h - def)), o.pos.z);
 }
-const aimOk = o => (!o.foe || o.lock !== false) && !GIM.unseen(o);   // unseen：アサシンマフラーで すがたを消している
+const aimOk = o => (!o.foe || o.lock !== false) && !GIM.unseen(o) && !GIM.afloat(o);   // unseen：アサシンマフラーで すがたを消している・afloat：ダイバーが浮き輪で泳いでいる
 
 // ---------- 効果音（音そのものは js/sound.js） ----------
 // f：音の出どころ（ペンペンなど pos を持つもの）。遠いほど小さく、画面の左右の位置に合わせて左右から鳴らす
@@ -2631,7 +2689,7 @@ class Fighter {
         const was = this.dash;
         this.dash = !!inp.dash && ml > .1 && this.sta > 0 && this.ground;
         if (was && !this.dash) this.slideT = SLIDE_WIN;
-        if (this.dash && !isMenu()) { this.sta -= STA.dash * dt; this.staT = .35; if (Math.random() < .5 && !GIM.unseen(this)) puff(this.pos, 0xe8d2ad, 1); }
+        if (this.dash && !isMenu()) { this.sta -= STA.dash * dt; this.staT = .35; if (Math.random() < .5 && !GIM.unseen(this) && !GIM.sink(this)) puff(this.pos, 0xe8d2ad, 1); }
         const v = sp * (this.dash ? 1.6 : 1);
         if (ml > .05) this.vel.set(mv.x * v, 0, mv.z * v);
         if (inp.jump && this.ground) { this.vy = GIM.jumpV(this, 9.5); this.ground = false; this.sqv += 2.2; puff(this.pos, 0xe8d2ad, 4); sfx('jump', this, .8); }
@@ -2820,7 +2878,7 @@ class Fighter {
     if (this.pos.y + hh > cl) { this.pos.y = Math.max(g, cl - hh); if (this.vy > 0) this.vy = 0; }
     if (this.state === 'idle' && !this.swapT && !this.crawl && ml > .3) this.terrStart(mv, ml, wall, wnx, wnz);
     const spd = Math.hypot(this.vel.x, this.vel.z);
-    if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge' || this.state === 'reload' || (this.state === 'attack' && this.mvD().walk)) && spd > .5 && this.ground) this.phase += dt * (this.dash ? 17 : 13);
+    if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge' || this.state === 'reload' || (this.state === 'attack' && this.mvD().walk)) && spd > .5 && this.ground && !GIM.skating(this)) this.phase += dt * (this.dash ? 17 : 13);
     else this.calm(dt);
     this.anim(dt, spd); this.sync();
   }
@@ -3359,7 +3417,7 @@ class Fighter {
     if (this.state === 'charge' && this.st >= (WT[this.wt].chargeT || .9) && !this.chargeFull) { this.chargeFull = true; sfx('chargeFull', this); }
     this.aimY = this.yaw;   // スナイパーのねらいの線（向きは届いた向き、上下は aimP）
     const spd = Math.hypot(this.vel.x, this.vel.z);
-    if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge') && spd > .5) this.phase += dt * 13; else this.calm(dt);
+    if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge') && spd > .5 && !GIM.skating(this)) this.phase += dt * 13; else this.calm(dt);
     this.anim(dt, spd); this.sync();
   }
   // 通信で届いた状態 [x, y, z, 向き, 状態, 状態の経過秒, HP, 武器, フラグ, 攻撃番号, 頭, 体, 技, 技の強さ, ねらいの上下] を反映する
@@ -3455,6 +3513,7 @@ class Fighter {
     else if (s === 'dodge') { if (D && this.stepK) Object.assign(P, DUAL.step); else { P.dsq = -.2; P.lean = .4; } }
     else if (s === 'stun') P.lean = -.4;
     else if (this.dash) P.lean = .22;
+    if (s === 'idle' && !P.keyed) { const w = GIM.skateArm(this); if (w) { P.ax += w; P.bx -= w; P.lx -= w * 1.3; } }   // ローラー：すべるのに合わせて腕をふる
     // 双剣で歩く・走るときは、両手を交互に小さく振る
     if (D && !P.keyed && (s === 'idle' || s === 'charge')) { const w = Math.sin(this.phase) * .18; P.ax += w; P.bx -= w; }
     // グローブ：歩くと手を交互に振る。構えているときは拳を小さく上下に（ボクサーのリズム）
@@ -3520,6 +3579,7 @@ class Fighter {
   }
   anim(dt, spd) {
     unbend(this.p);   // 骨は毎コマ 0 にもどす（曲げるのは地形の動きのモーションだけ。武器のモーション・勝利画面は曲げない）
+    if (this.cerA || this.clb || this.lad || this.sld || this.crawl || this.heldT > 0) GIM.unskate(this);   // ローラー・浮き輪の姿勢をやめる
     if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
     if (this.climbAnim(dt)) return;   // よじ登り（武器はしまってある）
     if (this.ladderAnim(dt)) return;   // はしご（武器はしまってある）
@@ -3581,7 +3641,7 @@ class Fighter {
     else if (p.off) {
       this.gb = P.keyed ? P.gb : this.gb + (P.gb - this.gb) * Math.min(1, dt * 18);
       const g = this.gb, push = P.push;
-      p.lf.rotation.x = GUARD.x + Math.sin(this.phase) * .1 * (1 - g) + (GUARD2.lfx - GUARD.x) * g - push * .35;
+      p.lf.rotation.x = GUARD.x + (Math.sin(this.phase) * .1 - GIM.skateArm(this) * .5) * (1 - g) + (GUARD2.lfx - GUARD.x) * g - push * .35;
       p.lf.rotation.z = GUARD.z + (GUARD2.lfz - GUARD.z) * g;
       shieldBlend(p, g, push);
       // ガード中は前にうすい青い膜を出す（うしろから見ている自分にも、ガードしているのが分かるように）
@@ -3596,12 +3656,12 @@ class Fighter {
       if (cellOn && !p.cell) p.cell = gunCell(p);
       if (p.cell) { p.cell.visible = cellOn; if (cellOn) p.cell.children[1].material = bulMats(gunCol(this.el))[0]; }
       if (this.state === 'reload' && !this.hidden && this.cellIn !== this.atkId && this.st >= rl * RL.ins) { this.cellIn = this.atkId; sparks(p.lhand.getWorldPosition(V3(0, 0, 0)), gunCol(this.el), 8, 2.2); sfx('reloaded', this); }
-    } else if (!p.two) { p.lf.rotation.x = Math.sin(this.phase) * .5; p.lf.rotation.z = 0; }
+    } else if (!p.two) { p.lf.rotation.x = Math.sin(this.phase) * .5 - GIM.skateArm(this) * 1.5; p.lf.rotation.z = 0; }
     m.rotation.x += (P.lean - m.rotation.x) * (P.keyed ? 1 : Math.min(1, dt * 12));
     // 回る技（2π まで回して終わる）のあとは、-π〜π に直してから戻す（逆に1周しないように）
     if (!P.keyed && !P.spinD && Math.abs(m.rotation.y) > Math.PI) m.rotation.y = Math.atan2(Math.sin(m.rotation.y), Math.cos(m.rotation.y));
     m.rotation.y = P.spinD || P.keyed ? P.spin : m.rotation.y + (P.spin - m.rotation.y) * Math.min(1, dt * 12);
-    this.squash(dt, P.dsq);
+    this.squash(dt, P.dsq - GIM.brace(this));
     // はね台で はね上がったら、前へ1回転（体のまん中のまわり）。着地・ひるむと やめる
     if (this.flipT >= 0) {
       this.flipT += dt; const u = this.flipT / BNC.flip;
@@ -3613,6 +3673,7 @@ class Fighter {
     this.tint(dt);
     // 歩くときは足を交互に上げる
     for (let i = 0; i < 2; i++) { const st = Math.max(0, Math.sin(this.phase + i * Math.PI)); p.feet[i].position.y = st * .1; p.feet[i].rotation.x = -st * .35; }
+    GIM.skate(this, dt, spd);   // ローラー：片足ずつすべる
     if (this.hidden) return;
     const E = ELEM[this.el];
     if (this.el !== 'none' && this.wt !== 'none' && Math.random() < dt * (this.el === 'fire' ? 16 : 7))
@@ -4091,7 +4152,7 @@ class Fighter {
   }
   koFace() { const p = this.p; setExpr(p, 'ko'); p.jaw.rotation.x = .3; p.stars.visible = false; p.torso.scale.set(1, 1, 1); }
   sync() {
-    const r = this.p.root; r.position.copy(this.pos); r.position.y += this.lft; r.rotation.y = this.yaw;   // lft：ローラーの高さだけ体を上げる（gearTick）
+    const r = this.p.root; r.position.copy(this.pos); r.position.y += this.lft - GIM.sink(this) * .27; r.rotation.y = this.yaw;   // lft：ローラーの高さだけ体を上げる（gearTick）
     // 持ち替えのポン：新しい武器が小さい所から少し大きくなって、元の大きさにもどる
     const pk = (clock - this.popAt) / SWAP.t;
     if (pk >= 0 && pk < 1.5) for (const w of [this.p.wpn, this.p.off]) if (w && w.userData.s0) w.scale.copy(w.userData.s0).multiplyScalar(popScale(pk));
@@ -4587,7 +4648,7 @@ function aiInput(f, dt) {
   const t = GIM.lure(f, ai.target) || ai.target;   // 忍者の身代わりに引っかかる
   if (!t) { if (ai.see) { const x = ai.see.x - f.pos.x, z = ai.see.z - f.pos.z, l = Math.hypot(x, z); if (l < 1.2) ai.see = null; else inp.move = { x: x / l * .7, z: z / l * .7 }; } return inp; }
   ai.see = { x: t.pos.x, z: t.pos.z };
-  inp.face = t;
+  inp.face = GIM.afloat(t) ? null : t;   // 浮き輪で泳ぐダイバー：追いかけては来るが、ロックははずれる（攻撃は進む向きへ出る）
   const d = t.pos.clone().sub(f.pos); d.y = 0; const L = d.length(), n = d.clone().divideScalar(L || 1), R = f.mvD('a1').hits[0].r || 12;   // ロケランは届く距離がない（12 は仮。下で別に動かす）
   let mx = 0, mz = 0;
   if (L > R + .2) { mx = n.x; mz = n.z; } else if (L < R * .55) { mx = -n.x * .6; mz = -n.z * .6; }
@@ -7741,7 +7802,7 @@ function frame(now) {
     const act = gs === 'play';
     const pin = act && player.alive && !CINE.on ? playerInput(dt) : { move: { x: 0, z: 0 } };   // ムービーの間は操作できない
     if (pin.unlock) { setLock(null); toast('ロックを外しました'); sfx('tap'); } else if (pin.lock) cycleLock();
-    if (lockT && (!lockT.alive || lockT.pos.distanceTo(player.pos) > 26 * GIM.lockR(player) || GIM.unseen(lockT))) setLock(null);
+    if (lockT && (!lockT.alive || lockT.pos.distanceTo(player.pos) > 26 * GIM.lockR(player) || GIM.unseen(lockT) || GIM.afloat(lockT))) setLock(null);
     pin.face = lockT;
     player.update(dt, pin);
     const atk = act && mode === 'practice' && PRAC.atk && player.alive ? pracFoe() : null;   // れんしゅう：攻撃してくる1羽（「相手が攻撃する」のとき）
@@ -7778,12 +7839,13 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { GIM, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
+if (Net.mock) window.__dbg = { GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
+  shLite: liteOf,   // 影の間に使う かるい形（weight.js）
   step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); GIM.tick(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); player.gearTick(1 / 60); } } };
-function init() { buildWorld(); buildChests(); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
+function init() { const had = new Set(scene.children); buildWorld(); bakeWorld(had); buildChests(); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST, GIML: GIM.LABEL };
 function startPrev() {
