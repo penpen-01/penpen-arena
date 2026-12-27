@@ -140,12 +140,14 @@
     arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20 },
     rug: { x: 71, z: 80, r: 14, goal: 2.5 },
     boss: {
-      x: 5.5, z: 0, scale: 1, hp: 2700, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
-      intro: 5, walk: 2, turn: 2.1, wait: .85,
-      slam: { tell: 1, rest: 1.5, reach: 3.2, radius: 3, dmg: 15 },
+      x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1800, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
+      intro: 5, walk: 2, turn: 2.1, wait: .6,
+      slam: { tell: 1, rest: 1.5, reach: 3, radius: 2.6, dmg: 15 },
       rush: { tell: 1, rest: 1.7, speed: 12, dmg: 14 },
       toss: { tell: .8, rest: 1.3, flight: 1.2, dmg: 8 },
       triple: { tell: .8, gap: .25, stuck: 4, rest: .42, dmg: 10 },
+      jump: { tell: 1, rest: 1.6, height: 5, radius: 8, speed: 10, low: .42, dmg: 13 },
+      spin: { flank: 2, tell: .8, turn: .6, rest: 1.2, radius: 4, dmg: 12 },
     },
   };
   const PI = Math.PI, TOP = MAP.desk.top;
@@ -233,8 +235,9 @@
         dresser = buildDresser(G, materials);
         track = buildTrack(G, materials);
         rug = buildRug(G, materials);
-        boss = buildBoss(G, rug);
-        soldier = makeDanboru(G, tex);
+        const prints = enemyPrints(tex);
+        boss = buildBoss(G, rug, prints);
+        soldier = makeDanboru(G, tex, prints);
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
         rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
@@ -2505,11 +2508,11 @@
       const m = new T.Mesh(geo, M(color));
       m.position.set(0, y, z); king.add(m);
     }
-    piece(BX(5.4, 4.9, 4.3), 0x79442c, 2.6);
-    piece(BX(5.6, .45, 4.5), 0xc48830, 5.1);
-    piece(BX(.9, 1.2, .25), 0xf2b646, 4.5, 2.2);
-    piece(new T.SphereGeometry(1.9, 12, 8), 0x242a49, 7.15);
-    piece(cut(T, [[-1.35, 0], [-1.9, 1.6], [-.8, .65], [0, 1.8], [.8, .65], [1.9, 1.6], [1.35, 0]], 1.6), 0xe3a72d, 8.45);
+    piece(BX(4.8, 3.35, 4.3), 0x935933, 2.05);
+    piece(BX(4.9, .38, 4.4), 0xe5ad54, 3.61);
+    piece(BX(1.05, 1.04, .25), 0xf2b646, 3.35, 2.22);
+    piece(new T.SphereGeometry(1, 12, 8).scale(1.4, 1.42, 1.28), 0x30405a, 5.12);
+    piece(cut(T, [[-1.12, 0], [-1.42, 1.45], [-.68, .65], [0, 1.7], [.68, .65], [1.42, 1.45], [1.12, 0]], 1.6), 0xf4c368, 6.3);
 
     // 戦う間は門を閉じ、ラグの円周に光の壁を立てる。
     const wall = new T.Group(), colliders = [];
@@ -2587,188 +2590,355 @@
     return m;
   }
 
-  // ----- おもちゃ箱キング。足もとが原点、+z が正面。箱と顔は別々に動く -----
-  function makeKing(G) {
-    const T = G.THREE, { BX, toonMat, V3 } = G.util;
-    const mesh = new T.Group(), body = new T.Group();
-    mesh.name = 'king'; mesh.add(body); mesh.scale.setScalar(MAP.boss.scale);
-    const ink = toonMat(0xffffff, { vcol: true, shade: 0xa8a4c8 });
-    const gold = 0xffc448, brass = 0xbf732e, trim = 0xffe182, wood = 0x99512d, oak = 0xbf7942;
-    const dark = 0x482838, blue = 0x273253, navy = 0x161932, cream = 0xfff5dc, red = 0xd63438;
-    const ball = (x, y, z) => new T.SphereGeometry(1, 10, 6).scale(x, y, z);
-    const drum = (r, d) => new T.CylinderGeometry(r, r, d, 10).rotateX(PI / 2);
-    const jewel = (w, h, d) => new T.OctahedronGeometry(1).scale(w, h, d);
-    const paint = (parent, name, shapes, x = 0, y = 0, z = 0, outline = false) =>
-      part(G, parent, name, painted(T, shapes), ink, x, y, z, outline);
-    const emblem = cut(T, [[-.8,.48],[-.38,.1],[0,.68],[.38,.1],[.8,.48],[.61,-.33],[-.61,-.33]], .12);
-    const sides = [-1, 1];
-    // 木箱の前板と補強金具。前の小ぶたが下に開くと、中の歯車が見える。
-    const boards = [[BX(5.1, 3.82, 4.12), dark, 0, 3.15, 0]];
-    for (let i = 0; i < 5; i++) boards.push([BX(5.2, .67, 4.22), i % 2 ? wood : oak, 0, 1.76 + .7 * i, 0]);
-    for (const y of [1.35, 5]) boards.push([BX(5.5, .44, 4.5), gold, 0, y, 0]);
-    for (const s of sides) {
-      boards.push([BX(.32, 3.4, 4.4), gold, s * 2.51, 3.2, 0],
-        [BX(.24, 3.4, 4.36), 0x55516a, s * 1.57, 3.2, 0],
-        [BX(.69, .69, 4.58), brass, s * 2.43, 4.9, 0]);
-      // 側面の木目とロープの取っ手。
-      for (let i = 0; i < 5; i++) boards.push([BX(.08, .67, 3.48), i % 2 ? wood : oak, s * 2.67, 1.76 + .7 * i, 0]);
-      for (const z of [-.82, .82]) boards.push([drum(.25, .16).rotateY(PI / 2), brass, s * 2.74, 3.58, z]);
-      boards.push([new T.TorusGeometry(.82, .11, 5, 9, PI).rotateZ(PI).rotateY(PI / 2), trim, s * 2.81, 3.58, 0]);
-      for (const y of [1.91, 3.1, 4.36]) boards.push([drum(.083, .09), trim, s * 1.57, y, 2.18]);
-      for (const y of [1.35, 4.91]) boards.push([drum(.135, .1), trim, s * 2.45, y, 2.29]);
-    }
-    paint(body, 'chest', boards, 0, 0, 0, true).castShadow = true;
-    const hatch = paint(body, 'hatch', [
-      [BX(2.64, 2.93, .2), dark, 0, 1.46, 0], [BX(2.47, 2.8, .23), oak, 0, 1.46, 0],
-      [emblem, gold, 0, 1.32, .16], [BX(1.19, .12, .1), gold, 0, .8, .16],
-      [BX(1.05, .98, .32), brass, 0, 3.1, .08], [BX(.87, .82, .34), gold, 0, 3.1, .11],
-      [drum(.155, .08), navy, 0, 3.22, .28], [BX(.16, .31, .1), navy, 0, 3.02, .28],
-    ], 0, 1.78, 2.25);
-    const core = new T.Group();
-    core.name = 'king-core'; core.position.set(0, 3.15, 2.18); core.visible = false; body.add(core);
-    const teeth = [[drum(1.14, .16), navy, 0, 0, 0], [drum(.88, .22), gold, 0, 0, .08]];
-    for (let i = 0; i < 10; i++) {
-      const a = i * PI / 5;
-      teeth.push([BX(.33, .38, .19).rotateZ(-a), gold, .92 * Math.sin(a), .92 * Math.cos(a), .08]);
-    }
-    paint(core, 'cog', teeth);
-    part(G, core, 'light', drum(.7, .25), new T.MeshBasicMaterial({ color: 0x25eaff }), 0, 0, .16);
-    const spark = part(G, core, 'spark', jewel(.52, .65, .26), new T.MeshBasicMaterial({ color: 0xfffc98 }), 0, 0, .36);
-    part(G, core, 'halo', drum(1.26, .08), new T.MeshBasicMaterial({ color: 0x31efff, transparent: true,
-      opacity: .3, depthWrite: false, blending: T.AdditiveBlending }), 0, 0, .33);
-
-    // 短い足の外側に車輪、背中にマントと巻きかぎ。
-    const boots = [];
-    for (const s of sides) {
-      const foot = [[BX(1.74, 1.24, 3.51), blue, 0, .78, 0], [BX(1.8, .45, 3.68), brass, 0, .34, 0],
-        [BX(1.57, .44, 1.49), gold, 0, .57, 1.4]];
-      for (const z of [-1.27, 1.27]) {
-        foot.push([drum(.71, .62).rotateY(PI / 2), navy, s, .71, z],
-          [drum(.53, .64).rotateY(PI / 2), oak, s * 1.04, .71, z],
-          [drum(.21, .69).rotateY(PI / 2), gold, s * 1.07, .71, z]);
-      }
-      boots.push(paint(mesh, 'boot', foot, s * 1.54));
-    }
-    const cape = paint(body, 'cape', [
-      [cut(T, [[-2.37,0],[2.37,0],[3.18,-4.32],[1.5,-4.67],[0,-4.45],[-1.5,-4.67],[-3.18,-4.32]], .18), 0x982647, 0, 0, 0],
-      [BX(6.27, .15, .22), gold, 0, -4.12, 0],
-    ], 0, 5.39, -2.23);
-    const key = paint(body, 'wind-key', [[drum(.18, 1.3), brass, 0, 0, .51], [drum(.26, .4), gold, 0, 0, 0],
-      [new T.TorusGeometry(.5, .16, 5, 10), gold, 0, .56, 0],
-      [new T.TorusGeometry(.5, .16, 5, 10), gold, 0, -.56, 0]], 0, 3.2, -3.65);
-    const lid = paint(body, 'lid', [
-      [BX(5.14, .42, 4.12), wood, 0, 0, 2.06], [BX(5.42, .46, .32), gold, 0, 0, 4.04],
-      [BX(.3, .46, 4.1), gold, 2.54, 0, 2.05], [BX(.3, .46, 4.1), gold, -2.54, 0, 2.05],
-      [BX(4.48, .46, 3.31), oak, 0, 0, 2.07],
-    ], 0, 5.19, -2.12, true);
-    const toys = paint(body, 'toys', [
-      [BX(.83, .84, .85).rotateZ(.43), 0x4783ed, -2, 5.47, 1.37],
-      [ball(.58,.58,.58), gold, -1, 5.44, 1.43],
-      [BX(.8, .86, .86).rotateZ(-.5), 0x38b678, .08, 5.37, 1.57],
-      [ball(.58,.58,.58), red, 1.1, 5.56, 1.42],
-      [BX(.7, 1.12, .68).rotateZ(-.41), 0x5f70df, 2.01, 5.52, 1.28],
-    ]);
-
-    // 紺の頭に白いほお、黒い目と金のまゆ。王冠は横や後ろからも見えるように一周させる。
-    const head = paint(body, 'king-head', [
-      [ball(1.94, 1.82, 1.63), blue, 0, 0, 0], [ball(1.68, 2.08, 1.42), blue, 0, -1.87, 0],
-      [ball(1.4, 2.11, .9), cream, 0, -1.51, .7],
-    ], 0, 8.22, 0, true);
-    head.scale.y = .84;
-    head.castShadow = true;
-    const face = [], jewels = [[new T.CylinderGeometry(1.52, 1.38, .64, 12), gold, 0, .32, 0],
-      [new T.CylinderGeometry(1.42, 1.45, .12, 12), brass, 0, .04, 0]];
-    for (const s of sides) {
-      const brow = cut(T, [[.19,.05],[.76,.34],[1.86,.9],[1.71,.59],[2.15,.77],[1.68,.31],[.76,.15],[.19,-.08]], .16);
-      if (s < 0) brow.rotateY(PI);
-      face.push([ball(.91, .97, .63), cream, .68 * s, .06, 1.06],
-        [ball(.23, .325, .122), navy, .68 * s, .09, 1.67],
-        [ball(.072, .09, .056), 0xffffff, .68 * s - .04, .2, 1.77],
-        [brow, gold, 0, .34, 1.73]);
-    }
-    face.push([new T.CylinderGeometry(.01, .58, .72, 4).rotateX(PI / 2).scale(1,.61,1), gold, 0, -.27, 1.8]);
-    paint(head, 'face', face);
-    const beak = paint(head, 'beak', [[new T.CylinderGeometry(.02,.49,.65,4).rotateX(PI / 2).scale(1,.51,1),
-      0xe9892e, 0, 0, .31]], 0, -.43, 1.48);
-    for (let i = 0; i < 6; i++) {
-      const a = i * PI / 3, x = Math.sin(a), z = Math.cos(a);
-      jewels.push([cut(T, [[-.78,0],[0,1.03],[.78,0]], .15).rotateX(.28).rotateY(a), gold, x * 1.28, .54, z * 1.28],
-        [jewel(.24,.28,.16).rotateY(a), i % 2 ? 0x3099df : 0xe22554, x * 1.47, .41, z * 1.47],
-        [jewel(.16,.16,.16), trim, x * 1.56, 1.52, z * 1.56]);
-    }
-    const crown = paint(head, 'crown', jewels, 0, 1.28, 0, true);
-    crown.scale.y = .87;
-    const shield = paint(body, 'shield', [
-      [cut(T, [[0,1.99],[1.5,1.49],[1.31,-.92],[0,-2.04],[-1.31,-.92],[-1.5,1.49]], .38), gold, 0, 0, 0],
-      [cut(T, [[0,1.72],[1.23,1.28],[1.1,-.79],[0,-1.73],[-1.1,-.79],[-1.23,1.28]], .2), wood, 0, 0, .16],
-      [BX(.09, 2.93, .12), dark, 0, 0, .22], [emblem, gold, 0, .12, .32], [BX(1.18,.13,.12), gold, 0, -.48, .32],
-      [drum(.12, .18), brass, 1.25, 1.31, .16], [drum(.12, .18), brass, -1.25, 1.31, .16],
-    ], 0, 0, 0, true);
-
-    // 赤い蛇腹のピコハン。頭を軸に回し、柄を握る場所にヒレをつなぐ。
-    const mallet = [[BX(.36, 4.88, .36), oak, 0, -2.44, 0], [BX(.53,.25,.53), brass, 0,-4.8,0],
-      [drum(1, 2.02), gold, 0, 0, 0], [drum(1.02, 1.53), 0xffad25, 0, 0, 0]];
-    const points = Array.from({ length: 10 }, (_, i) => {
-      const r = i % 2 ? .38 : .78;
-      return [r * Math.sin(i * PI / 5), r * Math.cos(i * PI / 5)];
+  // 左半分はピコハン、右上は兵の盾、右下は段ボールの切り口。元の大きさで1枚に収める。
+  function enemyPrints(tex) {
+    const map = tex(256, 256, c => {
+      c.fillStyle = '#b98048';
+      c.fillRect(0, 0, 256, 256);
     });
-    for (const s of sides) {
-      mallet.push([drum(1.04, .81), 0x922845, 0, 0, s * 1.32], [cut(T, points, .08), trim, 0, 0, s * 1.78]);
-      for (let i = 0; i < 3; i++) mallet.push([drum(1.15, .18), red, 0, 0, s * (1.09 + i * .28)]);
+    function region(x, y, w, h) {
+      return (shapes, draw) => {
+        const c = map.image.getContext('2d');
+        c.save();
+        c.translate(x, y);
+        c.beginPath(); c.rect(0, 0, w, h); c.clip();
+        draw(c);
+        c.restore();
+        // 隣の色を拾わないよう、端の画素の中心までに収める。絵は左上、UV は左下が原点。
+        for (const shape of shapes) {
+          const uv = shape.attributes.uv;
+          for (let i = 0; i < uv.count; i++) {
+            const u = Math.min(1, Math.max(0, uv.getX(i))), v = Math.min(1, Math.max(0, uv.getY(i)));
+            uv.setXY(i, (x + .5 + (w - 1) * u) / 256, 1 - (y + .5 + (h - 1) * (1 - v)) / 256);
+          }
+        }
+        return map;
+      };
     }
-    // 側面の鋲と星。赤い部分は光らない塗装。
-    for (const s of sides) {
-      mallet.push([drum(1.04, .08), brass, 0, 0, s * .81]);
-      for (let i = -1; i <= 1; i++) mallet.push([jewel(.08,.08,.08), trim, .98 * Math.cos(i * .6), .98 * Math.sin(i * .6), s * .84]);
+    return { hammer: region(0, 0, 128, 256), shield: region(128, 0, 128, 160), edge: region(144, 192, 96, 32) };
+  }
+
+  // ----- おもちゃ箱キング。足もとが原点、+z が正面。動く単位ごとに部品をまとめる -----
+  function makeKing(G, prints) {
+    const T = G.THREE, { BX, toonMat, V3 } = G.util;
+    const mesh = new T.Group(), body = new T.Group(), sides = [-1, 1];
+    mesh.name = 'king'; mesh.add(body); mesh.scale.setScalar(MAP.boss.scale);
+    const ink = toonMat(0xffffff, { vcol: true, shade: 0xc2b1b2, gloss: .12 });
+    const gold = 0xf5c373, brass = 0xa76332, trim = 0xffdf89, wood = 0x955631, oak = 0xb4754c;
+    const dark = 0x502d22, blue = 0x344662, navy = 0x172134, white = 0xfffdf4, red = 0xe84b42;
+    const iron = 0x737780, steel = 0xb5b3ac, rope = 0xd9aa72;
+    const ball = (x, y, z, n = 8) => new T.SphereGeometry(1, n, n === 12 ? 6 : 4).scale(x, y, z);
+    const stone = (x,y,z) => new T.IcosahedronGeometry(1).scale(x,y,z);
+    const drum = (r, d, n = 10) => new T.CylinderGeometry(r, r, d, n).rotateX(PI / 2);
+    const pin = r => new T.CircleGeometry(r,8);
+    // 金属の上側に明るさを足し、下側は少し暗くする。飾りごとに材質を分けずに済む。
+    function paint(parent, name, shapes, x = 0, y = 0, z = 0, outline = false) {
+      const geo = painted(T, shapes), { tcol, position } = geo.attributes;
+      let start = 0;
+      for (const [shape, color, , cy] of shapes) {
+        const end = start + (shape.index || shape.attributes.position).count;
+        if ([gold,trim,iron,steel,brass,red,wood,oak,rope].includes(color)) {
+          shape.computeBoundingBox();
+          const { min, max } = shape.boundingBox;
+          for (let i = start; i < end; i++) {
+            const h = (position.getY(i)-cy-min.y) / (max.y-min.y || 1);
+            const k = .81+.29*h;
+            tcol.setXYZ(i, tcol.getX(i)*k, tcol.getY(i)*k, tcol.getZ(i)*k);
+          }
+        }
+        start = end;
+      }
+      return part(G, parent, name, geo, ink, x, y, z, outline);
     }
-    mallet.push([cut(T, points, .12).rotateY(PI / 2), trim, 1.01, 0, 0]);
-    const hammer = paint(body, 'hammer', mallet, 0, 0, 0, true);
+    const emblem = cut(T, [[-.6,.34],[-.25,.06],[0,.56],[.25,.06],[.6,.34],[.44,-.32],[-.44,-.32]], .09);
+    function spring(r, h, wire, turns) {
+      const path = [];
+      for (let i = 0; i <= turns * 8; i++) {
+        const a = i * PI / 4;
+        path.push(V3(r * Math.cos(a), h * i / (turns * 8), r * Math.sin(a)));
+      }
+      return new T.TubeGeometry(new T.CatmullRomCurve3(path), turns * 7, wire, 4);
+    }
+    function gear(r) {
+      const p = [];
+      for (let i = 0; i < 32; i++) {
+        const a = (i + .5) * PI / 16, d = i % 4 < 2 ? r : .77 * r;
+        p.push([Math.cos(a) * d, Math.sin(a) * d]);
+      }
+      return cut(T, p, .17);
+    }
+
+    // 台車の軸の外まで車輪を出す。木の芯、鉄のタイヤと金の軸受け。
+    const cart = [[BX(5.05,.5,4.55),wood,0,.73,0],[BX(5.1,.1,4.6),oak,0,.91,0]];
+    const wheels = [];
+    const wheel = paint(mesh, 'wheel', [
+      [drum(.66,.46,12),iron,0,0,0], [new T.CircleGeometry(.6,12),steel,0,0,.253],
+      [new T.CircleGeometry(.5,12),wood,0,0,.28], [BX(.06,.96,.04),dark,0,0,.306], [drum(.19,.18,6),gold,0,0,.34],
+    ]);
+    for (const s of sides) {
+      cart.push([BX(1.14,.53,4.66),iron,s * 1.95,.7,0]);
+      for (const end of sides) {
+        for (const x of [1.62,2.27]) cart.push([pin(.1).rotateY(end < 0 ? PI : 0),steel,s*x,.7,end*2.36]);
+        const tire = wheels.length ? wheel.clone() : wheel;
+        tire.position.set(s*2.78,.66,end*1.6);
+        if (tire !== wheel) mesh.add(tire);
+        wheels.push(tire);
+      }
+    }
+    paint(mesh, 'cart', cart);
+    const coil = paint(mesh, 'king-spring', [[spring(.87, 1, .13, 3),steel,0,0,0],
+      [new T.CylinderGeometry(1.05,1.05,.09,12),iron,0,0,0]]);
+    coil.visible = false;
+
+    // 前は鉄帯2本。角金具、背面のちょうつがいと、側面の縄を別の面に置く。
+    const chest = [[BX(4.5,2.7,4),dark,0,2.39,0]], straps = [];
+    for (let i = 0; i < 5; i++) chest.push([BX(4.58,.402,4.08),i%2 ? 0xab693e : oak,0,1.56+.42*i,0]);
+    for (const y of [1.17,3.61]) straps.push([BX(4.8,.38,4.3),gold,0,y,0]);
+    const corners = [[0,0],[.68,0],[.68,.26],[.59,.46],[.39,.63],[.23,.66],[0,.66]];
+    for (const s of sides) {
+      straps.push([BX(.35,2.14,.11),iron,s*1.1,2.4,2.08]);
+      chest.push(
+        [BX(.69,.57,.18),brass,s*1.16,3.81,-2.16],[BX(.73,.15,.23),gold,s*1.16,3.77,-2.21]);
+      for (const y of [1.65,2.4,3.15]) chest.push([pin(.085),steel,s*1.1,y,2.17]);
+      for (const end of sides) {
+        straps.push([BX(.37,2.16,.37),gold,s*2.19,2.4,end*1.93]);
+        for (const y of [1.17,3.61]) {
+          const corner = cut(T, corners,.15);
+          if (s > 0) corner.rotateY(PI);
+          if (y > 2) corner.rotateX(PI);
+          straps.push([corner,0xffd27b,s*2.42,y > 2 ? 3.85 : .93,end*2.19]);
+          for (const x of [.98,2.18]) chest.push([pin(.105).rotateY(end < 0 ? PI : 0),brass,s*x,y,end*(x > 2 ? 2.29 : 2.18)]);
+          chest.push([pin(.1).rotateY(s*PI/2),brass,s*2.43,y,end*1.05]);
+        }
+        chest.push([drum(.31,.21,8).rotateY(PI/2),brass,s*2.36,2.71,end*.91],
+          [new T.CircleGeometry(.22,8).rotateY(s*PI/2),trim,s*2.51,2.71,end*.91]);
+      }
+      chest.push([new T.TorusGeometry(.91,.14,5,10,PI).scale(1,.81,1).rotateZ(PI).rotateY(PI/2),rope,s*2.56,2.71,0]);
+      for (let i = 1; i < 10; i+=2) {
+        const a = i*PI/10;
+        chest.push([new T.CylinderGeometry(.15,.15,.048,5,1,true).rotateX(a+.29),wood,s*2.56,2.71-.74*Math.sin(a),.91*Math.cos(a)]);
+      }
+    }
+    paint(body, 'fittings', straps, 0,0,0,true);
+    paint(body, 'chest', chest).castShadow = true;
+
+    // 鍵穴と月桂樹は前板に直接付け、一緒に引っ込める。
+    const lock = [[cut(T,[[-.56,.51],[.56,.51],[.56,-.29],[0,-.58],[-.56,-.29]],.19),gold,0,1.13,.18],
+      [cut(T,[[-.15,-.24],[-.075,0],[-.15,.08],[-.15,.21],[-.08,.29],[.08,.29],[.15,.21],[.15,.08],[.075,0],[.15,-.24]],.06),navy,0,1.13,.32]];
+    const crest = [[emblem.clone().scale(.78,.69,1),gold,0,-.11,0],[BX(.63,.09,.1),gold,0,-.46,0]];
+    for (const s of sides) {
+      crest.push([new T.TorusGeometry(.71,.035,3,6,1.65).rotateZ(-1.49).rotateY(s < 0 ? PI : 0),gold,0,.02,0]);
+      for (let i = 0; i < 4; i++) {
+        const a = .36+i*.4;
+        for (const k of sides) crest.push([new T.CircleGeometry(1,5).scale(.062,.15,1).translate(0,.1,0).rotateZ(s*(a-PI/2+k*.62)),
+          trim,s*.71*Math.sin(a),.02-.71*Math.cos(a),.05]);
+      }
+    }
+    const hatch = paint(body,'hatch',lock,0,2.23,2.15,true);
+    paint(hatch,'laurel',crest);
+    const core = new T.Group();
+    core.name = 'king-core'; core.position.set(0,2.39,2.19); core.visible = false; body.add(core);
+    paint(core, 'cog', [[drum(.98,.12,12),navy,0,0,0],[gear(.92),gold,0,0,.14]]);
+    part(G, core, 'light', drum(.5,.14), new T.MeshBasicMaterial({ color: 0x25eaff }), 0,0,.24);
+    const spark = part(G, core, 'spark', new T.OctahedronGeometry(.36), new T.MeshBasicMaterial({ color: 0xfffc98 }), 0,0,.33);
+    part(G, core, 'halo', drum(1,.08,12), new T.MeshBasicMaterial({ color: 0x31efff, transparent: true,
+      opacity: .3, depthWrite: false, blending: T.AdditiveBlending }), 0,0,.36);
+    const key = paint(body, 'wind-key', [[drum(.18,1.35),gold,0,0,.64],[drum(.36,.21),brass,0,0,1.22],
+      [BX(.27,.68,.43),gold,0,0,0], ...sides.map(s => [new T.TorusGeometry(.36,.133,4,9).rotateY(PI/2),gold,0,s*.52,0])],
+    0,2.43,-3.29);
+
+    // かまぼこ形の木ぶた。手前の縁が頭の後ろに来るよう、ちょうつがいから起こす。
+    const arch = Array.from({ length: 11 }, (_,i) => [-1.18*Math.sin(i*PI/10),1.29*(1-Math.cos(i*PI/10))]);
+    const cover = [[cut(T,arch,4.2).rotateY(-PI/2),wood,0,0,0],[BX(4.26,.19,.21),gold,0,2.51,0]];
+    for (const s of sides) {
+      cover.push([cut(T,arch,.22).rotateY(-PI/2),gold,s*2.17,0,0],
+        [cut(T,arch,.08).scale(.78,.8,1).rotateY(-PI/2),oak,s*2.31,.26,0]);
+      for (const i of [2,5,8]) cover.push([pin(.082).rotateY(s*PI/2),brass,s*2.32,arch[i][1]*.9+.129,arch[i][0]*.9]);
+      for (const i of [3,5,7]) cover.push([BX(.035,i===5 ? 2.01 : 1.64,.03),wood,s*2.38,1.29,-.47-(i-5)*.16]);
+    }
+    for (const s of sides) {
+      cover.push([cut(T,arch,.16).scale(1.052,.96,1).rotateY(-PI/2),gold,s*1.38,.049,-.032]);
+    }
+    for (const i of [2,4,6,8]) cover.push([BX(4.19,.045,.035),dark,0,arch[i][1],arch[i][0]-.038]);
+    const lid = paint(body,'lid',cover,0,3.75,-2);
+    const toys = paint(body, 'toys', [
+      [BX(.68,.87,.72).rotateZ(.39),red,-1.8,4,.87], [BX(.72,.75,.7).rotateZ(.26),0x3975c2,-1.55,4,1.64],
+      [ball(.49,.49,.49),0xffd52f,-.74,3.97,1.62], [BX(.77,.75,.67).rotateZ(.45),0x5faf54,.1,3.77,1.55],
+      [gear(.73),gold,1.07,3.9,1.66], [pin(.37),navy,1.07,3.9,1.78],[pin(.28),steel,1.07,3.9,1.81],
+      [spring(.235,1.24,.065,4).rotateZ(-.35),steel,1.66,3.86,1.08],
+      [ball(.5,.5,.5),red,1.77,3.88,.15], [BX(.77,.9,.72).rotateX(-.39),0x4a89c9,1.61,3.96,-.93],
+      [spring(.24,1.17,.07,3).rotateZ(.43),iron,-1.71,3.83,-.48],
+      [gear(.63),gold,-.98,4.02,-1.5],[pin(.31).rotateY(PI),iron,-.98,4.02,-1.63],
+      [BX(.69,.65,.6).rotateZ(.55),0x3ca660,1.01,4.11,-1.52],
+      [stone(.47,.44,.47),red,.12,3.97,-1.68],
+    ],0,0,0);
+
+    // 顔の白い部分をくちばしの下でつなぎ、まゆの下に黒い切れ長の縁を残す。
+    const mask = ball(1.235,.88,.77,12), vertices = mask.attributes.position;
+    for (let i=0; i<vertices.count; i++) {
+      const x = Math.abs(vertices.getX(i)), y = vertices.getY(i);
+      if (y > .2) vertices.setY(i,y + .2 - .77*Math.max(0,1-x/.42));
+    }
+    mask.computeVertexNormals();
+    const head = paint(body, 'king-head', [
+      [ball(1.43,1.38,1.3,12),blue,0,0,0], [ball(1.29,1.32,1.08),blue,0,-1.36,0],
+      [ball(1.05,1.12,.67),white,0,-1.4,.54], [mask,white,0,-.092,.78],
+    ], 0,5.4,.12,true);
+    head.castShadow = true;
+    const brows = [], eyes = [], closed = [], drops = [];
+    for (const s of sides) {
+      const brow = cut(T, [[.19,.23],[.43,.44],[.98,.65],[1.41,.73],[1.74,1],[1.57,.67],[1.77,.78],
+        [1.55,.51],[1.32,.43],[.93,.41],[.5,.29],[.19,.15]],.13);
+      if (s < 0) brow.rotateY(PI);
+      const pos = brow.attributes.position;
+      for (let i=0; i<pos.count; i++) pos.setZ(i,pos.getZ(i)-.38*pos.getX(i)**2);
+      brow.computeVertexNormals();
+      brows.push([brow,gold,0,0,1.64]);
+      eyes.push([ball(.298,.305,.078).rotateY(s*.49),navy,s*.67,.17,1.425],[ball(.22,.242,.069).rotateY(s*.49),gold,s*.685,.166,1.475],
+        [stone(.067,.102,.034),0xfff0a0,s*.67,.14,1.535],
+        [BX(.91,.087,.096).rotateZ(s*.42).rotateY(s*.4),navy,s*.586,.305,1.526]);
+      closed.push([BX(.42,.073,.09).rotateZ(s*.57),navy,s*.65,.18,1.53],
+        [BX(.42,.073,.09).rotateZ(-s*.28),navy,s*.67,.027,1.53]);
+      for (const dy of [0,.47]) drops.push([new T.ConeGeometry(.105,.46,5).rotateZ(s*(1.91+dy)),0x8fe8ff,s*1.61,dy,1]);
+    }
+    paint(head, 'brows', brows,0,0,0,true);
+    const face = paint(head,'face',eyes), blink = paint(head,'closed',closed), sweat = paint(head,'sweat',drops);
+    const bill = new T.ConeGeometry(.49,.58,4).rotateX(PI/2).scale(1,.56,1);
+    paint(head, 'bill', [[bill,gold,0,0,0]],0,-.15,1.82,true);
+    const beak = paint(head,'beak',[[bill.clone().scale(.91,.82,1),0xcd782e,0,0,.27]],0,-.24,1.54,true);
+
+    // 王冠は5つの山と谷を交互につなぐ。
+    const rim = [], gems = [];
+    for (let i = 0; i < 10; i++) {
+      const a = i*PI/5, x = Math.sin(a), z = Math.cos(a), peak = i%2 === 0;
+      const radius = peak ? 1.41 : 1.23, y = !peak ? .57 : i === 0 ? 1.505 : 1.32;
+      rim.push(V3(1.15*x,0,1.15*z), V3(radius*x,y,radius*z));
+      if (peak) gems.push([ball(.14,.14,.14),trim,1.41*x,y,1.41*z]);
+      const r = peak ? .219 : .095, h = peak ? .51 : .31, ruby = i === 0 || i === 4 || i === 6;
+      gems.push([pin(r+.041).rotateY(a),dark,x*1.265,h,z*1.265],
+        [pin(r).rotateY(a),ruby ? 0xda3543 : 0x3482cc,x*1.295,h,z*1.295]);
+      if (peak) gems.push([pin(.055).rotateY(a),white,x*1.32-.067*z,h+.075,z*1.32+.067*x]);
+    }
+    const band = new T.BufferGeometry().setFromPoints(rim);
+    const indices = [];
+    for (let i = 0; i < rim.length; i+=2) {
+      const j = (i+2)%rim.length;
+      indices.push(i,j,i+1,j,j+1,i+1);
+    }
+    band.setIndex(indices); band.computeVertexNormals();
+    // 谷からのぞく奥の山は内側なので暗くする。
+    const lining = band.clone().scale(.974,1,.974);
+    lining.setIndex(indices.slice().reverse()); lining.computeVertexNormals();
+    const crown = paint(head,'crown',[[band,gold,0,0,0],[lining,brass,0,0,0],
+      [new T.CylinderGeometry(1.21,1.19,.135,12,1,true),brass,0,.03,0],
+      [new T.CylinderGeometry(1.22,1.22,.075,12,1,true),trim,0,.13,0]],0,.955,0);
+    paint(crown,'jewels',gems);
+
+    const outline = [[0,1.86],[1.21,1.44],[1.12,-.65],[.87,-1.1],[0,-1.86],[-.87,-1.1],[-1.12,-.65],[-1.21,1.44]];
+    const shieldParts = [[cut(T,outline,.3),gold,0,0,0],[cut(T,outline,.38).scale(.82,.84,1),wood,0,0,0],
+      [emblem,gold,0,.23,.29],[BX(.82,.12,.09),gold,0,-.27,.29],[BX(.44,.4,.58),brass,0,0,-.38]];
+    for (const x of [-.55,0,.55]) shieldParts.push([BX(.041,x ? 2.39 : 2.96,.05),dark,x,.094,.208]);
+    for (const [x,y] of outline) shieldParts.push([pin(.082),brass,x*.906,y*.91,.19]);
+    const shield = paint(body,'shield',shieldParts,0,0,0,true);
+
+    // ピコハンの頭を横軸にする。蛇腹は細い赤い段と、その間の暗い谷。
+    const mallet = [[new T.CylinderGeometry(.18,.16,4.04,8),oak,0,-1.98,0],
+      [new T.CylinderGeometry(.26,.24,.23,8),iron,0,-3.94,0],[new T.CylinderGeometry(.24,.24,.14,8),gold,0,-3.76,0],
+      [new T.CylinderGeometry(.25,.25,2.01,8),brass,0,-.04,0],[new T.CylinderGeometry(.23,.23,.16,8),iron,0,.99,0]];
+    const points = Array.from({ length: 10 }, (_, i) => {
+      const r = i%2 ? .305 : .64;
+      return [r*Math.sin(i*PI/5), r*Math.cos(i*PI/5)];
+    });
+    const barrel = (r, d) => drum(r,d,10).rotateY(PI/2);
+    for (const s of sides) {
+      mallet.push([barrel(.795,.21),gold,s*.734,0,0],[new T.CylinderGeometry(.78,.78,.69,10,1,true).rotateZ(PI/2),0x9d3034,1.17*s,0,0],
+        [cut(T,points,.075).rotateY(s*PI/2),trim,1.58*s,0,0]);
+      for (let i = 0; i < 3; i++) mallet.push([barrel(.86,.158),red,s*(.95+i*.23),0,0]);
+      for (let i = 0; i < 6; i++) {
+        const a = i*PI/3;
+        mallet.push([pin(.073).rotateX(-a),brass,s*.73,.809*Math.sin(a),.809*Math.cos(a)]);
+      }
+    }
+    const hammer = paint(body,'hammer',mallet,0,0,0);
     hammer.castShadow = true;
-    const arm = painted(T, [[ball(.53,.62,.56), blue, 0, .46, 0],
-      [new T.CylinderGeometry(.58,.58,.09,10), gold, 0, .7, 0],
-      [ball(.65,.29,.68), brass, 0, .06, 0]]);
-    const right = part(G, body, 'right', arm, ink, -2.39, 5.1, .15);
-    const left = part(G, body, 'left', arm, ink, 2.39, 5.1, .15);
-    const dir = V3(), up = V3(0, 1, 0);
-    function reach(wing, target, offset) {
-      dir.set(0, offset, 0).applyQuaternion(target.quaternion).add(target.position).sub(wing.position);
+    // 円筒の表裏に1回ずつ、どちら側からも文字が読める向きで巻く。
+    const label = new T.CylinderGeometry(.755,.755,1.31,12,1,true,-PI/2).toNonIndexed();
+    const uv = label.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const a = uv.getX(i)*2, u = uv.getY(i), back = i >= uv.count/2;
+      uv.setXY(i,back ? 1-u : u,back ? a-1 : 1-a);
+    }
+    const stamp = prints.hammer([label], c => {
+      const g = c.createLinearGradient(0,0,0,256);
+      g.addColorStop(0,'#ac632c'); g.addColorStop(.32,'#ffe59b'); g.addColorStop(.65,'#f4be60'); g.addColorStop(1,'#ac632c');
+      c.fillStyle = g; c.fillRect(0,0,128,256);
+      c.strokeStyle = c.fillStyle = '#542b1b'; c.lineWidth = 4; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(44,67); c.lineTo(54,76); c.lineTo(64,62); c.lineTo(74,76); c.lineTo(84,67);
+      c.lineTo(80,87); c.lineTo(48,87); c.closePath(); c.stroke();
+      c.textAlign = 'center';
+      for (const [word, size, y] of [['KING',40,128],['100t',51,177]]) {
+        c.font = '900 '+size+'px '+FONT; c.lineWidth = 1.8;
+        c.strokeText(word,64,y,114); c.fillText(word,64,y,114);
+      }
+    });
+    part(G,hammer,'king-100t',label.rotateZ(-PI/2),toonMat(0xffffff,{ map:stamp, shade:0xc09879 }),0,0,0);
+
+    // 肩から握りまでを1としてヒレを伸ばす。革の肩当てと二重の縄も一緒に回す。
+    const wing = [[ball(.48,.62,.46),blue,0,.55,0],
+      [new T.CylinderGeometry(.53,.44,.3,8),wood,0,.19,0],
+      [new T.CylinderGeometry(.55,.55,.046,8),gold,0,.36,0],
+      [new T.CylinderGeometry(.46,.46,.04,8,1,true),brass,0,.05,0]];
+    for (const y of [.64,.72]) wing.push([new T.TorusGeometry(.46,.064,4,8).rotateX(PI/2).scale(1,.51,1),rope,0,y,0]);
+    for (const s of sides) wing.push([pin(.085).rotateY(s*PI/2),gold,s*.51,.21,0]);
+    const right = paint(body,'right',wing,-1.99,4.44,.9);
+    const left = part(G,body,'left',right.geometry,ink,1.99,4.44,.9);
+    const dir = V3(), up = V3(0,1,0);
+    function reach(wing, target, offset, z) {
+      dir.set(0,offset,z).applyQuaternion(target.quaternion).add(target.position).sub(wing.position);
       wing.scale.y = dir.length();
       wing.quaternion.setFromUnitVectors(up, dir.normalize());
     }
-    function pose(t, step, raise, hit, run, throwUp, stuck, wobble, roar) {
-      body.position.y = .11 * Math.abs(step) + .06 * Math.sin(t * 3) - .46 * run - .28 * hit;
-      body.rotation.z = .028 * step + .18 * wobble;
-      boots[0].position.set(-1.54, .34 * Math.max(0, step), .53 * step);
-      boots[1].position.set(1.54, .34 * Math.max(0, -step), -.53 * step);
-      head.position.y = 8.22 - run * .85 - throwUp * 1.86;
-      head.rotation.x = .18 + .28 * hit - .26 * roar;
-      beak.rotation.x = .14 + .72 * roar + .21 * raise;
-      cape.rotation.x = .24 + .21 * run + .06 * Math.sin(4 * t);
-      key.rotation.z = 1.5 * t + 2 * step;
-      lid.rotation.x = -1.38 - throwUp * .69 - .42 * stuck + .05 * Math.sin(t * 4);
-      toys.position.y = .54 * throwUp;
-      // 前板は箱の二重底へ引き込む。開いた上ぶたやハンマーとは重ねない。
-      hatch.scale.y = 1 - .94 * stuck;
-      hatch.position.y = 1.78 - .5 * stuck;
+    let roll = 0;
+    function pose(t, step = 0, raise = 0, hit = 0, run = 0, throwUp = 0, stuck = 0, wobble = 0,
+      roar = 0, spin = 0, bounce = 0, travel = 0) {
+      body.position.y = .05*Math.abs(step) - .24*run - .11*hit;
+      body.rotation.z = .022*step + .115*wobble;
+      roll += travel / .66;
+      for (const tire of wheels) tire.rotation.set(roll,Math.sign(tire.position.x)*PI/2,0);
+      coil.visible = bounce > 0;
+      coil.position.y = .5 - bounce;
+      coil.scale.y = bounce;
+      key.rotation.z = roll + 1.5*t;
+      head.position.y = 5.4 + .046*Math.sin(t*3) - run*.67 - throwUp*2.48;
+      head.scale.setScalar(1 - .73*throwUp);
+      head.rotation.x = .12*hit - .19*roar;
+      head.rotation.z = stuck*.14;
+      face.visible = !stuck; blink.visible = sweat.visible = !!stuck;
+      sweat.scale.setScalar(1 + .25*(t*4%1));
+      beak.rotation.x = .1 + .64*roar + .26*raise + .71*stuck;
+      lid.rotation.x = .29 - throwUp*.65 - .35*stuck + .035*Math.sin(t*4);
+      toys.position.y = .6*throwUp;
+      hatch.visible = !stuck;
       core.visible = !!stuck;
-      core.rotation.z = t * 2.7;
-      spark.scale.setScalar(1 + .23 * Math.sin(t * 9));
-      shield.position.set(4.04 - 2.4 * run, 4.35 + run * .42 - .55 * hit, 1.36 + 1.35 * run);
-      shield.rotation.set(.05, .52 * (1 - run), -.09 + .06 * step);
-      hammer.position.set((-4.94 + .49 * raise) * (1 - hit) - .48 * hit, 6.92 + .24 * step + 2.86 * raise - 4.72 * hit - .6 * stuck,
-        1.25 + .41 * raise + (MAP.boss.slam.reach - .4) * hit);
-      hammer.rotation.set(.12 - .4 * raise + 1.94 * hit, -.73 + 1.81 * hit, .32 * (1 - hit), 'YXZ');
-      reach(right, hammer, -3.68); reach(left, shield, 0);
+      core.rotation.z = t*2.7;
+      spark.scale.setScalar(1 + .23*Math.sin(t*9));
+      const brace = run*(1-spin);
+      shield.position.set(4.01 - 2.78*brace + .37*spin, 2.64 + .42*brace - .32*hit - .46*spin, 2.53 + .61*brace - 2.3*spin);
+      shield.rotation.set(.08,.32*(1-brace)+spin*1.19,.14+.06*step);
+      hammer.position.set(-4.02 + .27*raise + 3.36*hit-1.02*stuck,5.15+.2*step+1.94*raise-3.39*hit-.26*stuck,
+        3.7-.74*raise+(MAP.boss.slam.reach-3.7)*hit);
+      hammer.rotation.set(.02*(1-hit),.64+2.03*hit-.43*stuck,.3+.39*raise+1.27*hit,'YXZ');
+      reach(right,hammer,-2.73,0); reach(left,shield,0,-.45);
     }
-    pose(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    pose(0);
     return { mesh, pose, body, hammer, shield, toys, lid, crown, core };
   }
 
   // 紹介の間は人形だけ。スキップでも最後まで見ても onEnd から同じ状態で戦い始める。
-  function buildBoss(G, rug) {
+  function buildBoss(G, rug, prints) {
     const b = MAP.boss, scale = b.scale, x = MAP.rug.x + b.x, z = MAP.rug.z + b.z;
     const name = 'おもちゃ箱キング', sub = '子供部屋の王さま';
-    const yaw = Math.atan2(GATE.x - x, GATE.z - z), model = makeKing(G);
+    const yaw = Math.atan2(GATE.x - x, GATE.z - z), model = makeKing(G, prints);
     const stage = new G.THREE.Group();
     stage.position.set(x, 0, z); stage.rotation.y = yaw; stage.visible = false;
     stage.add(model.mesh); G.solo.root.add(stage);
@@ -2778,12 +2948,12 @@
       if (!G.player.alive) return;
       stage.visible = false;
       rug.seal();
-      model.pose(0, 0, 0, 0, 0, 0, 0, 0, 0);
+      model.pose(0);
       king = G.enemy.add({
-        name, x, z, yaw, mesh: model.mesh, hp: b.hp, r: 3 * scale, h: 10.8 * scale, // 見上げるカメラの基準は王冠の先
+        name, x, z, yaw, mesh: model.mesh, hp: b.hp, r: b.r * scale, h: b.h * scale, // 見上げるカメラの基準は王冠の先
         weight: 50, armor: true, bar: false, pose: false,
         data: attack.data, update: attack.update,
-        onHit(h) { if (h.player && model.core.visible) h.dmg *= 2; },
+        onHit(h) { if (h.player && h.front && model.core.visible) h.dmg *= 2; },
         onDie() {
           downAt = G.clock;
           attack.cancel();
@@ -2802,10 +2972,10 @@
       // 門を動かしても正面に回りこむ。最初は足もとから、次に王冠まで見上げる。
       const point = (u, h, v) => ({ x: x + scale * (u * Math.cos(yaw) + v * Math.sin(yaw)), y: h * scale,
         z: z + scale * (v * Math.cos(yaw) - u * Math.sin(yaw)) });
-      G.cine.shot({ from: point(8, .7, 7), to: point(4, 1.5, 9), look: point(0, 2, 0),
-        lookTo: point(0, 7.1, 0), fov: 45, fovTo: 52, t: b.intro * .37 });
-      G.cine.shot({ from: point(-2.3, 2.45, 12.2), to: point(1.6, 3.1, 10), look: point(-.55, 7, 0),
-        lookTo: point(0, 7.2, 0), fov: 63, fovTo: 61, t: b.intro * .63 });
+      G.cine.shot({ from: point(7, .6, 6), to: point(3, 1.25, 9), look: point(0, 1.8, 0),
+        lookTo: point(0, 5.25, 0), fov: 45, fovTo: 52, t: b.intro * .37 });
+      G.cine.shot({ from: point(-2, 1.95, 12.5), to: point(1.2, 2.5, 11.1), look: point(-.55, 4.85, 0),
+        lookTo: point(0, 5.05, 0), fov: 63, fovTo: 61, t: b.intro * .63 });
     }
     function retire() {
       // 本体が敵を消した後も、回の片づけで形と材質が見つかるよう原型の置き場に戻す。
@@ -2830,9 +3000,9 @@
       const t = G.clock - downAt;
       if (t < 1.5) {
         const m = model;
-        m.lid.rotation.x = -1.5 - t * 3;
+        m.lid.rotation.x = .3 - t * 3;
         m.body.rotation.x = -t * .66;
-        m.crown.position.y = 1.28 + 9 * t - 5 * t * t;
+        m.crown.position.y = .95 + 9 * t - 5 * t * t;
         m.crown.rotation.z = t * 4;
         m.toys.position.y = 11 * t - 10 * t * t;
         m.toys.position.z = t * 7;
@@ -2853,7 +3023,7 @@
   // 赤は予告だけ。どの攻撃も、光った瞬間にねらいを固定してから出す。
   function kingAttacks(G, model) {
     const T = G.THREE, { V3, clamp, ease, toonMat, BX } = G.util;
-    const b = MAP.boss, { scale, slam, rush, toss, triple } = b, rug = MAP.rug;
+    const b = MAP.boss, { scale, slam, rush, toss, triple, jump, spin } = b, rug = MAP.rug;
     const fx = new T.Group(); G.solo.root.add(fx);
     const warn = new T.MeshBasicMaterial({ color: 0xff362d, transparent: true, depthWrite: false });
     const circle = new T.RingGeometry(.91, 1, 36).rotateX(-PI / 2);
@@ -2871,9 +3041,10 @@
     });
     ring.visible = stripe.visible = wave.visible = false;
     const d = { phase: 'walk', move: '', time: 0, count: 0 };
-    const point = V3(), from = V3(), velocity = V3();
-    const strike = { r: 3.35 * scale, arc: 160, dmg: rush.dmg, kb: 6, cd: 5 };
-    let waveTime = 0, stride = 0, sinceTriple = 0;
+    const point = V3(), from = V3(), velocity = V3(), takeoff = V3();
+    const strike = { r: (b.r + .35) * scale, arc: 160, dmg: rush.dmg, kb: 6, cd: 5 };
+    let waveTime = 0, stride = 0, sinceTriple = 0, flank = 0, repeats = 0;
+    let spinStart = 0, spent = false;
     function cancel() {
       for (const a of toys) {
         if (a.shot?.alive) a.shot.end();
@@ -2884,7 +3055,7 @@
     }
     function phase(e, next) {
       d.phase = next; d.time = 0;
-      e.state = next === 'tell' || next === 'charge' ? 'attack' : 'idle';
+      e.state = next === 'tell' || next === 'charge' || next === 'spin' ? 'attack' : 'idle';
       e.vel.set(0, 0, 0);
     }
     function warnMove(e) {
@@ -2900,6 +3071,18 @@
         stripe.scale.set(strike.r * 2, 1, length);
         stripe.rotation.y = e.yaw; stripe.visible = true;
         point.x += dx * e.r; point.z += dz * e.r;
+      } else if (d.move === 'jump' || d.move === 'spin') {
+        spent = false;
+        if (d.move === 'jump') {
+          // 壁側にもペンペン1羽の幅を空ける。着地点はこの瞬間のまま。
+          const x = G.player.pos.x - rug.x, z = G.player.pos.z - rug.z;
+          const k = Math.min(1, (rug.r - e.r - 1.2) / (Math.hypot(x, z) || 1));
+          point.set(rug.x + x*k, .09, rug.z + z*k);
+          takeoff.copy(e.pos);
+        }
+        ring.position.copy(point);
+        ring.scale.setScalar(d.move === 'jump' ? e.r : spin.radius * scale);
+        ring.visible = true;
       } else if (d.move === 'toss') {
         const p = G.player.pos, offset = (d.count % 2 ? 3 : -3) * scale;
         for (let i = 0; i < toys.length; i++) {
@@ -2923,8 +3106,10 @@
     function throwToys(e) {
       // 着地点から初速を逆算。弾が消えるまで次を出さず、同時に2個まで。
       const grav = 20 * scale, t = toss.flight;
-      from.set(e.pos.x + Math.sin(e.yaw) * 1.5 * scale, 6 * scale, e.pos.z + Math.cos(e.yaw) * 1.5 * scale);
+      const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
       for (const a of toys) {
+        const side = a === toys[0] ? -.74 : .55;
+        from.set(e.pos.x + (dx + dz*side)*scale, 4.18*scale, e.pos.z + (dz - dx*side)*scale);
         velocity.copy(a.target.position).sub(from).divideScalar(t);
         velocity.y += grav * t / 2;
         a.mesh.visible = true;
@@ -2934,10 +3119,33 @@
       G.fx.sfx('swing', e);
       phase(e, 'flight');
     }
+    // ジャンプの衝撃は広がる輪が通る瞬間に一度だけ判定する。
+    function expand(dt, e) {
+      const landing = d.move === 'jump';
+      const duration = landing ? jump.radius / jump.speed : .43;
+      const radius = scale * (landing ? jump.radius : slam.radius);
+      const before = wave.scale.x;
+      waveTime = Math.max(0,waveTime - dt);
+      wave.visible = waveTime > 0;
+      wave.material.opacity = Math.min(1, 2*waveTime/duration);
+      wave.scale.setScalar(radius*(1-waveTime/duration));
+      if (!landing || spent) return;
+      const p = G.player.pos, c = wave.position, dist = Math.hypot(p.x-c.x,p.z-c.z);
+      if (dist < before-.45 || dist > wave.scale.x+.45) return;
+      spent = true;
+      G.enemy.area(c,wave.scale.x,{ from:e, dmg:jump.dmg, kb:6, hgt:jump.low*scale });
+    }
+    function land(e) {
+      ring.visible = false;
+      wave.position.copy(ring.position); wave.scale.setScalar(0);
+      wave.visible = true; wave.material.opacity = 1; waveTime = jump.radius / jump.speed;
+      G.fx.shake(.23); G.fx.sfx('slam',e); G.fx.puff(e.pos,0xffdc82,12);
+      phase(e,'rest');
+    }
     function smash(e) {
       const multi = d.move === 'triple';
       ring.visible = false;
-      wave.position.copy(ring.position); wave.visible = true; waveTime = .43;
+      wave.position.copy(ring.position); wave.scale.setScalar(.01); wave.visible = true; waveTime = .43;
       G.enemy.area(ring.position, slam.radius * scale, { from: e, dmg: multi ? triple.dmg : slam.dmg, kb: 5.5 });
       G.fx.shake(.19); G.fx.sfx('slam', e);
       G.fx.sparks(ring.position, 0xffc948, 12, 6);
@@ -2945,38 +3153,45 @@
       else if (d.count < 3) phase(e, 'gap');
       else {
         phase(e, 'stuck');
-        G.solo.top = 'いまだ！ ダメージ 2ばい';
+        G.solo.top = 'まえの はぐるまを たたこう！ 2ばい';
         G.fx.sfx('chargeFull', e);
       }
     }
     function update(dt, e) {
       const p = G.player.pos, x = p.x - e.pos.x, z = p.z - e.pos.z, dist = Math.hypot(x, z);
       e.vel.set(0, 0, 0);
-      if (!G.player.alive || e.busy) { cancel(); phase(e, 'walk'); return; }
-      d.time += dt;
-      if (wave.visible) {
-        waveTime -= dt;
-        wave.visible = waveTime > 0;
-        wave.material.opacity = Math.max(0, waveTime / .43);
-        wave.scale.setScalar(scale * (.7 + 3.3 * (1 - wave.material.opacity)));
+      if (!G.player.alive || e.busy) {
+        e.fly = false; flank = 0;
+        model.pose(G.clock);
+        cancel(); phase(e, 'walk'); return;
       }
-      let step = 0, raise = 0, hit = 0, run = 0, throwUp = 0, stuck = 0, wobble = 0;
+      d.time += dt;
+      if (wave.visible) expand(dt,e);
+      let step = 0, raise = 0, hit = 0, run = 0, throwUp = 0, stuck = 0, wobble = 0, swingShield = 0, bounce = 0;
       const t = d.time, move = d.move;
+      // 横と後ろに居続けた時間。攻撃中なら終わってから反撃し、正面に戻れば取り消す。
+      // 正面の左右70度はコアをねらえる範囲。そこから外に回り込んだら数える。
+      const atSide = dist <= spin.radius * scale && x * Math.sin(e.yaw) + z * Math.cos(e.yaw) < .34 * dist;
+      flank = atSide && d.phase !== 'spin' && !e.fly ? flank + dt : 0;
       if (d.phase === 'walk') {
-        const angle = e.face(p.x, p.z, b.turn, dt);
-        if (dist > 4.4 * scale && angle < .55) {
+        const counter = flank > 0 && !(move === 'spin' && repeats >= 2);
+        const angle = counter ? PI : e.face(p.x, p.z, b.turn, dt);
+        if (dist > 3.7 * scale && angle < .55) {
           e.vel.set(x, 0, z).setLength(b.walk * scale);
           const before = Math.floor(stride / PI);
           stride += dt * 5;
           step = Math.sin(stride);
           if (Math.floor(stride / PI) !== before) { G.fx.shake(.05); G.fx.sfx('slam', e, .28); }
         }
-        if (t + 1e-6 >= b.wait && angle < .14) {
+        if (t + 1e-6 >= b.wait && (angle < .14 || counter && flank + 1e-6 >= spin.flank)) {
           const close = dist <= (slam.reach + slam.radius * .84) * scale;
-          if (e.hp <= e.max / 2 && move !== 'triple' && (close || sinceTriple >= 2)) d.move = 'triple';
+          if (counter) d.move = 'spin';
+          else if (move === 'toss') d.move = 'jump';
+          else if (e.hp <= e.max / 2 && move !== 'triple' && (close || sinceTriple >= 2)) d.move = 'triple';
           else if (close && move !== 'slam' && move !== 'triple') d.move = 'slam';
-          else if (move === 'rush' || move === 'slam') d.move = 'toss';
+          else if (move === 'rush' || move === 'slam' || move === 'triple') d.move = 'toss';
           else d.move = 'rush';
+          repeats = move === d.move ? repeats + 1 : 1;
           sinceTriple = d.move === 'triple' ? 0 : sinceTriple + 1;
           d.count = 0;
           warnMove(e);
@@ -2987,6 +3202,22 @@
         if (move === 'rush') {
           run = ease(k);
           if (k === 1) { stripe.visible = false; phase(e, 'charge'); G.fx.sfx('go', e); }
+        } else if (move === 'jump') {
+          // 最初の2割で縮み、残りを放物線で移動。体の当たりも一緒に上げる。
+          const u = Math.max(0,(k-.2)/.8);
+          run = Math.min(1,k*5) * (1-u);
+          e.fly = k < 1; e.vy = 0;
+          if (u > 0) e.pos.lerpVectors(takeoff,ring.position,ease(u));
+          e.pos.y = 4*u*(1-u)*jump.height*scale;
+          bounce = Math.min(e.pos.y/scale,1.65)*(1-u*.8);
+          if (k === 1) land(e);
+        } else if (move === 'spin') {
+          run = ease(k);
+          swingShield = ease(Math.max(0,4*k-3));
+          if (k === 1) {
+            spinStart = e.yaw;
+            ring.visible = false; phase(e,'spin'); G.fx.sfx('swing',e);
+          }
         } else if (move === 'toss') {
           throwUp = ease(k);
           wobble = Math.sin(t * 30) * .26;
@@ -2997,6 +3228,18 @@
           hit = swing + (move === 'triple' && d.count > 1 ? 1 - ease(Math.min(1, k * 2)) : 0);
           if (k === 1) { smash(e); stuck = +(d.phase === 'stuck'); }
         }
+      } else if (d.phase === 'spin') {
+        const k = Math.min(1,(t+1e-6)/spin.turn);
+        e.yaw = spinStart + 2*PI*k;
+        run = 1-ease(Math.min(1,k*6));
+        swingShield = 1;
+        // 盾が通ったときだけ。当たらなくても、ガード・回避した相手を再判定しない。
+        const facing = x*Math.cos(e.yaw) - z*Math.sin(e.yaw);
+        if (!spent && dist <= spin.radius*scale+.45 && facing >= .91*dist) {
+          spent = true;
+          G.enemy.area(e.pos,spin.radius*scale,{ from:e, dmg:spin.dmg, kb:6, hgt:2 });
+        }
+        if (k === 1) { e.yaw = spinStart; phase(e,'rest'); }
       } else if (d.phase === 'charge') {
         const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
         run = 1; step = Math.sin(t * 17);
@@ -3032,16 +3275,18 @@
           run = 1 - ease(Math.min(1, k * 2));
           wobble = Math.sin(t * 11) * (1 - k);
           if (k < .42) e.vel.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)).multiplyScalar(2.2);
-        } else if (move !== 'toss') hit = 1 - ease(k);
+        } else if (move === 'spin') swingShield = 1 - ease(k);
+        else if (move === 'jump') run = .7*(1 - ease(k));
+        else if (move !== 'toss') hit = 1 - ease(k);
         if (k === 1) phase(e, 'walk');
       }
-      model.pose(G.clock, step, raise, hit, run, throwUp, stuck, wobble, 0);
+      model.pose(G.clock, step, raise, hit, run, throwUp, stuck, wobble, 0, swingShield, bounce, e.vel.length()*dt/scale);
     }
     return { data: d, update, cancel };
   }
 
   // ----- ダンボール兵。+z が正面。顔とテープは箱の面に直接描く -----
-  function makeDanboru(G, tex) {
+  function makeDanboru(G, tex, prints) {
     const T = G.THREE, { BX, toonMat } = G.util;
     const model = new T.Group();
     const shade = 0xc5b2aa, kraft = toonMat(0xc99f68, { shade }), dark = toonMat(0xb98a52, { shade });
@@ -3091,12 +3336,6 @@
     part(G, model, 'tail', new T.ConeGeometry(.12, .27, 4), kraft, 0, .31, -.38).rotation.x = -1.99;
 
     // 前から見える切り口だけに、段ボールの波を描く。
-    const edge = toonMat(0xffffff, { shade, map: tex(96, 32, c => {
-      c.fillStyle = '#d5a56c'; c.fillRect(0, 0, 96, 32);
-      c.strokeStyle = '#926039'; c.lineWidth = 4; c.beginPath();
-      for (let i = 0; i <= 8; i++) c.lineTo(i * 12, i % 2 ? 27 : 5);
-      c.stroke(); c.strokeRect(0, 0, 96, 32);
-    }) });
     const crest = cut(T, [[-.14, 0], [-.08, .13], [0, .16], [0, .1], [.12, .14], [.12, 0]], .064);
     const foot = cut(T, [[-.28, 0], [.12, 0], [.12, .19], [-.05, .19], [-.05, .08], [-.28, .08]], .2);
     for (const geo of [crest, foot]) {
@@ -3108,6 +3347,12 @@
         else uv.setXY(i, .5 + z / .2, y / .08);
       }
     }
+    const edge = toonMat(0xffffff, { shade, map: prints.edge([crest, foot], c => {
+      c.fillStyle = '#d5a56c'; c.fillRect(0, 0, 96, 32);
+      c.strokeStyle = '#926039'; c.lineWidth = 4; c.beginPath();
+      for (let i = 0; i <= 8; i++) c.lineTo(i * 12, i % 2 ? 27 : 5);
+      c.stroke(); c.strokeRect(0, 0, 96, 32);
+    }) });
     part(G, head, 'crest', crest, edge, 0, .275, 0).rotation.y = PI / 2;
     const wing = cut(T, [[-.1, .04], [.1, .04], [.1, -.32], [.047, -.46], [-.047, -.46], [-.1, -.32]], .08);
     for (const side of [-1, 1]) {
@@ -3124,7 +3369,7 @@
     for (let i = 0; i < uv.count; i++) {
       uv.setXY(i, position.getZ(i) > 0 ? .5 + position.getX(i) / .49 : 0, .5 + position.getY(i) / .67);
     }
-    const cross = tex(128, 160, c => {
+    const cross = prints.shield([shield], c => {
       c.fillStyle = '#a67340'; c.fillRect(0, 0, 128, 160);
       c.fillStyle = '#d2a56e'; c.beginPath(); c.moveTo(9, 9); c.lineTo(119, 9); c.lineTo(119, 116);
       c.lineTo(64, 151); c.lineTo(9, 116); c.fill();
