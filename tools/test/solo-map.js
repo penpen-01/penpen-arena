@@ -186,7 +186,10 @@ room(async (page, ok) => {
     return { districts, trees, fronts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
       signs: ['gate-key','exit-crown'].every(name => root.getObjectByName(name).children[0].material.fog === false) };
   });
-  ok(!survey.crawls.length, '床の迷路にほふくのくぐり道がない', survey.crawls.slice(0,10));
+  const doors = [[-10,2],[60.5,6]];
+  ok(survey.crawls.length===18 && survey.crawls.every(([x,z]) =>
+    doors.some(([u,v]) => Math.abs(x-u)<=.5 && Math.abs(z-v)<=.5)),
+    '床でほふくになるのは机とベッドの入口だけ',survey.crawls);
   ok(survey.districts.length === 5, '地区は5つ');
   const bad = survey.trees.filter(t => !t.clear || !t.shape || !t.solid);
   ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・全段が見た目と同じ当たり', bad);
@@ -232,7 +235,7 @@ room(async (page, ok) => {
       grove:forest,
       books,
       studio:[...books,[-6,81],[-2,86],[12.5,86],[12.5,79],[30,79]],
-      site:[...north,[38,24.8],[45,27],[45.5,32.5],[55,32.5]],
+      site:[...north,[45.5,24.8],[45.5,27],[45.5,32.5],[55,32.5]],
     };
     return Object.entries(paths).map(([key,path]) => {
       const G = PenGame, P = __start(-16.5,35), t = __dbg.clock;
