@@ -1888,8 +1888,9 @@
     const caged = items.find(k => k.cage);
     let taken = 0, until = 0;
     const badge = document.createElement('div');
+    // 上からの位置は index.html の #solo-key（体力のパネルの下。スティックの上は本体のダッシュのボタンが使う）。
     badge.id = 'solo-key'; badge.setAttribute('aria-label', 'かぎ');
-    badge.style.cssText = 'position:absolute;left:calc(12px + var(--sl));top:51%;height:28px;display:flex;align-items:center;' +
+    badge.style.cssText = 'position:absolute;left:calc(12px + var(--sl));height:28px;display:flex;align-items:center;' +
       'padding:0 9px 0 3px;color:#ffdc74;font-size:15px;font-weight:900;background:#152b50dd;border-radius:16px;pointer-events:none;z-index:3';
     badge.innerHTML = '<svg width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="#ffcc48" stroke-width="3">' +
       '<circle cx="21" cy="11" r="5"/><path d="M18 14L7 25M9 23l3 3M12 20l3 3"/></svg><span></span>';
