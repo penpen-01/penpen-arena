@@ -82,12 +82,12 @@
     const d = Math.hypot(P.pos.x - GUARD.x, P.pos.z - GUARD.z);
     if (d > GUARD.r + .7) run.guardOk = true;
     else if (d < GUARD.r && run.guardOk && P.ground) {
-      run.guardOk = false; if (foe) foe.remove();
+      run.guardOk = false; if (foe) { foe.data.clear(); foe.remove(); }
       const A = GUARD.area; P.pos.set(A.x, 0, A.z + GUARD.from); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = Math.PI; if (G.heal) G.heal(999);
       foe = guard.spawn({ x: A.x, z: A.z + GUARD.at, yaw: 0 });
     }
-    if (foe && foe.alive && !inGuard(P.pos, 8)) { foe.remove(); foe = null; }   // 広場をはなれたら、しまう
-    if (foe && inGuard(P.pos, 8)) G.solo.top = foe.alive ? 'とっしんを よけて うしろを たたこう' : 'たおした！（台に もう一度 乗ると また 出る）';
+    if (foe && foe.alive && !inGuard(P.pos, 8)) { foe.data.clear(); foe.remove(); foe = null; }   // 広場をはなれたら、しまう
+    if (foe && inGuard(P.pos, 8)) G.solo.top = foe.alive ? 'こうげきを よけて うしろを たたこう' : 'たおした！（台に もう一度 乗ると また 出る）';
   }
   // 8 高いらせんスライダー（30m）。周の数を台で選ぶ
   let bigSl = null, bigMesh = null, bigMat = null, bigN = 0;
