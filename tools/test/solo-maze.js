@@ -117,7 +117,7 @@ const out = __dirname + '/out/';
       layouts.every(list => {
         const deep = list.filter(e => e[3] > 62 || (e[1] > 36 && e[1] < 65));
         return deep.length >= 7 && new Set(deep.map(e => e[0])).size === 3 &&
-          list.some(e => e[1] >= 12 && e[1] <= 34 && e[2] > 12) &&
+          list.some(e => e[0] === 'けしごむ砲兵' && e[1] >= 12 && e[1] <= 34 && e[2] >= 6) &&
           list.some(e => e[1] >= 67 && e[2] > 10);
       }), '奥の3種・城とタンスの砲兵・種で配置を再現', layouts[0]);
     const arrival = await ev(() => {
@@ -320,7 +320,7 @@ const out = __dirname + '/out/';
       return { top: G.solo.top, locked: G.solo.root.getObjectByName('rug-door').visible,
         arrow: G.solo.root.getObjectByName('shelf-arrow').visible, x: G.player.pos.x };
     });
-    ok(goal.top === 'かぎが たりない 0/2' && goal.locked && goal.arrow && goal.x === 50.5,
+    ok(goal.top === 'かぎが たりない 0/3' && goal.locked && goal.arrow && goal.x === 50.5,
       '鍵なしでは門が開かず矢印が出る（開錠とクリアは solo-boss.js）', goal);
     await open(true);
     const shifted = await measure();

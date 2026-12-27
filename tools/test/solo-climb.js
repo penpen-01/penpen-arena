@@ -21,6 +21,24 @@ function paths() {
     for (let i=0; i<55; i++) __step(1);
     if (G.solo.root.getObjectByName('summit-cage').visible) throw Error('かごが開かない');
   };
+  // 城：西の門の前 → 階段 → 見晴らし台（隊長たちは倒したことにして、塔の階段が出るのを待つ）→ 塔の鍵。登った高さを返す。
+  window.__castle = () => {
+    const P = PenGame.player, levels = [];
+    const deck = () => { PenGame.enemy.clear(); __walk(21.3,48.4); for (let i=0; i<220; i++) __step(1); };
+    for (const [x,z,h] of [[7.5,46],[17,46],[17.6,49.2],[20.3,48.6],[20.3,38.3,6],[31.7,38.3],[31.8,51.9],[21.3,51.9,11.4],
+      deck,[28.5,42.4],[28.5,35.1],[34.8,35.1],[34.8,38.3],[31.7,38.3,19]].map(a => a.call ? [a] : a)) {
+      if (x.call) { x(); continue; }
+      __walk(x,z);
+      if (h) { if (Math.abs(P.pos.y-h)>.05) throw Error('城を登れない '+P.pos.toArray()); levels.push(h); }
+    }
+    return levels;
+  };
+  // 移動を省いて、城の鍵だけ取る。
+  window.__castleKey = () => {
+    const G = PenGame, p = G.player.pos, step = n => { for (let i=0; i<n; i++) __step(1); };
+    p.set(21.3,11.4,48.4); G.player.vy = 0; step(2); G.enemy.clear(); step(220);
+    p.set(31.7,19,38.3); G.player.vy = 0; step(1);
+  };
   window.__dresser = () => {
     for (const [x,z] of [[68.2,44.2],[70.8,44.2],[70.8,23.2],[75,23.2],[84,23.2],[84,48]]) __walk(x,z);
   };
@@ -102,7 +120,7 @@ if (require.main === module) room(async (page,ok) => {
     } finally { PenGame.heal = heal; }
   });
   ok(climb.levels.join()==='7,14.2,21.4,26,30,35.8,43' && climb.crawl>60 && climb.chest && climb.ledges===0 &&
-    climb.ladders.join()==='17,43' && climb.flights.map(h => +h.toFixed(2)).join()==='17,18.47,19.93' && climb.bounce && climb.key==='かぎ 1/2' &&
+    climb.ladders.join()==='17,43' && climb.flights.map(h => +h.toFixed(2)).join()==='17,18.47,19.93' && climb.bounce && climb.key==='かぎ 1/3' &&
     climb.amounts.join()==='30', '本棚を床から鍵まで登る（各段と合計の秒数）',climb);
   ok(climb.checkpoints.every((h,i) => Math.abs(h-climb.levels[i])<.01), '到達した段まで戻りのはしごが延びる',climb.checkpoints);
   const retry = await page.evaluate(() => {
@@ -252,13 +270,13 @@ if (require.main === module) room(async (page,ok) => {
     const raising = cage.position.y>43 && cage.visible && key.visible;
     tick(30);
     __walk(-39,68);
-    const taken = !key.visible && !cage.visible && document.querySelector('#solo-key').textContent==='1/2';
+    const taken = !key.visible && !cage.visible && document.querySelector('#solo-key').textContent==='1/3';
     P.pos.set(-39,35.8,65); tick(1);
     P.pos.set(-39,43,65); tick(100);
     const done = !top().length && !signs().length;
     __start(-39,65,43);
     const reset = G.solo.root.getObjectByName('shelf-key').visible && G.solo.root.getObjectByName('summit-cage').visible &&
-      document.querySelector('#solo-key').textContent==='0/2' && G.solo.top.endsWith('1/3');
+      document.querySelector('#solo-key').textContent==='0/3' && G.solo.top.endsWith('1/3');
     return {results,max,moving,blocked,locked,asleep,safe,raising,taken,done,reset};
   });
   ok(event.results.map(r => r.kinds.join('')).join()==='400,320,320,122' && event.results.every(r => r.warning && r.title) &&
@@ -270,19 +288,21 @@ if (require.main === module) room(async (page,ok) => {
     const hud = await page.evaluate(() => {
       const G = PenGame, P = __start(50.4,86), arrow = G.solo.root.getObjectByName('shelf-arrow');
       const points = (x,z) => arrow.visible && Math.abs(arrow.rotation.y-Math.atan2(x-arrow.position.x,z-arrow.position.z))<.01;
+      const back = () => { P.pos.set(50.4,0,86); P.vy = 0; __step(1); };
       const nearest = points(68.2,23);
-      P.pos.set(84,26,48); __step(1);
-      P.pos.set(50.4,0,86); __step(1);
+      P.pos.set(84,26,48); __step(1); back();
+      const next = points(7.5,46);
+      __castleKey(); back();
       const badge = document.querySelector('#solo-key'), b = badge.getBoundingClientRect();
       const overlaps = [...document.querySelectorAll('.btn,#joy,#slots,#hp,#top,#pausebtn,#map')].filter(el => {
         const a = el.getBoundingClientRect();
         return a.width && a.height && a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
       }).map(el => el.id);
-      return {nearest,shelf:points(-35.4,75.5),locked:G.solo.top==='かぎが たりない 1/2',count:badge.textContent,
+      return {nearest,next,shelf:points(-35.4,75.5),locked:G.solo.top==='かぎが たりない 2/3',count:badge.textContent,
         fits:b.width>0 && b.left>=0 && b.right<=innerWidth && b.top>=0 && b.bottom<=innerHeight,overlaps};
     });
-    ok(hud.nearest && hud.shelf && hud.locked && hud.count==='1/2' && hud.fits && !hud.overlaps.length,
-      width+'×'+height+' 鍵の数と門の矢印（近いタンス→残った本棚）',hud);
+    ok(hud.nearest && hud.next && hud.shelf && hud.locked && hud.count==='2/3' && hud.fits && !hud.overlaps.length,
+      width+'×'+height+' 鍵の数と門の矢印（近いタンス→城→残った本棚）',hud);
   }
   await page.setViewportSize({width:844,height:390});
 
@@ -319,42 +339,29 @@ if (require.main === module) room(async (page,ok) => {
   });
   ok(aim,'3冊目の上にいると砲兵がねらう');
 
+  // 一方通行（テラス → 城壁）。城から乗れないことは solo-castle.js。
   const ride = await page.evaluate(() => {
-    const G = PenGame, P = __start(13,54.5,20,true), p = P.pos;
+    const G = PenGame, P = __start(-26,63,30,true), p = P.pos;
     G.enemy.clear();
-    const mesh = G.solo.root.getObjectByName('high-lift');
-    const cols = G.col.list, moving = cols.filter(c => c.mv), floor = moving.find(c => c.hw===1.5 && c.hd===1.5);
-    const obstacles = cols.filter(c => !c.mv && c.k!==2 && c.h>9 && c.x1>=-25 && c.x0<=13 && c.z1>=52 && c.z0<=66);
-    const rows = [];
-    let start = G.clock;
-    for (const sign of [-1,1]) {
-      const initial = sign<0 ? 10.2 : -22.2, dest = sign<0 ? -22.2 : 10.2;
-      __walk(initial,mesh.position.z);
-      let air = 0, drift = 0, touch = 0, minGap = Infinity, jumped = false, depart;
-      for (let i=0; i<1100; i++) {
-        const jump = i===330;
-        __step(1,0,0,jump);
-        if (!depart && Math.abs(floor.cx-initial)>.0001) depart = G.clock;
-        if (!P.ground) air++;
-        if (air>10 && P.ground) jumped = true;
-        drift = Math.max(drift,Math.hypot(p.x-floor.cx,p.z-floor.cz));
-        for (const c of obstacles) {
-          const gap = Math.hypot(Math.max(0,c.x0-floor.x1,floor.x0-c.x1),Math.max(0,c.z0-floor.z1,floor.z0-c.z1));
-          if (c.h===26 && c.z1===54) minGap = Math.min(minGap,gap);
-          if (gap<.001 && c.h>floor.lo && c.lo<floor.h+1.6) touch++;
-        }
-        if (Math.abs(floor.cx-dest)<.0001) break;
-      }
-      const arrival = G.clock, top = floor.h, y = p.y;
-      __walk(dest+sign*3,mesh.position.z);
-      rows.push({wait:+(depart-start).toFixed(2),travel:+(arrival-depart).toFixed(2),top,y,exit:p.y,
-        jump:jumped,drift:+drift.toFixed(3),touch,gap:+minGap.toFixed(2)});
-      start = arrival;
+    const cols = G.col.list, floor = cols.filter(c => c.mv).find(c => c.hw===1.5 && c.hd===1.5);
+    const obstacles = cols.filter(c => !c.mv && c.k!==2 && c.h>5 && c.x1>=-25 && c.x0<=13 && c.z1>=49 && c.z0<=66);
+    __walk(-22.2,63);
+    let start = G.clock, air = 0, drift = 0, touch = 0, minGap = Infinity, jumped = false, depart;
+    for (let i=0; i<1400 && Math.abs(floor.cx-10.8)>.0001; i++) {
+      __step(1,0,0,i===330);
+      if (!depart && floor.cx>-22.19) depart = G.clock;
+      if (!P.ground) air++; else if (air>10) jumped = true;
+      drift = Math.max(drift,Math.hypot(p.x-floor.cx,p.z-floor.cz));
+      // 本棚の踊り場（26m）とは 1m 以上あける
+      for (const c of obstacles) if (c.h===26 && c.z1===54) minGap = Math.min(minGap,Math.hypot(Math.max(0,c.x0-floor.x1,floor.x0-c.x1),Math.max(0,c.z0-floor.z1,floor.z0-c.z1)));
+      for (const c of obstacles) if (c.x0<floor.x1 && c.x1>floor.x0 && c.z0<floor.z1 && c.z1>floor.z0 && c.h>floor.lo+.01 && c.lo<floor.h+1.6) touch++;
     }
-    return rows;
+    const row = {wait:+(depart-start).toFixed(2),travel:+(G.clock-depart).toFixed(2),top:floor.h,y:p.y,jumped,drift:+drift.toFixed(3),touch,gap:+minGap.toFixed(2)};
+    __walk(13.8,51);
+    return {...row,exit:p.y};
   });
-  ok(ride.every((r,i) => r.top===(i ? 20 : 30) && Math.abs(r.y-r.top)<.01 && r.exit===r.top && r.jump &&
-    r.drift<.2 && Math.abs(r.wait-2)<.04 && !r.touch && r.gap>=1 && Math.abs(r.travel-14)<.1),'リフトを往復し、跳んでも運ばれる。踊り場まで1m以上',ride);
+  ok(ride.wait<1.2 && ride.travel>10 && ride.travel<20 && ride.top===6 && ride.y===6 && ride.exit===6 && ride.jumped && ride.drift<.6 && !ride.touch && ride.gap>=1,
+    '高所リフト：テラスで乗ると城壁へ下りる。跳んでも置いていかれず、何にも当たらない',ride);
 
   const clear = await page.evaluate(() => {
     const G = PenGame;
@@ -434,9 +441,9 @@ if (require.main === module) room(async (page,ok) => {
         if (name==='c2-stairs') G.enemy.clear();
         __step(2);
       } else {
-        const P = __start(13,54.5,20,true);
-        G.enemy.clear(); __walk(10.2,54.5);
-        for (let i=0; i<510; i++) __step(1);
+        const P = __start(-22.2,63,30,true);
+        G.enemy.clear();
+        for (let i=0; i<400; i++) __step(1);
         from = [P.pos.x+4,P.pos.y+2.8,P.pos.z-1];
       }
       __dbg.fx(2); __dbg.camTick(2);

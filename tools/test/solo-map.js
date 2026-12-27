@@ -9,7 +9,7 @@ room(async (page, ok) => {
     const spawns = PenGame.enemy.list.map(e => ({name:e.name, x:e.pos.x, z:e.pos.z}));
     for (const e of PenGame.enemy.list.slice()) e.damage(1e5);
     for (let i=0; i<180; i++) __step(1);
-    const respawns = PenGame.enemy.list.filter(e => e.alive).length;
+    const respawns = PenGame.enemy.list.filter(e => e.alive && !(e.pos.y>11 && e.pos.x>19 && e.pos.x<34)).length; // 城の隊長たち3体は、始まる前は攻撃が効かない
     __start(-16.5, 35);
     __dbg.camTick(1);
     const G = PenGame, root = G.solo.root;
@@ -179,17 +179,17 @@ room(async (page, ok) => {
     const distance = Math.hypot(gate.x - ramp.cx, gate.z - ramp.z1);
     const fog = G.scene.fog;
     // タンスは折り返しの一番上（z=23）の奥を避け、天板の手前の縁を見る。
-    const views = [['shelf',-31.8,19,34.5], ['castle',11.8,19.5,54], ['dresser',71.85,26,31]].map(([name,x,y,z]) => {
+    const views = [['shelf',-31.8,19,34.5], ['castle',16.2,14,53.6], ['dresser',71.85,26,31]].map(([name,x,y,z]) => {
       const p = new G.THREE.Vector3(-16.5, 3, 35), to = new G.THREE.Vector3(x,y,z);
       return [name, root.getObjectByName(name).visible, p.distanceTo(to), G.enemy.sees(p, to)];
     });
     return { districts, trees, fronts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
       signs: ['gate-key','exit-crown'].every(name => root.getObjectByName(name).children[0].material.fog === false) };
   });
-  const doors = [[-10,2],[60.5,6]];
-  ok(survey.crawls.length===18 && survey.crawls.every(([x,z]) =>
+  const doors = [[-10,2],[60.5,6],[26.25,47.25]];
+  ok(survey.crawls.length===22 && survey.crawls.every(([x,z]) =>
     doors.some(([u,v]) => Math.abs(x-u)<=.5 && Math.abs(z-v)<=.5)),
-    '床でほふくになるのは机とベッドの入口だけ',survey.crawls);
+    '床でほふくになるのは机・ベッド・城の入口だけ',survey.crawls);
   ok(survey.districts.length === 5, '地区は5つ');
   const bad = survey.trees.filter(t => !t.clear || !t.shape || !t.solid);
   ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・全段が見た目と同じ当たり', bad);
@@ -329,7 +329,7 @@ room(async (page, ok) => {
     ['floor', [-16.5, 35], [-16.5, 4.5, 28], [-8, 3.6, 54]],
     ['shelf', [-18, 36], [2, 6, 28], [-37, 21, 54]],
     ['arena', [49, 86], [31, 20, 95], [70, 4, 80]],
-    ['castle', [13, 55, 20], [9, 25, 59], [28, 6, 37]],
+    ['castle', [21.3, 48.4, 11.4], [5, 24, 66], [26, 9, 43]],
     ['key', [-39, 65, 43], [-42, 48, 70], [9, 8, 45]],
     ['d1',[42,12],[40,3.45,17],[45,2.3,5]],
     ['d2',[-14,48],[-19,3.45,45],[-7,2.35,49]],
@@ -405,17 +405,15 @@ room(async (page, ok) => {
 
   await page.evaluate(require('./solo-climb.js'));
   const climb = await page.evaluate(() => {
-    const P = __start(9,38);
+    __start(7.5,46);
     PenGame.enemy.clear();
-    __walk(28,38,true); const wall = P.pos.y;
-    __walk(28,55,true); const keep = P.pos.y;
-    __walk(13,55,true); const tower = P.pos.y;
+    const castle = __castle();
     const Q = __start(68.2,21.5);
     PenGame.enemy.clear();
     __dresser();
-    return [wall,keep,tower,Q.pos.y];
+    return [...castle,Q.pos.y];
   });
-  ok(climb.join() === '6,12,20,26', '城壁→2段目→西塔、引き出し→天板', climb);
+  ok(climb.join() === '6,11.4,19,26', '城壁→見晴らし台→塔、引き出し→天板', climb);
 
   await page.setViewportSize({ width: 667, height: 375 });
   const route = await page.evaluate(() => {
@@ -439,12 +437,17 @@ room(async (page, ok) => {
       [12.5,79],[30,79],[31,85],[42,86],[50.4,86]]) __walk(x,z);
     const door = G.solo.root.getObjectByName('rug-door');
     __step(65);
-    const locked = door.visible && !door.position.y && G.solo.top==='かぎが たりない 1/2';
+    const locked = door.visible && !door.position.y && G.solo.top==='かぎが たりない 1/3';
     const path = [[50.55,55],[57.95,55],[57.95,46],[65.8,46],[65.8,21.5],[68.2,21.5]];
     for (const point of path) __walk(...point);
     __dresser();
     const both = document.querySelector('#solo-key').textContent;
     for (const point of [[84,23.2],[70.8,23.2],[70.8,44.2],[68.2,44.2],...path.reverse(),[50.4,86]]) __walk(...point);
+    // 城へ。帰りは見晴らし台の落とし口から中庭へ下りて、南の門から出る。
+    for (const point of [[42,86],[31,85],[30,79],[23,79],[23,71],[23,57],[23,53],[17.6,52.6]]) __walk(...point);
+    __castle();
+    const all = document.querySelector('#solo-key').textContent;
+    for (const point of [[34.8,38.3],[34.8,35.1],[28.5,35.1],[28.5,42.4],[21,45.1],[17.5,45.1],[17.6,52.6],[23,53],[23,57],[23,71],[23,79],[30,79],[31,85],[42,86],[50.4,86]]) __walk(...point);
     __step(22);
     const moving = door.visible && door.position.y < 0;
     __step(80);
@@ -452,10 +455,10 @@ room(async (page, ok) => {
     for (let i = 0; i < 200 && !G.cine.active; i++) __step(1,.95,-.3);
     const intro = G.cine.active;
     if (intro) document.querySelector('#cine-skip').click();
-    return { levels,time,top,badge,turn,ladder,floor,locked,both,moving,open,intro,boss:G.boss.enemy?.name };
+    return { levels,time,top,badge,turn,ladder,floor,locked,both,all,moving,open,intro,boss:G.boss.enemy?.name };
   });
   ok(route.levels.join() === '7,14.2,21.4,26,30,35.8,43' && route.badge &&
-    route.top === 'かぎ 1/2' && route.turn && route.ladder && route.floor[1] === 0, '床から鍵までの秒数と帰りのはしご', route);
-  ok(route.locked && route.both==='2/2' && route.moving && route.open && route.intro && route.boss === 'おもちゃ箱キング',
-    '本棚の鍵だけでは閉まっている。タンスの鍵も集めて門へ歩き、紹介ムービーからボス戦へ');
+    route.top === 'かぎ 1/3' && route.turn && route.ladder && route.floor[1] === 0, '床から鍵までの秒数と帰りのはしご', route);
+  ok(route.locked && route.both==='2/3' && route.all==='3/3' && route.moving && route.open && route.intro && route.boss === 'おもちゃ箱キング',
+    '本棚の鍵だけでは閉まっている。タンスと城の鍵も集めて門へ歩き、紹介ムービーからボス戦へ');
 }).catch(err => { console.error(err); process.exitCode = 1; });

@@ -153,7 +153,7 @@ if (require.main === module) room(async (page, ok) => {
             c.fillStyle = '#ffdaad'; c.fillText(label + ' ' + h + 'm〜', i * 339 + 69, 1230);
           }
           for (const [x,z,label] of [[-35.4,75.5,'本だなの入口'],[-39,68,'かぎ 43m'],[52,86,'門'],
-            [-16.5,35,'坂の下'],[13,55,'西の塔 20m'],[70,39,'タンス'],[0,0,'つくえ 12m']]) {
+            [-16.5,35,'坂の下'],[31.7,38.3,'城の塔 19m'],[70,39,'タンス'],[0,0,'つくえ 12m']]) {
             const a = x * 10 + 480, b = z * 10 + 160;
             c.fillStyle = '#172942'; c.fillRect(a - 14, b - 19, c.measureText(label).width + 58, 38);
             c.fillStyle = '#ffe166'; c.beginPath(); c.arc(a, b, 8, 0, 2 * Math.PI); c.fill();
