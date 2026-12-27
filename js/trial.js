@@ -15,6 +15,8 @@
   //   → 幅 2.2 → 3・半透明（opacity）・入口を らせんの接線の向きの まっすぐ（lead）にした（前は まん中の塔の上から出て すぐ直角に曲がり、そこで止まっていた。塔の上に柵もなかった）
   const BIG = { x: -13, z: 20, r: 6.5, h: 30, w: 3, lead: 3, opacity: .55, opts: [1.5, 2, 3, 4], first: 3, padZ: 4, padX: [-7, -10, -13, -16], pr: .8 };
   const BOSS = { x: 1.8, z: 2.4, r: .8, bx: 0, bz: -20, k: 3 };   // ボスの台（スタートの左わき）と、ためしのボスの出る所（スタートのうしろ）・大きさ（k 倍。3 で高さ 約10m＝大ボスと同じ）
+  // タンスの番人「ダンボール大将」の動く見本（2026-12-28）。台に乗ると、左うしろの広場（タンスの上と同じくらいの広さ）へワープして始まる。奥に壁
+  const GUARD = { x: -4.4, z: 2.4, r: .8, area: { x: -14, z: -16, w: 18, d: 24 }, from: 7, at: -6 };
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
@@ -58,8 +60,34 @@
     // 6 ボス（画面の上のボスの体力の棒 G.boss を試す台。2026-12-19）：乗ると、うしろに大きな箱のボスが出て、紹介ムービーのあと体力の棒が出る
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(BOSS.r, BOSS.r, .06, 24), U.M(0xd04a3a)), BOSS.x, .03, BOSS.z, root);
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
+    guardMake(G);
     moving(G);
     big(G);
+  }
+  // 9 番人の見本：床に色をぬった広場と、奥の壁（突進がぶつかる）。形は js/solo.js（window.PenGuard）が作る
+  let guard = null, foe = null;
+  function guardMake(G) {
+    guard = foe = null; if (!window.PenGuard) return;
+    const U = G.util, THREE = G.THREE, root = G.solo.root, A = GUARD.area;
+    U.add(new THREE.Mesh(U.BX(A.w, .04, A.d), U.M(0x9c5a34)), A.x, .02, A.z, root);
+    const m = U.add(new THREE.Mesh(U.BX(A.w, 2.6, 1), U.M(0x83472a)), A.x, 1.3, A.z - A.d / 2 - .5, root); m.receiveShadow = true;
+    G.col.box({ x: A.x, z: A.z - A.d / 2 - .5, w: A.w, d: 1, h: 2.6 });
+    U.add(new THREE.Mesh(new THREE.CylinderGeometry(GUARD.r, GUARD.r, .06, 24), U.M(0x2f8a63)), GUARD.x, .03, GUARD.z, root);
+    sign(G, '大将', GUARD.z + 1.1, .7, GUARD.x, .4);
+    guard = window.PenGuard.taisho(G); guard.model.visible = false; root.add(guard.model);
+  }
+  const inGuard = (p, m) => Math.abs(p.x - GUARD.area.x) < GUARD.area.w / 2 + m && Math.abs(p.z - GUARD.area.z) < GUARD.area.d / 2 + m;
+  function guardTick(G, run) {
+    const P = G.player; if (!guard) return;
+    const d = Math.hypot(P.pos.x - GUARD.x, P.pos.z - GUARD.z);
+    if (d > GUARD.r + .7) run.guardOk = true;
+    else if (d < GUARD.r && run.guardOk && P.ground) {
+      run.guardOk = false; if (foe) foe.remove();
+      const A = GUARD.area; P.pos.set(A.x, 0, A.z + GUARD.from); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = Math.PI; if (G.heal) G.heal(999);
+      foe = guard.spawn({ x: A.x, z: A.z + GUARD.at, yaw: 0 });
+    }
+    if (foe && foe.alive && !inGuard(P.pos, 8)) { foe.remove(); foe = null; }   // 広場をはなれたら、しまう
+    if (foe && inGuard(P.pos, 8)) G.solo.top = foe.alive ? 'とっしんを よけて うしろを たたこう' : 'たおした！（台に もう一度 乗ると また 出る）';
   }
   // 8 高いらせんスライダー（30m）。周の数を台で選ぶ
   let bigSl = null, bigMesh = null, bigMat = null, bigN = 0;
@@ -183,10 +211,11 @@
   function makeRun() {
     return {
       fly: true, sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
+      onEnd() { if (guard) guard.dispose(); guard = foe = null; },
       update(dt, G) {
         tick(G);
         const P = G.player;
-        if (P) bigPads(G, this); else G.solo.top = 'ためしの部屋';
+        if (P) { bigPads(G, this); guardTick(G, this); } else G.solo.top = 'ためしの部屋';
         if (P && P.pos.z > END && P.pos.y < .5) { P.pos.set(0, 0, 0); P.yaw = 0; }
         // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
         if (!P || !G.cine) return;

@@ -1,8 +1,15 @@
 # ダンボール大将の監修シート（taisho.js から呼ぶ）。撮った絵を1枚に並べて、日本語の説明をつける
-import os
+import os, sys
 from PIL import Image, ImageDraw, ImageFont
 O = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'taisho-')
 F = lambda s: ImageFont.truetype('/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf', s)
+if len(sys.argv) > 1:   # strip：突進のコマ送り（taisho-move.js strip）。1コマ＝ななめ前・横・うしろ（ペンペンのカメラのがわ）
+    A = O.replace('taisho-', 'tmove'); names = open(A + '.txt').read().split('\n'); C, w, h, L = 8, 300, 262, 40; rows = (len(names) + C - 1) // C
+    im = Image.new('RGB', (C * w, rows * (h * 3 + L + 12)), (244, 239, 226)); d = ImageDraw.Draw(im)
+    for i, n in enumerate(names):
+        x, y = i % C * w, i // C * (h * 3 + L + 12); d.text((x + 8, y + 8), str(i + 1) + ' ' + n, fill=(40, 34, 52), font=F(24))
+        for j in range(3): im.paste(Image.open(f'{A}-{i}-{j}.jpg').resize((w - 4, h - 4), Image.LANCZOS), (x + 2, y + L + j * h))
+    im.save(A + '-strip.png'); sys.exit()
 W, P, INK, BG = 2400, 24, (40, 34, 52), (244, 239, 226)
 im = Image.new('RGB', (W, 3020), BG); d = ImageDraw.Draw(im)
 def cell(n, x, y, w, h, label, note=''):
