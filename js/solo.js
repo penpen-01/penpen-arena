@@ -117,7 +117,14 @@
       pillar: 3, supports: [68.7,81], rail: 1.1, entry: 65.5, drop: .6 },
     base: { x:-10, z:2, north:-5.5, south:9.7, h:4, door:1.2, guards:[[-3,-2],[-2,6]],
       chest:{ x:1.8, z:2, radius:1.7, heal:30 } },
-    bed: { x:74.5, z:3.5, w:29, d:33, h:10, guard:[68,-2],
+    bed: { x:74.5, z:3.5, w:29, d:33, h:10,
+      nest:{ line:63.5, west:61, east:77.5, north:-12, south:18.6, wall:12, fall:8,
+        waves:[[5,0,0],[4,3,0],[4,3,2]], hp:[20,16,12], warn:.8, interval:1.5, safe:.6 },
+      beast:{ x:69, north:-6, south:12.5, hp:700, r:1.3, h:4, weight:20, walk:2.6, turn:2.2, wait:1, fast:.7,
+        rush:{ tell:.8, len:9, speed:12, width:2.4, dmg:18, kb:8, rest:1, stuck:2.5 },
+        staple:{ tell:.7, spread:16, dmg:7, speed:13, life:1.6, gap:.5, rest:.8 },
+        tail:{ flank:1.5, tell:.6, arc:200, r:3.4, dmg:10, kb:7.5, rest:.9 },
+        triple:{ again:.5, stuck:3 }, shake:.4, intro:3.3, down:1.5 },
       lift:{ x:58.2, z:16, size:3, rail:1.1, low:.12, high:11, wait:2, speed:2.5 },
       pad:{ x:80, z:3.5, r:1.5, thick:.39, bounce:16 },
       shelf:{ x:86.5, z:3.5, d:13, h:14, thick:.5, chest:{ x:87.7, z:.5, radius:1.7, heal:30 } },
@@ -209,7 +216,7 @@
     const squads = { gears: [], soldiers: [], gunners: [] };
     let left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
     let area = 'desk', deployed = false, onShelf = false, west, lift, slider, keys, summit, shelf, bed, rooms, garrison;
-    let roster = [];
+    let nest, roster = [];
     function onDie(e, by, G) {
       if (--left) G.solo.top = 'のこり ' + left;
       else {
@@ -248,6 +255,7 @@
         keys = buildKeys(G);
         summit = buildSummit(G, keys.caged, soldier, gear, gunner, random(seed ^ 0x6c2));
         garrison = buildGarrison(G, castle, soldier, gear, gunner, random(seed ^ 0x6c3));
+        nest = buildNest(G, bed.group, soldier, gear, gunner, random(seed ^ 0xbed));
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
@@ -323,7 +331,8 @@
           if (roster.length !== squads.gears.length + squads.soldiers.length + squads.gunners.length) {
             roster = squads.gears.concat(squads.soldiers, squads.gunners);
           }
-          const shortcut = west.update(p) || way, fort = garrison.update(p, deployed), battle = summit.update(p) || fort;
+          const shortcut = west.update(p) || way, fort = garrison.update(p, deployed);
+          const peak = summit.update(p), message = nest.update(p), battle = nest.active || peak || fort;
           const treasure = rooms.check(p);
           if (battle) {
             for (const e of roster) e.data.asleep = true;
@@ -340,7 +349,7 @@
             G.fx.sfx('equip', G.player);
             G.solo.top = '星のラグへ';
           } else if (atGate) G.solo.top = 'かぎが たりない ' + keys.count;
-          else if (battle || shortcut) G.solo.top = battle || shortcut;
+          else if (message || peak || fort || shortcut) G.solo.top = message || peak || fort || shortcut;
           else if (treasure) G.solo.top = treasure;
           else if (keys.complete || keys.justTaken) G.solo.top = 'かぎ ' + keys.count;
           else if (climbing) G.solo.top = shelf.hint(p);
@@ -359,6 +368,7 @@
       onEnd(why, G) {
         // disposeTree は形と材質を片づける。模様とインスタンス用のバッファはここで返す。
         keys?.hide();
+        nest?.retire();
         boss?.retire();
         for (const t of maps) t.dispose();
         G.solo.root.traverse(m => { if (m.isInstancedMesh) m.dispose(); });
@@ -1299,7 +1309,6 @@
       e.data.room = room;
       squad.push(e);
     }
-    let visitedBed = false;
     function update(p,exploring) {
       fort.group.visible = p.y<10.8 && p.x>=base.x-5 && p.x<=4 && p.z>=base.north-1 && p.z<=base.south+1;
       toys.group.visible = p.y<under.h && Math.abs(p.x-67)<13 && p.z>=under.north && p.z<=under.south+13;
@@ -1312,10 +1321,6 @@
         toys.visited = true;
         guard(addDanboru(G,soldier,...under.soldier,rand,squads.soldiers),squads.soldiers,toys.group);
         guard(addKeshigomu(G,gunner,...under.gunner,rand,squads.gunners,0),squads.gunners,toys.group);
-      }
-      if (!visitedBed && p.x>54 && p.z<24 && p.y>7) {
-        visitedBed = true;
-        squads.gears.push(addZenmai(G,gear,...bed.guard,rand,squads.gears,bed.h));
       }
     }
     const chests = [fort.chest,toys.chest,...outside];
@@ -1424,6 +1429,147 @@
     for (const sign of [-1,1]) box(pad.x-x+.18,h+thick+.025,pad.z-z+sign*.3,.16,.03,1,0xffd33a,-sign*.8);
     finish();
     return { layout,group,chest,update:bedLift(G) };
+  }
+
+  // 布団から出る場所。山と輪は、それぞれ9体ぶんをまとめて描く。ぬしの登場にも使う。
+  function quiltSigns(G) {
+    const T = G.THREE, stamp = new T.Object3D(), { h } = MAP.bed;
+    const bumps = new T.InstancedMesh(new T.SphereGeometry(1,12,5,0,2*PI,0,PI/2),G.util.M(0xffffff),9);
+    const rings = new T.InstancedMesh(new T.RingGeometry(.84,.91,24).rotateX(-PI/2),
+      new T.MeshBasicMaterial({ color:0xffffff }),9);
+    bumps.name = 'bed-bumps'; rings.name = 'bed-rings';
+    G.solo.root.add(bumps,rings);
+    const colors = [0x277780,0x488fa0,0x77b2ac].map(c => new T.Color(c));
+    function show(spots,t,size=1) {
+      bumps.visible = rings.visible = !!spots.length;
+      bumps.count = rings.count = spots.length;
+      for (let i=0; i<spots.length; i++) {
+        const {x,z} = spots[i];
+        stamp.position.set(x,h,z);
+        stamp.scale.set(.82*size, (.06+.62*t+.05*Math.sin(t*17))*size, .82*size);
+        stamp.updateMatrix(); bumps.setMatrixAt(i,stamp.matrix);
+        bumps.setColorAt(i,colors[Math.floor((x-61)/4)%2+Math.floor((z+12.95)/4.7)%2]);
+        stamp.position.y += .06;
+        stamp.scale.setScalar(size*(1+.1*Math.sin(t*PI)));
+        stamp.updateMatrix(); rings.setMatrixAt(i,stamp.matrix);
+      }
+      bumps.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+      if (bumps.instanceColor) bumps.instanceColor.needsUpdate = true;
+    }
+    show([]);
+    return show;
+  }
+
+  function buildNest(G,group,soldier,gear,gunner,rand) {
+    const T = G.THREE, { h,nest:c } = MAP.bed, { west,east,north,south } = c;
+    const line = part(G,group,'bed-line',G.util.BX(.16,.05,32.9),new T.MeshBasicMaterial({ color:0x52efff }),
+      c.line-MAP.bed.x,h+.04,0);
+    const wall = new T.Group(), walls = [], w = east-west, d = south-north, x = (west+east)/2, z = (north+south)/2;
+    wall.name = 'bed-wall'; wall.visible = false; wall.position.set(x,h,z); G.solo.root.add(wall);
+    const pulse = lightWall(G,wall,c.wall,36,{w,d});
+    function seal() {
+      line.visible = false; wall.visible = true;
+      const opts = { y0:h,h:h+c.wall,see:true };
+      for (const side of [-1,1]) {
+        walls.push(G.col.box({ ...opts,x:x+side*(w/2+.7),z,w:1.4,d:d+2.8 }),
+          G.col.box({ ...opts,x,z:z+side*(d/2+.7),w,d:1.4 }));
+      }
+    }
+    function release() {
+      for (const box of walls) G.col.remove(box);
+      walls.length = 0;
+      wall.visible = false;
+    }
+    const show = quiltSigns(G), beast = buildBeast(G,show,rand);
+    let phase = 'wait', wave = 0, next = 0, squads;
+    const grid = [], spots = [], foes = [], fading = [];
+    // すみでも候補は18か所以上。中央の宝箱用の場所を空け、点どうしを1.9m以上離す。
+    for (let u=west+1.6; u<=east-1.5; u+=1.9) for (let v=north+1.5; v<=south-1.5; v+=1.95) {
+      if (Math.hypot(u-70,v-3.5)>3) grid.push({x:u,z:v});
+    }
+    function safe(s,p) {
+      const dist = Math.hypot(s.x-p.x,s.z-p.z);
+      return dist>=5 && dist<=11 && !foes.some(e => Math.hypot(s.x-e.pos.x,s.z-e.pos.z)<1.8);
+    }
+    function warn(p) {
+      const choices = grid.filter(s => safe(s,p));
+      const [a,b,g] = c.waves[wave];
+      spots.length = 0;
+      for (let i=foes.length; i<a+b+g && choices.length; i++) {
+        spots.push(choices.splice(Math.floor(rand()*choices.length),1)[0]);
+      }
+      phase = 'warning'; next = G.clock+c.warn;
+      show(spots,0);
+    }
+    function spawn(p) {
+      const [a,b,g] = c.waves[wave];
+      for (const s of spots) {
+        // 走り続けても回が進むよう、近づかれた所だけを選び直す。
+        if (!safe(s,p)) continue;
+        const k = foes.length<a ? 0 : foes.length<a+b ? 1 : 2, squad = squads[k];
+        const e = k===0 ? addDanboru(G,soldier,s.x,s.z,rand,squad,undefined,h) :
+          k===1 ? addZenmai(G,gear,s.x,s.z,rand,squad,h) : addKeshigomu(G,gunner,s.x,s.z,rand,squad,h);
+        e.data.bed = true; e.data.cool = c.safe;
+        e.hp = e.max = c.hp[k]; e.vy = 5.5;
+        e.yaw = Math.atan2(p.x-s.x,p.z-s.z);
+        squad.push(e); foes.push(e);
+      }
+      if (foes.length<a+b+g) warn(p);
+      else { show([]); phase = 'fight'; }
+    }
+    function begin(p) {
+      if (wave===c.waves.length) {
+        phase = 'boss';
+        beast.begin(p);
+      } else {
+        squads = [[],[],[]];
+        warn(p);
+      }
+    }
+    function clearWave() {
+      for (const e of [...fading,...foes]) { e.data.shot?.end(); e.remove(); }
+      fading.length = foes.length = 0;
+    }
+    function update(p) {
+      if (phase==='done') return G.clock<next ? 'ホッチキスじゅうを たおした！' : undefined;
+      if (phase==='wait') {
+        if (p.x<=c.line) {
+          if (p.x>=56 && p.y>=10.5 && Math.abs(p.z-MAP.bed.z)<=MAP.bed.d/2) return 'この先 てきの すみか';
+          return;
+        }
+        if (!G.player.ground || Math.abs(p.y-h)>.05 || p.x>east || p.z<north || p.z>south) return;
+        seal(); begin(p);
+      }
+      if (p.y<c.fall && !beast.down) {
+        clearWave(); beast.retire(); show([]); release();
+        line.visible = true; phase = 'wait';
+        return;
+      }
+      pulse();
+      if (phase==='interval' && G.clock>=next-1e-6) {
+        if (wave===c.waves.length) clearWave();
+        begin(p);
+      }
+      if (phase==='boss') {
+        if (!beast.update()) return G.cine.active ? '' : 'ホッチキスじゅうを たおそう';
+        release(); phase = 'done'; next = G.clock+2.5;
+        return 'ホッチキスじゅうを たおした！';
+      }
+      if (phase==='warning') {
+        if (G.clock>=next-1e-6) spawn(p);
+        else show(spots,1-(next-G.clock)/c.warn);
+      }
+      for (const e of foes) if (e.alive && e.pos.y<c.fall) { e.damage(e.hp,G.player); e.remove(); }
+      if (phase==='fight' && !foes.some(e => e.alive)) {
+        // 本体の倒れる動きが終わる前に落ちても、前の回の敵を片づけられるようにする。
+        fading.length = 0;
+        fading.push(...foes); foes.length = 0;
+        ++wave; phase = 'interval';
+        next = G.clock+c.interval-(wave<c.waves.length ? c.warn : 0);
+      }
+      return wave<c.waves.length ? 'てきを ぜんぶ たおそう '+(wave+1)+'/3' : 'ベッドの ぬしが くる！';
+    }
+    return { update, get active() { return wall.visible; }, retire:beast.retire };
   }
 
   function buildDresser(G, materials) {
@@ -2474,6 +2620,45 @@
     return { open, seal };
   }
 
+  // ラグは円筒、布団は四角柱。外から中が見えるよう内面だけを光らせる。
+  function lightWall(G, wall, height, n, {r,w,d}) {
+    const T = G.THREE;
+    function band(h) {
+      if (r) return new T.CylinderGeometry(r, r, h, n, 1, true);
+      return new T.CylinderGeometry(Math.SQRT2, Math.SQRT2, h, 4, 1, true)
+        .rotateY(PI/4).scale(w/2, 1, d/2);
+    }
+    const glow = band(height).translate(0, height/2, 0);
+    const colors = [];
+    for (let i = 0; i < glow.attributes.position.count; i++) {
+      const k = glow.attributes.position.getY(i) > 1 ? 0 : 1;
+      colors.push(.12 * k, .65 * k, k);
+    }
+    glow.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    const shine = { side: T.BackSide, fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending };
+    part(G, wall, 'veil', glow, new T.MeshBasicMaterial({ ...shine, vertexColors: true, opacity: .47 }), 0, 0, 0);
+    const line = band(.09);
+    const rim = new T.MeshBasicMaterial({ ...shine, color: 0x52efff });
+    part(G, wall, 'rim', line, rim, 0, .22, 0);
+    const wave = part(G, wall, 'wave', line, rim.clone(), 0, 0, 0);
+    const gleams = new T.InstancedMesh(new T.OctahedronGeometry(1), rim, n * 2);
+    const stamp = new T.Object3D();
+    for (let i = 0; i < gleams.count; i++) {
+      const a = 2 * PI * i / gleams.count;
+      const k = r ? 1 : 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      stamp.position.set(((r || w/2)-.05)*k*Math.sin(a), i % 2 ? .8 : 1.5, ((r || d/2)-.05)*k*Math.cos(a));
+      stamp.scale.set(.12, i % 2 ? .21 : .5, .12);
+      stamp.updateMatrix(); gleams.setMatrixAt(i, stamp.matrix);
+    }
+    wall.add(gleams);
+    return function pulse() {
+      const t = G.clock * .45 % 1;
+      wave.position.y = .28 + 4 * t; wave.material.opacity = .85 * (1 - t);
+      gleams.position.y = .22 * Math.sin(G.clock * 3);
+      if (r) gleams.rotation.y = G.clock * .06;
+    };
+  }
+
   function buildRug(G, materials) {
     const arena = buildArena(G, materials);
     const T = G.THREE, { M, BX } = G.util, { x, z, r } = MAP.rug;
@@ -2528,28 +2713,7 @@
     // 戦う間は門を閉じ、ラグの円周に光の壁を立てる。
     const wall = new T.Group(), colliders = [];
     wall.name = 'king-wall'; wall.visible = false; rug.add(wall);
-    const glow = new T.CylinderGeometry(r, r, MAP.boss.wall, n, 1, true).translate(0, MAP.boss.wall / 2, 0);
-    const colors = [];
-    for (let i = 0; i < glow.attributes.position.count; i++) {
-      const k = glow.attributes.position.getY(i) > 1 ? 0 : 1;
-      colors.push(.12 * k, .65 * k, k);
-    }
-    glow.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    const shine = { side: T.BackSide, fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending };
-    part(G, wall, 'veil', glow, new T.MeshBasicMaterial({ ...shine, vertexColors: true, opacity: .47 }), 0, 0, 0);
-    const line = new T.CylinderGeometry(r, r, .09, n, 1, true);
-    const rim = new T.MeshBasicMaterial({ ...shine, color: 0x52efff });
-    part(G, wall, 'rim', line, rim, 0, .22, 0);
-    const wave = part(G, wall, 'wave', line, rim.clone(), 0, 0, 0);
-    const gleams = new T.InstancedMesh(new T.OctahedronGeometry(1), rim, n * 2);
-    const stamp = new T.Object3D();
-    for (let i = 0; i < gleams.count; i++) {
-      const a = 2 * PI * i / gleams.count;
-      stamp.position.set((r - .05) * Math.sin(a), i % 2 ? .8 : 1.5, (r - .05) * Math.cos(a));
-      stamp.scale.set(.12, i % 2 ? .21 : .5, .12);
-      stamp.updateMatrix(); gleams.setMatrixAt(i, stamp.matrix);
-    }
-    wall.add(gleams);
+    const pulse = lightWall(G, wall, MAP.boss.wall, n, {r});
     function seal() {
       arena.seal();
       wall.visible = true;
@@ -2558,11 +2722,6 @@
         colliders.push(G.col.box({ x: x - radius * Math.cos(a), z: z + radius * Math.sin(a),
           w: width + .12, d: 1.4, h: MAP.boss.wall, yaw: a - PI / 2, see: true }));   // see：カメラは光の壁の外まで下がれる
       }
-    }
-    function pulse() {
-      const t = G.clock * .45 % 1;
-      wave.position.y = .28 + 4 * t; wave.material.opacity = .85 * (1 - t);
-      gleams.position.y = .22 * Math.sin(G.clock * 3); gleams.rotation.y = G.clock * .06;
     }
     function release() {
       for (const c of colliders) G.col.remove(c);
@@ -3299,6 +3458,492 @@
     return { data: d, update, cancel };
   }
 
+  // 巨大ホッチキス獣。前は +z。青いカバーの後端のピンを軸に開き、ばねは金具の高さに合わせる。
+  function makeStapler(G) {
+    const T = G.THREE, { BX,V3,toonMat,clamp } = G.util, sides = [-1,1];
+    const ink = toonMat(0xffffff,{ vcol:true,shade:0xb5bdd3,gloss:.18 });
+    const blue = 0x426897, edge = 0x263f64, silver = 0xd6dce0, iron = 0x868e99, dark = 0x40444c;
+    const gold = 0xe0af55, wood = 0xeeb972, grain = 0x99592d, black = 0x292933, yellow = 0xffd45c;
+    const mesh = new T.Group(), body = new T.Group(), neck = new T.Group();
+    mesh.name = 'stapler'; mesh.add(body); body.add(neck);
+    const axle = (r,w,n=8) => new T.CylinderGeometry(r,r,w,n).rotateZ(PI/2);
+    const wire = (path,r,n) => new T.TubeGeometry(new T.CatmullRomCurve3(path.map(p => V3(...p))),n,r,4);
+    const profile = (points,w) => cut(T,points,w).rotateY(-PI/2);
+    let parts = [];
+    const add = (...args) => parts.push(args);
+    function join(parent,name,x=0,y=0,z=0,outline=true) {
+      // 目盛りの一本一本には輪郭を付けず、板だけを囲む。
+      const plain = outline && parts.findIndex(p => p[1]===grain);
+      const m = part(G,parent,name,painted(T,plain>0 ? parts.slice(0,plain) : parts),ink,x,y,z,outline);
+      if (plain>0) m.geometry = painted(T,parts);
+      parts = [];
+      return m;
+    }
+    // 両端の長いキバと、その間の小さい歯。板と歯を一続きに切り抜く。
+    function teeth(up,y,z) {
+      const p = [[-.41,0],[.41,0],[.41,.43],[.3,.2]];
+      for (let i=0; i<4; i++) p.push([.225-.15*i,.31],[.15-.15*i,.2]);
+      p.push([-.41,.43]);
+      add(cut(T,p,.072).rotateX(up ? PI : 0),0xf1f4f7,0,y,z);
+    }
+    // 丸めた角と、後ろからピンがのぞく切り欠き。奥へ行くほど薄くする。
+    const cover = cut(T,[[-.525,-.12],[-.525,.30],[-.49,.39],[-.40,.43],[.40,.43],[.49,.39],
+      [.525,.30],[.525,-.12],[.45,-.12],[.45,.10],[-.45,.10],[-.45,-.12]],2.4).translate(0,0,.98);
+    const vertices = cover.attributes.position;
+    for (let i=0; i<vertices.count; i++) {
+      const y = vertices.getY(i), z = vertices.getZ(i), k = (2.18-z)/2.4;
+      vertices.setY(i,y-(y>.11 ? .17 : y>0 ? -.053 : .045)*k);
+    }
+    cover.computeVertexNormals();
+    add(cover,blue,0,0,0);
+    add(BX(.94,.22,1.56),blue,0,.01,1.37);
+    add(profile([[.48,-.07],[2.05,-.07],[2.05,-.28],[.7,-.23]],.79),silver,0,0,0);
+    teeth(true,-.1,2.11);
+    for (const s of sides) add(axle(.108,.105),gold,s*.535,0,0);
+    add(axle(.054,.87),gold,0,-.22,1.79);
+    for (const s of sides) {
+      add(BX(.12,.075,.39).rotateX(-.26),iron,s*.59,.25,1.55);
+      add(axle(.174,.104,12),dark,s*.54,.088,1.56);
+    }
+    const jaw = join(neck,'upper-jaw',0,.61,-.77);
+    jaw.castShadow = true;
+    const eye = new T.SphereGeometry(1,10,6).scale(.079,.15,.15);
+    const light = new T.MeshBasicMaterial({color:0xffe669});
+    for (const s of sides) part(G,jaw,'eye',eye,light,s*.578,.09,1.56);
+    add(BX(.95,.26,2.55),blue,0,.18,.43);
+    add(BX(.85,.1,2.37),edge,0,.05,.43);
+    add(BX(.76,.09,2.25),silver,0,.36,.36);
+    add(BX(.49,.04,1.32),iron,0,.419,.75);
+    teeth(false,.36,1.52);
+    for (const s of sides) {
+      add(profile([[-.95,.32],[-.99,.61],[-.75,.72],[-.1,.39],[1.43,.39],[1.43,.31]],.079),silver,s*.34,0,0);
+    }
+    add(axle(.062,.78),iron,0,.645,-.86);
+    const lower = join(neck,'lower-jaw');
+    lower.castShadow = true;
+    // ばねは上下の金の座金とまとめ、巻きの間隔だけを変える。
+    const coil = [];
+    for (let i=0; i<=40; i++) coil.push([.155*Math.sin(i*PI/4),i/40,.155*Math.cos(i*PI/4)]);
+    add(wire(coil,.038,40),silver,0,0,0);
+    for (const y of [0,1]) add(new T.CylinderGeometry(.202,.202,.082,10),gold,0,y,0);
+    const spring = join(neck,'spring',0,.45,.39);
+    spring.material = toonMat(0xffffff,{ vcol:true,gloss:.22 });
+    const flash = part(G,neck,'mouth-flash',new T.SphereGeometry(.33,8,6),
+      new T.MeshBasicMaterial({color:0xfffffa}),0,.68,.89);
+    flash.visible = false;
+    add(BX(1,.55,1.9),blue,0,1.775,-.14);
+    add(BX(.94,.1,1.85),black,0,1.49,-.14);
+    add(BX(.94,.47,.075),silver,0,1.78,.84);
+    for (const s of sides) {
+      for (const y of [1.63,1.93]) {
+        add(axle(.044,2.1).rotateY(PI/2),iron,s*.374,y,-.1);
+      }
+      // 肩のダブルクリップ。黒い折り板から銀の取っ手を外へ開く。
+      add(axle(.17,.38),iron,s*.59,1.73,.44);
+      add(BX(.39,.66,.68).rotateZ(-s*.37),black,s*.808,1.83,.6);
+      for (const t of sides) add(new T.CylinderGeometry(.045,.045,.61,6).rotateX(PI/2),
+        dark,s*(.7+t*.148),1.52,.6);
+      add(wire([[.86*s,1.52,.29],[1.16*s,1.89,.51],[1.17*s,2.15,.48],[1.2*s,2.24,.63],
+        [1.21*s,2.17,.83],[1.16*s,1.93,.79],[.86*s,1.52,.94]],.026,14),silver,0,0,0);
+      add(wire([[.86*s,1.55,.964],[1.22*s,1.93,.99],[1.39*s,1.96,.99],[1.32*s,2.17,.99],
+        [1.22*s,2.21,.99],[1.14*s,2.07,.99],[.67*s,1.88,.97]],.023,12),silver,0,0,0);
+    }
+    join(body,'stapler-case');
+    // すねは表と外側、しっぽは表と裏に目盛りを入れる。
+    function ticks(s,height,width,depth) {
+      for (let i=0; i<11; i++) {
+        const k = i%5===0 ? .14 : i%2===0 ? .09 : .054, y = (.5-i/10)*(height-.07);
+        add(BX(k,.013,.04),grain,s*(width-k)/2,y,depth/2+.005);
+        if (depth>.2) add(BX(.04,.013,k),grain,-s*(width/2+.005),y,(depth-k)/2);
+        else add(BX(k,.013,.04),grain,s*(width-k)/2,y,-depth/2-.005);
+      }
+    }
+    const legs = [];
+    for (const front of [true,false]) for (const s of sides) {
+      const x = s*(front ? .82 : .69), z = front ? .52 : -.73;
+      const a = front ? .595 : .71, b = .82;
+      add(BX(.3,a,.33),silver,0,-a/2,0);
+      add(axle(.168,.4),iron,0,-a,0);
+      add(axle(.1,.47),silver,0,-a,0);
+      if (front) {
+        add(BX(.099,.5,.36),wood,s*.18,-.31,0);
+      } else {
+        add(axle(.19,.56),silver,0,0,0);
+        add(profile([[-.18,0],[-.135,.133],[0,.19],[.135,.133],[.18,0],[.18,-a],
+          [.128,-a-.13],[0,-a-.18],[-.128,-a-.13],[-.18,-a]],.115),wood,s*.243,0,0);
+        for (const y of [0,-a]) add(axle(.094,.13),iron,s*.278,y,0);
+      }
+      const thigh = join(mesh,front ? 'forearm' : 'thigh');
+      add(BX(.47,.67,.38),wood,0,0,0);
+      if (front) ticks(-s,.67,.47,.38);
+      else {
+        add(BX(.51,.28,.25),black,0,-.12,-.242);
+        add(wire([[-.19,-.2,-.31],[-.06,.11,-.44],[-.09,.2,-.46],[.09,.2,-.46],[.06,.11,-.44],
+          [.19,-.2,-.31]],.022,9),silver,0,0,0);
+      }
+      const shin = join(mesh,'ruler-shin');
+      add(axle(.127,.3),iron,0,0,0);
+      add(axle(.081,.36),silver,0,0,0);
+      add(BX(.57,.37,.59),blue,0,-.255,-.08);
+      add(BX(.51,.31,.85),0xfff8e7,0,-.255,.078);
+      const foot = join(mesh,'eraser');
+      legs.push({ x,z,a,b,s,front,thigh,shin,foot });
+    }
+    const tail = new T.Group();
+    body.add(tail); tail.position.set(0,1.91,-1.13);
+    for (let i=0; i<2; i++) {
+      add(wire([[0,.17,0],[-.069,.09,0],[-.095,.39,0],[0,.5,0],[.095,.39,0],
+        [.105,.028,0],[0,-.068,0],[-.125,.028,0],[-.124,.32,0]],.026,16),gold,0,0,0);
+      join(tail,'paperclip',0,i*.5,0,false).rotation.y = i*.93;
+    }
+    add(BX(.277,.91,.11),yellow,0,0,0);
+    ticks(1,.91,.277,.11);
+    const ruler = join(tail,'tail-ruler',0,1.46,0);
+
+    // 接地中の足は部屋の座標で固定し、振り出すときだけ次の着地点へ。ひざは前後で逆に曲げる。
+    let stride = 0, lastX, lastZ, lastYaw;
+    function feet(e) {
+      const yaw = e?.yaw || 0, co = Math.cos(yaw), si = Math.sin(yaw), px = e?.pos.x || 0, pz = e?.pos.z || 0;
+      const dx = px-lastX, dz = pz-lastZ, da = yaw-lastYaw;
+      const moved = e && Math.hypot(dx,dz)<1 ? Math.hypot(dx,dz,da) : 0, pace = Math.min(1,moved*22);
+      stride += moved/.65;
+      lastX = px; lastZ = pz; lastYaw = yaw;
+      for (const l of legs) {
+        const { x,z,a,b,s,front,thigh,shin,foot } = l, f = front ? 1 : -1;
+        const u = x+s*(front ? .12 : -.04), v = z+f*.31;
+        const phase = (stride+(s===f ? 0 : 1))%2;
+        const tx = px+co*u+si*v, tz = pz+co*v-si*u;
+        if (!pace || moved>.5) {
+          l.x0 = tx; l.z0 = tz;
+        } else if (phase>=1) {
+          const k = Math.min(1,moved/.65/(2-phase)), lead = Math.min(8,.26/moved);
+          l.x0 += (tx+lead*(dx+da*(tz-pz))-l.x0)*k;
+          l.z0 += (tz+lead*(dz-da*(tx-px))-l.z0)*k;
+        }
+        foot.position.set(co*(l.x0-px)-si*(l.z0-pz),.44+.17*pace*Math.max(0,-Math.sin(phase*PI)),
+          si*(l.x0-px)+co*(l.z0-pz));
+        const y = 1.77+body.position.y, drop = y-foot.position.y, reach = foot.position.z-z;
+        const len = Math.hypot(drop,reach), bend = Math.acos(clamp((len*len+a*a-b*b)/(2*a*len),-1,1));
+        const angle = Math.atan2(-reach,drop)+f*bend;
+        thigh.position.set(x,y,z); thigh.rotation.x = angle;
+        const kneeY = y-a*Math.cos(angle), kneeZ = z-a*Math.sin(angle);
+        const rx = foot.position.x-x, ry = kneeY-foot.position.y, rz = foot.position.z-kneeZ;
+        shin.position.set(x+rx/2,kneeY-ry/2,kneeZ+rz/2);
+        shin.rotation.set(Math.atan2(-rz,ry),0,Math.atan2(rx,Math.hypot(ry,rz)));
+        shin.scale.y = Math.hypot(rx,ry,rz)/b;
+      }
+    }
+    function pose(t,e,open=.48,crouch=0,stuck=0,raise=0,sweep=0,shake=0) {
+      const wiggle = Math.sin(27*t)*stuck;
+      body.position.y = -.33*crouch+.045*wiggle;
+      neck.position.y = 2.01;
+      neck.rotation.set(.24*crouch+(e?.data.buried ? .98 : -.06)*stuck,.32*shake*Math.sin(34*t),.09*wiggle,'YXZ');
+      jaw.rotation.x = -open-.019*Math.sin(3*t);
+      spring.scale.y = Math.max(.06,1.16*Math.tan(-jaw.rotation.x)+.16-.24/Math.cos(jaw.rotation.x));
+      spring.material.emissive.setHex(stuck ? 0xffbd18 : 0);
+      const sway = .55+(e?.vel.lengthSq() ? .35 : .14)*Math.sin(t*4);
+      tail.rotation.set(-.43+.15*raise-1.64*Math.abs(sweep),sweep*1.3,-sway*(1-raise)*(1-Math.abs(sweep))+.18*wiggle,'YXZ');
+      ruler.rotation.set(0,-sweep*1.3,.1*Math.sin(t*5),'YXZ');
+      feet(e);
+    }
+    pose(0);
+    return { mesh,pose,flash };
+  }
+
+  // 予告は部屋の座標。壁までの長さ、芯の向き、しっぽの扇は当たりと同じ数字から出す。
+  function beastAttacks(G,model,rand) {
+    const T = G.THREE, { V3,toonMat,clamp,ease } = G.util;
+    const { beast:b,nest:c,h } = MAP.bed, { rush,staple,tail } = b;
+    const marks = new T.Group();
+    marks.name = 'stapler-marks'; marks.visible = false; G.solo.root.add(marks);
+    const red = new T.MeshBasicMaterial({color:0xff1829,transparent:true,opacity:.69,depthWrite:false});
+    const strip = new T.PlaneGeometry(1,1).rotateX(-PI/2).translate(0,0,.5);
+    const lane = part(G,marks,'bite-lane',strip,red,0,0,0);
+    const spread = staple.spread*PI/180, arc = tail.arc*PI/180;
+    const fan = part(G,marks,'tail-fan',new T.CircleGeometry(tail.r,32,PI/2-arc/2,arc).rotateX(-PI/2),red,0,0,0);
+    const stapleShape = cut(T,[[-.38,-.21],[-.28,-.21],[-.28,.12],[.28,.12],[.28,-.21],[.38,-.21],[.38,.23],[-.38,.23]],.12);
+    const steel = toonMat(0xe8eff7,{shade:0x96a9bf,gloss:.4});
+    const rays = [-spread,0,spread].map(a => {
+      const m = part(G,marks,'staple-line',strip,red,0,0,1.15);
+      m.rotation.y = a;
+      return m;
+    });
+    // 前の3本が飛んでいる間にもう一度撃てる。
+    const stock = Array.from({length:6},() => {
+      const m = part(G,G.solo.root,'staple',stapleShape,steel,0,0,0,true);
+      m.visible = false;
+      return m;
+    });
+    const shots = [], from = V3(), dir = V3();
+    function cancel() {
+      marks.visible = model.flash.visible = false;
+      for (const s of shots) s.end();
+      shots.length = 0;
+      for (const m of stock) {
+        m.visible = false;
+        if (!m.parent) G.solo.root.add(m);
+      }
+    }
+    function distance(p,yaw,pad) {
+      const u = Math.sin(yaw), v = Math.cos(yaw);
+      return Math.min(Math.abs(u)<1e-6 ? Infinity : ((u>0 ? c.east-pad : c.west+pad)-p.x)/u,
+        Math.abs(v)<1e-6 ? Infinity : ((v>0 ? c.south-pad : c.north+pad)-p.z)/v);
+    }
+    function phase(e,name,t) {
+      e.data.phase = name; e.data.t = e.data.duration = t;
+      e.state = name==='tell' || name==='charge' ? 'attack' : 'idle';
+    }
+    function tell(e,again=false) {
+      const d = e.data, shot = d.move==='staple', sweep = d.move==='tail';
+      if (!sweep) e.yaw = Math.atan2(G.player.pos.x-e.pos.x,G.player.pos.z-e.pos.z);
+      d.fx = Math.sin(e.yaw); d.fz = Math.cos(e.yaw);
+      phase(e,'tell',sweep ? tail.tell : shot ? staple.tell : again ? b.triple.again : rush.tell);
+      marks.position.set(e.pos.x,h+.055,e.pos.z); marks.rotation.y = e.yaw;
+      marks.visible = true; fan.visible = sweep; lane.visible = !shot && !sweep;
+      if (lane.visible) lane.scale.set(rush.width,1,Math.max(.1,Math.min(rush.len,distance(e.pos,e.yaw,e.r))));
+      model.flash.visible = shot;
+      if (shot) from.set(d.fx*1.15,2.52,d.fz*1.15).add(e.pos);
+      for (const m of rays) {
+        m.visible = shot;
+        if (shot) m.scale.set(.12,1,Math.min(distance(from,e.yaw+m.rotation.y,0),staple.life*staple.speed));
+      }
+      G.enemy.tell(e,true);
+    }
+    function fire(e) {
+      const d = e.data;
+      const slope = -1.65/Math.max(2,Math.hypot(G.player.pos.x-from.x,G.player.pos.z-from.z));
+      for (let i=0; i<3; i++) {
+        const a = e.yaw+rays[i].rotation.y, mesh = stock[d.index*3+i];
+        mesh.visible = true;
+        dir.set(Math.sin(a),slope,Math.cos(a));
+        shots.push(G.enemy.shot(e,{ from,dir,mesh,r:.21,spd:staple.speed,life:staple.life,dmg:staple.dmg }));
+      }
+      G.fx.sfx('guard',e);
+      if (d.index++===0) phase(e,'gap',staple.gap);
+      else phase(e,'rest',staple.rest);
+    }
+    function finishRush(e,wall) {
+      const d = e.data;
+      G.fx.sfx('slam',e); G.fx.shake(wall ? .16 : .07);
+      d.buried = d.move==='triple' && d.index===2;
+      if (d.buried || wall) {
+        phase(e,'stuck',d.buried ? b.triple.stuck : rush.stuck);
+        G.fx.sparks(e.pos,0xffcd54,9,4);
+      } else if (d.move==='triple') {
+        d.index++; tell(e,true);
+      } else phase(e,'rest',rush.rest);
+      e.solid = d.phase!=='stuck';
+    }
+    function choose(e,dt) {
+      const d = e.data, p = G.player.pos, dx = p.x-e.pos.x, dz = p.z-e.pos.z, dist = Math.hypot(dx,dz);
+      const half = e.hp<=b.hp/2, behind = d.flank>0;
+      const angle = behind ? PI : e.face(p.x,p.z,b.turn,dt);
+      const allow = move => d.last!==move || d.repeat<2;
+      const bite = half && d.triple ? 'triple' : 'rush';
+      let move;
+      if (d.t<=1e-6) {
+        if (behind && d.flank>=tail.flank && allow('tail')) move = 'tail';
+        else if (angle<.18 && dist>3) {
+          const canBite = allow(bite), canShoot = dist>5 && allow('staple');
+          if (canBite && canShoot) move = rand()<.5 ? bite : 'staple';
+          else if (canBite || canShoot) move = canBite ? bite : 'staple';
+        }
+      }
+      if (move) {
+        if (half && move===bite) d.triple = !d.triple;
+        d.repeat = move===d.last ? d.repeat+1 : 1;
+        d.last = d.move = move; d.index = d.flank = 0;
+        if (move==='staple') shots.length = 0;
+        tell(e);
+        return;
+      }
+      // 近すぎる時は斜めに回り、ふところに張りつかれても次の攻撃の間合いを作る。
+      if (behind && allow('tail')) return;
+      const side = d.side, close = dist<(allow(bite) ? 3.6 : 5.6);
+      if (close) {
+        e.vel.set(-dx+dz*side,0,-dz-dx*side);
+        if (distance(e.pos,Math.atan2(e.vel.x,e.vel.z),e.r)<.3) {
+          d.side = -side;
+          e.vel.set(-dz*side,0,dx*side);
+        }
+      } else if (dist>6) e.vel.set(dx,0,dz);
+      else e.vel.set(dz*side,0,-dx*side);
+      e.vel.setLength(b.walk);
+      mindEdge(e,G,dt,dx,dz);
+    }
+    const pass = { r:rush.width/2,arc:180,dmg:rush.dmg,kb:rush.kb,cd:rush.len/rush.speed+.02 };
+    function update(dt,e) {
+      const d = e.data, p = G.player.pos, dx = p.x-e.pos.x, dz = p.z-e.pos.z;
+      e.vel.set(0,0,0);
+      if (!G.player.alive || e.busy) { cancel(); return; }
+      d.t -= dt;
+      const dist = Math.hypot(dx,dz);
+      d.flank = dist<=tail.r+.45 && dx*Math.sin(e.yaw)+dz*Math.cos(e.yaw)<=dist*Math.cos(PI-arc/2) ? d.flank+dt : 0;
+      if (d.phase==='walk') choose(e,dt);
+      else if (d.phase==='tell' && d.t<=1e-6) {
+        marks.visible = model.flash.visible = false;
+        if (d.move==='tail') {
+          e.yaw += PI; G.enemy.strike(e,tail); e.yaw -= PI;
+          phase(e,'rest',tail.rest);
+        } else if (d.move==='staple') fire(e);
+        else {
+          phase(e,'charge',rush.len/rush.speed);
+          e.solid = false;
+        }
+      } else if (d.phase==='gap' && d.t<=1e-6) tell(e,true);
+      else if (d.phase==='charge') {
+        // wall は直前の移動の結果。最後の一歩で当たった場合も必ず引っかける。
+        const wall = e.wall && e.wall.x*d.fx+e.wall.z*d.fz<-.001;
+        if (wall || d.t<=1e-6 || atEdge(e,G,d.fx,d.fz)) {
+          G.enemy.strike(e,pass);
+          finishRush(e,wall);
+        }
+      } else if (d.phase==='stuck' && d.t<=1e-6) {
+        phase(e,'shake',b.shake);
+      } else if (d.t<=1e-6) {
+        e.solid = true;
+        if (d.phase==='shake' && d.move==='triple' && d.index<2) {
+          d.index++; tell(e,true);
+        } else phase(e,'walk',e.hp<=b.hp/2 ? b.fast : b.wait);
+      }
+      let open=.48, low=0, raise=0, sweep=0, shake=0;
+      const k = ease(clamp(1-d.t/d.duration,0,1));
+      if (d.phase==='charge') {
+        const speed = rush.speed*Math.min(1,d.t/dt);
+        e.vel.set(speed*d.fx,0,speed*d.fz);
+        G.enemy.strike(e,pass);
+        low = 1; open = .82-.72*clamp(1-d.t/.09,0,1);
+      } else if (d.phase==='tell') {
+        if (d.move==='tail') raise = k;
+        else if (d.move==='staple') model.flash.scale.setScalar(.25+k);
+        else { low = k; open += .33*k; }
+      } else if (d.phase==='stuck') {
+        low = 1; open = .76;
+      } else if (d.phase==='shake') shake = 1-k;
+      else if (d.phase==='gap' || d.phase==='rest') {
+        if (d.move==='tail') sweep = Math.sin(PI*Math.min(1,k*2)*2);
+        else open = .09+.4*Math.min(1,k*3);
+      }
+      model.pose(G.clock,e,open,low,+(d.phase==='stuck'),raise,sweep,shake);
+    }
+    return { update,cancel };
+  }
+
+  // 部品ごとに、倒された瞬間の姿勢から床に寝る姿勢へ。回し終えた形の一番低い点で止める。
+  function scatterStapler(G,model) {
+    const T = G.THREE, bits = [], pieces = [], { h,nest } = MAP.bed;
+    const vertex = new T.Vector3(), transform = new T.Matrix4();
+    model.mesh.traverse(m => {
+      if (m.isMesh && !m.userData.ol && m!==model.flash && m.name!=='eye') pieces.push(m);
+    });
+    for (const [i,m] of pieces.entries()) {
+      G.solo.root.attach(m);
+      const a = i*2.4, r = 1.1+(i%4)*.42;
+      const start = m.position.clone(), end = start.clone();
+      end.x = G.util.clamp(start.x+Math.sin(a)*r,nest.west+1,nest.east-1);
+      end.z = G.util.clamp(start.z+Math.cos(a)*r,nest.north+1,nest.south-1);
+      const rotation = new T.Quaternion().setFromEuler(new T.Euler(i<3 || m.name==='eraser' ? 0 : PI/2,a,0,'YXZ'));
+      const v = m.geometry.attributes.position;
+      transform.makeRotationFromQuaternion(rotation).scale(m.scale);
+      let bottom = Infinity;
+      for (let j=0; j<v.count; j++) bottom = Math.min(bottom,vertex.fromBufferAttribute(v,j).applyMatrix4(transform).y);
+      end.y = h-bottom;
+      bits.push({m,start,end,scale:m.scale.clone(),q:m.quaternion.clone(),rotation});
+    }
+    return t => {
+      const k = Math.min(1,t/.7), size = 1-G.util.ease(G.util.clamp((t-1.1)/.4,0,1));
+      for (const b of bits) {
+        const m = b.m;
+        m.position.lerpVectors(b.start,b.end,k);
+        m.position.y = b.start.y+(b.end.y-b.start.y)*k*k+4*k*(1-k)-(b.end.y-h)*(1-size);
+        m.quaternion.slerpQuaternions(b.q,b.rotation,Math.min(1,k*1.4));
+        m.scale.copy(b.scale).multiplyScalar(size);
+        if (t>=MAP.bed.beast.down) { m.visible = false; model.mesh.add(m); }
+      }
+    };
+  }
+
+  function buildBeast(G,show,rand) {
+    const { h,beast:b,nest } = MAP.bed, name = '巨大ホッチキスじゅう', sub = 'ベッドの ぬし';
+    const model = makeStapler(G), attack = beastAttacks(G,model,rand), stage = new G.THREE.Group();
+    stage.visible = model.mesh.visible = false; stage.add(model.mesh); G.solo.root.add(stage);
+    let e, seen = false, introducing = false, titled = false, spot, downAt, scatter;
+    function start() {
+      show([]); stage.visible = false;
+      if (!G.player.alive) return;
+      const {x,z} = spot;
+      model.mesh.visible = true;
+      model.mesh.scale.setScalar(1); model.pose(0);
+      e = G.enemy.add({
+        name,x,z,y:h,yaw:Math.atan2(G.player.pos.x-x,G.player.pos.z-z),mesh:model.mesh,
+        r:b.r,h:b.h,hp:b.hp,weight:b.weight,armor:true,pose:false,bar:false,
+        data:{ phase:'walk',t:b.wait,duration:b.wait,flank:0,triple:true,side:rand()<.5 ? 1 : -1 },
+        update:attack.update,
+        onHit(hit) { if (hit.player && hit.front && e.data.phase==='stuck') hit.dmg *= 2; },
+        onDie() {
+          attack.cancel();
+          downAt = G.clock;
+          scatter = scatterStapler(G,model);
+          G.fx.shake(.18);
+          return false;
+        },
+      });
+      G.boss.show(e,{sub,marks:[.5]});
+    }
+    function begin(p) {
+      const z = p.z>(b.north+b.south)/2 ? b.north : b.south;
+      spot = { x:b.x,z };
+      if (seen) { start(); return; }
+      seen = introducing = true;
+      stage.position.set(b.x,h,z);
+      stage.rotation.y = Math.atan2(p.x-b.x,p.z-z);
+      stage.updateWorldMatrix(true,false);
+      const point = (x,y,z) => stage.localToWorld(G.util.V3(x,y,z));
+      G.cine.start({face:spot,onEnd() {
+        if (introducing) { introducing = false; start(); }
+      }});
+      G.cine.shot({ from:point(3,2,8), to:point(2,1,7),look:point(0,.4,0),lookTo:point(0,2.4,0),t:1.6 });
+      G.cine.shot({ to:point(-.75,.87,5.7),lookTo:point(0,2.08,0),fovTo:49,t:b.intro-1.6 });
+    }
+    function retire() {
+      attack.cancel();
+      if (introducing && G.cine.active) { introducing = false; G.cine.end(); }
+      stage.visible = model.mesh.visible = false; stage.add(model.mesh);
+      if (e) {
+        if (G.boss.enemy===e) G.boss.hide();
+        e.remove(); e = null;
+      }
+    }
+    function update() {
+      if (G.cine.active) {
+        const t = b.intro-G.cine.left;
+        if (t<.8) show([spot],t/.8,2.4);
+        else {
+          if (!stage.visible) { show([]); stage.visible = model.mesh.visible = true; }
+          const k = Math.min(1,(t-.8)/.8);
+          stage.position.y = h+5*k*(1-k);
+          model.mesh.scale.setScalar(.3+.7*Math.min(1,5*k));
+          const snap = Math.max(0,1-Math.abs(t-2.2)*4);
+          model.pose(t,null,.56-.46*snap,.55*snap);
+          if (!titled && t>=2.2) {
+            G.cine.title(name,sub,1);
+            G.fx.sfx('guard'); G.fx.shake(.1);
+            titled = true;
+          }
+        }
+        return false;
+      }
+      if (e?.alive && e.pos.y<nest.fall) e.damage(e.hp,G.player);
+      if (!scatter) return false;
+      const t = G.clock-downAt;
+      scatter(Math.min(t,b.down));
+      if (t<b.down) return false;
+      retire();
+      return true;
+    }
+    return { begin,update,retire,get down() { return !!scatter; } };
+  }
+
   // ----- ダンボール兵。+z が正面。顔とテープは箱の面に直接描く -----
   function makeDanboru(G, tex, prints) {
     const T = G.THREE, { BX, toonMat } = G.util;
@@ -3478,7 +4123,7 @@
       }
     } else {
       if (!returnHome(e, dt, 3.2)) {
-        if (!d.give && dist <= 12 && G.enemy.sees(e, p)) {
+        if ((d.bed || (!d.give && dist <= 12)) && G.enemy.sees(e, p)) {
           let active = 0;
           for (const other of d.squad) if (other.alive && other.data.swing > 0) active++;
           const angle = e.face(p.pos.x, p.pos.z, 6, dt);
@@ -3515,6 +4160,7 @@
 
   function returnHome(e, dt, speed) {
     const d = e.data;
+    if (d.bed) return false;
     const home = Math.hypot(e.pos.x - d.x, e.pos.z - d.z);
     if (home > 20) d.returning = true;
     if (home < .4) { d.returning = false; d.detour = 0; }
@@ -4045,7 +4691,7 @@
       }
     } else if (!d.rest) {
       if (!returnHome(e, dt, 2.4)) {
-        if (!d.give && dist <= 14 && G.enemy.sees(e, p)) {
+        if ((d.bed || (!d.give && dist <= 14)) && G.enemy.sees(e, p)) {
           const angle = e.face(p.pos.x, p.pos.z, 6, dt);
           if (dist > 10) e.vel.set(dx * 2.4 / dist, 0, dz * 2.4 / dist);
           else if (dist < 4) e.vel.set(-dx, 0, -dz).setLength(1.5);
@@ -4251,7 +4897,7 @@
         d.shot = G.enemy.shot(e, { from: d.from, dir: d.dir, mesh: d.bullet, spd: 14, dmg: 7, kb: 3, life: 2 });
         d.cool = 2.2;
       }
-    } else if (dist <= 18 && G.enemy.sees(e, p)) {
+    } else if ((d.bed || dist <= 18) && G.enemy.sees(e, p)) {
       const angle = e.face(p.pos.x, p.pos.z, 6, dt);
       if (dist > 14 || dist < 8) {
         e.vel.set(dx, 0, dz).setLength(dist > 14 ? 1.6 : -1.6);

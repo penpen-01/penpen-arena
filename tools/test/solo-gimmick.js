@@ -3,6 +3,7 @@ const room = require('./solo-room.js');
 const fs = require('fs');
 
 room(async (page,ok) => {
+  await page.evaluate(require('./solo-bed.js'));
   await page.evaluate(() => {
     const G = PenGame, heal = G.heal;
     window.__heals = [];
@@ -113,8 +114,9 @@ room(async (page,ok) => {
     __tick(385);
     const low = P.pos.toArray();
     __tick(355); __tick(35,1);
-    const side = P.pos.toArray(), enemy = G.enemy.list.map(e => e.name);
+    const side = P.pos.toArray(), enemy = G.enemy.list.map(e => e.name), hint = G.solo.top;
     const Q = __begin(76.7,3.5,10);
+    __clearBed();
     __tick(1,1,0,true);
     let max=0;
     for (let i=0; i<115; i++) {
@@ -125,10 +127,10 @@ room(async (page,ok) => {
     const rewards = __heals.slice();
     const R = __begin(85,3.5,10.6);
     __tick(1,1,0,true); __tick(60,1);
-    return { top,low,side,enemy,shelf,rewards,max,normal:R.pos.toArray() };
+    return { top,low,side,enemy,hint,shelf,rewards,max,normal:R.pos.toArray() };
   });
-  ok(bed.top[1]===11 && bed.low[1]<.2 && bed.side[0]>60 && bed.enemy.includes('ゼンマイ歯車ペンギン'),
-    'リフトで往復して側板を渡る。ベッドの見はり',bed);
+  ok(bed.top[1]===11 && bed.low[1]<.2 && bed.side[0]>60 && !bed.enemy.includes('ゼンマイ歯車ペンギン') &&
+    bed.hint==='この先 てきの すみか','リフトで往復して側板を渡る。見はりの代わりに予告が出る',bed);
   ok(bed.max>14.5 && bed.shelf[1]===14 && bed.rewards.join()==='30' && bed.normal[1]<11,
     'トランポリンから棚と宝箱へ。枕から跳んでも届かない',bed);
 
