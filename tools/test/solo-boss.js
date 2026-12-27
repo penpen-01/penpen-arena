@@ -287,6 +287,17 @@ const out = __dirname + '/out/solo-boss-';
       jumps[0].dmg===13 && jumps.slice(1).every(r=>!r.dmg) && jumps[1].sta<100 && jumps[2].inv>0 && jumps[3].y>1,
       'ばねジャンプは1秒予告、狙い固定。低い輪だけが命中、盾・回避・ジャンプ・範囲外、すき1.6秒',jumps);
 
+    // 跳んでいる途中で倒しても、空中に残らず床まで落ちてくずれる（やけど・銃で起こる。Claude が足した）。
+    const air = await ev(() => {
+      const e = __fight(), at = () => +e.mesh.getWorldPosition(new PenGame.THREE.Vector3()).y.toFixed(2);
+      __until(() => { PenGame.player.hp = 100; return e.data.move === 'jump' && e.pos.y > 4.5; }, 1200);
+      e.damage(1e5, PenGame.player);
+      const from = at(), y = [];
+      for (let i = 0; i < 3; i++) { __step(14); y.push(at()); }
+      return { from, y, spring: __object('king-spring').visible };
+    });
+    ok(air.from > 4.5 && air.y[0] < air.from && Math.abs(air.y[2]) < .02 && !air.spring, 'ばねジャンプの途中で倒すと床まで落ちる', air);
+
     const spins = await ev(() => ['hit','guard','dodge','side','outside'].map(action => {
       const G = PenGame, e = __fight(), P = G.player;
       const yaw = e.yaw, a = yaw + (action==='side' ? -Math.PI/2 : Math.PI);

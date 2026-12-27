@@ -2687,7 +2687,7 @@
       [new T.CircleGeometry(.5,12),wood,0,0,.28], [BX(.06,.96,.04),dark,0,0,.306], [drum(.19,.18,6),gold,0,0,.34],
     ]);
     for (const s of sides) {
-      cart.push([BX(1.14,.53,4.66),iron,s * 1.95,.7,0]);
+      cart.push([BX(1.14,.53,4.66),iron,s * 1.93,.7,0]);
       for (const end of sides) {
         for (const x of [1.62,2.27]) cart.push([pin(.1).rotateY(end < 0 ? PI : 0),steel,s*x,.7,end*2.36]);
         const tire = wheels.length ? wheel.clone() : wheel;
@@ -2760,10 +2760,10 @@
 
     // かまぼこ形の木ぶた。手前の縁が頭の後ろに来るよう、ちょうつがいから起こす。
     const arch = Array.from({ length: 11 }, (_,i) => [-1.18*Math.sin(i*PI/10),1.29*(1-Math.cos(i*PI/10))]);
-    const cover = [[cut(T,arch,4.2).rotateY(-PI/2),wood,0,0,0],[BX(4.26,.19,.21),gold,0,2.51,0]];
+    const cover = [[cut(T,arch,4.12).rotateY(-PI/2),wood,0,0,0],[BX(4.26,.19,.21),gold,0,2.51,0]];
     for (const s of sides) {
       cover.push([cut(T,arch,.22).rotateY(-PI/2),gold,s*2.17,0,0],
-        [cut(T,arch,.08).scale(.78,.8,1).rotateY(-PI/2),oak,s*2.31,.26,0]);
+        [cut(T,arch,.08).scale(.78,.8,1).rotateY(-PI/2),oak,s*2.32,.26,0]);
       for (const i of [2,5,8]) cover.push([pin(.082).rotateY(s*PI/2),brass,s*2.32,arch[i][1]*.9+.129,arch[i][0]*.9]);
       for (const i of [3,5,7]) cover.push([BX(.035,i===5 ? 2.01 : 1.64,.03),wood,s*2.38,1.29,-.47-(i-5)*.16]);
     }
@@ -2942,7 +2942,7 @@
       reach(right,hammer,-2.73,0); reach(left,shield,0,-.45);
     }
     pose(0);
-    return { mesh, pose, body, hammer, shield, toys, lid, crown, core };
+    return { mesh, pose, body, hammer, shield, toys, lid, crown, core, coil };
   }
 
   // 紹介の間は人形だけ。スキップでも最後まで見ても onEnd から同じ状態で戦い始める。
@@ -3011,6 +3011,9 @@
       const t = G.clock - downAt;
       if (t < 1.5) {
         const m = model;
+        // 跳んでいる途中で倒したときは、くずれながら床まで落ちる。
+        m.coil.visible = false;
+        m.mesh.position.y = -Math.min(king.pos.y, 12 * t * t);
         m.lid.rotation.x = .3 - t * 3;
         m.body.rotation.x = -t * .66;
         m.crown.position.y = .95 + 9 * t - 5 * t * t;
