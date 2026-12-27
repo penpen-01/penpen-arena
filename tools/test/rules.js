@@ -80,6 +80,8 @@ const SP = __dirname + '/out';
   await p.tap('#cpusel'); await p.waitForTimeout(150);
   ok(await p.$$eval('.seat', a => a.length) === 1, '1対1の席は1つ');
   await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play');
+  // 始まった直後は、HUD がまだ前の試合の文字のことがある（次のコマで書きかわる）
+  await p.waitForFunction(() => /^ラウンド/.test(document.querySelector('#top').textContent), null, { timeout: 5000 }).catch(() => {});
   r = await ev(() => [__dbg.fighters.length, __dbg.fighters[1].pos.z, document.querySelector('#top').textContent, document.querySelector('#score').textContent]);
   ok(r[0] === 2 && r[1] < -10 && r[2] === 'ラウンド1　1:30' && r[3].includes('○○'), '1対1：2羽・向かいの席・ラウンド1・1分30秒 ' + r);
   // ラウンド1：自分の勝ち → 次のラウンドで全部もどる

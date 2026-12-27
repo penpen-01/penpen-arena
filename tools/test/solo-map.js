@@ -186,10 +186,11 @@ room(async (page, ok) => {
     return { districts, trees, fronts, respawns, crawls, diameter, center, landing: landing >= 6, distance, views, far: fog.far,
       signs: ['gate-key','exit-crown'].every(name => root.getObjectByName(name).children[0].material.fog === false) };
   });
-  const doors = [[-10,2],[60.5,6],[26.25,47.25]];
-  ok(survey.crawls.length===22 && survey.crawls.every(([x,z]) =>
+  // ベッドの下は 2026-12-28 に立って入る部屋にした（docs/next.md の A4）
+  const doors = [[-10,2],[26.25,47.25]];
+  ok(survey.crawls.length===13 && survey.crawls.every(([x,z]) =>
     doors.some(([u,v]) => Math.abs(x-u)<=.5 && Math.abs(z-v)<=.5)),
-    '床でほふくになるのは机・ベッド・城の入口だけ',survey.crawls);
+    '床でほふくになるのは机・城の入口だけ',survey.crawls);
   ok(survey.districts.length === 5, '地区は5つ');
   const bad = survey.trees.filter(t => !t.clear || !t.shape || !t.solid);
   ok(survey.trees.length===18 && !bad.length, '幹は葉幅の45%以下・葉の下は2m以上・目線1.2mで幹の横を見通せる・全段が見た目と同じ当たり', bad);

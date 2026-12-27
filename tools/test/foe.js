@@ -101,7 +101,7 @@ const SP = __dirname + '/out';
   // 6 ロックオン：近い敵から・lock: false はロックも自動ねらいもしない・ロックした敵へダッシュ攻撃で走って止まる
   r = await ev(() => {
     __reset(); const P = PenGame.player;
-    const n = __foe({ x: 0, z: 5, lock: false }), f = __foe({ x: 1, z: 7 }), big = __foe({ x: -4.5, z: 4.5, r: 1.8, h: 4 });
+    const n = __foe({ x: 0, z: 5, lock: false }), f = __foe({ x: 1, z: 4.6 }), big = __foe({ x: -4.5, z: 4.5, r: 1.8, h: 4 });
     __at(0, 0, 0); __dbg.cycleLock(); const first = __dbg.lockT === f; __dbg.cycleLock(); const second = __dbg.lockT === big;
     __dbg.step(1, { attack: true }); const rush = P.state; __dbg.step(40);
     const d = Math.hypot(big.pos.x - P.pos.x, big.pos.z - P.pos.z);

@@ -95,13 +95,15 @@ function colGridAdd(c) {
     const k = cellKey(i, j); let a = colGrid.get(k); if (!a) colGrid.set(k, a = []); a.push(c);
   }
 }
-// 当たりを足す。o：{ x, z, w, d, yaw, h（上の面）, y0（下の面）, h1（坂の奥の高さ）, thick（坂の板の厚み）, ledge, bounce, slide }
+// カメラが寄らない細い物（see）：柱（1.6m より細い）と、低い手すり（厚さ 0.4m まで・高さ 1.2m まで）。ペンペンをかくす間は、描く方で透かす（SEE）。o.see で決めてもよい（光の壁は true）
+const thinCol = o => { const a = Math.min(o.w, o.d), b = Math.max(o.w, o.d); return (a <= 1.3 && b <= 1.6) || (a <= .4 && o.h - (o.y0 || 0) <= 1.2); };
+// 当たりを足す。o：{ x, z, w, d, yaw, h（上の面）, y0（下の面）, h1（坂の奥の高さ）, thick（坂の板の厚み）, ledge, bounce, slide, see }
 function makeCol(o, k) {
   const y = o.yaw || 0, c = Math.cos(y), s = Math.sin(y), hw = o.w / 2, hd = o.d / 2;
   const ta = o.h, tb = k === 1 ? o.h1 : o.h, ba = k === 1 && o.thick ? ta - o.thick : o.y0 || 0, bb = k === 1 && o.thick ? tb - o.thick : o.y0 || 0;
   const ex = Math.abs(hw * c) + Math.abs(hd * s), ez = Math.abs(hw * s) + Math.abs(hd * c);
   return { k, cx: o.x, cz: o.z, hw, hd, c, s, yaw: y, ta, tb, ba, bb, flat: ta === tb && ba === bb, h: Math.max(ta, tb), lo: Math.min(ba, bb),
-    x0: o.x - ex, x1: o.x + ex, z0: o.z - ez, z1: o.z + ez, ledge: !!o.ledge, bounce: o.bounce || 0, slide: !!o.slide, q: 0 };
+    x0: o.x - ex, x1: o.x + ex, z0: o.z - ez, z1: o.z + ez, ledge: !!o.ledge, bounce: o.bounce || 0, slide: !!o.slide, see: o.see != null ? !!o.see : k === 0 && thinCol(o), q: 0 };
 }
 function addShape(o, k) { const c = makeCol(o, k); colliders.push(c); colGridAdd(c); return c; }
 function addCol(cx, cz, w, d, h) { return addShape({ x: cx, z: cz, w, d, h }, 0); }
@@ -139,6 +141,8 @@ function groundAt(x, z, y) {
   }
   return g;
 }
+// ふちの先がどれだけ低いか（敵がふちで止まるため）：足もとが y の者から見て、(x, z) の床が何m下にあるか。壁や手すりの中・同じ高さより上は 0
+function dropAt(x, z, y) { return insideSolid({ x, y: y + .7, z }) ? 0 : Math.max(0, y - groundAt(x, z, y + 1)); }
 // 頭の上：足もと（y）より 0.4 上にある下の面のうち、いちばん低いもの。なければ Infinity
 function ceilAt(x, z, y) {
   let m = Infinity;
@@ -206,7 +210,7 @@ function rayCol(c, O, D, best) {
   }
   return t0 > 0 && t0 < best ? t0 : best;
 }
-// skip：道にそった滑り台（sl）を見ない（カメラ。らせんの上の周や壁で、カメラが寄りすぎないように）
+// skip：1 道にそった滑り台（sl）を見ない（カメラ。らせんの上の周や壁で、カメラが寄りすぎないように）・2 細い物（see）も見ない（カメラの距離）
 function segHit(o, d, max, skip) {
   let best = max; const q = ++colQ;
   let i = Math.floor(o.x / COL_CELL), j = Math.floor(o.z / COL_CELL);
@@ -216,7 +220,7 @@ function segHit(o, d, max, skip) {
   let tz = az > 1e-9 ? (d.z > 0 ? (j + 1) * COL_CELL - o.z : o.z - j * COL_CELL) / az : Infinity;
   for (let n = 0; n < 4096; n++) {
     const a = colGrid.get(cellKey(i, j));
-    if (a) for (const c of a) if (c.q !== q) { c.q = q; if (c.h >= 1 && !(skip && c.sl)) best = rayCol(c, o, d, best); }
+    if (a) for (const c of a) if (c.q !== q) { c.q = q; if (c.h >= 1 && !(skip && (c.sl || (skip > 1 && c.see)))) best = rayCol(c, o, d, best); }
     const tn = Math.min(tx, tz); if (tn > best) break;
     if (tx < tz) { i += si; tx += tdx; } else { j += sj; tz += tdz; }
   }
@@ -3365,7 +3369,7 @@ class Fighter {
     this.hits = [];
     toast(by ? `${by.name} が ${this.name} を撃破！${ass.length ? `（アシスト：${ass.map(c => c.name).join('・')}）` : ''}` : `${this.name} がダウン！`);
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xffffff, 24, 7);
-    if (lockT === this) setLock(null);
+    lockDown(this);
     if (online && this.owned) { sendState(this, true); netEvent({ k: 'ko', to: this.id, by: by ? by.id : null }); }
     checkEnd();
   }
@@ -3393,7 +3397,7 @@ class Fighter {
     this.alive = false; this.state = 'dead'; this.st = 0; this.hp = 0; this.p.root.visible = true; this.koFace(); sfx('ko', this);
     this.place = fighters.filter(f => f.alive).length + 1;
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xffffff, 24, 7);
-    if (lockT === this) setLock(null);
+    lockDown(this);
     checkEnd();
   }
   // 他の端末が動かしているキャラ：届いた位置へなめらかに寄せ、状態に合わせて動きだけ再生する
@@ -4924,19 +4928,50 @@ GD.reg('gim', GIM.N);
 
 // ---------- lock-on & camera ----------
 const lockEl = $('#lock');
-function setLock(t) { lockT = t; lockEl.style.display = t ? 'block' : 'none'; $('#b-lock').classList.toggle('on', !!t); }
+// 2026-12-27 作り直し（作者「近い順に・3体目にも行けるように・別の階や壁の向こうは入れない・倒したら次へ」）。オートロックは入れない（ロックしていないときに勝手にロックしない）
+// LOCK：r ロックできる遠さ（対戦）・solo 1人用・boss 体力の棒を出しているボス・up 足の高さの差・keep これより離れると外れる・hide 見えなくなって外れるまでの秒・again これだけ押さなかったら一巡をやり直す秒
+const LOCK = { r: 20, solo: 15, boss: 26, up: 4, keep: 26, hide: 2, again: 4 };
+let lockSeen = new Set(), lockAt = -99, lockHid = 0;   // この一巡でロックした相手・最後に押した時刻・見えなくなってからの秒
+function setLock(t) { if (t !== lockT) lockHid = 0; lockT = t; lockEl.style.display = t ? 'block' : 'none'; $('#b-lock').classList.toggle('on', !!t); }
+// 自分の目から、相手の体のまん中か頭が見えるか（壁と床。高さ1より低い物は見ない）
+function lockSees(o) {
+  const a = player.pos.clone(); a.y += player.crawl ? .5 : 1.2;
+  return [midOf(o, .9), topOf(o) - .3].some(y => { const d = V3(o.pos.x, y, o.pos.z).sub(a), L = d.length(); return L < 1e-3 || segHit(a, d.divideScalar(L), L) >= L - .05; });
+}
+// ロックできる相手のうち、いちばん近い相手（skip は入れない）
+function lockNear(skip) {
+  let best = null, bs = Infinity;
+  for (const o of hitList()) {
+    if (o === player || !o.alive || skip.has(o) || ally(o, player) || !aimOk(o)) continue;
+    const dy = Math.abs(o.pos.y - player.pos.y), L = Math.max(0, Math.hypot(o.pos.x - player.pos.x, o.pos.z - player.pos.z) - xr(o)), s = Math.hypot(L, dy);
+    if (s >= bs || dy > LOCK.up || L > (mode !== 'solo' ? LOCK.r : o === BOSS.e ? LOCK.boss : LOCK.solo) * GIM.lockR(player) || !lockSees(o)) continue;
+    bs = s; best = o;
+  }
+  return best;
+}
+// ロックのボタン：1回目はいちばん近い相手。押すたびに、この一巡でまだロックしていない中でいちばん近い相手へ。全部まわったら最初から
 function cycleLock() {
   if (player.blindT > 0) { toast('まぶしくて、まだロックできない'); return; }
-  const f = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)); let best = null, bs = 1e9;
-  for (const o of hitList()) {
-    if (o === player || !o.alive || o === lockT || ally(o, player) || !aimOk(o)) continue;
-    const d = o.pos.clone().sub(player.pos).setY(0), L = d.length(); if (L - xr(o) > 20 * GIM.lockR(player)) continue;
-    const s = Math.acos(clamp(f.dot(d) / (L || 1), -1, 1)) / Math.PI * 2 + L / 20;
-    if (s < bs) { bs = s; best = o; }
-  }
-  setLock(best);
-  if (!best && !lockT) toast('近くにロックできる相手がいません');
-  else if (best && !lockHint) { lockHint = true; toast('ロック：もう一度押すと次の相手、長押しで外す'); }
+  if (!lockT || clock - lockAt > LOCK.again) lockSeen = new Set();
+  lockAt = clock; if (lockT) lockSeen.add(lockT);
+  let t = lockNear(lockSeen);
+  if (!t && lockT) { lockSeen = new Set(); t = lockNear(new Set([lockT])); }
+  if (!t) { toast(lockT ? 'ほかにロックできる相手がいません（長押しで外す）' : '近くにロックできる相手がいません'); return; }
+  lockSeen.add(t); setLock(t);
+  if (!lockHint) { lockHint = true; toast('ロック：もう一度押すと次の相手、長押しで外す'); }
+}
+// ロックした相手 o が倒れた：同じ決まりで、次に近い相手へ（いなければ外れる）
+function lockDown(o) {
+  if (lockT !== o) return;
+  const t = gs === 'play' && player.alive && !(player.blindT > 0) ? lockNear(new Set([o])) : null;
+  lockSeen = new Set(t ? [t] : []); lockAt = clock; setLock(t);
+}
+// 毎コマ：離れすぎ・姿を消した → すぐ外れる。壁の向こうや別の階へ行って見えない → hide 秒で外れる
+function lockTick(dt) {
+  const o = lockT; if (!o) return;
+  if (!o.alive || o.pos.distanceTo(player.pos) > LOCK.keep * GIM.lockR(player) || GIM.unseen(o) || GIM.afloat(o)) { setLock(null); return; }
+  lockHid = lockSees(o) && Math.abs(o.pos.y - player.pos.y) <= LOCK.up + 2 ? 0 : lockHid + dt;
+  if (lockHid >= LOCK.hide) { setLock(null); toast('見えなくなったので、ロックが外れた'); }
 }
 let watchF = null;   // 観戦で映している羽
 const cam = { yaw: Math.PI, pitch: .38, dist: 6.4, look: V3(0, 1.5, 15), side: 0 };
@@ -4957,12 +4992,16 @@ const camSpd = () => CAM_SPD[save.opt.camSpd] || 1;
 function setFov(f) { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }
 // ほふくの間のカメラ（低い隙間の天井ごしに見ると、ほふくのペンペンが天井にかくれる）：h 見る高さ（足もとから。低い隙間はいちばん低くて 0.8）・p 見下ろす角（低くして隙間の外のうしろから見る）
 const CAM_CRAWL = { h: .55, p: .1 };
+// 壁に当たったときのカメラの距離（2026-12-27 作者「城の中でカメラがひどい」。前は、柱の前を通るたびに1コマで 3m 動いていた）
+// min いちばん近い距離・gap 壁の手前・r まわりの光線の広がり・in/vin 寄る速さ（割合と、1秒の上限）・hold 離れ始めるまで待つ秒・out/vout 離れる速さ
+// tight ふつうの距離のこの割合より近くなるとき、上下の角 tilt を試す（cost 1ラジアン変えるのは何m分の損か・keep これだけ得なら変える・turn 1秒に回す上限・pmin 見下ろす角の下）
+const CAMW = { min: 1.2, gap: .35, r: .28, in: 14, vin: 18, hold: .15, out: 4, vout: 8, tight: .7, tilt: [-.15, -.3, .25, .5, .75], cost: 1.6, keep: .35, turn: 1.4, pmin: -.05 };
 function updateCamera(dt) {
-  if (VIEW()) { viewCamera(dt); return; }
+  if (VIEW()) { viewCamera(dt); SEE.k = 0; seeSet(false); return; }
   if (gs === 'title' || gs === 'room') return;   // 1枚絵・部屋（3Dは描かない）
-  if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); return; }
-  if (cineCamera(dt)) return;
-  if (scopeCamera(dt)) return;
+  // 勝利画面・ムービー・スコープ・ずかんの間は透かさない
+  if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); SEE.k = 0; seeSet(false); return; }
+  if (cineCamera(dt) || scopeCamera(dt)) { SEE.k = 0; seeSet(false); return; }
   const C = CAM;
   setFov(C.fov); if (mode === 'solo') setFog(SOLO.fog[0], SOLO.fog[1]); else setFog(48, 100);
   if (!lockT) {
@@ -4988,21 +5027,34 @@ function updateCamera(dt) {
   }
   cam.look.lerp(want, Math.min(1, dt * 10));
   // 切りかえたときに急に飛ばないよう、距離と横のずれはなめらかに寄せる
-  const k = Math.min(1, dt * 6); cam.dist += (C.dist - cam.dist) * k; cam.side += (C.side - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
-  const pt = cam.pitch + (Math.min(cam.pitch, CAM_CRAWL.p) - cam.pitch) * cam.ck, cp = Math.cos(pt), dir = V3(-Math.sin(cam.yaw) * cp, Math.sin(pt), -Math.cos(cam.yaw) * cp);
+  const k = Math.min(1, dt * 6); cam.dist += (C.dist - cam.dist) * k; cam.side += (camSide(C.side) - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
+  const pt = cam.pitch + (Math.min(cam.pitch, CAM_CRAWL.p) - cam.pitch) * cam.ck;
   const right = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), fw = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
-  // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる
-  const base = cam.look.clone().add(V3(0, cam.up, 0)), off = dir.clone().multiplyScalar(cam.dist).addScaledVector(right, cam.side), ol = off.length();
-  let dist = ol; const hit = segHit(base, off.clone().divideScalar(ol), ol, true); if (hit < dist) dist = Math.max(1.2, hit - .35);
+  // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる（CAMW。急に動かさない）
+  const base = cam.look.clone().add(V3(0, cam.up, 0)), at = p => V3(-Math.sin(cam.yaw) * Math.cos(p), Math.sin(p), -Math.cos(cam.yaw) * Math.cos(p)).multiplyScalar(cam.dist).addScaledVector(right, cam.side);
+  const snap = cam.d == null || cam.look.distanceTo(head) > 8;   // 始め・ワープ：すぐその場所へ
+  // 天井が低い・うしろの段が高いとき：スティックで決めた角（pt）のまま近づきすぎるより、角を少し変えたほうが離れられるなら、そちらへ（po）
+  const room0 = camRoom(base, at(pt)); let po = 0;
+  if (room0 < CAMW.tight * cam.dist) {
+    let bs = room0 + CAMW.keep;
+    for (const o of CAMW.tilt) { const p = clamp(pt + o, Math.min(pt, CAMW.pmin), Math.max(pt, C.pmax)), v = camRoom(base, at(p)) - Math.abs(p - pt) * CAMW.cost + (Math.abs(p - pt - (cam.pw || 0)) < .02 ? .3 : 0); if (v > bs) { bs = v; po = p - pt; } }
+  }
+  cam.pw = po; cam.po = snap ? po : (cam.po || 0) + clamp((po - (cam.po || 0)) * Math.min(1, dt * 5), -CAMW.turn * dt, CAMW.turn * dt);
+  const pa = pt + cam.po, off = at(pa), ol = off.length(), room = camRoom(base, off);
+  if (snap) cam.d = room;
+  else if (room < cam.d) { cam.dH = CAMW.hold; cam.d -= Math.min((cam.d - room) * Math.min(1, dt * CAMW.in), CAMW.vin * dt); }
+  else if ((cam.dH = (cam.dH || 0) - dt) <= 0) cam.d += Math.min((room - cam.d) * Math.min(1, dt * CAMW.out), CAMW.vout * dt);
+  const dist = Math.min(cam.d, ol);
   camera.position.copy(base).addScaledVector(off, dist / ol);
-  let tgt = base.addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd);
+  let tgt = base.clone().addScaledVector(right, cam.side * dist / ol).addScaledVector(fw, cam.fwd);
   // 見上げてカメラが床にもぐるときは、床の少し上で止めて、見る向き（-dir）はそのまま（もぐり始めの瞬間は同じ向きなので、とばない）
-  const fy = groundAt(camera.position.x, camera.position.z, me.pos.y + 1) + CAM_FLOOR;
+  const fy = groundAt(camera.position.x, camera.position.z, me.pos.y + 1) + CAM_FLOOR, up = Math.max(0, fy - camera.position.y);
+  cam.lift = snap ? up : (cam.lift || 0) + clamp(up - (cam.lift || 0), -CAMW.vout * dt, CAMW.vin * .6 * dt);   // 段の上に出入りしたときも、とばない
   // ただしペンペンが画面の下に外れないよう、上へ向けるのはペンペンの頭が画面の下のはし（画角の半分の 55%）に来るまで
-  if (camera.position.y < fy) {
-    camera.position.y = fy;
+  if (cam.lift > 1e-4) {
+    camera.position.y += cam.lift;
     const P = camera.position, hd = Math.hypot(cam.look.x - P.x, cam.look.z - P.z), aH = Math.atan2(cam.look.y + cam.up - P.y, hd);
-    const c = Math.min(-pt, aH + camera.fov * Math.PI / 360 * .55);
+    const c = Math.min(-pa, aH + camera.fov * Math.PI / 360 * .55);
     tgt = P.clone().add(V3(fw.x * Math.cos(c), Math.sin(c), fw.z * Math.cos(c)).multiplyScalar(10));
   }
   slideCamera(dt, me, tgt);
@@ -5010,6 +5062,58 @@ function updateCamera(dt) {
   if (shakeT > 0) { shakeT -= dt; if (!reduce && save.opt.shk) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(tgt);
   cineBack(dt);
+  seeTick(dt, me);
+}
+// 右の肩のうしろ（side）に壁があるときは、カメラを壁と反対のほうへずらす（せまい廊下で、壁に当たって寄らないように）
+function camSide(side) {
+  const o = cam.look, d = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), m = CAMW.r + .2, hi = segHit(o, d, side + m, 2) - m;
+  if (hi >= side - 1e-6) return side;
+  const lo = m - segHit(o, d.negate(), side + m, 2); return lo > hi ? (lo + hi) / 2 : hi;   // 両がわとも壁なら、まん中
+}
+// カメラの通り道：見る点 o から off まで、どこまで下がれるか。まん中と、先で少し広がるまわりの4本の光線の、いちばん短い所（壁の中に入らない）。細い物は見ない
+function camRoom(o, off) {
+  const L = off.length(), h = Math.hypot(off.x, off.z) || 1, a = V3(off.z / h, 0, -off.x / h), b = a.clone().cross(off).divideScalar(L);
+  let m = segHit(o, off.clone().divideScalar(L), L, 2);
+  for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const d = off.clone().addScaledVector(a, u * CAMW.r).addScaledVector(b, v * CAMW.r), l = d.length(); m = Math.min(m, segHit(o, d.divideScalar(l), l, 2) * L / l); }
+  return m < L ? Math.max(CAMW.min, m - CAMW.gap) : L;
+}
+// ---------- 透かす（2026-12-27）：カメラとペンペンの間に物が入っている間だけ、ペンペンのまわりの丸い所を、点々でぬいて見せる ----------
+// 材質に小さい処理を足しておき（seeOn）、要るときだけ入れる（SEE.on。ふだんは今までと同じ重さ）。足もとより低い所（床）はぬかない。影はそのまま
+// r 丸の大きさ（ペンペンの所で。m。カメラに近い物ほど画面を広くふさぐので、丸も大きくする）・top 体のまん中の高さ・near ペンペンよりこれだけ手前の物から・in/out 出入りの速さ
+const SEE = { r: 1.15, top: .85, near: .6, in: 9, out: 5, k: 0, on: false, list: [], base: [], u: { uSeeP: { value: V3() }, uSeeU: { value: V3() }, uSeeV: { value: V3() } } };
+const seeHook = sh => {
+  Object.assign(sh.uniforms, SEE.u);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+#ifdef SEE
+  { vec3 q = -vViewPosition; float t = dot(q, uSeeP) / dot(uSeeP, uSeeP), r = length(q / max(t, .001) - uSeeP);
+    float R = uSeeV.y * (1. + 1.3 * max(0., .8 - t)), a = uSeeV.x * (1. - smoothstep(R * .72, R, r)) * step(t, uSeeV.z) * step(-.72, dot(q - uSeeP, uSeeU));
+    vec2 g = mod(floor(gl_FragCoord.xy), 4.), h = mod(g, 2.), e = floor(g * .5);
+    float b = (4. * mod(2. * h.x + 3. * h.y, 4.) + mod(2. * e.x + 3. * e.y, 4.) + .5) / 16.;
+    if (a > b) discard; }
+#endif`).replace('void main() {', 'uniform vec3 uSeeP, uSeeU, uSeeV;\nvoid main() {');
+};
+// root の中の舞台の材質に足す
+function seeAdd(root, list) {
+  root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && !list.includes(m)) { m.onBeforeCompile = seeHook; m.needsUpdate = true; list.push(m); } });
+}
+function seeSet(on) {
+  if (SEE.on === on) return; SEE.on = on;
+  for (const m of SEE.base.concat(SEE.list)) { if (on) m.defines.SEE = ''; else delete m.defines.SEE; m.needsUpdate = true; }
+}
+// 透かす形も先に作っておく（初めて透けるときに止まらないように）
+function seeWarm() { seeSet(true); renderer.compile(scene, camera); seeSet(false); }
+function seeTick(dt, me) {
+  const c = me.pos.clone(); c.y += SEE.top; let hid = false;
+  if (me.alive) {
+    const rx = Math.cos(cam.yaw) * .3, rz = -Math.sin(cam.yaw) * .3;
+    for (const [s, y] of [[0, 0], [0, .55], [0, -.45], [1, 0], [-1, 0]]) {
+      const a = V3(c.x + rx * s, c.y + y, c.z + rz * s), d = camera.position.clone().sub(a), L = d.length();
+      if (L > .5 && segHit(a, d.divideScalar(L), L, 1) < L - .02) { hid = true; break; }
+    }
+  }
+  SEE.k = clamp(SEE.k + (hid ? SEE.in : -SEE.out) * dt, 0, 1); seeSet(SEE.k > 0); if (!SEE.on) return;
+  camera.updateMatrixWorld(); const V = camera.matrixWorldInverse, U = SEE.u;
+  U.uSeeP.value.copy(c).applyMatrix4(V); U.uSeeU.value.set(0, 1, 0).transformDirection(V); U.uSeeV.value.set(SEE.k, SEE.r, 1 - SEE.near / U.uSeeP.value.length());
 }
 // ---------- 道にそった滑り台（らせんスライダー）のカメラ（2026-12-19） ----------
 // ふつうのカメラは「向きのうしろ」に置くので、らせんの曲がる所ではスライダーの外に出て、壁や上の周がペンペンの前にかぶる。
@@ -5056,7 +5160,7 @@ function bossCamera(dt, me, C, fw, right, tgt) {
   const bd = (b.pos.x - A.x) * fw.x + (b.pos.z - A.z) * fw.z - b.r * .6;
   // うしろの壁までの距離を先に測る（壁に当たって寄せられると、足が画面の下に切れるので、寄せた距離で角を決める）
   const head = A.clone(), Dx = C.dist * BCAM.far, ray = V3(-fw.x * Dx, camY - head.y, -fw.z * Dx).addScaledVector(right, cam.side), rl = ray.length();
-  const maxD = Math.max(1.2, Dx * Math.min(1, (segHit(head, ray.clone().divideScalar(rl), rl) - .35) / rl));
+  const maxD = Math.max(1.2, Dx * Math.min(1, camRoom(head, ray) / rl));
   let D = Math.min(C.dist, maxD), fov = C.fov, cen = 0, ok = false;
   for (let i = 0; i < 24 && !ok; i++) {
     const half = fov * Math.PI / 360, dT = Math.max(1, bd + D), aT = Math.atan2(topY - camY, dT), aF = Math.atan2(feet - camY, D);
@@ -5388,7 +5492,7 @@ function spawnRoster(list) {
   setLock(null); refreshSlots(); spect = false; cer = null; watchF = null; round = 1; roundBrk = false;
   for (const f of fighters) if (f.tag) f.tag.classList.toggle('ally', ally(f, player));   // チーム戦の味方は青い札
 }
-function beginCam() { runOff(); const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
+function beginCam() { runOff(); const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd, d: null, dH: 0, po: 0, lift: 0 }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
 function startLocal(m) {
   online = false; match = null; mode = m; PRAC.foe = null; GD.use();
   rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150;
@@ -7018,7 +7122,7 @@ class Foe {
     const by = src && src !== this ? src : this.lastBy && clock - this.lastByT < 5 ? this.lastBy : null;
     if (by && !by.foe) by.kills++;
     sfx('ko', this); sparks(this.pos.clone().setY(midOf(this, 0)), 0xffffff, 18 + Math.round(this.r * 6), 6);
-    if (lockT === this) setLock(null);
+    lockDown(this);
     // solo.js：倒れた（アイテムを落とす など）。false を返すと、消える動きを solo.js が自分で作る（終わったら e.remove()）
     if (this.onDie) soloCall(() => { if (this.onDie(this, by || null, PenGame) === false) this.keep = true; });
   }
@@ -7272,6 +7376,7 @@ function soloStart(run) {
   const sp = run.spawn || {}, it = run.items || {};
   spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
+  SEE.list = []; seeAdd(SOLO.root, SEE.list); seeWarm();
   beginCam(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   return true;
@@ -7305,6 +7410,7 @@ function soloTeardown() {
   SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; bossHide();
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
+  seeSet(false); SEE.k = 0; SEE.list = [];
   foeClear(); moverClear();
   if (SOLO.view) { scene.remove(SOLO.view); disposeTree(SOLO.view); SOLO.view = null; }
   for (const m of movers) m.vg = null;
@@ -7748,7 +7854,7 @@ function bossTick(dt) {
   }
 }
 const PenGame = {
-  v: 7,
+  v: 8,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -7756,6 +7862,7 @@ const PenGame = {
   col: {
     box: soloOnly(o => addShape(o, 0)), ramp: soloOnly(o => addShape(o, 1)), ladder: soloOnly(o => addLadder(o)), remove: soloOnly(c => removeCol(c)),
     groundAt: (x, z, y) => groundAt(x, z, y == null ? 1e9 : y), ceilAt, segHit, view: colView,
+    drop: dropAt,   // ふちの先がどれだけ低いか（v8）：drop(x, z, y) → m。壁の中は 0
     get list() { return colliders.concat(ladders); }, CELL: COL_CELL, BODY_H, CRAWL_H, TERR,
     // 乗って動く床（列車・リフト。v6）：mover({ x, y, z, yaw, parts: [箱や坂の o（床の中心からの位置）], mesh }) → set(x, y, z, yaw) で動かす・riders 乗っている者・remove()
     mover: soloOnly(o => moverAdd(o), '動く床を作れません'),
@@ -7821,7 +7928,7 @@ function frame(now) {
     const act = gs === 'play';
     const pin = act && player.alive && !CINE.on ? playerInput(dt) : { move: { x: 0, z: 0 } };   // ムービーの間は操作できない
     if (pin.unlock) { setLock(null); toast('ロックを外しました'); sfx('tap'); } else if (pin.lock) cycleLock();
-    if (lockT && (!lockT.alive || lockT.pos.distanceTo(player.pos) > 26 * GIM.lockR(player) || GIM.unseen(lockT) || GIM.afloat(lockT))) setLock(null);
+    lockTick(dt);
     pin.face = lockT;
     player.update(dt, pin);
     const atk = act && mode === 'practice' && PRAC.atk && player.alive ? pracFoe() : null;   // れんしゅう：攻撃してくる1羽（「相手が攻撃する」のとき）
@@ -7852,19 +7959,19 @@ function frame(now) {
   outlineM.uniforms.uK.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, GH);
   updateFx(dt); updateTrails(dt); if (dbgCam) dbgCam(camera, dt); else updateCamera(dt); updateLabels(dt); updateHud();
   pressed.clear(); camDX = camDY = 0; aimDX = aimDY = 0;
-  if (gs === 'title' && ++warm === 20) renderer.compile(scene, camera);   // 絵が出たあとに裏で3Dの準備を1回だけ（最初の試合で止まりにくくする）
+  if (gs === 'title' && ++warm === 20) { seeWarm(); renderer.compile(scene, camera); }   // 絵が出たあとに裏で3Dの準備を1回だけ（最初の試合で止まりにくくする）
   if (draw3d) GIM.draw(() => renderer.render(scene, camera));   // draw：姿を消している羽を、描く間だけ影の色にする
 }
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
+if (Net.mock) window.__dbg = { SEE, CAMW, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
   shLite: liteOf,   // 影の間に使う かるい形（weight.js）
   step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); GIM.tick(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); player.gearTick(1 / 60); } } };
-function init() { const had = new Set(scene.children); buildWorld(); bakeWorld(had); buildChests(); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
+function init() { const had = new Set(scene.children); buildWorld(); bakeWorld(had); for (const o of scene.children) if (!had.has(o)) seeAdd(o, SEE.base); buildChests(); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST, GIML: GIM.LABEL };
 function startPrev() {

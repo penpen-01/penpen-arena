@@ -1,4 +1,4 @@
-// 1人用の城（js/solo.js の buildCastle・buildGarrison・buildLift）。argv：walk（歩く・ひみつの部屋・リフト・はまる所）・fight（隊長の戦い。ロボットが12回あそぶ）・shot（画像 out/castle-*.png）。cam（カメラの揺れを測る。合否なし）。なし＝cam のほか全部
+// 1人用の城（js/solo.js の buildCastle・buildGarrison・buildLift）。argv：walk（歩く・ひみつの部屋・リフト・はまる所）・fight（隊長の戦い。ロボットが12回あそぶ）・shot（画像 out/castle-*.png）。cam（カメラの揺れを測る。急に動いた 0回・近すぎ（頭から 2.2m より近い）10% までが合格）。なし＝cam のほか全部
 const PI2 = Math.PI / 2, fs = require('fs'), { chromium } = require('playwright'), { prepare } = require('./solo-room.js');
 const only = process.argv.slice(2).find(a => /^(walk|fight|shot|cam)$/.test(a)), run = k => !only || only === k;
 let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' : 'NG', name, info === undefined ? '' : JSON.stringify(info).slice(0, 420)); };
@@ -115,15 +115,15 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
       const D = __dbg, G = PenGame, p = __go(7.5, 46).pos, R = []; let yaw = 0;
       const seg = (name, at, pts) => {
         if (at) { p.set(...at); G.player.vy = 0; } yaw = Math.atan2(pts[0][0] - p.x, pts[0][1] - p.z); for (let i = 0; i < 40; i++) { __tick(); D.setCamYaw(yaw); D.camTick(1); }
-        let last = null, n = 0, near = 0, jump = 0, big = 0;
+        let last = null, lv = null, n = 0, near = 0, jump = 0, big = 0, sw = 0, see = 0;
         for (const [x, z] of pts) for (let i = 0; i < 300; i++) { const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz); if (l < .2) break; __tick({ move: { x: dx / l, z: dz / l } }); yaw += ((Math.atan2(dx, dz) - yaw + Math.PI * 3) % (Math.PI * 2) - Math.PI) * .05; D.setCamYaw(yaw); D.camTick(1);
-          const q = Math.hypot(G.camera.position.x - p.x, G.camera.position.y - p.y - 1.38, G.camera.position.z - p.z), s = last === null ? 0 : Math.abs(q - last); n++; if (q < 2.2) near++; if (s > .4) jump++; big = Math.max(big, s); last = q; }
-        R.push(`${name}：近すぎ ${Math.round(near / n * 100)}%・急に動いた ${jump}回・1コマの最大 ${big.toFixed(2)}m`); };
+          const q = Math.hypot(G.camera.position.x - p.x, G.camera.position.y - p.y - 1.38, G.camera.position.z - p.z), s = last === null ? 0 : Math.abs(q - last); v = G.camera.position.clone().sub(p); if (lv) sw = Math.max(sw, v.distanceTo(lv)); lv = v; if (D.SEE && D.SEE.k > .5) see++; n++; if (q < 2.2) near++; if (s > .4) jump++; big = Math.max(big, s); last = q; }
+        R.push({ near: Math.round(near / n * 100), jump, text: `${name}：近すぎ ${Math.round(near / n * 100)}%・急に動いた ${jump}回・1コマの最大 ${big.toFixed(2)}m（向きも入れて ${sw.toFixed(2)}m）・透かした ${Math.round(see / n * 100)}%` }); };
       seg('床の道（くらべる用）', [40, 0, 12], [[52, 12], [52, 30]]); seg('城 門→階段', [7.5, 0, 46], [[17, 46], [17.6, 49.2], [20.3, 48.6], [20.3, 38.3]]); seg('城壁の上', null, [[31.7, 38.3], [31.8, 51.9]]);
       p.set(21.3, 11.4, 48); for (let i = 0; i < 230; i++) __tick(); seg('塔の階段', [28.5, 11.4, 42], [[28.5, 35.1], [34.8, 35.1], [34.8, 38.3], [31.7, 38.3]]);
-      seg('ひみつの部屋', [26.1, 0, 45], [[24, 42], [28.5, 42], [26.1, 45]]); seg('ベッドの下', [63, 0, 6], [[72, 6], [72, 0], [64, 0]]); seg('机の下', [-8, 0, 2], [[0, 2], [0, 7], [-7, 7]]); seg('本棚の1段目', [-35.4, 7, 60], [[-35.4, 53], [-34.5, 53], [-34.5, 40]]);
+      seg('ひみつの部屋', [26.1, 0, 45], [[24, 42], [28.5, 42], [26.1, 45]]); seg('ベッドの下（入る→宝箱→出る）', [66, 0, 23], [[66, 15], [65, 8], [71, 8], [65, 8], [66, 15], [66, 23]]); seg('机の下', [-8, 0, 2], [[0, 2], [0, 7], [-7, 7]]); seg('本棚の1段目', [-35.4, 7, 60], [[-35.4, 53], [-34.5, 53], [-34.5, 40]]);
       return R; });
-    cam.forEach(l => console.log('  ', l));
+    cam.forEach(l => ok(!l.jump && l.near <= 10, l.text));
   }
   console.log(errs.join('\n') || 'NO ERRORS', ng ? `NG ${ng}件` : '全部合格'); if (ng || errs.length) process.exitCode = 1; await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

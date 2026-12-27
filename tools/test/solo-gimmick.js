@@ -132,21 +132,14 @@ room(async (page,ok) => {
   ok(bed.max>14.5 && bed.shelf[1]===14 && bed.rewards.join()==='30' && bed.normal[1]<11,
     'トランポリンから棚と宝箱へ。枕から跳んでも届かない',bed);
 
-  for (const hidden of [false,true]) {
-    const result = await page.evaluate(hidden => {
-      const G = PenGame, z = hidden ? 6 : 2, x = hidden ? 60 : -10.5;
+  {
+    const result = await page.evaluate(() => {
+      const G = PenGame, z = 2, x = -10.5;
       const P = __begin(x-1.2,z), p = P.pos;
       __tick(2);
       const foes = G.enemy.list.map(e=>[e.name,e.pos.toArray()]);
       G.enemy.clear();
       const ceiling = G.col.ceilAt(x+.5,z,0);
-      // 戸口の端から反対の端へ斜めにのぞく場合も、ついたてで止まる。
-      let blocked = 0;
-      for (const u of [-.99,0,.99]) for (const v of [-.99,0,.99]) {
-        const ray = new G.THREE.Vector3(1,0,v-u).normalize();
-        const hit = G.col.segHit(new G.THREE.Vector3(x,.6,z+u),ray,12);
-        blocked = Math.max(blocked,hit*ray.x);
-      }
       function through(dir) {
         let crawl=0, standing=0;
         for (let i=0;i<100;i++) {
@@ -157,19 +150,46 @@ room(async (page,ok) => {
         }
         return { x:p.x,crawl,standing };
       }
-      const enter = through(1);
-      const path = hidden ? [[61.6,1.4],[65,1.4],[71.4,2.8]] : [[-7,2],[.5,2]];
+      const enter = through(1), path = [[-7,2],[.5,2]];
       for (const q of path) __walk(...q);
       const top=G.solo.top;
       for (const q of path.reverse()) __walk(...q);
       __walk(x+1.7,z);
       const exit = through(-1);
-      return { foes,ceiling,blocked,enter,exit,top,heals:__heals.slice(),max:P.max };
-    },hidden);
+      return { foes,ceiling,enter,exit,top,heals:__heals.slice() };
+    });
     ok(result.foes.length===2 && result.ceiling===1.2 && [result.enter,result.exit].every(a => a.crawl && !a.standing) &&
-      result.heals.join()===String(hidden ? result.max : 30) && result.top.includes('たからばこ') &&
-      (!hidden || result.blocked<4),hidden ? 'ベッド下の目隠し・ほふくで往復・見はりと全回復' : '机の下をほふくで往復・見はりと回復',result);
+      result.heals.join()==='30' && result.top.includes('たからばこ'),'机の下をほふくで往復・見はりと回復',result);
   }
+  // ベッドの下（2026-12-27 作り直し）：南の面から立ったまま入る・宝箱は入口から見えない・うしろのすき間には入れない
+  const under = await page.evaluate(() => {
+    const G = PenGame, V = G.THREE.Vector3, P = __begin(67,24), p = P.pos;
+    __tick(2);
+    const foes = G.enemy.list.map(e=>e.name);
+    G.enemy.clear();
+    let crawl = 0, seen = 0;
+    const chest = new V(72.6,.6,7.4);
+    for (let x=62.6; x<71.4; x+=.4) for (const z of [20.6,22,24]) for (const y of [1.2,2.6]) {
+      const o = new V(x,y,z), d = chest.clone().sub(o), L = d.length();
+      if (G.col.segHit(o,d.divideScalar(L),L)>L-1.2) seen++;
+    }
+    const walk = (x,z) => { for (let i=0; i<300 && Math.hypot(x-p.x,z-p.z)>.2; i++) { const l = Math.hypot(x-p.x,z-p.z); __tick(1,(x-p.x)/l,(z-p.z)/l); if (P.crawl) crawl++; } };
+    walk(66,17);
+    const ceiling = G.col.ceilAt(p.x,p.z,0);
+    walk(65,8.5); walk(71.2,8);
+    const top = G.solo.top, in_ = p.toArray();
+    walk(65,8.5); walk(66,17); walk(67,24);
+    const out = p.toArray(), heals = __heals.slice();
+    // すき間：北の壁との間・タンスとの間へ歩き続ける。上から落ちる所もない。
+    const gaps = [[58.8,-13.5,1,0],[71.5,21.2,1,0]].map(([x,z,dx,dz]) => { __begin(x,z); for (let i=0; i<90; i++) __tick(1,dx,dz); return +G.player.pos.x.toFixed(1); });
+    const holes = [];
+    for (let x=61; x<90; x+=.5) for (const z of [-13.5,20.5,21.5]) if (x>72.7 || z<0) if (G.col.groundAt(x,z,30)<5.9) holes.push([x,z]);
+    for (let z=-13.5; z<20; z+=.5) if (G.col.groundAt(89.5,z,30)<9.9) holes.push([89.5,z]);
+    return { foes,ceiling,seen,crawl,top,in_,out,heals,max:P.max,gaps,holes };
+  });
+  ok(under.foes.length===2 && under.ceiling>5.5 && !under.seen && !under.crawl && under.heals.join()===String(under.max) && under.top.includes('ひみつ') && under.out[2]>23,
+    'ベッドの下：表から立ったまま入って出る・入口から宝箱は見えない・見はりと全回復',under);
+  ok(under.gaps[0]<60 && under.gaps[1]<72.3 && !under.holes.length,'ベッドのうしろとタンスの間のすき間には入れない',[under.gaps,under.holes]);
   const bypass = await page.evaluate(() => {
     const G = PenGame, reached = [];
     // 側板、足もと、枕、棚、跳ね台から南のタンスへ。階段の折り返しは高さ13m。
@@ -217,7 +237,7 @@ room(async (page,ok) => {
       return [info.render.calls,info.render.triangles];
     }
     return [['南の踏切',23,70,0],['駅',.6,39.9,4.4],['枕元',87.5,5,14],
-      ['本棚③',-39,65,43],['基地',-6,2,0],['ベッド下',65,6,0],['中央',8,47,0]].map(([name,x,z,y]) => {
+      ['本棚③',-39,65,43],['基地',-6,2,0],['ベッド下',65,9,0],['中央',8,47,0]].map(([name,x,z,y]) => {
       const P = __start(-26,63,30);
       P.pos.set(11,0,62); __tick(2);
       P.pos.set(x,y,z); __tick(3);
@@ -239,7 +259,7 @@ room(async (page,ok) => {
     ['station',[.6,40,4.4],[1.2,6.6,35.7],[4,2.6,40.5],2378],
     ['bed',[62,15,10],[46,24,23],[72,8,6],232],
     ['base',[-8,2],[-9,3,3],[-1,1.5,1]],
-    ['under',[65,8],[63.6,2.3,5.8],[71,1,5]],
+    ['under',[66,24],[65,2.6,31],[68,2.2,18]],
     ['map',[8,47]],
   ]) {
     const image = await page.evaluate(({spawn,from,to,frames}) => {

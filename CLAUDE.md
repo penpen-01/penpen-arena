@@ -72,12 +72,15 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 - `GD`（工房の数字）：`GD.reg(名前, 表)` で登録（元は `GD.base`）。`GD.use(d)` で別の数字、`GD.use()` で戻す。**工房で変えてほしい新しい表は `GD.reg` と `js/admin.js` のタブに足す**。動きと合わせた数字（時刻・長さ）は工房に出さない（`SKIP`）。`window.PP` は工房が読む。`?prev=武器` は工房のプレビュー
 - **れんしゅう**（2026-12-25）：ポーズの「そうび」（`renderPause('eq')`。一覧はホームのそうびと同じ `renderEquip`〔書く所は `EQK`〕。着がえるのは「つづける」＝`resumePlay` → Fighter の `refit`〔`stand` で立っている状態にもどしてから〕）と「相手が攻撃する」（`PRAC`・`pracFoe`。1羽ずつ・ロックした相手が先）。練習相手は `practiceRoster`（まん中は炎の武器のホムラ）
 - 試合のルール：`RULES`（`surv`・`score`・`duel`・`team`）・`RULE_N`・`rule`・勝利画面 `startCer`/`CER`/`stow`
+- **ロックオン**（2026-12-28 作り直し）：数字 `LOCK`・ボタン `cycleLock`（近い順に一巡 `lockSeen`）・いちばん近い相手 `lockNear`・壁と床ごしに見えるか `lockSees`・倒れたら次へ `lockDown`（Fighter と `Foe.die` から）・毎コマ `lockTick`（見えないまま2秒で外れる）。オートロックは入れない（作者）
+- **カメラの壁の当たり**（2026-12-28 作り直し）：数字 `CAMW`・どこまで下がれるか `camRoom`（光線5本）・横へずれる `camSide`・今の距離 `cam.d`（寄るのは速く、離れるのは `hold` 待ってからゆっくり。**1コマで距離を変えない**）。`segHit` の `skip`：1＝滑り台を見ない・2＝細い物（当たりの `see`。`thinCol` が柱と低い手すりに自動で付ける）も見ない。**透かす** `SEE`（`seeHook` を舞台と1人用の材質に足し、ペンペンがかくれる間だけ `seeSet(true)`。`updateCamera` で早く `return` する所を足したら `seeSet(false)` も）
 - サブ武器 `doSwap`・宝箱の武器 `doRocket`・弾 `projs`/`updateProjs`
 - ボタンは指が少し動いても押せるしくみ（`tapB`）がある。新しいボタンもそのまま対象
 - `window.__dbg`：`?mock` のときだけ。テストから中を見る・`freeze`・ゲームの時計 `clock`
 - 当たり（地形）：`colliders`（箱・坂）と `ladders`（はしご）。形は `makeCol`（回した四角の上に立つ形。上の面 `ta→tb`・下の面 `ba→bb`・しるし `ledge`/`bounce`/`slide`）。4m の区画 `colGrid`/`colNear`。`groundAt`・`ceilAt`・`pushOut`（押した壁 `pushC`）・`insideSolid`・`segHit`。地形の動き `TERR`・`terrStart`/`terrMove`（ほふく `crawl`・よじ登り `clb`・はしご `lad`・滑る `sld`）。地形の動きのモーション：お腹で滑る `SLD`/`slideAnim`・よじ登り `CLB`/`climbAnim`・はしご `LAD`/`ladderAnim`・ほふく `CRW`（`slideAnim` の中。ヒレは `crawlFlips`。ほふくの間のカメラは `CAM_CRAWL`）・はねる `BNC`（前へ1回転 `flipT`。`anim` の中）・上から下りる `climbDown`（よじ登りを逆にたどる `clb.rev`・`clbK`）（終わると `restPose` で元の形と武器にもどす。はしご ↔ よじ登りは形を引きつぐ）
 - **乗って動く床と道にそった滑り台**（1人用。2026-12-19。`PenGame` v6）：`Mover`/`movers`/`moverAdd`/`moverClear`（数字 `MOVER`）。形は箱・坂と同じ当たりの記録で、`c.mv` が床。`set` で ①乗っている者を集める（`ride`・`onTop`）②当たりを同じ記録のまま置きなおす（`colPlace`。ペンペンの `gc` が指しているため）③運ぶ（回る分と向きも。速さを `cv` に残す）④横の者を押し出す。よじ登りの途中も運ぶ。Fighter と Foe は空中で `cv` を足す（動かない床に下りると消える）。道 `pathMake`・らせん `spiralPts`・滑り台 `sliderMake`/`sliderMesh`（数字 `SLIDER`。板の記録の `sl` が滑り台・`sd0` が道の距離）。滑り台のカメラ `SLCAM`/`slideCamera`（道の上のうしろから。カメラの壁の当たり `segHit(…, skip)` は滑り台を見ない）
 - **敵の土台**（1人用）：`Foe`（円柱の当たり `r`・`h`）・一覧 `foes`・`updateFoes`・押し合い `foeSeparate`・札 `foeTags`・敵の攻撃 `foeStrike`/`foeArea`/`foeShot`（`applyHit` を通す）・数字 `FOE`。**ペンペンの攻撃が相手を探す所は `hitList()`（ペンペン＋敵）を見る**。大きい敵の分は `xr`・`dyOf`・`topOf`・`coreOf`・`midOf`（ペンペンは今までと同じ数字になる）。新しい技で相手を探すときも `hitList` とこれを使う
+- **敵は自分から高い所を下りない**（2026-12-28 作者。`js/solo.js` の `EDGE`・`atEdge`・`holdEdge`・`mindEdge`。本体は `PenGame.col.drop`）：新しい敵の歩き・追いかけ・突進も必ず通す。ペンペンの攻撃で落とすのはよい
 - **強さの倍率**（1人用の自分だけ。クーラーボックスの効果）：表 `POW`・`powSet`/`powApply`・Fighter の `pw`（`staMax`・速さ・技ゲージ・受けるダメージ・回復薬で読む）・威力とふっとばしは `applyHit`（`powMul`）。**弾・罠・爆弾を新しく作ったら、出す所で `pk: powTag(f)` を持たせ、当たる所で `applyHit` の9つ目に渡す**（技の種類で倍率が変わるため）
 - **ボスの体力の棒**（1人用。画面の上）：`BOSS`/`BOSS_BAR`・`bossShow`/`bossHide`/`bossTick`（`updateLabels` から）・`#boss`（`body[data-boss]`）。出している間はそのボスの頭の上の札を出さない（`foeTags`）。`PenGame.boss`
 - **ムービー**（1人用。ボス戦の紹介）：`CINE`・`cineStart`/`cineShot`/`cineTitle`/`cineStop`・毎コマ `cineTick`・カメラ `cineCamera`（`updateCamera` の始め）/`cineBack`（終わってもどす。`updateCamera` の最後）。ムービーの間は `playerInput` を呼ばない・`applyHit` で自分は無敵・`body[data-cine]` で HUD を隠す（`index.html` の `#cine`）。`PenGame.cine`
@@ -102,6 +105,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 頭と体の装備（`js/gear.js`）→ `"gear.js <id>"`（お手本の絵と並べるシートは `gset.js`、監修のシートは `gshot.js`、地形の動きの途中は `gterr.js`、試合の動画は `gvid.js`。重なりと見た目は数字で見ない。決まりは `docs/gear.md` の「テスト」）
   - 装備の特殊能力（`js/gimmick.js`・`GIM`）→ `gimmick.js`（約5秒。見た目のシートは `gimshot.js`、形とお手本を並べるのは `gset2.js`）。`Fighter.update`・`hurt`・`applyHit` の呼ぶ所を変えたら `motion`・`net` も
   - 形・輪郭線・影・舞台の描き方（`lite`・`bakeWorld`・`meshes`） → `weight.js`・`thumbs.js check`・`"play.js q"`。装備の移動のモーションのシートは `gmove.js`
+  - ロックオン（`LOCK`・`cycleLock`・`lockTick`）→ `lock.js`（`foe.js`・`bcam.js`・`"pause.js ph"` も）。カメラの壁の当たり・透かす（`CAMW`・`camRoom`・`SEE`・`thinCol`）→ `"solo-castle.js cam"`（急に動いた 0回・近すぎ 10% まで）と `bcam.js`・`cer.js`・`tmover.js`・`motion`。1人用の敵の歩き方・ふち → `solo-edge.js`（`"solo-castle.js fight"` も）
   - 当たり・地形の動き・`PenGame` → `terrain.js`（当たりは全部の動きに効くので、変えたら `motion` も）。敵（`Foe`・`hitList`・敵の攻撃）→ `foe.js`（相手を探す所を変えたら `motion` も）。強さの倍率（`POW`・`applyHit`・弾）→ `power.js`。ムービー・ボス戦の窓口（`CINE`・`PenGame.cine`・`BOSS`・`PenGame.boss`）→ `boss.js`。ボス戦の見上げるカメラ（`BCAM`・`bossCamera`）→ `bcam.js`（カメラを変えたら `motion`・`cer.js` も）。地形の動きのモーション（`SLD`・`slideAnim`。滑る間は `model` の大きさと組 `sl` を使う）→ `tmotion.js`、よじ登り（`CLB`・`climbAnim`）→ `tclimb.js`、はしご（`LAD`・`ladderAnim`）→ `tladder.js`、ほふく・はねる（`CRW`・`BNC`）→ `tcrawl.js`（`restPose` を変えたら4つとも）。ペンペンの骨（`BONE`・`buildPenguin`・シェーダー）→ `tbone.js`（形や骨を変えたら `cer.js`・地形の動きの4つも）。ためしの部屋 → `trial.js`。乗って動く床・道にそった滑り台・滑り台のカメラ（`Mover`・`sliderMake`・`SLCAM`）→ `tmover.js`（当たりと Fighter の動きなので `terrain.js`・`motion`・`cer.js` も）。ベータの鍵（`BKEY`）→ `beta.js`。GPT の PR は `terrain.js`・`foe.js`・`power.js` と GPT の `solo*.js` を回す（ボス戦は `boss.js`・`bcam.js` も。マップを変えたら見えない壁の `ghost.js` も）
   - 歩く・止まる動き（`phase`・`calm`）→ `stop.js`。**勝利画面・`cerAnim`・Fighter の共通の動きを変えたら `cer.js`**（モーションのテストだけでは勝利画面のこわれは見つからない。2026-12-18 生き残りの勝利画面が固まった）
   - ルール・HUD・結果 → `rules.js`。HUD・ポーズ → `pause.js`（`"pause.js ph"` で端末1つ）。れんしゅうの着がえ・相手の攻撃（`refit`・`PRAC`）→ `prac.js`（`ph` は約100秒）。そうびの一覧（`renderPick`）→ `prac.js`・`sub.js`・`phone.js 13`。せってい → `set.js`。ボタンの配置 → `lay.js`（`pt` も）。ダッシュのボタン（`RUN`）→ `run-btn.js`。ずかん・あそびかた → `zukan.js`。タイトル → `title.js`。**画面を変えたら `phone.js 13`（iPhone の内カメラの余白・はみ出し・指のスライド）も**。画面・ボタン・文字 → `ui`。工房 → `kobo.js`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
@@ -129,7 +133,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 ## 次にやること（順番は企画書の「8. 作る順番」と「次に変えること」）
 
 **次にやることは `docs/next.md`**（2026-12-27。作者が武器・城・6d1 を遊んだ感想から作った計画。ここがいちばん新しい。下の古い記録と食いちがうときは `docs/next.md` が正）。1つの会話で1つずつ：
-- **A**：ロックオン（近い順・一巡・別の階と壁の向こうは入れない・倒すと次へ）・カメラの酔い・敵が高い所から落ちない・ベッドの下
+- **A はできた**（2026-12-28。公開した。作者が遊ぶのはこれから。ロックオン・カメラ・敵が高い所から落ちない・ベッドの下。`PenGame` は v8）→ **次は B**
 - **B**：武器のちらつき7本（`flick.js`）とツインファング（作者：武器は全部いい感じ。ツインファングだけ少し弱い）
 - **C**：城の直しと、タンスの番人「ダンボール大将」
 - **D**：本棚をやめて「ビー玉の塔」（番人「けしごむ砲兵長」）

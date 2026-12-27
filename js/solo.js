@@ -76,8 +76,9 @@
         ['画用紙',25.2,93.1,2,8.9,2,108], ['箱',17.45,96.6,7,5,4.6,189], ['色鉛筆',13.15,93.5,5,1.3,2.6,75],
       ] },
       site: { name: 'ブロックの工事現場', plaza: [55, 43], items: [
-        ['ブロック',49,29,4,4,2.8], ['ブロック',56,29,4,4,2.6], ['ブロック',60,29,4,4,4.8],
-        ['ダンプ',49.5,24.5,3,4.8,1.9], ['ブロック',62,25.1,6,3,1.6,6],
+        ['ブロック',49,29,4,4,2.8], ['ブロック',55,29,4,4,4.8], ['ブロック',59,29,4,4,2.6],
+        // ベッドの下の入口（x 62〜72・z 20）の前は あけておく（部屋のまん中から見えるように）
+        ['ダンプ',49.5,24.5,3,4.8,1.9], ['ブロック',55.5,24.6,6,3,1.6,6],
         ['ブロック',48,36.5,3,4,4.5], ['ブロック',51,36.5,3,4,1.4], ['ブロック',48,40,3,3,2.5],
         ['クレーン',61.5,37,3,3,9,-90], ['ブロック',61.5,40,3,3,3], ['ブロック',61.5,43,3,3,1.6],
         ['ダンプ',62,49,3.6,7,3.1,85], ['ブロック',63,54,5,5,4.2],
@@ -120,8 +121,11 @@
       lift:{ x:58.2, z:16, size:3, rail:1.1, low:.12, high:11, wait:2, speed:2.5 },
       pad:{ x:80, z:3.5, r:1.5, thick:.39, bounce:16 },
       shelf:{ x:86.5, z:3.5, d:13, h:14, thick:.5, chest:{ x:87.7, z:.5, radius:1.7, heal:30 } },
-      under:{ x:61, z:6, north:-2, south:12, w:14, h:3.5, door:1.2, screen:2, half:3.8,
-        soldier:[70,2], gunner:[72,9], chest:{ x:72.8, z:2.8, radius:2, full:true } } },
+      // ベッドの下の部屋。南の面（タンスの階段へ歩く道のよこ）が大きく開く。door は開口の西と東、clear は毛布のすそまでの高さ、
+      // screen は宝箱をかくす ついたて。side はタンスとの細いすき間をふさぐ、たたんだ毛布。
+      under:{ x:61, w:14, north:5, south:20, h:5.8, door:[62.2,71.6], clear:3.7, screen:{ x:68.4, z:11.8, h:3.2 },
+        soldier:[65,14.5], gunner:[64.5,8], chest:{ x:72.6, z:7.4, radius:2, full:true } },
+      side:{ x:72.2, z:21, d:2, h:6 } },
     dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, pull: 5, guards: [1, 2],
       stairs: { z: 23, turn: 43, end: 45.5, gap: .2, n: 37 } },
     castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, deck: 11.4, top: 19,
@@ -1270,18 +1274,19 @@
     fort.finish();
 
     // 片方の靴下、転がったビー玉、ほこりと積み木。
-    toys.box(68,.046,9,.9,.09,1.85,0x328cac);
-    toys.box(68,.062,8.25,1.9,.12,.75,0x328cac);
-    toys.box(68,.06,9.8,.94,.12,.32,0xffc247);
-    toys.box(68.89,.065,8.25,.3,.13,.75,0xffc247);
-    toys.box(73,.44,6,.88,.88,.88,0x297e8b,.25);
-    toys.box(73,.91,6,.72,.1,.72,0xf5bd45,.25);
+    const sock = [66.6,9.2];
+    toys.box(sock[0],.046,sock[1]+.75,.9,.09,1.85,0x328cac);
+    toys.box(sock[0],.062,sock[1],1.9,.12,.75,0x328cac);
+    toys.box(sock[0],.06,sock[1]+1.55,.94,.12,.32,0xffc247);
+    toys.box(sock[0]+.89,.065,sock[1],.3,.13,.75,0xffc247);
+    toys.box(73.6,.44,14.6,.88,.88,.88,0x297e8b,.25);
+    toys.box(73.6,.91,14.6,.72,.1,.72,0xf5bd45,.25);
     const balls = boxes(G,toys.group,new T.SphereGeometry(.5,8,5));
-    for (const [x,z,color] of [[69,5,0x53c998],[69.6,5.3,0xff9e22],[68.2,4,0x578dff]]) {
+    for (const [x,z,color] of [[70.4,15,0x53c998],[71,15.3,0xff9e22],[69.6,14,0x578dff]]) {
       balls.box(x,.19,z,.38,.38,.38,color);
       balls.box(x-.14,.29,z,.08,.08,.08,0xffedb9);
     }
-    for (const [x,z] of [[65,1],[71,10]]) {
+    for (const [x,z] of [[61.8,6.2],[73.2,17.6]]) {
       for (let i=0; i<5; i++) balls.box(x+i*.18,.09,z+Math.sin(i)*.14,.38,.24,.4,0xa59788);
     }
     balls.finish(); toys.finish();
@@ -1294,8 +1299,7 @@
     let visitedBed = false;
     function update(p,exploring) {
       fort.group.visible = p.y<10.8 && p.x>=base.x-5 && p.x<=4 && p.z>=base.north-1 && p.z<=base.south+1;
-      toys.group.visible = p.y<under.h && p.x>=under.x-3 && p.x<=under.x+under.w &&
-        p.z>=under.north && p.z<=under.south;
+      toys.group.visible = p.y<under.h && Math.abs(p.x-67)<13 && p.z>=under.north && p.z<=under.south+13;
       if (!exploring) return;
       if (fort.group.visible && !fort.visited) {
         fort.visited = true;
@@ -1356,32 +1360,39 @@
     const layout = plan(MAP.bed, 0, 0, 29, 33), group = layout.group(G, 'bed');
     const { box, solid, plain, finish } = terrain(G, group, layout, materials);
     const wood = 0x876047, dark = 0x6a4434;
-    // 西の側板の下だけ、家のうしろに小さな入口を切る。
-    const entry = under.z-z;
-    solid(-14,0,1,33,h+1,wood,plain,under.door);
-    for (const sign of [-1,1]) {
-      const end = sign*16.5, edge = entry+sign;
-      solid(-14,(end+edge)/2,1,Math.abs(end-edge),under.door,wood);
-    }
+    solid(-14,0,1,33,h+1,wood);
     solid(14,0,1,33,h+4,wood);
     for (const side of [-1, 1]) {
       const top = side < 0 ? h + 1 : h + 4;
       box(side * 14, top - .41, 0, 1.15, .8, 33.1, 0xc18248);
       for (let i = -4; i <= 4; i++) box(side * 14.5, top * .55, i * 3.4, .16, top * .58, 1.8, 0xad7648);
     }
-    // 北・南・東の詰め物と天井。ついたての両端から中に入れる。
-    const north = under.north-z, south = under.south-z, east = under.x+under.w-x;
-    solid(0,(north-16.4)/2,27,16.4+north,h*.6,dark);
-    solid(0,(south+16.4)/2,27,16.4-south,h*.6,dark);
-    solid((east+13.5)/2,(north+south)/2,13.5-east,south-north,h*.6,dark);
-    solid(east-under.w/2,(north+south)/2,under.w,south-north,h*.6,dark,plain,under.h);
-    const screen = under.x+under.screen-x;
-    solid(screen,entry,.4,under.half*2,under.h,0x374268);
-    // 両端を入口へ折り返し、戸口の端から斜めにのぞいても奥が見えないようにする。
-    for (const side of [-1,1]) {
-      solid(screen-.475,entry+side*(under.half-.1),.55,.2,under.h,0x374268);
-      box(screen-.75,1.74,entry+side*(under.half-.1),.15,3.48,.24,0xc18d47);
+    // 下の部屋。北と東は詰めて、南の面を大きく開ける。天井は布団のすぐ下まで上げて、カメラが下がれるようにする。
+    const { door, clear, screen } = under, front = 16.4, north = under.north-z, east = under.x+under.w-x, west = door[0]-x, right = door[1]-x;
+    const mid = (north+front)/2, deep = front-north;
+    solid(0,(north-front)/2,27,front+north,h*.6,dark);
+    solid((east+13.5)/2,mid,13.5-east,deep,h*.6,dark);
+    solid(east-under.w/2,mid,under.w,deep,h*.6,dark,plain,under.h);
+    solid((west-13.5)/2,front-.3,west+13.5,.6,h*.6,dark);
+    solid((right+east)/2,front-.3,east-right,.6,h*.6,dark);
+    for (const u of [west,right]) box(u,clear/2,front-.2,.36,clear,.7,0xc18d47);
+    // 開口の上から毛布のすそと、小さい明かりが下がる。遠くからも入口とわかる目印。
+    const lamp = new G.THREE.MeshBasicMaterial({ color:0xffdc6a }), quilt = [0x488fa0,0x77b2ac,0x277780], n = 9, wide = (right-west)/n;
+    solid((west+right)/2,front-.15,right-west,.3,h*.6,0x277780,plain,clear);
+    for (let i=0; i<n; i++) {
+      const u = west+wide*(i+.5), drop = i%2 ? .5 : .28;
+      box(u,(h*.6+clear-drop)/2,front+.16,wide-.04,h*.6-clear+drop,.12,quilt[i%3]);
+      if (i) box(u-wide/2,clear-.42-.12*(i%2),front+.2,.2,.26,.2,0xffffff,0,lamp);
     }
+    // 宝箱は入口から見えない。ついたての西をまわると奥へ出る。
+    const su = (screen.x-x+east)/2, sw = east-screen.x+x;
+    solid(su,screen.z-z,sw,.4,screen.h,0x374268);
+    box(su,screen.h-.12,screen.z-z,sw,.26,.52,0xc18d47);
+    // ベッドと壁・タンスの間の、入っても何もない細いすき間をふさぐ。
+    solid(.5,-17,30,1,h,0xe0bb80);
+    solid(15,0,1,33,h+4,wood);
+    const { side } = MAP.bed, from = side.x-x, long = 15.5-from;
+    for (let i=0; i<3; i++) solid(from+long/2,side.z-z,long,side.d,side.h*(i+1)/3,[0x488fa0,0xe4c396,0x277780][i],plain,side.h*i/3);
     box(0, h * .55, 0, 27, .8, 33, 0xb87445);
     solid(0, 0, 27, 32.9, h * .88, 0x91b5bf, plain, h * .6);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) {
@@ -2521,7 +2532,7 @@
       colors.push(.12 * k, .65 * k, k);
     }
     glow.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    const shine = { side: T.DoubleSide, fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending };
+    const shine = { side: T.BackSide, fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending };
     part(G, wall, 'veil', glow, new T.MeshBasicMaterial({ ...shine, vertexColors: true, opacity: .47 }), 0, 0, 0);
     const line = new T.CylinderGeometry(r, r, .09, n, 1, true);
     const rim = new T.MeshBasicMaterial({ ...shine, color: 0x52efff });
@@ -2542,7 +2553,7 @@
       for (let i = 0; i < n; i++) {
         const a = 2 * PI * i / n;
         colliders.push(G.col.box({ x: x - radius * Math.cos(a), z: z + radius * Math.sin(a),
-          w: width + .12, d: 1.4, h: MAP.boss.wall, yaw: a - PI / 2 }));
+          w: width + .12, d: 1.4, h: MAP.boss.wall, yaw: a - PI / 2, see: true }));   // see：カメラは光の壁の外まで下がれる
       }
     }
     function pulse() {
@@ -3206,7 +3217,7 @@
     e.vel.set(0, 0, 0);
     showEnemy(e, dist, G);
     d.cool = Math.max(0, d.cool - dt);
-    d.look = 0;
+    d.look = 0; d.stroll = false;
     if (e.busy || !p.alive || d.asleep || !e.mesh.visible) {
       d.swing = 0; e.state = 'idle';
       if (d.asleep || !e.mesh.visible) return;
@@ -3219,7 +3230,7 @@
       }
     } else {
       if (!returnHome(e, dt, 3.2)) {
-        if (dist <= 12 && G.enemy.sees(e, p)) {
+        if (!d.give && dist <= 12 && G.enemy.sees(e, p)) {
           let active = 0;
           for (const other of d.squad) if (other.alive && other.data.swing > 0) active++;
           const angle = e.face(p.pos.x, p.pos.z, 6, dt);
@@ -3235,12 +3246,14 @@
       }
 
       avoidWall(e, G);
+      mindEdge(e, G, dt, dx, dz);
     }
     poseDanboru(e, dt, d.shieldAt - G.clock);
   }
 
   function patrol(e, dt, speed) {
     const d = e.data;
+    d.stroll = true;
     if (d.wait > 0) {
       d.wait -= dt; d.look = Math.sin(d.wait * 6) * .53;
       if (d.wait <= 0) {
@@ -3266,12 +3279,48 @@
     return d.returning;
   }
 
+  // 敵は自分から高い所を降りない（2026-12-27 作者「高い所から落ちてくる」）。低い段（drop まで）は、跳んでもどれるので降りてよい。
+  // ペンペンの攻撃でふっとばして落とすのは、そのまま。ahead は体の先どこまで見るか、stop はふちで待つ秒、give は追うのをやめる秒。
+  const EDGE = { drop: 1.1, ahead: .3, stop: 1, give: 4 };
+  function atEdge(e, G, x, z) {
+    const d = e.data, k = (e.r + EDGE.ahead) / Math.hypot(x, z);
+    if (e.ground) d.foot = e.pos.y;
+    // 跳んでいる間は、跳んだ所の高さとくらべる。
+    const y = Math.min(d.foot ?? e.pos.y, e.pos.y);
+    return G.col.drop(e.pos.x + x * k, e.pos.z + z * k, y) > EDGE.drop;
+  }
+  // 歩く先がふちなら、ふちに沿うか、止まる。止まったら true。
+  function holdEdge(e, G) {
+    const { x, z } = e.vel;
+    if (!(x || z) || !atEdge(e, G, x, z)) return false;
+    const speed = Math.hypot(x, z), ways = Math.abs(x) > Math.abs(z) ? [[x,0],[0,z]] : [[0,z],[x,0]];
+    for (const [a,b] of ways) if (Math.hypot(a, b) > speed * .3 && !atEdge(e, G, a, b)) { e.vel.set(a, 0, b); return false; }
+    e.vel.set(0, 0, 0);
+    return true;
+  }
+  // 追いかける・見回る・もどる敵の、ふちの番。段差をはさんだままなら、あきらめて持ち場へもどる。
+  function mindEdge(e, G, dt, dx, dz) {
+    const d = e.data, near = e.vel.x * dx + e.vel.z * dz > 0;
+    d.give = Math.max(0, (d.give || 0) - dt);
+    const fence = d.fence; d.fence = false;
+    if (!holdEdge(e, G) && !fence) { d.edge = Math.max(0, (d.edge || 0) - dt); return; }
+    if (d.returning) {
+      // 持ち場が下の階になった：今いる所を持ち場にする。
+      if ((d.edge = (d.edge || 0) + dt) > EDGE.stop) { d.x = e.pos.x; d.z = e.pos.z; d.returning = false; d.edge = 0; }
+    } else if (d.stroll) d.wait = .9;
+    else if (near && (d.edge = (d.edge || 0) + dt) > EDGE.stop) { d.edge = 0; d.give = EDGE.give; d.returning = true; }
+  }
+
   function avoidWall(e, G) {
     const d = e.data;
     // 目は鉛筆の上を通るが、足は引っかかる。低い段差なら跳び、帰り道の本はふちに沿って回る。
     const w = e.wall;
     if (w && e.ground && e.vel.x * w.x + e.vel.z * w.z < -.01) {
       const y = G.col.groundAt(e.pos.x - w.x * .8, e.pos.z - w.z * .8, e.pos.y + 1);
+      // 手すりやぎざぎざの向こうが下の階なら、跳びのらない（ふちと同じ）。
+      const k = 2 / Math.hypot(e.vel.x, e.vel.z);
+      d.fence = G.col.drop(e.pos.x + e.vel.x * k, e.pos.z + e.vel.z * k, e.pos.y) > EDGE.drop;
+      if (d.fence) return;
       if (y > e.pos.y + .4) e.vy = 8;
       else if (d.returning && d.detour <= 0) {
         const side = e.vel.z * w.x > e.vel.x * w.z ? 1 : -1;
@@ -3485,7 +3534,7 @@
         if (phase!=='fight') { d.t = 1.2; return poseCaptain(e,dt); }
         if (hurt && !called) { called = true; callAt = G.clock+.7; }
         const angle = e.face(p.x,p.z,4,dt);
-        if (dist>7) e.vel.set(dx*2.2/dist,0,dz*2.2/dist);
+        if (dist>7) { e.vel.set(dx*2.2/dist,0,dz*2.2/dist); holdEdge(e,G); }
         if (d.t<=0 && e.ground && G.player.alive && Math.abs(p.y-e.pos.y)<3) {
           if (dist<spin.near) {
             d.act = 'spinWind'; d.t = spin.tell; e.state = 'attack';
@@ -3718,6 +3767,7 @@
     d.rest = Math.max(0, d.rest - dt);
     d.cool = Math.max(0, d.cool - dt);
     d.dizzy = Math.max(0, d.dizzy - dt);
+    d.teeter = Math.max(0, (d.teeter || 0) - dt); d.stroll = false;
     if (e.busy || !p.alive || d.dizzy > 0) {
       stopRush(e);
     } else if (e.armor) {
@@ -3726,6 +3776,11 @@
         stopRush(e);
         d.dizzy = e.stun = 1.5;
         G.fx.shake(.09);
+      } else if (atEdge(e, G, d.fx, d.fz)) {
+        // ふちで急に止まって、前のめりによろける（すき）。
+        stopRush(e);
+        d.dizzy = d.teeter = 1.3; d.cool = 2;
+        G.fx.puff({ x:e.pos.x + d.fx * .5, y:e.pos.y, z:e.pos.z + d.fz * .5 }, 0xe8d2ad, 5);
       } else if (d.rush <= 1e-6) {
         stopRush(e);
         d.rest = 1; d.cool = 2;
@@ -3742,17 +3797,18 @@
       }
     } else if (!d.rest) {
       if (!returnHome(e, dt, 2.4)) {
-        if (dist <= 14 && G.enemy.sees(e, p)) {
+        if (!d.give && dist <= 14 && G.enemy.sees(e, p)) {
           const angle = e.face(p.pos.x, p.pos.z, 6, dt);
           if (dist > 10) e.vel.set(dx * 2.4 / dist, 0, dz * 2.4 / dist);
           else if (dist < 4) e.vel.set(-dx, 0, -dz).setLength(1.5);
-          else if (!d.cool && angle < .1 && e.ground && !d.squad.some(o => o.alive && o.state === 'attack')) {
+          else if (!d.cool && angle < .1 && e.ground && Math.abs(p.pos.y - e.pos.y) < 2.5 && !d.squad.some(o => o.alive && o.state === 'attack')) {
             e.state = 'attack'; d.wind = .8; d.warning.visible = true;
             G.enemy.tell(e);
           }
         } else patrol(e, dt, 1.5);
       }
       avoidWall(e, G);
+      mindEdge(e, G, dt, dx, dz);
     }
     if (e.armor) {
       const speed = 11 * Math.min(1, d.rush / dt);
@@ -3770,13 +3826,13 @@
     d.stars.visible = d.dizzy > 0;
     d.stars.rotation.z += dt * 6;
     if (e.armor) d.spin.rotation.y += dt * 25;
-    d.spin.rotation.x = d.wind ? -.16 * (1 - d.wind / .8) : 0;
+    d.spin.rotation.x = d.wind ? -.16 * (1 - d.wind / .8) : d.teeter > 0 ? Math.min(1, d.teeter * 3) * (.2 + .16 * Math.sin(d.teeter * 15)) : 0;
     d.step += dt * speed * 6;
     const step = speed && !e.armor ? Math.sin(d.step) : 0;
     d.spin.rotation.z = step * .09 + d.rest * .23 * Math.sin(d.rest * 14);
     for (let side = -1; side <= 1; side += 2) {
       d['foot' + side].position.set(side * .16, .07 + Math.max(0, step * side) * .07, .04 + step * side * .1);
-      d['wing' + side].rotation.z = side * (e.armor ? 1.55 : d.wind ? 1.55 - d.wind * 1.4 : .43 + step * .12);
+      d['wing' + side].rotation.z = side * (e.armor ? 1.55 : d.wind ? 1.55 - d.wind * 1.4 : d.teeter > 0 ? 1.1 + .5 * Math.sin(d.teeter * 30 + side) : .43 + step * .12);
     }
   }
 
@@ -3934,6 +3990,7 @@
       cancelAim(e);
       e.face(p.pos.x, p.pos.z, 6, dt);
       e.vel.set(-dx, 0, -dz).setLength(1.6);
+      holdEdge(e, G);
     } else if (d.wind > 0) {
       if (d.wind > .2 + 1e-6) {
         e.face(p.pos.x, p.pos.z, 6, dt);
@@ -3950,7 +4007,7 @@
       const angle = e.face(p.pos.x, p.pos.z, 6, dt);
       if (dist > 14 || dist < 8) {
         e.vel.set(dx, 0, dz).setLength(dist > 14 ? 1.6 : -1.6);
-        // 自分から塔を降りるのは、6mより近くまで追いつめられたとき。
+        // 撃つ場所を選ぶときは、低い段も降りない。
         if (G.col.groundAt(e.pos.x + e.vel.x * .4, e.pos.z + e.vel.z * .4, e.pos.y) < e.pos.y - .4) e.vel.set(0, 0, 0);
       }
       if (!e.vel.lengthSq() && !d.cool && angle < .1 && e.ground && dist <= 14) {
