@@ -124,7 +124,7 @@
         rush:{ tell:.8, len:9, speed:12, width:2.4, dmg:18, kb:8, rest:1, stuck:2.5 },
         staple:{ tell:.7, spread:16, dmg:7, speed:13, life:1.6, gap:.5, rest:.8 },
         tail:{ flank:1.5, tell:.6, arc:200, r:3.4, dmg:10, kb:7.5, rest:.9 },
-        triple:{ again:.5, stuck:3 }, shake:.4, intro:3.3, down:1.5 },
+        triple:{ again:.5, stuck:3 }, hop:{ len:4.4, t:.45, up:4.9, wait:.8 }, shake:.4, intro:3.3, down:1.5 },
       lift:{ x:58.2, z:16, size:3, rail:1.1, low:.12, high:11, wait:2, speed:2.5 },
       pad:{ x:80, z:3.5, r:1.5, thick:.39, bounce:16 },
       shelf:{ x:86.5, z:3.5, d:13, h:14, thick:.5, chest:{ x:87.7, z:.5, radius:1.7, heal:30 } },
@@ -3523,7 +3523,7 @@
     for (const s of sides) {
       add(profile([[-.95,.32],[-.99,.61],[-.75,.72],[-.1,.39],[1.43,.39],[1.43,.31]],.079),silver,s*.34,0,0);
     }
-    add(axle(.062,.78),iron,0,.645,-.86);
+    add(axle(.062,.82),iron,0,.645,-.86);
     const lower = join(neck,'lower-jaw');
     lower.castShadow = true;
     // ばねは上下の金の座金とまとめ、巻きの間隔だけを変える。
@@ -3558,9 +3558,11 @@
     function ticks(s,height,width,depth) {
       for (let i=0; i<11; i++) {
         const k = i%5===0 ? .14 : i%2===0 ? .09 : .054, y = (.5-i/10)*(height-.07);
-        add(BX(k,.013,.04),grain,s*(width-k)/2,y,depth/2+.005);
-        if (depth>.2) add(BX(.04,.013,k),grain,-s*(width/2+.005),y,(depth-k)/2);
-        else add(BX(k,.013,.04),grain,s*(width-k)/2,y,-depth/2-.005);
+        // 角から 2cm 内がわで止める（板の横の面と同じ高さだと、ちらつく）。
+        const x = s*((width-k)/2-.02);
+        add(BX(k,.013,.04),grain,x,y,depth/2+.005);
+        if (depth>.2) add(BX(.04,.013,k),grain,-s*(width/2+.005),y,(depth-k)/2-.02);
+        else add(BX(k,.013,.04),grain,x,y,-depth/2-.005);
       }
     }
     const legs = [];
@@ -3569,11 +3571,11 @@
       const a = front ? .595 : .71, b = .82;
       add(BX(.3,a,.33),silver,0,-a/2,0);
       add(axle(.168,.4),iron,0,-a,0);
-      add(axle(.1,.47),silver,0,-a,0);
+      add(axle(.1,.52),silver,0,-a,0);
       if (front) {
         add(BX(.099,.5,.36),wood,s*.18,-.31,0);
       } else {
-        add(axle(.19,.56),silver,0,0,0);
+        add(axle(.165,.56),silver,0,0,0);
         add(profile([[-.18,0],[-.135,.133],[0,.19],[.135,.133],[.18,0],[.18,-a],
           [.128,-a-.13],[0,-a-.18],[-.128,-a-.13],[-.18,-a]],.115),wood,s*.243,0,0);
         for (const y of [0,-a]) add(axle(.094,.13),iron,s*.278,y,0);
@@ -3658,7 +3660,7 @@
   // 予告は部屋の座標。壁までの長さ、芯の向き、しっぽの扇は当たりと同じ数字から出す。
   function beastAttacks(G,model,rand) {
     const T = G.THREE, { V3,toonMat,clamp,ease } = G.util;
-    const { beast:b,nest:c,h } = MAP.bed, { rush,staple,tail } = b;
+    const { beast:b,nest:c,h } = MAP.bed, { rush,staple,tail,hop } = b;
     const marks = new T.Group();
     marks.name = 'stapler-marks'; marks.visible = false; G.solo.root.add(marks);
     const red = new T.MeshBasicMaterial({color:0xff1829,transparent:true,opacity:.69,depthWrite:false});
@@ -3716,7 +3718,7 @@
     }
     function fire(e) {
       const d = e.data;
-      const slope = -1.65/Math.max(2,Math.hypot(G.player.pos.x-from.x,G.player.pos.z-from.z));
+      const slope = -1.65/Math.max(.8,Math.hypot(G.player.pos.x-from.x,G.player.pos.z-from.z));
       for (let i=0; i<3; i++) {
         const a = e.yaw+rays[i].rotation.y, mesh = stock[d.index*3+i];
         mesh.visible = true;
@@ -3739,32 +3741,55 @@
       } else phase(e,'rest',rush.rest);
       e.solid = d.phase!=='stuck';
     }
+    // はりつかれたままだと、突進（3m より遠い）も芯（5m より遠い）も出せない。跳びのいて間合いを作り、すぐ次の技へ。
+    // 壁ぎわでは、いちばん離れられる向きへ。ダメージはない。
+    function leap(e) {
+      const d = e.data, p = G.player.pos, away = Math.atan2(e.pos.x-p.x,e.pos.z-p.z);
+      let best = -1;
+      for (const turn of [0,.5,-.5,1,-1,1.5,-1.5]) {
+        const a = away+turn*d.side, u = Math.sin(a), v = Math.cos(a), len = Math.max(0,Math.min(hop.len,distance(e.pos,a,e.r)));
+        const room = Math.hypot(e.pos.x+len*u-p.x,e.pos.z+len*v-p.z);
+        if (room>best+.05) { best = room; d.fx = u; d.fz = v; d.pace = len/hop.t; }
+      }
+      phase(e,'hop',hop.t);
+      e.vy = hop.up; e.ground = e.solid = false;
+      d.hopped = true; d.flank = d.stall = 0;
+      G.fx.sfx('jump',e); G.fx.puff(e.pos,0x77b2ac,8);
+    }
     function choose(e,dt) {
       const d = e.data, p = G.player.pos, dx = p.x-e.pos.x, dz = p.z-e.pos.z, dist = Math.hypot(dx,dz);
       const half = e.hp<=b.hp/2, behind = d.flank>0;
       const angle = behind ? PI : e.face(p.x,p.z,b.turn,dt);
+      // 3連も突進の仲間。同じ技は続けて2回まで。
       const allow = move => d.last!==move || d.repeat<2;
       const bite = half && d.triple ? 'triple' : 'rush';
+      // 出せる技を集めてくじを引く。さっきと同じ技は札を半分にし、近い時は「跳びのく」も入れる（順番が毎回同じにならないように）。
+      const pool = [], put = m => { pool.push(m); if (d.last!==m) pool.push(m); };
       let move;
       if (d.t<=1e-6) {
-        if (behind && d.flank>=tail.flank && allow('tail')) move = 'tail';
-        else if (angle<.18 && dist>3) {
-          const canBite = allow(bite), canShoot = dist>5 && allow('staple');
-          if (canBite && canShoot) move = rand()<.5 ? bite : 'staple';
-          else if (canBite || canShoot) move = canBite ? bite : 'staple';
+        if (behind) { if (d.flank>=tail.flank && allow('tail')) put('tail'); }
+        else if (angle<.18) {
+          if (dist>(d.hopped ? 1.2 : 3) && allow('rush')) put('rush');
+          if (dist>(d.hopped ? 2 : 5) && allow('staple')) put('staple');
         }
+        d.stall = pool.length || (behind && allow('tail')) ? 0 : (d.stall || 0)+dt;
+        if (d.stall>=hop.wait || (pool.length && dist<=5 && !d.hopped)) put('hop');
+        move = pool[Math.floor(rand()*pool.length)];
       }
+      if (move==='hop') { leap(e); return; }
       if (move) {
-        if (half && move===bite) d.triple = !d.triple;
+        d.hopped = false;
         d.repeat = move===d.last ? d.repeat+1 : 1;
-        d.last = d.move = move; d.index = d.flank = 0;
+        d.last = move; d.index = d.flank = 0;
+        d.move = move==='rush' ? bite : move;
+        if (half && move==='rush') d.triple = !d.triple;
         if (move==='staple') shots.length = 0;
         tell(e);
         return;
       }
       // 近すぎる時は斜めに回り、ふところに張りつかれても次の攻撃の間合いを作る。
       if (behind && allow('tail')) return;
-      const side = d.side, close = dist<(allow(bite) ? 3.6 : 5.6);
+      const side = d.side, close = dist<(allow('rush') ? 3.6 : 5.6);
       if (close) {
         e.vel.set(-dx+dz*side,0,-dz-dx*side);
         if (distance(e.pos,Math.atan2(e.vel.x,e.vel.z),e.r)<.3) {
@@ -3805,6 +3830,12 @@
         }
       } else if (d.phase==='stuck' && d.t<=1e-6) {
         phase(e,'shake',b.shake);
+      } else if (d.phase==='hop') {
+        e.face(p.x,p.z,9,dt); d.flank = 0;
+        if (d.t<=1e-6 && e.ground) {
+          e.solid = true; phase(e,'walk',0);
+          G.fx.sfx('slam',e,.4); G.fx.shake(.06); G.fx.puff(e.pos,0x77b2ac,8);
+        }
       } else if (d.t<=1e-6) {
         e.solid = true;
         if (d.phase==='shake' && d.move==='triple' && d.index<2) {
@@ -3813,7 +3844,10 @@
       }
       let open=.48, low=0, raise=0, sweep=0, shake=0;
       const k = ease(clamp(1-d.t/d.duration,0,1));
-      if (d.phase==='charge') {
+      if (d.phase==='hop') {
+        if (d.t>0 && !atEdge(e,G,d.fx,d.fz)) e.vel.set(d.fx,0,d.fz).multiplyScalar(d.pace*Math.min(1,d.t/dt));
+        low = .7*Math.abs(1-2*k); open = .3;   // 縮んで跳び、着地でまた沈む
+      } else if (d.phase==='charge') {
         const speed = rush.speed*Math.min(1,d.t/dt);
         e.vel.set(speed*d.fx,0,speed*d.fz);
         G.enemy.strike(e,pass);

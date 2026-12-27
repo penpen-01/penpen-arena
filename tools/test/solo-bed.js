@@ -257,13 +257,13 @@ if (require.main===module) room(async (page,ok) => {
       if (e===G.boss.enemy) __shots.push(s);
       return s;
     };
-    // 予告から実際の命中までを測る。待ち時間を飛ばし、芯のときだけ直前の2手を突進にする。
+    // 予告から実際の命中までを測る。待ち時間を飛ばし、くじで別の技や跳びのきが出ないように、直前の2手をほかの技にする。
     window.__attack = (move,x=69,z=-3,yaw=0) => {
       const e = __fightBed(), d = e.data;
       __tells.length = __shots.length = 0;
       __place(e,x,z,yaw,move==='tail' ? -2.6 : move==='staple' ? 9 : 4.3);
       if (move==='triple') e.damage(350,G.player);
-      if (move==='staple') { d.repeat = 2; d.last = 'rush'; }
+      d.hopped = true; d.repeat = 2; d.last = move==='staple' ? 'rush' : 'staple';
       if (move==='tail') G.player.yaw = yaw;
       d.t = 0;
       const delay = __bedWait(() => d.phase==='tell');
@@ -341,26 +341,52 @@ if (require.main===module) room(async (page,ok) => {
     d===7 && Math.abs(s-13)<.01 && Math.abs(a-(i-1)*16)<.01 && m==='staple') && volley.n===6 &&
     volley.yaw<-.2 && Math.abs(volley.gap-1.2)<.01 && volley.rest==='rest','芯の間を抜ける・向き直して2射目',volley);
 
-  const orders = await page.evaluate(() => [17,53,82,143,253].map(seed => {
-    const e = __fightBed(seed);
-    __place(e,69,-3,0,8.5);
-    __tells.length = 0;
-    PenGame.player.iT = 120;
-    for (let i=0; i<3600 && __tells.length<9; i++) {
-      __tickBed();
-      if (i%120===0) __dbg.fx(2);
+  // 戦い方を変えて40秒ずつ。はりついて追いかける人の前で何もしなくなる・同じ順番をくり返す、を見のがさない。
+  const orders = await page.evaluate(() => {
+    const G = PenGame, out = {};
+    for (const [style,want] of [['stand',0],['close',1.9],['mid',4.5],['far',8]]) {
+      const rows = [];
+      let idle = 0, bad = 0, hops = 0;
+      for (const seed of [17,53,82,143,253]) {
+        const e = __fightBed(seed), d = e.data, p = G.player.pos;
+        if (!want) __place(e,69,-3,0,8.5);
+        __tells.length = 0;
+        let last = G.clock, before;
+        for (let i=0; i<2400; i++) {
+          const dx = e.pos.x-p.x, dz = e.pos.z-p.z, len = Math.hypot(dx,dz) || 1;
+          let k = !want ? 0 : len>want+.3 ? 1 : len<want-.5 && want>2 ? -1 : 0, x = k*dx/len, z = k*dz/len;
+          if (want && d.phase==='tell' && d.move!=='tail' && d.t<.35) { x = Math.cos(e.yaw); z = -Math.sin(e.yaw); }
+          G.player.hp = 100; if (!want) G.player.iT = 1;
+          __tickBed(1,{move:{x,z}});
+          if (i%120===0) __dbg.fx(2);
+          if (d.phase==='tell' || d.phase==='stuck') last = G.clock;
+          idle = Math.max(idle,G.clock-last);
+          if (d.phase==='hop' && before!=='hop') hops++;
+          before = d.phase;
+          if (e.pos.x<62.2 || e.pos.x>76.3 || e.pos.z< -10.8 || e.pos.z>17.4 || (e.ground && Math.abs(e.pos.y-10)>.01)) bad++;
+        }
+        rows.push(__tells.filter(v => v[4]===0).map(v => v[1]));
+      }
+      out[style] = {idle:+idle.toFixed(1),bad,hops,least:Math.min(...rows.map(v => v.length)),
+        kinds:new Set(rows.map(v => v.slice(0,8).join())).size,
+        three:rows.some(v => v.some((m,i) => i>1 && m===v[i-1] && m===v[i-2])),rows:rows.map(v => v.map(m => m[0]).join(''))};
     }
-    return __tells.filter(v => v[4]===0).map(v => v[1]);
-  }));
-  ok(orders.every(row => row.length>=5 && row.every((m,i) => m!==row[i-1] || m!==row[i-2])) &&
-    new Set(orders.map(r => r.slice(0,5).join())).size>1,'5つの種で立ち続ける。3回続けず、同じ順に固定しない',orders);
+    return out;
+  });
+  ok(Object.values(orders).every(o => o.idle<6 && !o.bad && o.least>=7 && o.kinds>=4 && !o.three) && orders.close.hops>0,
+    '立つ・はりつく・中くらい・遠くの4通り×5つの種。攻撃が止まらない（6秒まで）・3回続けない・順番が固まらない・跳びのいても戦う場所の中',orders);
 
-  const deaths = await page.evaluate(() => ['skip','walk','tell','charge','stuck','shot'].map(at => {
+  const deaths = await page.evaluate(() => ['skip','walk','hop','tell','charge','stuck','shot'].map(at => {
     const G = PenGame;
-    const e = at==='skip' || at==='walk' ? __fightBed() : __attack(at==='shot' ? 'staple' : at==='stuck' ? 'triple' : 'rush');
+    const e = at==='skip' || at==='walk' || at==='hop' ? __fightBed() : __attack(at==='shot' ? 'staple' : at==='stuck' ? 'triple' : 'rush');
     const d = e.data, pieces = new Set();
     e.mesh.traverse(m => { if (m.isMesh && !m.userData.ol && m.name!=='mouth-flash') pieces.add(m); });
     if (at==='walk') __tickBed(40);
+    if (at==='hop') {
+      __place(e,69,3,0,1.9); d.repeat = 2; d.last = 'rush'; d.t = 0;
+      __bedWait(() => d.phase==='hop'); __tickBed(12);
+      if (e.pos.y<10.3) throw Error('跳んでいない '+e.pos.y);
+    }
     if (at==='charge') { __bedWait(() => d.phase==='charge'); __tickBed(5); }
     if (at==='stuck') {
       G.player.iT = 30;
