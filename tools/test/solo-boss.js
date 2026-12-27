@@ -1,4 +1,4 @@
-// 仕事5。門の手前までだけ移動を省き、鍵、門、ムービー、戦いは本物の回で確かめる。
+// 仕事9。門の手前までだけ移動を省き、鍵、門、ムービー、戦いは本物の回で確かめる。
 const { chromium } = require('playwright');
 const fs = require('fs');
 const out = __dirname + '/out/solo-boss-';
@@ -88,7 +88,7 @@ const out = __dirname + '/out/solo-boss-';
       E.tell = (...args) => { __tells.push(__dbg.clock); return tell(...args); };
       E.area = (...args) => { const n = area(...args); __hits.push([__dbg.clock, n]); return n; };
       E.strike = (...args) => { const n = strike(...args); if (n) __hits.push([__dbg.clock, n]); return n; };
-      E.shot = (...args) => { const s = shot(...args); __shots.push([__dbg.clock, s.grav, s.vel.y]); return s; };
+      E.shot = (...args) => { const s = shot(...args); __shots.push([__dbg.clock, s.grav, s.vel.y, s.pos.y]); return s; };
       window.__picture = (x, y, z, tx, ty, tz, fov = 53) => {
         const { renderer, scene, THREE } = G, c = new THREE.PerspectiveCamera(fov, 1.8, .1, 200);
         // 構図はキングの登場位置からの相対座標。
@@ -105,7 +105,7 @@ const out = __dirname + '/out/solo-boss-';
     });
     const skip = await ev(() => {
       const e = __fight(10);
-      __step(); __dbg.cam(.7);
+      __dbg.cam(.7);
       let meshes = 0, triangles = 0;
       e.mesh.traverse(m => {
         if (!m.isMesh) return;
@@ -113,15 +113,67 @@ const out = __dirname + '/out/solo-boss-';
         triangles += (m.geometry.index || m.geometry.attributes.position).count / 3;
       });
       const { min, max } = new PenGame.THREE.Box3().setFromObject(e.mesh);
-      const eye = e.mesh.getObjectByName('face').localToWorld(new PenGame.THREE.Vector3(.68, .09, 1.67)).y;
-      return { ok: __check(), meshes, triangles, eye, height: max.y - min.y, hp: e.hp, r: e.r, h: e.h };
+      // 隠れている原型も含めた総数と、ボス戦で表示中の模様を区別する。
+      const textures = new Set(), visible = new Set();
+      PenGame.solo.root.traverse(m => {
+        const t = m.material?.map || m.material?.uniforms?.tMap?.value;
+        if (!t) return;
+        textures.add(t);
+        for (let o = m; o; o = o.parent) if (!o.visible) return;
+        visible.add(t);
+      });
+      const eye = e.mesh.getObjectByName('face').localToWorld(new PenGame.THREE.Vector3(.67, .17, 1.51)).y;
+      return { ok: __check(), meshes, triangles, eye, height: max.y - min.y, hp: e.hp, r: e.r, h: e.h,
+        textures: textures.size, visibleTextures: visible.size };
     });
-    ok(skip.ok && skip.hp === 2700 && skip.r === 3 && Math.abs(skip.h - skip.height) < .3 && skip.eye >= 7.9 && skip.eye < 9 && skip.height >= 9.5 && skip.height < 11 &&
-      skip.meshes <= 40 && skip.triangles <= 8000, 'スキップ・キングの大きさと部品（輪郭こみ）・棒・壁・門', skip);
-    save('side', await ev(() => __picture(6.6, 5.3, -12, 3.7, 5, 0, 61).image));
-    for (const [name, x, z] of [['front', 13, 0], ['back', -13, 0]]) {
-      save(name, await ev(([x,z]) => __picture(x, 6, z, 0, 5, 0, 50).image, [x,z]));
-    }
+    ok(skip.ok && skip.hp === 1800 && skip.r === 2.4 && skip.h === 8 && Math.abs(skip.height - skip.h) < .02 &&
+      skip.eye >= 5.4 && skip.eye < 5.8 && skip.meshes <= 40 && skip.triangles <= 8000,
+      'スキップ・キングの大きさと部品（輪郭こみ）・棒・壁・門', skip);
+    ok(skip.textures > 0 && skip.textures <= 16, '模様は非表示の原型を含めて全体で16枚まで', skip.textures);
+    // 原画の3枠は王冠から接地面まで約302px。平行投影で同じ高さにそろえ、ゲーム内の形をそのまま撮る。
+    const views = await ev(async () => {
+      const { renderer, THREE: T, boss } = PenGame;
+      const scene = new T.Scene(), model = boss.enemy.mesh.clone();
+      scene.background = new T.Color(0x142a50);
+      scene.add(model);
+      const camera = new T.OrthographicCamera(-6,6,4.4,-4.4,.1,50);
+      const size = renderer.getSize(new T.Vector2());
+      const ref = new Image();
+      ref.src = 'docs/solo-ref/boss-omochabako-king.jpg';
+      await ref.decode();
+      const sheet = document.createElement('canvas'), c = sheet.getContext('2d'), panels = {};
+      sheet.width = 1800; sheet.height = 980;
+      c.fillStyle = '#0c1d37'; c.fillRect(0,0,1800,980);
+      c.textAlign = 'center'; c.font = 'bold 24px "M PLUS Rounded 1c", sans-serif';
+      renderer.setSize(1200,880,false);
+      function shoot(name, x, z) {
+        camera.position.set(x,4,z); camera.lookAt(0,4,0);
+        renderer.render(scene,camera);
+        panels[name] = renderer.domElement.toDataURL();
+      }
+      // 原画の側面は手前の盾と腕、背面はふたを省いた図。通常装備の側面・背面も残す。
+      shoot('equipped',16,0);
+      shoot('rear',0,-16);
+      const arm = model.getObjectByName('left'), shield = model.getObjectByName('shield');
+      const columns = [['front','正面',312,0,16],['side','側面（手前の盾と腕を省略）',750,16,0],['back','背面（ふたを省略）',1151,0,-16]];
+      columns.forEach(([name,label,center,x,z],i) => {
+        arm.visible = shield.visible = name !== 'side';
+        model.getObjectByName('lid').visible = name !== 'back';
+        shoot(name,x,z);
+        const left = i*600;
+        c.fillStyle = '#142a50'; c.fillRect(left+4,47,592,440);
+        const w = [418,352,379][i], sourceX = [94,559,962][i], k = 400/302;
+        c.drawImage(ref,sourceX,216,w,313,left+300+(sourceX-center)*k,67-5*k,w*k,313*k);
+        c.drawImage(renderer.domElement,left,533,600,440);
+        c.fillStyle = '#ffda7d'; c.fillText('三面図　'+label,left+300,34);
+        c.fillStyle = '#eff6ff'; c.fillText('ゲーム　'+label,left+300,519);
+      });
+      renderer.setSize(size.x,size.y,false);
+      panels.compare = sheet.toDataURL();
+      return panels;
+    });
+    for (const [name,url] of Object.entries(views)) save(name,url);
+    if (process.argv.includes('views')) return;
     const walls = await ev(() => {
       const e = PenGame.boss.enemy, p = PenGame.player.pos;
       e.stun = 120;
@@ -195,27 +247,129 @@ const out = __dirname + '/out/solo-boss-';
     });
     save('toss', toss.image); delete toss.image;
     ok(toss.hp > 0 && toss.marks === 2 && toss.peak === 2 && toss.left === 0 && toss.both && toss.tells === 2 &&
-      Math.abs(toss.delay - .8) < .02 && toss.shots.length === 4 && toss.shots.every(([,g,y]) => g > 0 && y > 0),
+      Math.abs(toss.delay - .8) < .02 && toss.shots.length === 4 && toss.shots.every(([,g,y,h]) => g > 0 && y > 0 && h > 3.8 && h < 4.5),
       'ばらまきの予告と赤い輪、山なり、命中、同時2個まで', toss);
-    ok(toss.calls > 0 && toss.calls <= 450 && toss.triangles > 0 && toss.triangles <= 150000,
-      'キング・壁・弾2個・影こみの描画', [toss.calls, toss.triangles]);
+
+    const jumps = await ev(() => ['hit','guard','dodge','jump','outside'].map(action => {
+      const G = PenGame, e = __fight(), P = G.player;
+      __until(() => e.data.move === 'toss' && e.data.phase === 'rest', 900);
+      // 前のばらまきがやんだら正面へ。光ったときにいた場所から横へ離れる。
+      P.pos.set(e.pos.x-5,0,e.pos.z);
+      __until(() => e.data.phase === 'tell');
+      const ring = __object('king-target'), target = ring.position.clone(), start = __tells.at(-1);
+      const warn = e.data.move === 'jump' && ring.visible && Math.hypot(target.x-P.pos.x,target.z-P.pos.z) < .01;
+      const hp = P.hp, before = __hits.length;
+      P.pos.x -= action === 'outside' ? 9 : 4;
+      P.yaw = Math.PI/2;
+      __step(36);
+      const high = e.pos.y, spring = __object('king-spring').visible;
+      const view = action === 'hit' ? __picture(17,7,13,4,6.7,0,54) : null;
+      __until(() => e.data.phase === 'rest');
+      const delay = __dbg.clock-start, wave = __object('king-shock');
+      const fixed = Math.hypot(target.x-e.pos.x,target.z-e.pos.z) < .02 && e.pos.y < .01 &&
+        !ring.visible && !__object('king-spring').visible && wave.visible && before === __hits.length;
+      let y = 0, inv = 0, radius = 0;
+      for (let i=0; i<24; i++) {
+        __step(1,{guard:action==='guard',dodge:action==='dodge' && i===18,
+          move:{x:action==='dodge' && i===18 ? 1 : 0,z:0}, jump:action==='jump' && i===1});
+        if (i===9) radius = wave.scale.x;
+        if (i===21) { y = P.pos.y; inv = P.iT; }
+      }
+      const sta = P.sta;
+      const rest = (24+__until(() => e.data.phase === 'walk'))/60;
+      return { action, warn, high, spring, delay, fixed, radius, y, inv, sta, rest, dmg:hp-P.hp,
+        attempts:__hits.length-before, gone:!wave.visible, ...view };
+    }));
+    save('jump',jumps[0].image);
+    for (const r of jumps) delete r.image;
+    ok(jumps.every(r => r.warn && r.high > 4.9 && r.spring && Math.abs(r.delay-1)<.02 && r.fixed && r.gone &&
+      Math.abs(r.radius-1.67)<.05 && Math.abs(r.rest-1.6)<.12 && r.attempts===(r.action==='outside'?0:1)) &&
+      jumps[0].dmg===13 && jumps.slice(1).every(r=>!r.dmg) && jumps[1].sta<100 && jumps[2].inv>0 && jumps[3].y>1,
+      'ばねジャンプは1秒予告、狙い固定。低い輪だけが命中、盾・回避・ジャンプ・範囲外、すき1.6秒',jumps);
+
+    // 跳んでいる途中で倒しても、空中に残らず床まで落ちてくずれる（やけど・銃で起こる。Claude が足した）。
+    const air = await ev(() => {
+      const e = __fight(), at = () => +e.mesh.getWorldPosition(new PenGame.THREE.Vector3()).y.toFixed(2);
+      __until(() => { PenGame.player.hp = 100; return e.data.move === 'jump' && e.pos.y > 4.5; }, 1200);
+      e.damage(1e5, PenGame.player);
+      const from = at(), y = [];
+      for (let i = 0; i < 3; i++) { __step(14); y.push(at()); }
+      return { from, y, spring: __object('king-spring').visible };
+    });
+    ok(air.from > 4.5 && air.y[0] < air.from && Math.abs(air.y[2]) < .02 && !air.spring, 'ばねジャンプの途中で倒すと床まで落ちる', air);
+
+    const spins = await ev(() => ['hit','guard','dodge','side','outside'].map(action => {
+      const G = PenGame, e = __fight(), P = G.player;
+      const yaw = e.yaw, a = yaw + (action==='side' ? -Math.PI/2 : Math.PI);
+      P.pos.set(e.pos.x+3.5*Math.sin(a),0,e.pos.z+3.5*Math.cos(a));
+      P.yaw = a-Math.PI;
+      const wait = __until(() => e.data.phase === 'tell')/60;
+      const ring = __object('king-target'), shield = e.mesh.getObjectByName('shield');
+      const warn = e.data.move === 'spin' && ring.visible && ring.scale.x===4 && __tells.length===1;
+      if (action==='outside') P.pos.set(e.pos.x+5*Math.sin(a),0,e.pos.z+5*Math.cos(a));
+      const height = __object('king-head').position.y;
+      __step(48);
+      const delay = __dbg.clock-__tells[0], low = __object('king-head').position.y < height-.5 &&
+        e.data.phase==='spin' && !ring.visible && !__hits.length;
+      let angle = 0, inv = 0, far = 0, sta = P.sta;
+      for (let i=0; i<60 && e.data.phase==='spin'; i++) {
+        __step(1,{guard:action==='guard',dodge:action==='dodge' && i===4});
+        angle = Math.max(angle,e.yaw-yaw);
+        far = Math.max(far,shield.position.x);
+        sta = Math.min(sta,P.sta);
+        if (i===7) inv = P.iT;
+      }
+      const rest = __until(() => e.data.phase==='walk')/60;
+      return { action, wait, warn, delay, low, angle, far, back:Math.abs(yaw-e.yaw)<.001, inv,
+        attempts:__hits.length, sta, dmg:100-P.hp, rest };
+    }));
+    ok(spins.every(r=>r.wait===2 && r.warn && Math.abs(r.delay-.8)<.02 && r.low && r.angle>6 && r.angle<6.29 && r.back &&
+      r.far>4.3 && r.attempts===(r.action==='outside'?0:1) && Math.abs(r.rest-1.2)<.02) &&
+      spins[0].dmg===12 && spins[1].sta<100 && spins[2].inv>0 && spins[3].dmg===12 &&
+      !spins[1].dmg && !spins[2].dmg && !spins[4].dmg,
+      '盾でぐるぐるは横・後ろに2秒、0.8秒予告、1回転して1度だけ命中、盾・回避・範囲外、すき1.2秒',spins);
+
+    // 同じ背中に何度も回り込んでも、3回目にはこちらへ向き直って別の技を出す。
+    const counters = await ev(() => {
+      const e = __fight(), p = PenGame.player.pos, moves = [];
+      for (let i = 0; i < 3; i++) {
+        p.set(e.pos.x - 3.5*Math.sin(e.yaw), 0, e.pos.z - 3.5*Math.cos(e.yaw));
+        __until(() => e.data.phase === 'tell');
+        moves.push(e.data.move);
+        if (i < 2) __until(() => e.data.phase === 'walk');
+      }
+      return moves;
+    });
+    ok(counters[0] === 'spin' && counters[1] === 'spin' && counters[2] !== 'spin', '背後から誘っても盾の回転は連続2回まで', counters);
 
     const triple = await ev(() => {
       const G = PenGame, e = __fight(4, true), core = __object('king-core');
       const damage = () => { const hp = e.hp; e.damage(5, G.player); return hp - e.hp; };
       const before = damage();
       __until(() => core.visible);
-      const during = damage(), at = e.pos.clone(), hammer = __object('hammer').position.y;
+      const p = G.player.pos, previous = p.clone();
+      const hitFrom = a => {
+        p.set(e.pos.x + 4*Math.sin(e.yaw+a),0,e.pos.z + 4*Math.cos(e.yaw+a));
+        return damage();
+      };
+      const during = hitFrom(0), side = hitFrom(Math.PI/2), back = hitFrom(Math.PI);
+      p.copy(previous);
+      const face = !__object('face').visible && __object('sweat').visible && __object('closed').visible;
+      const at = e.pos.clone(), hammer = __object('hammer').position.y;
       __step(20);
       const view = __picture(11.1, 6.1, 8, 1.6, 4.1, 0, 63);
       const duration = (20 + __until(() => !core.visible)) / 60;
-      return { image: view.image, before, during, after: damage(), duration, hammer, moved: at.distanceTo(e.pos),
+      return { ...view, before, during, side, back, face, normal:__object('face').visible && !__object('sweat').visible, after: hitFrom(0), duration, hammer, moved: at.distanceTo(e.pos),
         times: __hits.map(([t], i) => t - __tells[i]), tells: __tells.length, damage: 100 - G.player.hp };
     });
     save('core', triple.image); delete triple.image;
     ok(triple.tells === 3 && triple.times.length === 3 && triple.times.every(t => Math.abs(t - .8) < .02) &&
       triple.damage > 0 && triple.hammer < 1.8 && triple.moved < .01 && triple.before === 5 && triple.during === 10 &&
-      triple.after === 5 && Math.abs(triple.duration - 4) < .02, '3連打は毎回予告、3回目だけ4秒止まりダメージ2倍', triple);
+      triple.side === 5 && triple.back === 5 && triple.face && triple.normal && triple.after === 5 && Math.abs(triple.duration - 4) < .02, '3連打は毎回予告、3回目だけ4秒止まり正面だけ2倍、横と背中は等倍', triple);
+
+    const draws = [toss, jumps[0], triple].map(v => [v.calls, v.triangles]);
+    ok(draws.every(([n,t]) => n > 0 && n <= 450 && t > 0 && t <= 150000),
+      'ばらまき中・ばねジャンプ中・弱点が出ている間の描画（壁・ペンペン・影こみ）', draws);
 
     // 片手剣の通常攻撃を絶えず入力したときの基準値。動かない相手、弱点なし。
     const sword = await ev(() => {
@@ -232,7 +386,7 @@ const out = __dirname + '/out/solo-boss-';
       }
       return { time: +(__dbg.clock - t).toFixed(2), hits, hp: e.hp };
     });
-    ok(sword.hits > 0 && sword.hp === 0 && sword.time >= 120 && sword.time <= 180, '片手剣で足もとを叩き続けて倒す秒数（移動・反撃・弱点なし）', sword);
+    ok(sword.hits > 0 && sword.hp === 0 && sword.time >= 80 && sword.time <= 90, '片手剣で足もとを叩き続けて倒す秒数（移動・反撃・弱点なし）', sword);
 
     // ムービー、HUD、倒した後の時間は本体の試合の時計で見る。
     const length = await ev(() => {
@@ -262,7 +416,7 @@ const out = __dirname + '/out/solo-boss-';
     const framing = await ev(() => {
       const G = PenGame, e = G.boss.enemy, c = G.camera;
       c.updateMatrixWorld();
-      const eye = e.mesh.getObjectByName('face').localToWorld(new G.THREE.Vector3(.68, .09, 1.67)).project(c);
+      const eye = e.mesh.getObjectByName('face').localToWorld(new G.THREE.Vector3(.67, .17, 1.51)).project(c);
       const feet = G.player.pos.clone().project(c);
       return { eye: [eye.x, eye.y], feet: [feet.x, feet.y] };
     });
