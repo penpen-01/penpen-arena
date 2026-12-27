@@ -182,7 +182,7 @@ if (require.main === module) room(async (page, ok) => {
       const G = PenGame;
       return [
         [-28, 38, -1, 0, -31.5], [57, 12, 1, 0, 59.5], [5.5, 16, 0, -1, 12.68],
-        [29, -9, 0, -1, -13.5], [84, 80, 1, 0, 88.5], [86, 58, 1, 0, 89.5],
+        [29, -9, 0, -1, -13.5], [86, 58, 1, 0, 89.5],
         [16.5, 9, 0, 1, 11.5, 12], [-1, 98.8, 0, 1, 99.5], [-37, 95, 0, 1, 99.5],
       ].map(([x, z, dx, dz, boundary, y = 0]) => {
         const P = __start(x, z, y);
@@ -192,7 +192,7 @@ if (require.main === module) room(async (page, ok) => {
       });
     });
     ok(edges.every(([a, b, y, h]) => Math.abs(a - b) < .05 && Math.abs(y - h) < .05),
-      '本棚・ベッド・引き出し・窓・ドア・見晴らし台の柵・壁3か所を跳び越せない', edges);
+      '本棚・ベッド・引き出し・窓・見晴らし台の柵・壁3か所を跳び越せない', edges);
     // 仕事6a。右からいすの下を通り、机の脚の間に入って同じ道を戻る。
     const furniture = await page.evaluate(() => {
       const G = PenGame, P = __start(36, -2);

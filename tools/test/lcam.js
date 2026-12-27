@@ -71,7 +71,7 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
         const G = PenGame, D = __dbg, E = G.enemy, T = G.THREE; let P = G.player; const step = (n, inp) => { for (let i = 0; i < n; i++) { D.step(1, inp && inp()); __run.update(1 / 60, G); D.fx(1 / 60); D.camTick(1); } };
         if (!G.boss.enemy) {
           G.solo.end('quit'); __run.spawn = { x: 50.4, y: 0, z: 86, yaw: Math.PI / 2 }; const st = G.solo.start; document.querySelector('#solo-go').click(); P = G.player; for (const e of E.list) e.damage(100); step(121);
-          P.pos.set(84, 26, 48); step(1); __castleKey(); P.pos.set(-39, 43, 65); __clearSummit(); P.pos.set(-39, 43, 68); step(1); P.pos.set(50.4, 0, 86); step(66); for (let i = 0; i < 200 && !G.cine.active; i++) step(1, () => ({ move: { x: .95, z: -.3 } })); document.querySelector('#cine-skip').click(); step(5);
+          __dresserKey(); __castleKey(); P.pos.set(-39, 43, 65); __clearSummit(); P.pos.set(-39, 43, 68); step(1); P.pos.set(50.4, 0, 86); step(66); for (let i = 0; i < 200 && !G.cine.active; i++) step(1, () => ({ move: { x: .95, z: -.3 } })); document.querySelector('#cine-skip').click(); step(5);
         }
         const e = G.boss.enemy, d = e.data, rug = { x: 71, z: 80 }; D.setLock(null); for (let i = 0; i < 900 && d.phase !== 'walk'; i++) step(1); P.hp = 100;
         e.pos.set(rug.x + (k === 'edge' ? 6 : 5), 0, rug.z); e.yaw = k === 'spin' ? Math.PI / 2 : -Math.PI / 2; P.pos.set(k === 'edge' ? rug.x - 11.5 : e.pos.x - dist, 0, rug.z + .5); P.vy = 0; if (k === 'edge') e.pos.x = P.pos.x + 6; D.setCamYaw(Math.PI / 2); D.setLock(e);

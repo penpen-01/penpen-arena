@@ -9,7 +9,7 @@ room(async (page, ok) => {
     const spawns = PenGame.enemy.list.map(e => ({name:e.name, x:e.pos.x, z:e.pos.z}));
     for (const e of PenGame.enemy.list.slice()) e.damage(1e5);
     for (let i=0; i<180; i++) __step(1);
-    const respawns = PenGame.enemy.list.filter(e => e.alive && !(e.pos.y>11 && e.pos.x>19 && e.pos.x<34)).length; // 城の隊長たち3体は、始まる前は攻撃が効かない
+    const respawns = PenGame.enemy.list.filter(e => e.alive && !(e.pos.y>11 && e.pos.x>19 && e.pos.x<34) && !(e.pos.y>25 && e.pos.x>72)).length; // 城の隊長たち3体と タンスの大将は、始まる前は攻撃が効かない
     __start(-16.5, 35);
     __dbg.camTick(1);
     const G = PenGame, root = G.solo.root;
@@ -409,7 +409,7 @@ room(async (page, ok) => {
     __start(7.5,46);
     PenGame.enemy.clear();
     const castle = __castle();
-    const Q = __start(68.2,21.5);
+    const Q = __start(66,45);
     PenGame.enemy.clear();
     __dresser();
     return [...castle,Q.pos.y];
@@ -439,11 +439,11 @@ room(async (page, ok) => {
     const door = G.solo.root.getObjectByName('rug-door');
     __step(65);
     const locked = door.visible && !door.position.y && G.solo.top==='かぎが たりない 1/3';
-    const path = [[50.55,55],[57.95,55],[57.95,46],[65.8,46],[65.8,21.5],[68.2,21.5]];
+    const path = [[50.55,55],[57.95,55],[57.95,46],[65.8,46]];
     for (const point of path) __walk(...point);
     __dresser();
     const both = document.querySelector('#solo-key').textContent;
-    for (const point of [[84,23.2],[70.8,23.2],[70.8,44.2],[68.2,44.2],...path.reverse(),[50.4,86]]) __walk(...point);
+    for (const point of [[73.4,26.4],[70,26.4],[70,38],[70,28],[70,38],[70,28],[70,38],[67.6,34],[65.8,38],...path.slice(0,4).reverse(),[50.4,86]]) __walk(...point);
     // 城へ。帰りは見晴らし台の落とし口から中庭へ下りて、南の門から出る。
     for (const point of [[42,86],[31,85],[30,79],[23,79],[23,71],[23,57],[23,53],[17.6,52.6]]) __walk(...point);
     __castle();

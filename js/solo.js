@@ -99,7 +99,7 @@
       retry: 13.4, unfold: .7, guards: { soldiers: [[13,-2.4],[18,-13],[23,-6]], gear: [20,-9], gunner: [12.7,-11] } },
     keys: [
       { name: 'shelf', x: -39, z: 68, h: 43, radius: 1.5, cage: true },
-      { name: 'dresser', x: 84, z: 48, h: 26, radius: 1.5, entry: { x: 68.2, z: 23 } },
+      { name: 'dresser', x: 81, z: 51.6, h: 26, radius: 1.5, entry: { x: 68.4, z: 41 } },
       { name: 'castle', x: 31.7, z: 38.3, h: 19, radius: 1.5, entry: { x: 7.5, z: 46 } },
     ],
     summit: { waves: [[4,0,0],[3,2,0],[1,2,2]], warn: .6, interval: 1, distance: 4,
@@ -133,8 +133,23 @@
       under:{ x:61, w:14, north:5, south:20, h:5.8, door:[62.2,71.6], clear:3.7, screen:{ x:68.4, z:11.8, h:3.2 },
         soldier:[65,14.5], gunner:[64.5,8], chest:{ x:72.6, z:7.4, radius:2, full:true } },
       side:{ x:72.2, z:21, d:2, h:6 } },
-    dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, pull: 5, guards: [1, 2],
-      stairs: { z: 23, turn: 43, end: 45.5, gap: .2, n: 37 } },
+    dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, pull: 5.6,
+      // 引き出しの道：開いた引き出し（deep の5段。中を歩く。前板 lip がふちの柵）が左右交互に付き、すき間 bay を 出入りする引き出し で上がる。
+      // 落ちても1つ下の開いた引き出しで止まる。z0〜z1 は道の幅。
+      // steps[i]：i 段目へ上がる足場。u 上の引き出しのはしからの距離・w 幅・up 高さ（1段の何分のいくつ）・cycle [周期, 出ている秒, ずれ]（なし＝動かない）
+      // push[i]：i 段目の中で人を押す引き出し。z まん中・w 幅。
+      way: { z0: 22, z1: 44, bay: 8, deep: [5.6,5.3,5,4.7,4.4], thick: .35, lip: 1, out: 2.7,
+        steps: [
+          [{ u:6.2, w:3, up:1/3 }, { u:2.4, w:2.8, up:2/3 }],
+          [{ u:6.2, w:3, up:1/3, cycle:[6,3.6,0] }, { u:2.4, w:2.8, up:2/3, cycle:[6,3.6,1.2] }],
+          [{ u:2.7, w:3.4, up:1/2, cycle:[5,2.6,0], ledge:true }],
+          [{ u:6.2, w:3, up:1/3, cycle:[5.2,2.6,0] }, { u:2.4, w:2.8, up:2/3, cycle:[5.2,2.6,1.4] }],
+          [{ u:2.7, w:3.4, up:1/2, cycle:[4.4,2,0], ledge:true }],
+          [{ u:6.2, w:3, up:1/3, cycle:[4.4,2.1,0] }, { u:2.4, w:2.8, up:2/3, cycle:[4.4,2.1,1.2] }],
+        ],
+        push: [[],[{ z:33, w:4, cycle:[5,1.4,0] }],[],[{ z:33, w:4, cycle:[4.4,1.2,0] }],[{ z:31.4, w:2.4, cycle:[4,.9,0] },{ z:34.6, w:2.4, cycle:[4,.9,2] }]] },
+      // 天板の大将。area は戦う所（x0,x1,z0,z1）、at は立つ所、gate は登ってくる口の z、rail はふちの低い木わく、reset は天板を離れてはじめに戻るまでの秒。
+      keeper: { area: [72.3,89.7,22.3,54.7], at: [81,41], gate: [23.4,29.4], rail: 1.15, reset: 45, cage: 2.6 } },
     castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, deck: 11.4, top: 19,
       guards: { soldiers: [[18.4,52.4],[22.5,53]], gear: [16.8,38.1], gunner: [27.8,55.9] },
       chest: { x: 33.2, z: 55.7, radius: 1.7, heal: 30 },
@@ -214,8 +229,8 @@
     const seed = window.__soloSeed ?? Math.random() * 4294967296;
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
-    let left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner, taisho;
-    let area = 'desk', deployed = false, onShelf = false, west, lift, slider, keys, summit, shelf, bed, rooms, garrison;
+    let left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
+    let area = 'desk', deployed = false, onShelf = false, west, lift, slider, keys, summit, shelf, bed, rooms, garrison, keep;
     let nest, roster = [];
     function onDie(e, by, G) {
       if (--left) G.solo.top = 'のこり ' + left;
@@ -251,13 +266,12 @@
         soldier = makeDanboru(G, tex, prints);
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
-        // 大将はまだ形だけ（監修中）。シートを撮るテスト taisho.js のときだけ作る。
-        if (window.__taisho) { taisho = makeTaisho(G, tex); taisho.visible = false; G.solo.root.add(taisho); }
         rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
         keys = buildKeys(G);
         summit = buildSummit(G, keys.caged, soldier, gear, gunner, random(seed ^ 0x6c2));
         garrison = buildGarrison(G, castle, soldier, gear, gunner, random(seed ^ 0x6c3));
         nest = buildNest(G, bed.group, soldier, gear, gunner, random(seed ^ 0xbed));
+        keep = buildKeep(G, tex, soldier, random(seed ^ 0xc2));
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
@@ -277,7 +291,7 @@
         desk.visible = DESK.near(p, far) || Math.hypot(p.x - RAMP.x, p.z - RAMP.end) <= far;
         floor.visible = FLOOR.near(p, far);
         castle.group.visible = CASTLE.near(p, far);
-        dresser.visible = DRESSER.near(p, far + MAP.dresser.pull);
+        dresser.group.visible = DRESSER.near(p, far + MAP.dresser.pull);
         track.group.visible = track.layout.near(p, far + 3);
         rug.group.visible = Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) <= far + MAP.rug.r + 1;
         bed.group.visible = bed.layout.near(p, far);
@@ -286,6 +300,7 @@
         slider.visible = Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) <= far + MAP.slider.z - SHELF.Z(MAP.shelf.terrace.z);
         track.update();
         bed.update();
+        dresser.update(p);
         rooms.update(p, area === 'floor');
         const way = lift(p);
         shelf.update();
@@ -333,13 +348,19 @@
           if (roster.length !== squads.gears.length + squads.soldiers.length + squads.gunners.length) {
             roster = squads.gears.concat(squads.soldiers, squads.gunners);
           }
-          const shortcut = west.update(p) || way, fort = garrison.update(p, deployed);
-          const peak = summit.update(p), message = nest.update(p), battle = nest.active || peak || fort;
+          const shortcut = west.update(p) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
+          const peak = summit.update(p), message = nest.update(p), battle = nest.active || peak || fort || top;
           const treasure = rooms.check(p);
           if (battle) {
             for (const e of roster) e.data.asleep = true;
           } else selectEnemies(roster, p);
-          keys.collect(p,{ shelf:summit.open, castle:garrison.open });
+          // 高い所から飛びこんで、かぎなしで闘技場の中に下りたら、門の前へもどす。
+          const { arena } = MAP;
+          if (p.y<arena.h && p.x>GATE.x+arena.thick/2+.5 && p.z>arena.z-arena.d/2+arena.thick) {
+            p.set(GATE.x-4,0,GATE.z); G.player.vy = 0; G.fx.puff(p,0xffffff,12);
+            G.fx.toast('かぎを あつめてから 入ろう');
+          }
+          keys.collect(p,{ shelf:summit.open, castle:garrison.open, dresser:keep.open });
           const atGate = p.y < 2 && Math.hypot(p.x - GATE.x, p.z - GATE.z) <= MAP.rug.goal;
           rug.arrow.visible = atGate && !keys.complete;
           if (rug.arrow.visible) keys.guide(p,rug.arrow);
@@ -351,7 +372,7 @@
             G.fx.sfx('equip', G.player);
             G.solo.top = '星のラグへ';
           } else if (atGate) G.solo.top = 'かぎが たりない ' + keys.count;
-          else if (message || peak || fort || shortcut) G.solo.top = message || peak || fort || shortcut;
+          else if (message || peak || fort || top || shortcut) G.solo.top = message || peak || fort || top || shortcut;
           else if (treasure) G.solo.top = treasure;
           else if (keys.complete || keys.justTaken) G.solo.top = 'かぎ ' + keys.count;
           else if (climbing) G.solo.top = shelf.hint(p);
@@ -1575,47 +1596,100 @@
   }
 
   function buildDresser(G, materials) {
-    const { h, stairs, pull } = MAP.dresser;
+    const { h, pull, way } = MAP.dresser, { z0, z1, bay, deep, thick, lip, out } = way, rise = h/6;
     const group = DRESSER.group(G, 'dresser'), { box, solid, plain, finish } = terrain(G, group, DRESSER, materials);
-    const { z:start, turn, end, gap, n } = stairs, depth = (turn-start)/n, width = (pull-gap)/2;
+    const wood = 0xba7941, trim = 0xf2b557, teal = 0x5fffd2, cloth = [0x5d93b8,0xc9707c,0xcaa552,0x6aa38a,0x8b7bb5], drawers = [];
     solid(81, 39, 18, 34, h, 0x774429);
-    // 大きな前板に取っ手と縁。引き出した小引き出しを手前から順に上がる。
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
-      const y = h * (i + .5) / 5, z = 28 + 11 * j;
-      box(72, y, z, .22, h / 5 - .42, 10.6, 0xba7941);
-      box(71.86, y, z, .22, .54, 3.4, 0x673c2b);
+    // 閉まっている引き出しの前板。6段×3列。
+    for (let i=0; i<6; i++) for (let j=0; j<3; j++) {
+      const y = rise*(i+.5)-.12, z = z0+(z1-z0)*(j+.5)/3;
+      box(72,y,z,.22,rise-.75,6.9,wood); box(71.86,y+.5,z,.22,.4,2.6,0x673c2b);
     }
-    // 外の列を上がって折り返し、内の列の最後で右手の天板へ。
-    for (let i = 0; i < n; i++) {
-      const z = start + depth * (i + .5), top = h/2*(i+1)/n;
-      solid(72-pull+width/2,z,width,depth,top,0x9b562d);
-      solid(72-width/2,turn+start-z,width,depth,top+h/2,0x9b562d);
-      box(72-pull+width/2,top-.04,z-depth/2,width,.08,.04,0xf2b557);
-      box(72-width/2,top+h/2-.04,turn+start-z+depth/2,width,.08,.04,0xf2b557);
-      // 4段ずつ一つの引き出しに見せる。前板は一番低い踏み面より下に収める。
-      if (i%4===0 && i+4<=n) {
-        const v = z+depth*1.5;
-        for (const inner of [false,true]) {
-          const x = inner ? 72-width : 72-pull, mid = inner ? turn+start-v : v;
-          const high = inner ? top+h/2 : top, y = high-Math.min(high/2,.8);
-          box(x,y,mid,.1,Math.min(high-.05,1.5),4*depth-.1,0xda9351);
-          box(x-.1,y,mid,.22,Math.min(high*.5,.35),1.05,0xffc25a);
+    // 12個の引き出しは、箱を全部まとめて3回（body 影あり・trim・face 日かげでも明るい前板）で描く。
+    const pieces = { body:[], trim:[], face:[] }, put = (mesh,kind,x,y,z,w,tall,d,color,yaw = 0) => pieces[kind].push({ mesh, x, y, z, w, tall, d, color, yaw });
+    // 出入りする引き出し1つ。黄色い前板が目印。上は たたんだ布で平ら。y は上の面、reach は出きったときの長さ。
+    function drawer(x,z,w,y,tall,reach,cycle,color,o = {}) {
+      const long = reach+.5, mesh = new G.THREE.Group();
+      mesh.name = 'dresser-drawer'; group.add(mesh);
+      put(mesh,'body',.1,tall/2-.02,0,long-.2,tall-.04,w-.16,0x9b562d); put(mesh,'trim',.1,tall-.03,0,long-.3,.06,w-.5,color);
+      put(mesh,'face',-long/2+.14,tall/2,0,.28,tall,w,o.push ? 0xd8602c : 0xe9b02c); put(mesh,'trim',-long/2-.08,tall/2,0,.2,Math.min(.34,tall*.4),w*.34,0x7a3b1c);
+      if (o.arrow) for (const s of [-1,1]) put(mesh,'trim',s*.26,tall+.015,0,.16,.03,.85,teal,(o.arrow>0 ? -s : s)*.68);
+      const mover = G.col.mover({ x:x+long/2, z, y:y-tall, mesh, parts:[{ w:long, d:w, h:tall, y0:0, ledge:o.ledge }] });
+      drawers.push({ mover, mesh, x:x+long/2, y:y-tall, z, reach, slow:o.push ? .9 : .6, cycle });
+    }
+    // 開いた引き出し5段。奇数の段は北がわ、偶数の段は南がわ。そのはしの上のすき間が、次の段への登り口。
+    for (let i=0; i<=5; i++) {
+      const south = i%2===0, edge = south ? z1-bay : z0+bay, floor = i*rise, dir = south ? 1 : -1;
+      for (const s of way.steps[i]) {
+        const z = edge+dir*s.u, y = floor+rise*s.up;
+        // つぎの足場（南の登り口では -z、北では +z）へ矢印。
+        if (s.cycle) drawer(72,z,s.w,y,Math.min(1,rise*s.up-.3),out,s.cycle,cloth[Math.min(4,i)],{ arrow:-dir, ledge:s.ledge });
+        else {
+          const x = 72-out/2;
+          solid(x,z,out,s.w,y,0x9b562d); box(x,y+.015,z,out-.5,.03,s.w-.5,cloth[0]); box(72-out-.1,y-.7,z,.24,1.3,s.w,wood); box(72-out-.24,y-.7,z,.14,.34,1.05,trim);
+          for (const k of [-1,1]) box(x+k*.26,y+.04,z,.16,.03,.85,teal,dir*k*.68);
         }
       }
+      if (i===5) break;
+      const y = floor+rise, d = deep[i], a = south ? z0 : z0+bay, b = south ? z1-bay : z1, mid = (a+b)/2, len = b-a, x = 72-d/2;
+      solid(x,mid,d,len,y,0xc58a50,plain,y-thick,true); box(x+.1,y+.015,mid,d-.8,.03,len-.5,cloth[i]);
+      // 前板と、北のはしの側板。中を歩く人が落ちない柵になる。
+      solid(72-d+.17,mid,.34,len,y+lip,wood,plain,y-.55); box(72-d+.17,y+lip,mid,.44,.1,len,trim);
+      for (const k of [-1,1]) box(72-d-.1,y+.2,mid+k*len*.27,.24,.4,1.5,trim);
+      if (south) { solid(x+.17,z0+.15,d-.34,.3,y+lip,0x9b562d,plain,y-.55); box(x,y+lip,z0+.15,d,.1,.4,trim); }
+      box(x,y+.02,edge-dir*.12,d,.06,.24,trim);
+      for (const s of way.push[i]) drawer(72,s.z,s.w,y+1.5,1.46,d-.34-1.4,s.cycle,0xe8c9a0,{ push:true });
     }
-    solid(72-pull/2,(turn+end)/2,pull,end-turn,h/2,0xae6837);
-    solid(72-pull/2,(end+55)/2,pull,55-end,h,0x8f522d);
-    for (const [x,y,z,yaw] of [[72-pull+width/2,h/2,turn+1,PI/2],[72-width/2,h,start+.25,PI/2]]) {
-      for (const s of [-1,1]) box(x,y+.025,z+s*.26,.16,.04,.85,0x5fffd2,yaw-s*.68);
-    }
+    // 道の南は、天板と同じ高さの出っぱりでふさぐ。
+    solid(72-(pull-.6)/2,(z1+55)/2,pull-.6,55-z1,h,0x8f522d);
     // 天板と最後の数段から、鍵なしで闘技場に飛び移れないよう側板を立てる。
     solid(81 - pull / 2, 55.5, 18 + pull, 1, h + 4, 0x83472a, plain, h);
     solid(72 - pull / 2, 55.5, pull, 1, h, 0x83472a);
-    solid(72 - pull - .3, 50, .6, 12, h + 4, 0x905333);
+    solid(72 - pull + .3, 50, .6, 12, h + 4, 0x905333);
     box(81 - pull / 2, h + 3.6, 55.5, 18 + pull, .52, 1.1, 0xd29a52);
-    box(72 - pull - .3, h + 3.6, 50, .72, .52, 12, 0xd29a52);
+    box(72 - pull + .3, h + 3.6, 50, .72, .52, 12, 0xd29a52);
+    // 天板は大将の陣地。北と西のふちに低い木わく（ふっとんでも落ちにくい。大将の突進もぶつかる）、床に敷物、奥にのぼり旗。
+    const { rail, gate } = MAP.dresser.keeper;
+    const edge = (x,z,w,d) => { solid(x,z,w,d,h+rail,0x8f522d,plain,h); box(x,h+rail,z,w+.12,.14,d+.12,0xd29a52); };
+    edge(81,22.2,18,.4); edge(72.2,(22+gate[0])/2,.4,gate[0]-22); edge(72.2,(gate[1]+55)/2,.4,55-gate[1]);
+    box(81,h+.015,37.5,14.6,.03,23,0x1d5743); box(81,h+.03,37.5,13.8,.03,22.2,0xb9ad8c); box(81,h+.045,37.5,13,.03,21.4,0x276a50);
+    for (const x of [74.6,77,85,87.4]) {
+      box(x,h+3.1,54.3,.16,6.2,.16,0x6b4226); box(x+.7,h+6,54.3,1.5,.12,.12,0x6b4226);
+      box(x+.75,h+4.1,54.3,1.24,3.6,.06,0x2f8a63); box(x+.75,h+4.9,54.24,.8,.8,.06,0xf4e8c8); box(x+.75,h+3.2,54.24,.8,.16,.06,0xffc93c);
+    }
     finish();
-    return group;
+    const T3 = G.THREE, stamp = new T3.Object3D(), sets = Object.entries(pieces).map(([kind,list]) => {
+      const m = new T3.InstancedMesh(G.util.BX(1,1,1),kind==='face' ? new T3.MeshBasicMaterial({ color:0xffffff }) : plain,list.length);
+      list.forEach((q,i) => m.setColorAt(i,new T3.Color(q.color)));
+      m.castShadow = kind==='body'; m.receiveShadow = kind!=='face'; m.frustumCulled = false; group.add(m);
+      return [m,list];
+    });
+    function draw() {
+      for (const [m,list] of sets) {
+        list.forEach((q,i) => {
+          const o = q.mesh.position;
+          stamp.position.set(o.x+q.x,o.y+q.y,o.z+q.z+(q.mesh.userData.shake || 0)); stamp.rotation.y = q.yaw; stamp.scale.set(q.w,q.tall,q.d); stamp.updateMatrix();
+          m.setMatrixAt(i,stamp.matrix);
+        });
+        m.instanceMatrix.needsUpdate = true;
+      }
+    }
+    draw();
+    let near = false;
+    return { group, update(p) {
+      const was = near; near = p.x>50 && p.z>10 && p.z<62;
+      if (!near) return;
+      const { ease } = G.util, poke = .5, warn = .6, back = .45;
+      for (const d of drawers) {
+        const [T,hold,at] = d.cycle, t = ((G.clock-at)%T+T)%T, end = d.slow+hold;
+        // 出る前は少し顔を出してガタガタ、引っこむ前もガタガタ。
+        const k = t<d.slow ? ease(t/d.slow) : t<end ? 1 : t<end+back ? 1-ease((t-end)/back) : 0;
+        const soon = t>T-poke ? 1 : 0, shake = soon || (t>end-warn && t<end);
+        d.mover.set(d.x-.2-(d.reach-.2)*k-.16*(soon ? Math.min(1,(t-T+poke)/.12) : k ? 1 : 0)*(1-k),d.y,d.z,0,!was);
+        d.mesh.userData.shake = shake ? .06*Math.sin(G.clock*52) : 0;
+      }
+      draw();
+    } };
   }
 
   // ----- 積み木の城（2026-12-27 Claude）。図面は城の中心からの u（東が +）・v（南が +）。高さは床から -----
@@ -2411,9 +2485,9 @@
   }
 
   // てっぺんの鳥かご。金の棒と屋根だけに当たりを付け、遠くからも中の鍵を見せる。
-  function buildCage(G,{x,z,h},size) {
+  function buildCage(G,{x,z,h},size,name = 'summit-cage') {
     const cage = new G.THREE.Group(), {box,finish} = boxes(G,cage), cols = [];
-    cage.name = 'summit-cage'; cage.position.set(x,h,z); G.solo.root.add(cage);
+    cage.name = name; cage.position.set(x,h,z); G.solo.root.add(cage);
     const gold = 0xf5b938, edge = size/2;
     function bar(u,v,w,d,y0,top,color) {
       box(u,(top+y0)/2,v,w,top-y0,d,color);
@@ -4102,6 +4176,9 @@
   function enemyMesh(model) {
     const mesh = model.clone();
     mesh.visible = true;
+    return layers(mesh);
+  }
+  function layers(mesh) {
     // close のときだけ描く物：輪郭線と、遠くでは見えない小さい部品（くちばし・首・しっぽ）
     mesh.outlines = []; mesh.shadows = [];
     mesh.traverse(m => {
@@ -4304,8 +4381,11 @@
       [.273, .89], [.25, 1.1], [.2, 1.2], [.097, 1.28], [.07, 1.34], [0, 1.34]];
     const shell = new T.LatheGeometry(profile.map(([x, y]) => new T.Vector2(x, y)), 12, PI);
     const { uv, position } = shell.attributes;
-    for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / 1.35);
-    const metal = tex(256, 256, c => {
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .498, position.getY(i) / 1.35);
+    // 1枚に2つ：左が胴の板、右が歯車の丸（1個 64px。中心は x 320・y 64）。模様の数を減らすため（全体で16枚まで）。
+    const metal = tex(512, 256, c => {
+      c.fillStyle = '#f2b848'; c.fillRect(254, 0, 258, 256);
+      for (const r of [19, 10]) { c.strokeStyle = '#74401a'; c.lineWidth = 3; c.beginPath(); c.arc(320, 64, r, 0, PI * 2); c.stroke(); }
       c.fillStyle = '#829ab1'; c.fillRect(0, 0, 256, 256);
       c.fillStyle = '#51667c'; c.fillRect(0, 200, 256, 56);
       c.fillStyle = '#acc1cc'; c.fillRect(0, 203, 256, 6);
@@ -4338,16 +4418,10 @@
     const gear = cut(T, teeth, .056);
     function bolt(geo, scale) {
       const { uv, position } = geo.attributes;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + position.getX(i) * scale, .5 + position.getY(i) * scale);
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (320 + position.getX(i) * scale * 64) / 512, 1 - (64 - position.getY(i) * scale * 64) / 256);
     }
     bolt(gear, 2.5);
-    const hub = tex(64, 64, c => {
-      c.fillStyle = '#f2b848'; c.fillRect(0, 0, 64, 64);
-      for (const r of [19, 10]) {
-        c.strokeStyle = '#74401a'; c.lineWidth = 3; c.beginPath(); c.arc(32, 32, r, 0, PI * 2); c.stroke();
-      }
-    });
-    const cog = toonMat(0xffffff, { map: hub, shade: 0xb48a65, gloss: .55, spec: 0xffe58c });
+    const cog = toonMat(0xffffff, { map: metal, shade: 0xb48a65, gloss: .55, spec: 0xffe58c });
     part(G, body, 'gear', gear, cog, 0, .51, .354).rotation.x = -.19;
     const wing = cut(T, [[-.11, 0], [-.07, .09], [.07, .09], [.11, 0], [.1, -.11],
       [.14, -.13], [.14, -.18], [.1, -.18], [.12, -.25], [.08, -.26], [.09, -.32],
@@ -5041,6 +5115,8 @@
           swap.a = by(j); swap.b = by(k); G.fx.sfx('swing',swap.a,.7);
         }
         const u = clamp(swap.t/H.swap,0,1), v = u*u*(3-2*u);
+        // 動かない箱は、横を通る箱に押されてずれないように、その場に置きなおす。
+        for (const b of boxes) if (b!==swap.a && b!==swap.b) b.pos.copy(slot(b.data.at));
         for (const [b,c,s] of [[swap.a,swap.b,1],[swap.b,swap.a,-1]]) {
           const p0 = slot(b.data.at), p1 = slot(c.data.at), w = Math.sin(v*PI)*1.7*s;
           b.pos.set(p0.x+(p1.x-p0.x)*v-side[1]*w,oy,p0.z+(p1.z-p0.z)*v+side[0]*w); b.mesh.rotation.z = .1*Math.sin(u*PI)*s;
@@ -5089,6 +5165,78 @@
     return e;
   }
 
+  // 番人との戦いの進み方（城の隊長・タンスの大将で共通。2026-12-28）。台に乗ると始まり、離れて reset 秒たつと はじめから。
+  // 番人と手下を全部倒すと、かぎへの道が開く。
+  // level 台の高さ・inside(p,m) 台の上か・boss() 番人・mobs() 手下・muster() 並べなおす・fight() 戦いの間 毎コマ（まだ終わらせないなら true）・
+  // reward(秒) かぎへの道を開く（終わったら true）・say { come, boss, rest, open, after } ことば
+  function guardPost(G, { level:H, inside, reset, boss, mobs, muster, fight, reward, say }) {
+    let phase = 'away', since = 0, off = 0, now = 0;
+    return {
+      get phase() { return phase; },
+      get open() { return phase==='open'; },
+      update(p,exploring) {
+        const dt = G.clock-now; now = G.clock;
+        if (phase==='away') {
+          if (!exploring) return;
+          muster(); phase = 'wait';
+        }
+        const on = p.y>H-1 && inside(p,0), asleep = phase==='wait' || !on;
+        // 台の外にいる間は動かさない。下からは番人の影だけを見せ、輪郭線と手下は省く。
+        for (const e of [boss(),...mobs()]) { e.data.asleep = asleep; e.data.quiet = asleep && p.y<H-3; e.data.hidden = e.data.quiet && e!==boss(); }
+        if (phase==='wait') {
+          for (const e of mobs()) e.data.cool = 1.5;
+          if (!on || !G.player.ground || !inside(p,1)) return;
+          phase = 'fight'; off = 0;
+          G.fx.toast(say.come);
+        }
+        if (phase==='fight') {
+          off = on ? 0 : off+dt;
+          if (off>reset) { muster(); phase = 'wait'; return; }
+          const busy = fight();
+          for (const e of mobs()) if (e.alive && e.pos.y<H-1.5) e.damage(e.hp,G.player);
+          if (boss().alive || busy || mobs().some(e => e.alive)) return on ? boss().alive ? say.boss : say.rest : undefined;
+          phase = 'reward'; since = G.clock;
+          G.fx.sfx('equip',G.player);
+          G.fx.toast(say.open);
+          G.heal(30);
+        }
+        if (phase==='reward') {
+          if (reward(G.clock-since)) { phase = 'open'; since = G.clock; }
+          return say.open;
+        }
+        if (G.clock-since<4 && on) return say.after;
+      },
+    };
+  }
+
+  // タンスの天板の戦い：ダンボール大将。かぎは鳥かごの中で、大将を倒すと開く。
+  function buildKeep(G, tex, soldier, rand) {
+    const { h:H, keeper:cfg } = MAP.dresser, [x0,x1,z0,z1] = cfg.area, [x,z] = cfg.at;
+    const model = layers(makeTaisho(G,tex)), cage = buildCage(G,MAP.keys.find(k => k.name==='dresser'),cfg.cage,'dresser-cage');
+    model.visible = false; G.solo.root.add(model);
+    let boss;
+    const post = guardPost(G,{ level:H, reset:cfg.reset, boss:() => boss, mobs:() => boss.data.mobs,
+      inside:(p,m) => p.x>x0+m*.2 && p.x<x1 && p.z>z0 && p.z<z1,
+      say:{ come:'ダンボール大将が まちかまえていた！', boss:'ダンボール大将を たおそう', rest:'のこりの てきを たおそう', open:'かぎの かごが ひらいた！', after:'かぎを とろう' },
+      muster() {
+        if (boss) { boss.data.clear(); boss.remove(); }
+        boss = addTaisho(G,model,{ x, z, y:H, yaw:Math.atan2(x0-x,cfg.gate[0]-z), rand, soldier, on:() => post.phase==='fight' });
+      },
+      fight() {
+        // もし天板から落ちたら、まん中へ跳んでもどってくる。
+        if (boss.alive && !boss.fly && boss.pos.y<H-1.5) { boss.pos.set(x,H+4,z); boss.vy = 0; boss.ground = false; boss.data.go('tired',1); }
+      },
+      reward(t) { cage.raise(Math.min(1,t/MAP.summit.lift)); return t>=MAP.summit.lift; } });
+    return {
+      get open() { return post.open; },
+      update(p,exploring) {
+        const text = post.update(p,exploring);
+        if (boss?.alive) { boss.data.hidden = boss.data.act==='hide'; showEnemy(boss,Math.hypot(boss.pos.x-p.x,boss.pos.z-p.z),G); }
+        return text;
+      },
+    };
+  }
+
   // 見晴らし台の戦い。突進をふちのぎざぎざに ぶつけさせると目を回す（チャンス）。ぎざぎざは飛んで穴になり、
   // 穴や落とし口から落とすと大ダメージ。半分で兵を2人よぶ。全部倒すと、塔の中から階段が出る。
   function buildGarrison(G, { deck,crown,steps }, soldier, gear, gunner, rand) {
@@ -5097,13 +5245,13 @@
     const ring = part(G,G.solo.root,'captain-ring',new G.THREE.RingGeometry(spin.r-.35,spin.r,32).rotateX(-PI/2),
       new G.THREE.MeshBasicMaterial({ color:0xff1829, transparent:true, opacity:.7, depthWrite:false }),0,0,0);
     ring.visible = false;
-    let captain, phase = 'away', since = 0, off = 0, called = false, callAt = 0, now = 0;
+    let captain, called = false, callAt = 0, clock = 0;
 
     const inside = (p,m = 0) => p.x>deck.x0+m && p.x<deck.x1-m && p.z>deck.z0+m && p.z<deck.z1-m;
     // 戦いが始まる前は、下や遠くから当てても効かない。
     function guarded(e) {
       const hit = e.onHit;
-      e.onHit = (h,...rest) => phase==='wait' ? false : hit?.(h,...rest);
+      e.onHit = (h,...rest) => post.phase==='wait' ? false : hit?.(h,...rest);
       return e;
     }
     function rest(e,t,act = 'rest') {
@@ -5146,7 +5294,7 @@
         e.pos.set(cfg.at[0],H+5,cfg.at[1]); e.vy = 0; e.ground = false;
         rest(e,1.2);
       } else if (d.act==='rest') {
-        if (phase!=='fight') { d.t = 1.2; return poseCaptain(e,dt); }
+        if (post.phase!=='fight') { d.t = 1.2; return poseCaptain(e,dt); }
         if (hurt && !called) { called = true; callAt = G.clock+.7; }
         const angle = e.face(p.x,p.z,4,dt);
         if (dist>7) { e.vel.set(dx*2.2/dist,0,dz*2.2/dist); holdEdge(e,G); }
@@ -5199,6 +5347,8 @@
       mobs.length = 0; ring.visible = false;
     }
     function muster() {
+      // やり直しのときは、飛ばしたぎざぎざも元へ。
+      if (captain) crown.list.forEach((_,i) => crown.set(i,1));
       clear();
       const [x,z] = cfg.at, k = cfg.scale;
       const e = captain = addZenmai(G,model,x,z,rand,[],H,{ name:'みはりの たいちょう', r:.5*k, h:1.35*k, hp:cfg.hp, weight:8, armor:true, pose:false, update:think });
@@ -5210,7 +5360,7 @@
       e.onDie = () => { d.warning.visible = d.stars.visible = ring.visible = false; };
       guarded(e); rest(e,1.2);
       for (const [u,v] of cfg.gunners) mobs.push(guarded(addKeshigomu(G,gunner,u,v,rand,mobs,H)));
-      called = false; callAt = 0; phase = 'wait';
+      called = false; callAt = 0;
     }
     function call() {
       callAt = 0;
@@ -5222,55 +5372,28 @@
       G.fx.toast('なかまを よんだ！');
     }
 
+    const post = guardPost(G,{ level:H, inside, reset:cfg.reset, boss:() => captain, mobs:() => mobs, muster,
+      say:{ come:'みはりの たいちょうが きた！', boss:'みはりの たいちょうを たおそう', rest:'のこりの てきを たおそう', open:'とうの かいだんが でた！', after:'とうの てっぺんへ' },
+      fight() {
+        if (callAt && G.clock>=callAt) call();
+        return callAt;
+      },
+      reward(time) {
+        // 下の段から順に、塔の中からせり出す。
+        const t = time/cfg.stairs, n = steps.list.length;
+        let out = 0;
+        steps.list.forEach((s,i) => {
+          const k = G.util.clamp((t*1.4-i/n)/.4,0,1);
+          if (k!==s.out) steps.set(i,k);
+          if (k===1) out++;
+        });
+        return out===n;
+      } });
     return {
-      get open() { return phase==='open'; },
+      get open() { return post.open; },
       update(p,exploring) {
-        const dt = G.clock-now; now = G.clock;
-        crown.update(dt);
-        if (phase==='away') {
-          if (!exploring) return;
-          muster();
-        }
-        const on = p.y>H-1 && inside(p), asleep = phase==='wait' || !on;
-        // 台の外にいる間は動かさない。下からは隊長の影だけを見せ、輪郭線と手下は省く。
-        for (const e of [captain,...mobs]) { e.data.asleep = asleep; e.data.quiet = asleep && p.y<H-3; e.data.hidden = e.data.quiet && e!==captain; }
-        if (phase==='wait') {
-          for (const e of mobs) e.data.cool = 1.5;
-          if (!on || !G.player.ground || !inside(p,1)) return;
-          phase = 'fight'; off = 0;
-          G.fx.toast('みはりの たいちょうが きた！');
-        }
-        if (phase==='fight') {
-          off = on ? 0 : off+dt;
-          if (off>cfg.reset) {
-            // 台から離れて しばらくたつと、はじめから。
-            crown.list.forEach((_,i) => crown.set(i,1));
-            muster();
-            return;
-          }
-          if (callAt && G.clock>=callAt) call();
-          for (const e of mobs) if (e.alive && e.pos.y<H-1.5) e.damage(e.hp,G.player);
-          if (captain.alive || callAt || mobs.some(e => e.alive)) {
-            return on ? captain.alive ? 'みはりの たいちょうを たおそう' : 'のこりの てきを たおそう' : undefined;
-          }
-          phase = 'stairs'; since = G.clock;
-          G.fx.sfx('equip',G.player);
-          G.fx.toast('とうの かいだんが でた！');
-          G.heal(30);
-        }
-        if (phase==='stairs') {
-          // 下の段から順に、塔の中からせり出す。
-          const t = (G.clock-since)/cfg.stairs, n = steps.list.length;
-          let out = 0;
-          steps.list.forEach((s,i) => {
-            const k = G.util.clamp((t*1.4-i/n)/.4,0,1);
-            if (k!==s.out) steps.set(i,k);
-            if (k===1) out++;
-          });
-          if (out===n) { phase = 'open'; since = G.clock; }
-          return 'とうの かいだんが でた！';
-        }
-        if (G.clock-since<4 && on) return 'とうの てっぺんへ';
+        crown.update(G.clock-clock); clock = G.clock;
+        return post.update(p,exploring);
       },
     };
   }
@@ -5329,12 +5452,6 @@
     deploy([
       plaza(books,2), [[9, 87], [4, 77]], [[35, 90], [31, 80]],
     ], gunner, addKeshigomu, 'gunners');
-    const spots = [[69, 39], [79, 34]], n = Math.min(count(rand, MAP.dresser.guards), spots.length);
-    for (let i = 0; i < n; i++) {
-      const x = DRESSER.X(spots[i][0] + .8 * (rand() - .5)), z = DRESSER.Z(spots[i][1]);
-      if (!i) squads.gunners.push(addKeshigomu(G, gunner, x, z, rand, squads.gunners));
-      else squads.soldiers.push(addDanboru(G, soldier, x, z, rand, squads.soldiers, undefined, G.col.groundAt(x, z)));
-    }
     // 城：中庭に兵2、南の城壁から見おろす砲兵、北の城壁の道にゼンマイ。
     const { soldiers, gear:patrol, gunner:lookout } = MAP.castle.guards;
     for (const [x,z] of soldiers) squads.soldiers.push(addDanboru(G, soldier, x + .8 * (rand() - .5), z, rand, squads.soldiers));

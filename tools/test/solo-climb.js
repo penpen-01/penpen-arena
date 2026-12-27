@@ -39,8 +39,44 @@ function paths() {
     p.set(21.3,11.4,48.4); G.player.vy = 0; step(2); G.enemy.clear(); step(220);
     p.set(31.7,19,38.3); G.player.vy = 0; step(1);
   };
+  // タンス：引き出しを登る → 天板（大将は倒したことにして、かごが開くのを待つ）→ 鍵
+  window.__drawers = (step = (x,z,j) => __step(1,x,z,j)) => {
+    const G = PenGame, P = G.player, p = P.pos, rise = 26/6, deep = [5.6,5.3,5,4.7,4.4], pair = [[6.2,1/3],[2.4,2/3]], big = [[2.7,1/2]], log = [];
+    const all = []; G.solo.root.traverse(o => { if (o.name==='dresser-drawer') all.push(o); });
+    const go = (x,z,near = .15,n = 500) => { for (let i=0; i<n; i++) { const dx = x-p.x, dz = z-p.z, l = Math.hypot(dx,dz); if (l<near) return; step(dx/l*Math.min(1,l*2),dz/l*Math.min(1,l*2),false); } throw Error('引き出しの道で進めない '+[x,z]+' いま '+p.toArray()); };
+    const hop = (x,z,y) => { let jump = true; for (let i=0; i<110; i++) { const dx = x-p.x, dz = z-p.z, l = Math.hypot(dx,dz), k = l>.12 ? 1 : 0; step(k*dx/(l||1),k*dz/(l||1),jump); jump = false; if (P.ground && !P.clb && Math.abs(p.y-y)<.03 && l<.6) return true; } return false; };
+    [pair,pair,big,pair,big,pair].forEach((list,i) => {
+      const south = i%2===0, edge = south ? 36 : 30, dir = south ? 1 : -1, floor = i*rise, lane = i ? 72-deep[i-1]+.34+.7 : 68.4, t0 = G.clock;
+      const steps = list.map(([u,up]) => { const z = edge+dir*u, y = floor+rise*up, m = all.find(o => Math.abs(o.position.z-z)<.1 && o.position.y<y && o.position.y>y-1.6); return { z, y, m }; });
+      if (i && steps.some(s => !s.m)) throw Error('引き出しがない '+i);
+      let tries = 0;
+      for (;;) {
+        if (++tries>12) throw Error((i+1)+'段目へ上がれない '+p.toArray());
+        go(lane,steps[0].z);
+        // 出きったばかりの引き出しをねらう
+        const ready = m => { if (!m) return; let last = m.position.x, moved = false; for (let k=0; k<600; k++) { step(0,0,false); const x = m.position.x; if (x<last-1e-4) moved = true; else if (moved && x===last && x<71.2) return; else if (x>last) moved = false; last = x; } throw Error('引き出しが出てこない'); };
+        let ok = true;
+        for (const s of steps) { if (s.m && (s===steps[0] || s.m.position.x>71.2)) ready(s.m); if (p.y<floor-.1 || !(ok = hop(70.6,s.z,s.y))) { ok = false; break; } }
+        if (ok) ok = i<5 ? hop(69.6,edge-dir*.9,floor+rise) : hop(73.4,steps[1].z,26);
+        if (ok) break;
+        for (let k=0; k<60; k++) step(0,0,false);
+        if (p.y<floor-1) throw Error('下の段より下へ落ちた '+p.toArray());
+      }
+      log.push([+(G.clock-t0).toFixed(1),tries]);
+    });
+    return log;
+  };
   window.__dresser = () => {
-    for (const [x,z] of [[68.2,44.2],[70.8,44.2],[70.8,23.2],[75,23.2],[84,23.2],[84,48]]) __walk(x,z);
+    __walk(68.4,42.2); __drawers();
+    PenGame.enemy.clear(); for (let i=0; i<70; i++) __step(1);
+    if (PenGame.solo.root.getObjectByName('dresser-cage').visible) throw Error('タンスのかごが開かない');
+    __walk(81,51);
+  };
+  // 移動を省いて、タンスの鍵だけ取る。
+  window.__dresserKey = () => {
+    const G = PenGame, p = G.player.pos, step = n => { for (let i=0; i<n; i++) __step(1); };
+    p.set(74,26,26); G.player.vy = 0; step(2); G.enemy.clear(); step(70);
+    p.set(81,26,51.6); G.player.vy = 0; step(1);
   };
   window.__climb = () => {
     const G = PenGame, P = G.player, p = P.pos, start = G.clock;
@@ -202,13 +238,11 @@ if (require.main === module) room(async (page,ok) => {
       __start(-34.5,53,7); G.enemy.clear();
       const walk = (x,z) => { __walk(x,z); __step(20); heights.push(+G.player.pos.y.toFixed(2)); };
       walk(-34.5,41); walk(-34.5,53);
-      __start(68.2,21.5); G.enemy.clear();
-      for (const [x,z] of [[68.2,44],[70.8,44],[70.8,23.2],[75,23.2],[70.8,23.2],[70.8,44],[68.2,44],[68.2,21.5]]) walk(x,z);
       return {heights,climbs,jumps};
     } finally { window.__step = step; }
   });
-  ok(!stairs.climbs && !stairs.jumps && stairs.heights.join()==='14.2,7,13,13,26,26,26,13,13,0',
-    '本の階段とタンスの折り返しを歩いて往復',stairs);
+  ok(!stairs.climbs && !stairs.jumps && stairs.heights.join()==='14.2,7',
+    '本の階段を歩いて往復',stairs);
 
   const event = await page.evaluate(() => {
     const G = PenGame, approach = __start(-39,65,43);
@@ -289,8 +323,8 @@ if (require.main === module) room(async (page,ok) => {
       const G = PenGame, P = __start(50.4,86), arrow = G.solo.root.getObjectByName('shelf-arrow');
       const points = (x,z) => arrow.visible && Math.abs(arrow.rotation.y-Math.atan2(x-arrow.position.x,z-arrow.position.z))<.01;
       const back = () => { P.pos.set(50.4,0,86); P.vy = 0; __step(1); };
-      const nearest = points(68.2,23);
-      P.pos.set(84,26,48); __step(1); back();
+      const nearest = points(68.4,41);
+      __dresserKey(); back();
       const next = points(7.5,46);
       __castleKey(); back();
       const badge = document.querySelector('#solo-key'), b = badge.getBoundingClientRect();

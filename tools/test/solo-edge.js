@@ -26,7 +26,7 @@ const { chromium } = require('playwright'), { prepare } = require('./solo-room.j
     window.__sim = (sec, at, each) => { const P = G.player; for (let i = 0; i < sec * 60; i++) { if (at) { P.pos.set(...at); P.vy = 0; P.hp = 100; P.kb.set(0, 0, 0); P.state = 'idle'; } D.step(1); if (each) each(i); } };
   });
   const r = await page.evaluate(() => {
-    const G = PenGame, names = Object.keys(__kinds).filter(n => !/たいちょう/.test(n)), out = {}, S = [['城壁 北', 16.8, 37.9, 6], ['城壁 南', 27.8, 56.2, 6], ['見晴らし台の落とし口', 21, 45.1, 11.4], ['本棚の上', -39, 60, 43], ['本棚の踊り場', -28, 44, 26], ['ベッドの上', 66, 4, 10], ['タンスの上', 81, 39, 26], ['机の上', 0, 6, 12]];
+    const G = PenGame, names = Object.keys(__kinds).filter(n => !/たいちょう|大将/.test(n)), out = {}, S = [['城壁 北', 16.8, 37.9, 6], ['城壁 南', 27.8, 56.2, 6], ['見晴らし台の落とし口', 21, 45.1, 11.4], ['本棚の上', -39, 60, 43], ['本棚の踊り場', -28, 44, 26], ['ベッドの上', 66, 4, 10], ['タンスの上', 81, 39, 26], ['机の上', 0, 6, 12]];
     let all = 0; const fell = [];
     for (const [w, x, z, y] of S) for (const n of names) for (let k = 0; k < 12; k++) {
       G.enemy.clear(); const y0 = G.col.groundAt(x, z, y); if (Math.abs(y0 - y) > .3) { out[w] = '立てない ' + y0; continue; }
@@ -46,7 +46,7 @@ const { chromium } = require('playwright'), { prepare } = require('./solo-room.j
   ok(q.y === 11.4 && q.gave && q.back < .5, '段差の向こうの相手は、少し待ってから追うのをやめて持ち場へもどる', q);
   q = await page.evaluate(() => { const G = PenGame; G.enemy.clear(); const e = __put('ゼンマイ歯車ペンギン', 66, 13, 10); let rush = 0, teeter = 0, stars = false; __sim(6, [66, 10.4, 22], () => { if (e.armor) rush++; if (e.data.teeter > 0) { teeter++; stars = stars || e.data.stars.visible; } }); return { rush, teeter, stars, y: +e.pos.y.toFixed(2), z: +e.pos.z.toFixed(1) }; });
   ok(q.rush > 5 && q.teeter > 40 && q.stars && q.y > 9.9, 'ゼンマイの突進は、ふちで急に止まってよろける', q);
-  q = await page.evaluate(() => { const G = PenGame; return Object.keys(__kinds).filter(n => !/たいちょう/.test(n)).map(n => { G.enemy.clear(); const e = __put(n, 20.6, 45.1, 11.4), at = [23, 11.4, 45.1]; __sim(.2, at); for (let i = 0; i < 3; i++) { __dbg.applyHit(e, 1, G.player, G.util.V3(-14, 0, 0), null, 3); __sim(.5, at); } __sim(1.5, at); return +e.pos.y.toFixed(1); }); });
+  q = await page.evaluate(() => { const G = PenGame; return Object.keys(__kinds).filter(n => !/たいちょう|大将/.test(n)).map(n => { G.enemy.clear(); const e = __put(n, 20.6, 45.1, 11.4), at = [23, 11.4, 45.1]; __sim(.2, at); for (let i = 0; i < 3; i++) { __dbg.applyHit(e, 1, G.player, G.util.V3(-14, 0, 0), null, 3); __sim(.5, at); } __sim(1.5, at); return +e.pos.y.toFixed(1); }); });
   ok(q.every(y => y < 9), 'ペンペンの攻撃でふっとばすと、今までどおり落ちる', q);
   q = await page.evaluate(() => { const G = PenGame, R = {}; const go = (k, n, x, z, y, at, s) => { G.enemy.clear(); const e = __put(n, x, z, y); let m = 1e9; __sim(s, at, () => { m = Math.min(m, Math.hypot(e.pos.x - at[0], e.pos.z - at[2])); }); R[k] = [+m.toFixed(1), +e.pos.y.toFixed(1)]; };
     go('床', 'ダンボール兵', 2, 60, 0, [2, 0, 52], 5); go('階段を下りて追う', 'ダンボール兵', 20.3, 39.6, 6, [20.3, 0, 49.5], 7); go('階段を登って追う', 'ダンボール兵', 20.3, 48.9, 0, [20.3, 6, 38.6], 7); return R; });

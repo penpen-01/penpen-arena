@@ -47,8 +47,8 @@ const { chromium } = require('playwright'), fs = require('fs'), { execFileSync }
       // 8. そのあとは2回続く
       __until(() => __act('walk')); far(); e.hp = 100; e.pos.set(-14, 0, -17); e.data.mobs.forEach(m => m.remove()); e.data.mobs.length = 0; const seq = []; __until(() => { P.hp = 100; if (seq[seq.length - 1] !== e.data.act) seq.push(e.data.act); return seq.includes('pull'); }, 1500); R.seq = seq.join(' ');
       // 4. 1分ほうっておいても、体が床や壁にもぐらない
-      let low = 0; for (let i = 0; i < 1800; i++) { P.hp = 100; if (i % 240 === 0) { P.pos.set(-14 + 6 * Math.sin(i), 0, -16 + 8 * Math.cos(i * 1.7)); P.vy = 0; } __tick(); if (e.pos.y < -.01 || e.pos.z < -28.1) low++; } R.low = low;
-      R.live = e.alive; __until(() => __act('walk')); e.damage(999, P); __tick(90); R.dead = !e.alive; R.topEnd = G.solo.top; P.pos.set(0, 0, 0); __tick(3); return R;
+      let low = 0; for (let i = 0; i < 1800; i++) { P.hp = 100; if (i % 240 === 0 || Math.abs(P.pos.x + 14) > 11 || Math.abs(P.pos.z + 16) > 12) { P.pos.set(-14 + 6 * Math.sin(i), 0, -16 + 8 * Math.cos(i * 1.7)); P.vy = 0; } __tick(); if (e.pos.y < -.01 || e.pos.z < -28.1) low++; } R.low = low;
+      R.live = e.alive; __until(() => { P.hp = 100; P.pos.set(-14, 0, -9); return __act('walk'); }); for (let i = 0; i < 90; i++) { P.hp = 100; P.pos.set(-14, 0, -9); if (!i) e.damage(999, P); __tick(); } R.dead = !e.alive; R.topEnd = G.solo.top; P.pos.set(0, 0, 0); __tick(3); return R;
     });
     console.log(JSON.stringify(r));
     ok(r.in, '台に乗ると大将の前へワープする', r.top); ok(r.front === 0 && r.back === 10 && r.side === 10, '前からは効かない・うしろと横は当たる', [r.front, r.back, r.side]);
@@ -56,7 +56,7 @@ const { chromium } = require('playwright'), fs = require('fs'), { execFileSync }
     ok(r.sFront === 0 && r.sBack === 15 && r.open > 2.2, '盾が刺さっている間は背中が1.5倍（前は効かないまま）', [r.sFront, r.sBack, r.open]); ok(r.wallOpen > 2.9, '壁にぶつかると長くあく', [r.wall, r.wallOpen]);
     ok(r.sweep && r.sweepHit > 0 && r.sweepFar === 0 && r.sweepJump === 0, 'ぐるぐるあおぎ：くっつくと来る・離れるか跳ぶと当たらない', [r.sweepHit, r.sweepFar, r.sweepJump]);
     ok(r.pressTop > 5 && r.pressHit > 0 && r.pressMiss === 0 && r.pressBack === 15, '箱プレス：止まっていると当たる・離れると当たらない・あとで背中があく', [r.pressTop, r.pressHit, r.pressMiss, r.pressBack, r.pressAt]);
-    ok(r.boxes === 3 && !r.early && r.gapOk && r.shuffle > 3 && r.shuffle < 6, '箱かくれんぼ：3つの箱が入れかわる', [r.shuffle, r.moved]); ok(r.wrong[0] === 2 && r.wrong[1] === 1, 'はずれ：箱がやぶれて兵が1人', r.wrong); ok(r.right[0] === 'daze' && r.right[1] === 30 && r.right[2] < .5 && !r.right[3], '当たり：30ダメージで目を回す', r.right);
+    ok(r.boxes === 3 && !r.early && r.gapOk && r.shuffle > 3 && r.shuffle < 6, '箱かくれんぼ：3つの箱が入れかわる', [r.boxes, r.early, r.shuffle, r.moved, r.slots]); ok(r.wrong[0] === 2 && r.wrong[1] === 1, 'はずれ：箱がやぶれて兵が1人', r.wrong); ok(r.right[0] === 'daze' && r.right[1] === 30 && r.right[2] < .5 && !r.right[3], '当たり：30ダメージで目を回す', r.right);
     ok(/rush skid squat air land daze|squat air land point rush/.test(r.seq), '半分からは2回続く', r.seq);
     ok(!r.low && r.live && r.dead && /たおした/.test(r.topEnd), '30秒ほうっておいてもはまらない・倒せる', r.topEnd);
   }

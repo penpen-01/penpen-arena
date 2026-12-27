@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), fs = require('fs'), out = __dirname 
   await require('./font.js')(page);
   await page.goto('http://localhost:8765/index.html?mock'); await page.waitForFunction(() => window.__dbg && __dbg.gs === 'title', null, { timeout: 180000 });
   await page.evaluate(() => document.fonts.load('900 20px "M PLUS Rounded 1c"', '大将号外強いぞあけぐち'));
-  await page.click('#t-tap'); await page.click('#h-solo'); await page.waitForSelector('#solo-go'); await page.evaluate(() => { window.__taisho = true; __dbg.freeze(true); }); await page.click('#solo-go');
+  await page.click('#t-tap'); await page.click('#h-solo'); await page.waitForSelector('#solo-go'); await page.evaluate(() => { __dbg.freeze(true); }); await page.click('#solo-go');
   await page.waitForFunction(() => PenGame.solo.running && PenGame.solo.root.getObjectByName('taisho'), null, { timeout: 180000 });
   const info = await page.evaluate(() => {
     const G = PenGame, T = G.THREE, root = G.solo.root, tex = new Set(); root.traverse(m => { const t = m.material && (m.material.map || (m.material.uniforms && m.material.uniforms.tMap && m.material.uniforms.tMap.value)); if (t) tex.add(t); });
