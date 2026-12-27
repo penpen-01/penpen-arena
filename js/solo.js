@@ -5279,7 +5279,7 @@
           [swap.a.data.at,swap.b.data.at] = [swap.b.data.at,swap.a.data.at];
           for (const b of [swap.a,swap.b]) { b.pos.copy(slot(b.data.at)); b.mesh.rotation.z = 0; }
           swap = ++swap.n>=H.swaps ? null : { n:swap.n, t:-.08, a:null, b:null };
-          if (!swap) { for (const b of boxes) b.iT = 0; boxes.since = 0; G.fx.sfx('bell',null,.6); }
+          if (!swap) { for (const b of boxes) b.iT = 0; boxes.since = 0; G.fx.sfx('go',e); }
         }
         return;
       }
