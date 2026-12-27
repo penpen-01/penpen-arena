@@ -100,7 +100,7 @@
     keys: [
       { name: 'shelf', x: -39, z: 68, h: 43, radius: 1.5, cage: true },
       { name: 'dresser', x: 81, z: 51.6, h: 26, radius: 1.5, entry: { x: 68.4, z: 41 } },
-      { name: 'castle', x: 31.7, z: 38.3, h: 19, radius: 1.5, entry: { x: 7.5, z: 46 } },
+      { name: 'castle', x: 34.5, z: 35.5, h: 19, radius: 1.5, entry: { x: 7.5, z: 46 } },
     ],
     summit: { waves: [[4,0,0],[3,2,0],[1,2,2]], warn: .6, interval: 1, distance: 4,
       fall: 41, retry: 38, cage: 2.6, lift: .8,
@@ -150,15 +150,15 @@
         push: [[],[{ z:33, w:4, cycle:[5,1.4,0] }],[],[{ z:33, w:4, cycle:[4.4,1.2,0] }],[{ z:31.4, w:2.4, cycle:[4,.9,0] },{ z:34.6, w:2.4, cycle:[4,.9,2] }]] },
       // 天板の大将。area は戦う所（x0,x1,z0,z1）、at は立つ所、gate は登ってくる口の z、rail はふちの低い木わく、reset は天板を離れてはじめに戻るまでの秒。
       keeper: { area: [72.3,89.7,22.3,54.7], at: [81,41], gate: [23.4,29.4], rail: 1.15, reset: 45, cage: 2.6 } },
-    castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, deck: 11.4, top: 19,
+    castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, deck: 11.4, top: 19, out: 2.8,   // out は見晴らし台と塔が、北と東の城壁の外へ張り出す長さ
       guards: { soldiers: [[18.4,52.4],[22.5,53]], gear: [16.8,38.1], gunner: [27.8,55.9] },
       chest: { x: 33.2, z: 55.7, radius: 1.7, heal: 30 },
       // 見晴らし台の隊長。gate は階段の口、fall は落ちたときのダメージ、smash はぎざぎざが飛ぶ範囲、
       // reset は台を離れてはじめに戻るまでの秒、stairs は塔の階段が出る秒。
-      captain: { at: [28,43.4], gate: [21.3,48.5], hp: 220, scale: 1.7, fall: 80, smash: .9, reset: 20, stairs: 2,
+      captain: { at: [29.6,41.6], gate: [21.3,48.5], hp: 220, scale: 1.7, fall: 80, smash: .9, reset: 20, stairs: 2,
         rush: { tell: .9, again: .55, len: 15, speed: 13, dmg: 10, kb: 7.5, rest: .9 },
         spin: { near: 3, tell: .75, r: 3, dmg: 8, kb: 7.5, rest: .8 }, dizzy: { t: 2.4, mul: 1.5 },
-        gunners: [[20.9,38.3],[31.9,49.3]], call: [[24,40],[30,46]] } },
+        gunners: [[20.9,35.5],[34.7,49.3]], call: [[24.4,38.4],[31.4,45.4]] } },
     track: { x: 23, z: 47, w: 38, d: 38, radius: 7, crossing: -1, fence:22, tower:13.4, corner:20.4,
       train:{ w:2.4, d:4.4, h:3, low:.36, speed:3, pitch:5, warning:12, swing:.8 },
       parked:{ x:13, z:23, h:3.5 },
@@ -1778,7 +1778,7 @@
   }
 
   function buildCastle(G, tex) {
-    const T = G.THREE, { x:CX,z:CZ,wall:H1,deck:H2,top:H3,chest } = MAP.castle;
+    const T = G.THREE, { x:CX,z:CZ,wall:H1,deck:H2,top:H3,out:E,chest } = MAP.castle;
     const group = CASTLE.group(G,'castle');
     const C = { red:0xd8402f, blue:0x2f6bc4, yellow:0xf5c531, green:0x38a55f, w1:0xf0cf9a, w2:0xe5bb80, w3:0xd6a365,
       dark:0x5b3a22, gold:0xffc93c, teal:0x4edacb, ink:0x3a2618 };
@@ -1950,17 +1950,17 @@
     }
 
     // 4. 中庭 → 城壁（17段。最後の1段が城壁）  5. 城壁の東 → 見晴らし台（15段）
-    const D = { u0:-3.8, u1:O, v0:-O, v1:3.8 };
+    const D = { u0:-3.8, u1:O+E, v0:-O-E, v1:3.8 };
     stairs(-3.8,.52,0,-.52,2.2,16,0,H1/17,-1,0);
     stairs(I,D.v1,-.6,0,2.2,14,H1,(H2-H1)/15,1);
     solid(-2.8,-.6,D.v1,6,under,H2,C.w1);
     solid(-2.8,-.6,5.7,6,H2,H2+.8,C.red); solid(-3.1,-2.8,D.v1,6,under,H2+.8,C.red);
 
-    // 6. 見晴らし台。天守より外へ張り出して、中がわ 13m 四方。中庭と城壁の道の上は柱とアーチで支える。
-    const t0 = 6.4, t1 = 11, s0 = -11, s1 = -6.4; // 大きい塔
+    // 6. 見晴らし台。北と東の城壁の外まで張り出して 17m 四方。中庭・城壁の道・外の地面の上は柱とアーチで支える。
+    const t0 = 6.4+E, t1 = 11+E, s0 = -11-E, s1 = -6.4-E, N = 8.7+E; // 大きい塔（外の角。N はまん中）
     solid(D.u0,t0,D.v0,D.v1,under,H2,C.red); solid(t0,D.u1,s1,D.v1,under,H2,C.red);
-    for (let i=0; i<5; i++) for (let j=0; j<5; j++) {
-      if (i<4 || j>1) deco(-1.9+2.6*i,H2+.012,-8.5+2.6*j,2.55,.024,2.55,(i+j)%2 ? C.w1 : C.w2,0,{ shadow:false });
+    for (let i=0; i<6; i++) for (let j=0; j<6; j++) {
+      if (i<5 || j) deco(-1.9+2.6*i,H2+.012,-11.3+2.6*j,2.55,.024,2.55,(i+j)%2 ? C.w1 : C.w2,0,{ shadow:false });
     }
     for (const [u,v,y] of [[-3.4,3.4,0],[.7,3.4,0],[5.5,3.4,0],[-3.4,-10,H1],[-.2,-10,H1],[3,-10,H1],[10,-3.2,H1],[10,.8,H1],[10,3.4,H1]]) {
       solid(u-.4,u+.4,v-.4,v+.4,y,y+1.2,C.blue); solid(u-.4,u+.4,v-.4,v+.4,y+1.2,under,C.w1);
@@ -1969,6 +1969,17 @@
       deco((a+b)/2,under-.6,v,b-a,1.2,.6,C.w3,0,{ shape:'arch' });
     }
     for (const [a,b] of [[s1,-3.6],[-2.8,.4]]) deco(10,under-.6,(a+b)/2,b-a,1.2,.6,C.w3,PI/2,{ shape:'arch' });
+    // 外がわの柱は地面から。東のまん中は、ドミノの橋の場所をあける。
+    const A0 = -O-E+.4, B0 = O+E-.4;
+    for (const [u,v] of [[-3.4,A0],[1.2,A0],[5.8,A0],[B0,-4.4],[B0,3.4]]) {
+      solid(u-.5,u+.5,v-.5,v+.5,0,1.2,C.blue); solid(u-.4,u+.4,v-.4,v+.4,1.2,under-1.2,C.w1); solid(u-.5,u+.5,v-.5,v+.5,under-1.2,under,C.w3);
+    }
+    for (const [a,b] of [[-2.9,.7],[1.7,5.3],[6.3,t0]]) deco((a+b)/2,under-.6,A0,b-a,1.2,.6,C.w3,0,{ shape:'arch' });
+    for (const [a,b] of [[s1,-4.9],[-3.9,2.9]]) deco(B0,under-.6,(a+b)/2,b-a,1.2,.6,C.w3,PI/2,{ shape:'arch' });
+    // 大きい塔の足もと。城壁の道が通る角の塔の、外がわに立つ。
+    [C.green,C.w1,C.w2,C.red,C.w1,C.w2].forEach((c,i) => { solid(t0,t1,s0,-11,1.5*i,1.5*(i+1),c); solid(11,t1,-11,s1,1.5*i,1.5*(i+1),c); });
+    windowAt(N,3.3,s0,1.2,2.1,'n'); windowAt(t1,3.3,-N,1.2,2.1,'e');
+    solid(t0-E,t0,-11,-6.4,9,under,C.green); solid(t0,11,s1,-6.4,9,under,C.green);
     for (const v of [-6.6,-3.6,-.6]) {
       solid(-2.6,-1.6,v-.4,v+.4,under-1.6,under-.8,C.w3); solid(-3.5,-1.6,v-.4,v+.4,under-.8,under,C.w3);
     }
@@ -1982,8 +1993,8 @@
 
     // 7. 大きい塔と、西 → 北 → 東にまわる22段。隊長たちを倒すまで塔の中にしまう。
     [C.w1,C.w2,C.w1,C.yellow,C.w1,C.w2,C.w1].forEach((c,i) => solid(t0,t1,s0,s1,9+10/7*i,9+10/7*(i+1),c));
-    windowAt(8.7,14.4,s1,1.2,2.3,'s');
-    deco(8.7,17.2,s1+.08,1.7,1.7,.2,C.gold,0,{ shape:'mark', shadow:false });
+    windowAt(N,14.4,s1,1.2,2.3,'s');
+    deco(N,17.2,s1+.08,1.7,1.7,.2,C.gold,0,{ shape:'mark', shadow:false });
     const rise = (H3-H2)/22, B = 1.8, hide = B+.1, y1 = H2+rise*11, y2 = H2+rise*20, y3 = H2+rise*21;
     const landing = (u0,u1,v0,v1,y) => solid(u0,u1,v0,v1,y-.75,y,C.w1);
     into = { pieces:steps, from:[hide,0] };
@@ -1997,22 +2008,22 @@
     landing(t1,t1+B,s0-B,s0,y2);
     solid(t1,t1+B,s0-B,s0-B+.3,y2,y2+.8,C.red); solid(t1+B-.3,t1+B,s0-B+.3,s0,y2,y2+.8,C.red);
     into.from = [-hide,0];
-    landing(t1,t1+B,s0,-7.2,y3);
-    solid(t1+B-.3,t1+B,s0,-7.2,y3,y3+.8,C.red); solid(t1,t1+B-.3,-7.5,-7.2,y3,y3+.8,C.red);
+    landing(t1,t1+B,s0,s1-.8,y3);
+    solid(t1+B-.3,t1+B,s0,s1-.8,y3,y3+.8,C.red); solid(t1,t1+B-.3,s1-1.1,s1-.8,y3,y3+.8,C.red);
     into = null;
 
     // 8. てっぺん。柱4本の中に鍵。東の口だけ開いている。
     for (const u of [t0,t1-.7]) for (const v of [s0,s1-.7]) solid(u,u+.7,v,v+.7,H3,22.4,C.w1);
-    for (const v of [s0+.35,s1-.35]) deco(8.7,21.8,v,3.3,1.2,.6,C.w3,0,{ shape:'arch' });
-    for (const u of [t0+.35,t1-.35]) deco(u,21.8,-8.7,3.3,1.2,.6,C.w3,PI/2,{ shape:'arch' });
+    for (const v of [s0+.35,s1-.35]) deco(N,21.8,v,3.3,1.2,.6,C.w3,0,{ shape:'arch' });
+    for (const u of [t0+.35,t1-.35]) deco(u,21.8,-N,3.3,1.2,.6,C.w3,PI/2,{ shape:'arch' });
     solid(t0,t1,s1-.3,s1,H3,H3+.8,C.red); solid(t0,t0+.3,s0,s1-.3,H3,H3+.8,C.red); solid(t0+.3,t1,s0,s0+.3,H3,H3+.8,C.red);
-    solid(6,11.4,-11.4,-6,22.4,23.1,C.blue);
+    solid(N-2.7,N+2.7,-N-2.7,2.7-N,22.4,23.1,C.blue);
     for (const s of [-2.45,2.45]) {
-      teeth('u',s-8.7,6,11.4,23.1,C.blue,.5,.8);
-      solid(8.7+s-.25,8.7+s+.25,-9.25,-8.15,23.1,23.9,C.blue);
+      teeth('u',s-N,N-2.7,N+2.7,23.1,C.blue,.5,.8);
+      solid(N+s-.25,N+s+.25,-N-.55,.55-N,23.1,23.9,C.blue);
     }
-    roof(8.7,-8.7,4.4,23.1,5.2);
-    flag(8.7,-8.7,28.3,2,C.yellow);
+    roof(N,-N,4.4,23.1,5.2);
+    flag(N,-N,28.3,2,C.yellow);
 
     // 南東の角の塔の中に回復の宝箱。見晴らし台の戦いの前に寄れる。
     const treasure = buildChest(G,group,kit.box,CASTLE,chest,H1);
@@ -2195,6 +2206,7 @@
     }
     // カーブの内側に短い積み木の塔。線路を空けたまま、城の四方に長い直線が通るのを防ぐ。
     for (const x of [-tower, tower]) for (const z of [-tower, tower]) {
+      if (x>0 && z<0) continue; // 北東は、城の大きい塔が立っている
       solid(x, z, 3.6, 3.6, 1.8, 0xe6aa3c, blocks);
       solid(x, z, 3, 3, 3.8, 0x285790, blocks, 1.8);
     }
@@ -4481,6 +4493,193 @@
     return model;
   }
 
+  // ----- 番人の形の道具。色は点ごとに持たせ（tcol）、1つの材質で描く。plain は模様のない白い所（uv）、line は貼り物のふちの色 -----
+  function shapeKit(G, mat, line, [pu,pv] = [0,0]) {
+    const T = G.THREE;
+    // 色と模様の位置を持たせる。uv を渡さなければ、模様のない白い所を指す。
+    function dress(geo, color, uv) {
+      const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal;
+      const tcol = new Float32Array(p.count*3), tuv = new Float32Array(p.count*2), c = new T.Color();
+      for (let i=0; i<p.count; i++) {
+        const a = [p.getX(i),p.getY(i),p.getZ(i)], b = [n.getX(i),n.getY(i),n.getZ(i)];
+        const at = uv && uv(a,b); tuv[i*2] = at ? at[0] : pu; tuv[i*2+1] = at ? at[1] : pv;
+        c.set(at ? at[2] ?? 0xffffff : typeof color==='function' ? color(a,b) : color).toArray(tcol,i*3);
+      }
+      const out = new T.BufferGeometry();
+      out.setAttribute('position',p.clone()); out.setAttribute('normal',n.clone());
+      out.setAttribute('uv',new T.BufferAttribute(tuv,2)); out.setAttribute('tcol',new T.BufferAttribute(tcol,3));
+      return out;
+    }
+    const box = (w,h,d,color) => dress(new T.BoxGeometry(w,h,d),color);
+    // ふちを濃い色で囲んだ、うすい貼り物（テープ・目・勲章）
+    function outset(points, k) {
+      const n = points.length, area = points.reduce((s,[x,y],i) => { const [a,b] = points[(i+1)%n]; return s+x*b-a*y; },0), turn = area>0 ? 1 : -1;
+      return points.map(([x,y],i) => {
+        const [a,b] = points[(i+n-1)%n], [c,d] = points[(i+1)%n];
+        const l = Math.hypot(x-a,y-b) || 1, m = Math.hypot(c-x,d-y) || 1, nx = turn*((y-b)/l+(d-y)/m), ny = -turn*((x-a)/l+(c-x)/m), q = Math.max(.7,(nx*nx+ny*ny)/2);
+        return [x+k*nx/q,y+k*ny/q];
+      });
+    }
+    const sheet = (points,z) => new T.ShapeGeometry(new T.Shape(points.map(([x,y]) => new T.Vector2(x,y)))).translate(0,0,z);
+    const decal = (points,color,edge = line,k = .017) => [dress(sheet(outset(points,k),.006),edge),dress(sheet(points,.012),color)];
+    const ring = (rx,ry,n = 14) => Array.from({ length:n },(_,i) => [rx*Math.cos(i*2*PI/n),ry*Math.sin(i*2*PI/n)]);
+    // 部品の組み立て。put(形か形の並び, x,y,z, 回す x,y,z)
+    const mtx = new T.Matrix4(), rot = new T.Euler();
+    function put(geos, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, order = 'YXZ') {
+      const m = mtx.makeRotationFromEuler(rot.set(rx,ry,rz,order)).setPosition(x,y,z).clone();
+      return [geos].flat(Infinity).map(g => g.clone().applyMatrix4(m));
+    }
+    function merge(parent, name, list, x = 0, y = 0, z = 0, outline = true) {
+      const geo = new T.BufferGeometry(), all = list.flat(Infinity);
+      for (const [key,n] of [['position',3],['normal',3],['uv',2],['tcol',3]]) {
+        const data = new Float32Array(all.reduce((s,g) => s+g.attributes[key].array.length,0));
+        let i = 0;
+        for (const g of all) { data.set(g.attributes[key].array,i); i += g.attributes[key].array.length; }
+        geo.setAttribute(key,new T.BufferAttribute(data,n));
+      }
+      return part(G,parent,name,geo,mat,x,y,z,outline);
+    }
+    const rect = (w,h) => [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
+    return { dress,box,outset,sheet,decal,ring,put,merge,rect };
+  }
+
+  // ----- 城の番人「みはりの たいちょう」の新しい形（作者の OK 待ち。OK が出たら buildGarrison の makeCaptain と入れかえる）。体が大きい たいこ で、両手の ばち で自分のおなかを打つ、たいこ隊の隊長。
+  // 頭・足・手を引っこめると たいこ だけになり、車輪のように転がる。模様の画像は使わず、点ごとの色だけ。+z が正面・足もとが 0。
+  // R たいこの半径（ふちの輪まで）・deep 厚さ・mid たいこのまん中の高さ（この3つに scale をかけた大きさで出る）
+  const DRUM = { R:1.06, deep:1.3, mid:1.44, scale:.84 };
+  function makeDrummer(G) {
+    const T = G.THREE, { toonMat } = G.util, S = DRUM, sides = [-1,1];
+    const blue = 0x2f6bc8, navy = 0x233463, gold = 0xf2b83c, brass = 0xd18f2c, skin = 0xf6e3b4, rim = 0xe2c48a, cream = 0xf7ecd0, wood = 0xf0c98e;
+    const beak = 0xee8f2c, red = 0xcf4430, ink = 0x1b2033, stick = 0xd9a25c, line = 0x1b2747;
+    const mat = toonMat(0xffffff,{ vcol:true, shade:0xa3a0c4, gloss:.35, spec:0xfff0c8 });
+    const { dress,box,outset,sheet,decal,ring,put,merge } = shapeKit(G,mat,line);
+    const lathe = (pts,n,color) => dress(new T.LatheGeometry(pts.map(([x,y]) => new T.Vector2(x,y)),n),color);
+    const tube = (r0,r1,h,n,color,open = false) => dress(new T.CylinderGeometry(r0,r1,h,n,1,open),color);
+    // 平らな面を1枚ずつ：[[点…],色]
+    function plates(list) {
+      const pos = [], col = [], c = new T.Color(), g = new T.BufferGeometry();
+      for (const [pts,color] of list) for (let i=1; i<pts.length-1; i++) for (const p of [pts[0],pts[i],pts[i+1]]) { pos.push(...p); c.set(color).toArray(col,col.length); }
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('tcol',new T.Float32BufferAttribute(col,3));
+      g.setAttribute('uv',new T.BufferAttribute(new Float32Array(pos.length/3*2),2)); g.computeVertexNormals();
+      return g;
+    }
+    const mirror = p => [...p,...p.slice().reverse().filter(([x]) => x>0).map(([x,y]) => [-x,y])];
+
+    const model = new T.Group(), body = new T.Group(), drum = new T.Group();
+    model.name = 'captain'; body.scale.setScalar(S.scale); body.name = 'captain-body'; drum.name = 'drum'; model.add(body); drum.position.y = S.mid; body.add(drum);
+
+    // ----- たいこ。軸は前うしろ（z）。青い胴に、ふちの金の輪と、ジグザグのひも -----
+    const N = 24, half = S.deep/2, in0 = S.R-.09, hoop = z => put(lathe([[in0-.05,-.1],[S.R-.02,-.1],[S.R,-.07],[S.R,.07],[S.R-.02,.1],[in0-.05,.1]],N,(a,b) => Math.abs(b[1])>.8 ? brass : gold),0,0,z,PI/2);
+    const cord = [], K = 9, long = half-.13;
+    for (let i=0; i<K*2; i++) {
+      const a = i*PI/K, b = (i+1)*PI/K, p = new T.Vector3(in0*Math.sin(a),in0*Math.cos(a),i%2 ? long : -long), q = new T.Vector3(in0*Math.sin(b),in0*Math.cos(b),i%2 ? -long : long);
+      const d = q.clone().sub(p), g = tube(.038,.038,d.length(),4,cream,true);
+      g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())).setPosition(p.add(q).multiplyScalar(.5)));
+      cord.push(g);
+      // ひもを しめる革
+      if (i%2) cord.push(put(box(.15,.1,.2,red),in0*Math.sin(a),in0*Math.cos(a),long-.2,0,0,-a));
+    }
+    const tower = mirror([[0,.42],[.09,.42],[.09,.3],[.21,.3],[.21,.42],[.38,.42],[.38,.16],[.26,.06],[.26,-.26],[.36,-.36],[.36,-.46],[0,-.46]]);
+    const gate = mirror([[0,-.06],[.07,-.09],[.11,-.17],[.11,-.46],[0,-.46]]);
+    const face = side => [dress(new T.CircleGeometry(in0-.02,N).translate(0,0,half-.03),rim), dress(new T.CircleGeometry(in0-.13,N).translate(0,0,half-.02),skin)].map(g => side>0 ? g : g.rotateY(PI));
+    const belts = sides.map(s => put(decal([[-.1,-.88],[.1,-.88],[.1,.88],[-.1,.88]],cream,line,.02),0,0,-half-(s>0 ? 0 : .012),0,PI,s*.72));
+    merge(drum,'shell',[put(tube(in0-.04,in0-.04,S.deep-.1,N,blue,true),0,0,0,PI/2), hoop(half-.06), hoop(.06-half), cord, face(1), face(-1),
+      put(decal(tower,blue,gold,.035),0,.03,half-.015), put(dress(sheet(gate,.02),navy),0,.03,half-.015),
+      belts, put([decal(ring(.2,.2),gold,line,.02)],0,0,-half-.03,0,PI)]).castShadow = true;
+
+    // ----- 足：黒い長ぐつと、ペンギンの つま先 -----
+    const toe = [[-.2,-.3],[.2,-.3],[.3,.26],[.17,.24],[.1,.38],[0,.27],[-.1,.38],[-.17,.24],[-.3,.26]];
+    for (const s of sides) merge(body,'foot'+s,[put(dress(cut(T,toe,.15),(a,b) => Math.abs(b[2])>.5 ? beak : 0xb9641c),0,.075,0,PI/2), tube(.2,.23,.4,10,navy).translate(0,.32,-.06), tube(.235,.235,.08,10,gold).translate(0,.5,-.06)],s*.44,0,.05);
+
+    // ----- 頭：木のこけしのような丸い頭。紺のずきんに、木の色の顔 -----
+    const neck = S.mid+S.R-.04, HK = 1.2, head = new T.Group(); head.name = 'head'; head.position.set(0,neck,.04); body.add(head);
+    const prof = [[.36,0],[.5,.06],[.57,.24],[.58,.5],[.54,.76],[.4,.9]], RH = .58;
+    const rad = y => { let i = 1; while (i<prof.length-1 && prof[i][1]<y) i++; const [a,b] = prof[i-1], [c,d] = prof[i]; return a+(c-a)*Math.max(0,Math.min(1,(y-b)/(d-b))); };
+    const on = (x,y,off) => { const a = x/RH, r = rad(y)+off; return [r*Math.sin(a),y,r*Math.cos(a)]; };
+    // 丸い面にそって貼る。center からまわりの点まで、rings 段に分けて曲げる。
+    function wrap(pts, color, off = .016, rings = 3, center = [pts.reduce((s,p) => s+p[0],0)/pts.length,pts.reduce((s,p) => s+p[1],0)/pts.length]) {
+      const pos = [], nor = [], at = (p,k) => { const x = center[0]+(p[0]-center[0])*k, y = center[1]+(p[1]-center[1])*k; pos.push(...on(x,y,off)); nor.push(Math.sin(x/RH),0,Math.cos(x/RH)); };
+      pts.forEach((p,i) => { const q = pts[(i+1)%pts.length]; for (let j=0; j<rings; j++) { const a = j/rings, b = (j+1)/rings; at(p,a); at(p,b); at(q,b); if (j) { at(p,a); at(q,b); at(q,a); } } });
+      const g = new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+      return dress(g,color);
+    }
+    const strap = (pts,w,color,off) => pts.slice(1).map((q,i) => { const p = pts[i], l = Math.hypot(q[0]-p[0],q[1]-p[1]), a = (p[1]-q[1])/l*w/2, b = (q[0]-p[0])/l*w/2; return wrap([[p[0]-a,p[1]-b],[q[0]-a,q[1]-b],[q[0]+a,q[1]+b],[p[0]+a,p[1]+b]],color,off,1); });
+    const mask = mirror([[0,.5],[.1,.6],[.24,.66],[.38,.62],[.46,.48],[.45,.3],[.36,.14],[.2,.05],[0,.03]]).reverse();
+    const brow = [[0,-.06],[.3,.06],[.35,.15],[.2,.14],[-.02,.05]], place = (pts,x,y,m = 1) => (m>0 ? pts : pts.slice().reverse()).map(([a,b]) => [x+m*a,y+b]);
+    merge(head,'face',[lathe(prof,16,navy), wrap(mask,wood,.014,3,[0,.32]),
+      wrap(place(ring(.088,.13,12),-.2,.34),ink,.024,1), wrap(place(ring(.03,.038,8),-.228,.39),0xfff5da,.032,1),
+      ...sides.map(s => wrap(place(ring(.07,.055,10),s*.36,.21),0xe58b5a,.022,1)),
+      wrap(place(brow,-.05,.48,-1),ink,.034,1), wrap(place(brow,.05,.5,1),ink,.034,1),
+      strap([[-.74,.74],[-.7,.4],[-.56,.14],[-.34,.03],[0,-.0],[.34,.03],[.56,.14],[.7,.4],[.74,.74]],.075,gold,.03),
+    ]).castShadow = true;
+    const cone = (r,h,color,under) => dress(new T.ConeGeometry(r,h,6).rotateX(PI/2).translate(0,0,h/2),(a,b) => b[1]<-.2 ? under : color);
+    merge(head,'beak',[put(cone(.17,.42,beak,0xb9641c),0,.24,.52,.12), put(cone(.12,.26,0xd9791f,0xa8561a),0,.14,.5,.3)]);
+    // 見はりの望遠鏡。左目につけたまま。
+    const ringAt = (r,z,h,color = gold) => put(tube(r,r,h,12,color),0,0,z,PI/2);
+    merge(head,'scope',[put([...[[.1,.12,.02,.2],[.125,.125,.2,.2],[.155,.155,.38,.2]].map(([r0,r1,z,l]) => put(tube(r1,r0,l,12,brass,true),0,0,z+l/2,PI/2)),
+      ringAt(.135,.02,.05), ringAt(.145,.21,.05), ringAt(.175,.39,.05), ringAt(.18,.58,.06), [dress(new T.CircleGeometry(.14,12).translate(0,0,.615),0x8fe0f2), dress(sheet([[-.09,-.01],[-.03,-.07],[.07,.05],[.01,.1]],.62),0xf2fdff)]].flat(),.2,.38,.5,0,.18)]);
+
+    // ----- 帽子：城の塔の形をした、長いつつ帽子 -----
+    const hat = new T.Group(); hat.name = 'hat'; hat.position.set(0,.74,0); head.add(hat);
+    const peak = [], M = 8;
+    for (let i=0; i<M; i++) {
+      const at = (j,k,d) => { const a = (j/M-.5)*2.5, c = Math.cos(a*.72), r = .56+k*.32*c; return [r*Math.sin(a),.05-k*.1*c-d,r*Math.cos(a)]; };
+      peak.push([[at(i,0,0),at(i,1,0),at(i+1,1,0),at(i+1,0,0)],ink],[[at(i,1,.05),at(i,0,.05),at(i+1,0,.05),at(i+1,1,.05)],0x10131f],[[at(i,1,0),at(i,1,.05),at(i+1,1,.05),at(i+1,1,0)],gold]);
+    }
+    const teeth = [];
+    for (let i=0; i<8; i++) { const a = (i+.5)*PI/4; teeth.push(put(box(.29,.22,.15,blue),.6*Math.sin(a),.79,.6*Math.cos(a),0,a)); }
+    const plume = [[0,0],[.09,.06],[.15,.2],[.13,.27],[.17,.36],[.14,.44],[.16,.54],[.1,.68],[0,.76]];
+    merge(hat,'shako',[lathe([[.57,-.02],[.565,.12],[.6,.5],[.69,.56],[.69,.7],[.53,.7],[0,.64]],16,(a,b) => a[1]>.52 && Math.hypot(a[0],a[2])>.56 ? blue : navy),
+      tube(.585,.58,.09,16,gold,true).translate(0,.07,0), tube(.62,.61,.06,16,gold,true).translate(0,.485,0), teeth, plates(peak),
+      put([...decal(ring(.18,.18,14),gold,line,.02), ...decal(tower.map(([x,y]) => [x*.27,y*.27]),blue,line,.008).map(g => g.translate(0,0,.01))],0,.285,.598,.09)]).castShadow = true;
+    merge(hat,'plume',[put(lathe(plume,8,a => a[1]>.5 ? cream : red),0,.56,.66,-.16), put(tube(.085,.05,.16,8,gold),0,.52,.67)]);
+
+    // ----- 肩：金の肩かざりと ふさ -----
+    for (const s of sides) {
+      const fringe = Array.from({ length:7 },(_,i) => { const a = (i-3)*.46; return put(dress(new T.ConeGeometry(.075,.26,3,1,true).rotateX(PI),brass),.3*Math.cos(a),-.13,.38*Math.sin(a)); });
+      merge(body,'shoulder'+s,[put([dress(new T.SphereGeometry(.36,10,4,0,2*PI,0,PI/2).scale(1,.5,1.15),gold), tube(.37,.37,.06,10,brass).scale(1,1,1.15), ...fringe.flat().map(g => s>0 ? g : g.rotateY(PI))],0,0,0,0,0,-s*.42)],s*.82,S.mid+.76,.02);
+    }
+    // ----- 手：青いそで・金のそで口・白い手ぶくろ。ばちは手首につく -----
+    for (const s of sides) {
+      const arm = new T.Group(), wrist = new T.Group(); arm.name = 'arm'+s; wrist.name = 'wrist'+s; arm.position.set(s*.96,S.mid+.6,.05); body.add(arm); wrist.position.set(0,-.78,0); arm.add(wrist);
+      merge(arm,'sleeve'+s,[lathe([[.0,.16],[.15,.1],[.19,-.05],[.21,-.5]].reverse(),10,blue), tube(.235,.235,.12,10,gold).translate(0,-.52,0), dress(new T.SphereGeometry(.2,8,6).scale(1.05,1.15,.95).translate(0,-.74,0),cream)]);
+      merge(wrist,'stick'+s,[tube(.05,.06,1.35,8,stick).translate(0,.35,0), dress(new T.SphereGeometry(.23,10,7).scale(1,1.1,1),red).translate(0,1.06,0), tube(.11,.09,.1,10,gold).translate(0,.82,0), dress(new T.SphereGeometry(.09,6,4),gold).translate(0,-.34,0)]);
+    }
+    // ----- うしろ：えんび服の2本のすそ -----
+    const tail = [[-.02,0],[-.38,0],[-.44,-.5],[-.34,-1.02],[-.2,-1.16],[-.06,-.72]];
+    merge(body,'coat',[...sides.map(s => put([dress(cut(T,s>0 ? tail.map(([x,y]) => [-x,y]) : tail,.07),navy), ...sides.map(k => put(decal((s>0 ? tail.map(([x,y]) => [-x,y]) : tail).map(([x,y]) => [x*.86+(s>0 ? .03 : -.03),y*.9-.04]),blue,gold,.028),0,0,k*.036,0,k>0 ? 0 : PI)).slice(1)],0,0,0,.2)),
+      ...sides.map(s => put(decal(ring(.07,.07,10),gold,line,.014),s*.2,-.02,-.04,0,PI))],0,S.mid-.18,-half-.1);
+
+    // ----- 動かすしくみ -----
+    const find = name => model.getObjectByName(name), arms = sides.map(s => [s,find('arm'+s),find('wrist'+s)]), feet = sides.map(s => [s,find('foot'+s)]), coat = find('coat'), pads = sides.map(s => find('shoulder'+s));
+    model.REST = { pitch:0, roll:0, twist:0, lift:0, tall:1, tuck:0, turn:0, nod:0, look:0, hat:0, stride:0, coat:0,
+      // 手（a 右・b 左）：腕ののびる向き（外・上・前）と、ばちの向き（外・上・前）
+      a0:.85, a1:-.35, a2:.35, a3:.2, a4:1, a5:.1, b0:.6, b1:-.75, b2:.45, b3:-.35, b4:.55, b5:.8 };
+    const v = new T.Vector3(), up = new T.Vector3(0,1,0), qa = new T.Quaternion(), qb = new T.Quaternion();
+    model.pose = (p, phase = 0) => {
+      const k = 1-p.tuck, small = Math.max(.001,k);
+      body.rotation.set(p.pitch,p.twist,p.roll,'YXZ'); body.position.y = S.scale*(p.lift-(S.mid-S.R)*p.tuck); const fat = S.scale*(1+(1-p.tall)*.4); body.scale.set(fat,S.scale*p.tall,fat);
+      drum.rotation.z = p.turn;
+      head.position.y = neck-.75*p.tuck; head.scale.setScalar(small*HK); head.rotation.set(p.nod,p.look,0);
+      hat.position.y = .74+.25*p.hat; hat.rotation.set(-.2*p.hat,0,.16*p.hat);
+      for (const [s,arm,wrist] of arms) {
+        const n = s<0 ? 'a' : 'b';
+        qa.setFromUnitVectors(up,v.set(-s*p[n+0],-p[n+1],-p[n+2]).normalize()); arm.quaternion.copy(qa);
+        qb.setFromUnitVectors(up,v.set(s*p[n+3],p[n+4],p[n+5]).normalize()); wrist.quaternion.copy(qa.invert().multiply(qb)); arm.scale.setScalar(small);
+      }
+      for (const m of pads) m.scale.setScalar(small);
+      coat.scale.setScalar(small); coat.rotation.x = p.coat;
+      for (const [s,f] of feet) {
+        const a = Math.sin(phase)*s, b = Math.max(0,Math.cos(phase)*s);
+        f.position.set(s*.44,.2*b*p.stride+.5*p.tuck,.05+.36*a*p.stride); f.rotation.x = -.35*b*p.stride; f.scale.setScalar(small);
+      }
+      for (const m of [head,coat,...pads,...arms.map(a => a[1]),...feet.map(a => a[1])]) m.visible = k>.02;
+    };
+    model.stand = (o = {}) => model.pose({ ...model.REST, ...o });
+    model.stand();
+    return model;
+  }
+
   // ----- タンスの番人「ダンボール大将」。体は引っこしの段ボール箱で、開いたふた4枚が肩当て・えり・胸当てになる。
   // ふたを閉めると「箱かくれんぼ」の箱になる。前は盾（びんの王冠＝鉄）で守り、背中の「あけぐち」が弱い。
   // 部品はぜんぶ1つの材質（模様1枚 512×512 と点ごとの色）。+z が正面・足もとが 0。
@@ -4620,21 +4819,7 @@
 
     // ----- 形の道具 -----
     const U = (name,x,y) => { const [a,b,w,h,k = PX] = R[name]; return [(a+Math.min(w,Math.max(0,x*k)))/SIZE, 1-(b+Math.min(h,Math.max(0,y*k)))/SIZE]; };
-    const [pu,pv] = U('plain',.04,.04);
-    // 色と模様の位置を持たせる。uv を渡さなければ、模様のない白い所を指す。
-    function dress(geo, color, uv) {
-      const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal;
-      const tcol = new Float32Array(p.count*3), tuv = new Float32Array(p.count*2), c = new T.Color();
-      for (let i=0; i<p.count; i++) {
-        const a = [p.getX(i),p.getY(i),p.getZ(i)], b = [n.getX(i),n.getY(i),n.getZ(i)];
-        const at = uv && uv(a,b); tuv[i*2] = at ? at[0] : pu; tuv[i*2+1] = at ? at[1] : pv;
-        c.set(at ? at[2] ?? 0xffffff : typeof color==='function' ? color(a,b) : color).toArray(tcol,i*3);
-      }
-      const out = new T.BufferGeometry();
-      out.setAttribute('position',p.clone()); out.setAttribute('normal',n.clone());
-      out.setAttribute('uv',new T.BufferAttribute(tuv,2)); out.setAttribute('tcol',new T.BufferAttribute(tcol,3));
-      return out;
-    }
+    const [pu,pv] = U('plain',.04,.04), { dress,box,sheet,decal,ring,put,merge,rect } = shapeKit(G,mat,line,[pu,pv]);
     // 段ボールの板。+z が表。まわりの切り口には波の模様。print は [模様,左,上]（m）。
     function board(points, depth, { color = kraft, back = deep, print, ply = 1, side } = {}) {
       const strip = ply>1 ? R.edge2 : R.edge;
@@ -4643,43 +4828,12 @@
         return [(a[1]*b[0]-a[0]*b[1])/(32*S.pitch), 1-(strip[1]+.5+(strip[3]-1)*(.5-a[2]/depth))/SIZE, side];
       });
     }
-    const box = (w,h,d,color) => dress(new T.BoxGeometry(w,h,d),color);
-    // ふちを濃い色で囲んだ、うすい貼り物（テープ・目・勲章）
-    function outset(points, k) {
-      const n = points.length, area = points.reduce((s,[x,y],i) => { const [a,b] = points[(i+1)%n]; return s+x*b-a*y; },0), turn = area>0 ? 1 : -1;
-      return points.map(([x,y],i) => {
-        const [a,b] = points[(i+n-1)%n], [c,d] = points[(i+1)%n];
-        const l = Math.hypot(x-a,y-b) || 1, m = Math.hypot(c-x,d-y) || 1, nx = turn*((y-b)/l+(d-y)/m), ny = -turn*((x-a)/l+(c-x)/m), q = Math.max(.7,(nx*nx+ny*ny)/2);
-        return [x+k*nx/q,y+k*ny/q];
-      });
-    }
-    const sheet = (points,z) => new T.ShapeGeometry(new T.Shape(points.map(([x,y]) => new T.Vector2(x,y)))).translate(0,0,z);
-    const decal = (points,color,edge = line,k = .017) => [dress(sheet(outset(points,k),.006),edge),dress(sheet(points,.012),color)];
-    const ring = (rx,ry,n = 14) => Array.from({ length:n },(_,i) => [rx*Math.cos(i*2*PI/n),ry*Math.sin(i*2*PI/n)]);
     function tape(w,h,color = tapeC, flat = false) {
       const p = [];
       for (let i=0; i<=5; i++) p.push([-w/2+w*i/5,-h/2+(i%2 && !flat ? .035 : 0)]);
       for (let i=5; i>=0; i--) p.push([-w/2+w*i/5,h/2-(i%2 ? .035 : 0)]);
       return decal(p,color);
     }
-    // 部品の組み立て。put(形か形の並び, x,y,z, 回す x,y,z)
-    const mtx = new T.Matrix4(), rot = new T.Euler();
-    function put(geos, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, order = 'YXZ') {
-      const m = mtx.makeRotationFromEuler(rot.set(rx,ry,rz,order)).setPosition(x,y,z).clone();
-      return [geos].flat().map(g => g.clone().applyMatrix4(m));
-    }
-    function merge(parent, name, list, x = 0, y = 0, z = 0, outline = true) {
-      const geo = new T.BufferGeometry(), all = list.flat(Infinity);
-      for (const [key,n] of [['position',3],['normal',3],['uv',2],['tcol',3]]) {
-        const data = new Float32Array(all.reduce((s,g) => s+g.attributes[key].array.length,0));
-        let i = 0;
-        for (const g of all) { data.set(g.attributes[key].array,i); i += g.attributes[key].array.length; }
-        geo.setAttribute(key,new T.BufferAttribute(data,n));
-      }
-      return part(G,parent,name,geo,mat,x,y,z,outline);
-    }
-    const rect = (w,h) => [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
-
     const model = new T.Group(), body = new T.Group();
     model.name = 'taisho'; body.name = 'taisho-body'; model.add(body);
 
@@ -5778,6 +5932,7 @@
       const soldier = makeDanboru(G,tex,enemyPrints(tex)); soldier.visible = false; G.solo.root.add(soldier);
       return { model, spawn:o => addTaisho(G,model,{ soldier, ...o }), dispose() { for (const t of maps) t.dispose(); } };
     },
+    drummer: G => ({ model:makeDrummer(G) }),
   };
   if (window.PenGame) init(window.PenGame);
   else addEventListener('penpen-ready', function () { init(window.PenGame); }, { once: true });

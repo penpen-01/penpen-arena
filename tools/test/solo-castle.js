@@ -16,15 +16,15 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
     window.__to = (x, z, n = 500, peace = true) => { const p = G.player.pos; for (let i = 0; i < n; i++) { const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz); if (l < .15) return true; __tick({ move: { x: dx / l, z: dz / l } }, peace); } return false; };
     window.__at = () => G.player.pos.toArray().map(v => +v.toFixed(2)); window.__obj = n => G.solo.root.getObjectByName(n); window.__keyN = () => document.querySelector('#solo-key')?.textContent;
     window.__teeth = () => G.col.list.filter(c => Math.abs(c.lo - 11.4) < .01 && Math.abs(c.h - 12.45) < .01).length;       // ふちに残っているぎざぎざの数
-    window.__stairs = () => G.col.groundAt(28.5, 36.8, 30) > 13;                                                            // 塔の階段が出ているか
-    window.__cap = () => G.enemy.list.find(e => e.name === 'みはりの たいちょう'); window.__mobs = () => G.enemy.list.filter(e => e.name !== 'みはりの たいちょう' && e.alive && e.pos.y > 10 && e.pos.x > 19 && e.pos.x < 34);
+    window.__stairs = () => G.col.groundAt(31.3, 34, 30) > 13;                                                            // 塔の階段が出ているか
+    window.__cap = () => G.enemy.list.find(e => e.name === 'みはりの たいちょう'); window.__mobs = () => G.enemy.list.filter(e => e.name !== 'みはりの たいちょう' && e.alive && e.pos.y > 10 && e.pos.x > 19 && e.pos.x < 37);
   });
 
   if (run('walk')) {
     const route = await page.evaluate(() => {
       const P = __go(7.5, 46), t0 = PenGame.clock, R = []; let wait = 0;
-      for (const [name, x, z, y] of [['門', 17, 46, 0], ['', 17.6, 49.2, 0], ['階段の下', 20.3, 48.6, 0], ['城壁', 20.3, 38.3, 6], ['', 31.7, 38.3, 6], ['次の階段', 31.8, 51.9, 6], ['', 21.3, 51.9, 11.4], ['見晴らし台', 21.3, 48.4, 11.4], ['', 28.5, 42.4, 11.4],
-        ['塔の階段', 28.5, 35.1, 15.2], ['', 34.8, 35.1, 18.31], ['', 34.8, 38.3, 18.65], ['鍵', 31.7, 38.3, 19]]) {
+      for (const [name, x, z, y] of [['門', 17, 46, 0], ['', 17.6, 49.2, 0], ['階段の下', 20.3, 48.6, 0], ['城壁', 20.3, 38.3, 6], ['', 31.7, 38.3, 6], ['次の階段', 31.8, 51.9, 6], ['', 21.3, 51.9, 11.4], ['見晴らし台', 21.3, 48.4, 11.4], ['', 31.3, 39.6, 11.4],
+        ['塔の階段', 31.3, 32.3, 15.2], ['', 37.6, 32.3, 18.31], ['', 37.6, 35.5, 18.65], ['鍵', 34.5, 35.5, 19]]) {
         const good = __to(x, z); R.push([name, +(PenGame.clock - t0 - wait).toFixed(1), __at(), good && Math.abs(P.pos.y - y) < .06]); if (!good) break;
         if (name === '見晴らし台') { const t = PenGame.clock; for (let i = 0; i < 200 && !__stairs(); i++) __tick(); for (let i = 0; i < 40; i++) __tick(); wait = PenGame.clock - t; }
       }
@@ -46,12 +46,12 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
     });
     ok(lift.stay && lift.down[1] === 6 && lift.off && lift.y === 6 && lift.hop.every(h => h > 5 && h < 16) && lift.hint === 'リフトは うえから のる', 'リフトは テラス → 城壁の一方通行。もどるリフトに跳び乗っても上へ行けない', lift);
     // 塔の上から走って跳ぶ：闘技場の囲い（高さ 10m。塔から約28m）を越えられない
-    const leap = await page.evaluate(() => { const P = __go(31.7, 38.3, 19), p = P.pos, R = []; let far = 0, over = false; for (const a of [.45, .6, .75, .9]) for (const dodge of [4, 14, 28]) { p.set(31, 19, 37); P.vy = 0; P.sta = P.maxSta || 100; let t = -1; for (let i = 0; i < 260; i++) { const jump = t < 0 && P.ground && (p.z > 39 || p.x > 33.2); if (jump) t = i; __tick({ move: { x: Math.sin(a), z: Math.cos(a) }, run: true, dash: true, jump, dodge: t >= 0 && i === t + dodge }); if (p.y >= 10) far = Math.max(far, Math.hypot(p.x - 31.7, p.z - 38.3)); if (p.x > 51 && p.z > 59) over = true; if (t >= 0 && i > t + 10 && P.ground) break; } R.push([p.x, p.y, p.z].map(Math.round).join()); } return { far: +far.toFixed(1), over, R }; });
+    const leap = await page.evaluate(() => { const P = __go(34.5, 35.5, 19), p = P.pos, R = []; let far = 0, over = false; for (const a of [.45, .6, .75, .9]) for (const dodge of [4, 14, 28]) { p.set(33.8, 19, 34.2); P.vy = 0; P.sta = P.maxSta || 100; let t = -1; for (let i = 0; i < 260; i++) { const jump = t < 0 && P.ground && (p.z > 36.2 || p.x > 36); if (jump) t = i; __tick({ move: { x: Math.sin(a), z: Math.cos(a) }, run: true, dash: true, jump, dodge: t >= 0 && i === t + dodge }); if (p.y >= 10) far = Math.max(far, Math.hypot(p.x - 34.5, p.z - 35.5)); if (p.x > 51 && p.z > 59) over = true; if (t >= 0 && i > t + 10 && P.ground) break; } R.push([p.x, p.y, p.z].map(Math.round).join()); } return { far: +far.toFixed(1), over, R }; });
     ok(!leap.over && leap.far > 6 && leap.far < 22 && leap.R.every(r => +r.split(',')[1] < 10), '塔の上から跳んでも、闘技場の囲いを越えられない', leap);
     const free = await page.evaluate(() => {
       const G = PenGame, P = __go(21.3, 48, 11.4), p = P.pos, bad = []; let n = 0; for (let i = 0; i < 260; i++) __tick();
       p.set(14.1, 6, 51); P.vy = 0; const loop = [[14.1, 38.3], [31.8, 38.3], [31.8, 55.9], [14.1, 55.9], [14.1, 51]].every(([x, z]) => __to(x, z) && Math.abs(p.y - 6) < .05);
-      for (let x = 11.5; x <= 36; x += .75) for (let z = 34; z <= 58.5; z += .75) { const seen = new Set(); for (const y of [0, 6, 11.4, 15, 19, 30]) { const g = G.col.groundAt(x, z, y + .3); if (seen.has(g) || G.col.ceilAt(x, z, g) - g < 1.7) continue; seen.add(g); n++; let out = false;
+      for (let x = 11.5; x <= 39; x += .75) for (let z = 31; z <= 58.5; z += .75) { const seen = new Set(); for (const y of [0, 6, 11.4, 15, 19, 30]) { const g = G.col.groundAt(x, z, y + .3); if (seen.has(g) || G.col.ceilAt(x, z, g) - g < 1.7) continue; seen.add(g); n++; let out = false;
         for (let k = 0; k < 8 && !out; k++) { p.set(x, g + .01, z); P.vy = 0; P.ground = true; for (let i = 0; i < 45 && !out; i++) { __dbg.step(1, { move: { x: Math.sin(k * Math.PI / 4), z: Math.cos(k * Math.PI / 4) }, jump: i === 2 }); if (Math.hypot(p.x - x, p.z - z) > 1.6) out = true; } } if (!out) bad.push([x, z, +g.toFixed(2)]); } }
       return { loop, n, bad: bad.slice(0, 8), stairs: __stairs() }; });
     ok(free.loop && free.stairs && !free.bad.length, '城壁の上を1周できる・はまって出られない所がない', free);
@@ -76,11 +76,11 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
     const before = await page.evaluate(() => {
       const G = PenGame, P = __go(21.3, 53, 11.4, false), o = {}, hit = e => { const hp = e.hp; __dbg.applyHit(e, 20, P, G.util.V3(0, 0, 1), null, 1); return hp - e.hp; }; for (let i = 0; i < 60; i++) __tick({}, false);
       o.list = [__cap()?.name, __mobs().length, __stairs(), __teeth()]; o.guard = [hit(__cap()), hit(__mobs()[0])];
-      let n = 0; for (let x = 19.2; x < 33.4; x += .25) for (let z = 36.6; z < 53; z += .25) if (Math.abs(G.col.groundAt(x, z, 11.7) - 11.4) < .05 && G.col.ceilAt(x, z, 11.4) > 13) n++; o.area = Math.round(n / 16);
-      P.pos.set(31.7, 19, 38.3); P.vy = 0; for (let i = 0; i < 30; i++) __tick({}, false); o.key = [__keyN(), __obj('castle-key').visible];
+      let n = 0; for (let x = 19.2; x < 36.2; x += .25) for (let z = 33.8; z < 53; z += .25) if (Math.abs(G.col.groundAt(x, z, 11.7) - 11.4) < .05 && G.col.ceilAt(x, z, 11.4) > 13) n++; o.area = Math.round(n / 16);
+      P.pos.set(34.5, 19, 35.5); P.vy = 0; for (let i = 0; i < 30; i++) __tick({}, false); o.key = [__keyN(), __obj('castle-key').visible];
       P.pos.set(21.3, 11.4, 48); P.vy = 0; for (let i = 0; i < 10; i++) __tick({}, false); o.top = G.solo.top; o.hit = hit(__cap()); return o; });
     ok(before.list.join() === `みはりの たいちょう,2,false,${before.list[3]}` && before.list[3] > 20 && before.guard.join() === '0,0' && before.key.join() === '0/3,true' && before.top === 'みはりの たいちょうを たおそう' && before.hit > 0, '始まる前：隊長と砲兵2・階段は出ていない・当てても効かない・鍵は取れない。台に乗ると始まる', before);
-    ok(before.area >= 160, '戦える広さ（m²）', before.area);
+    ok(before.area >= 230, '戦える広さ（m²）', before.area);
     const reset = await page.evaluate(() => { const P = PenGame.player, c = __cap(); c.damage(150, P); for (let i = 0; i < 120; i++) __tick({}, false); const called = __mobs().map(e => e.name); P.pos.set(16, 0, 52); P.vy = 0; for (let i = 0; i < 60 * 21; i++) { P.pos.set(16, 0, 60); P.hp = 100; __tick({}, false); } return { called, hp: __cap().hp, mobs: __mobs().length, teeth: __teeth(), top: PenGame.solo.top }; });
     ok(reset.called.filter(n => n === 'ダンボール兵').length === 2 && reset.hp === 220 && reset.mobs === 2 && reset.teeth === before.list[3], '半分で兵を2人よぶ・台を離れて20秒ではじめにもどる', reset);
     const fall = await page.evaluate(() => { const P = PenGame.player; P.pos.set(21.3, 11.4, 48); P.vy = 0; for (let i = 0; i < 10; i++) __tick({}, false); const c = __cap(), m = __mobs()[0], hp = c.hp; c.pos.set(17.5, 11, 45); c.ground = false; m.pos.set(17.5, 11, 48); m.ground = false; for (let i = 0; i < 40; i++) { P.pos.set(21.3, 11.4, 48); __tick({}, false); } const low = c.hp; for (let i = 0; i < 160; i++) { P.pos.set(21.3, 11.4, 48); __tick({}, false); } return { lost: hp - low, dead: !m.alive, back: c.pos.y >= 11.4 && c.ground }; });
@@ -100,7 +100,7 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
     await page.evaluate(() => { const P = __go(21.3, 48, 11.4); for (let i = 0; i < 260; i++) __tick(); P.pos.set(23, .2, 60.4); P.vy = 0; P.yaw = -.5; __tick(); __dbg.fx(2); });
     await wide('main', 1600, 1200, [-9, 27, 83], [22.8, 12.6, 47], 46); await wide('nw', 1600, 1000, [4, 17, 15.5], [22.8, 11.5, 47], 58); await wide('top', 1200, 1200, null, null, 34);
     await page.addStyleTag({ content: '#joy,#slots,#toast,#top{visibility:hidden!important}' });
-    for (const [name, x, z, y, yaw] of [['g-gate', 5, 46, 0, PI2], ['g-yard', 21.2, 51.2, 0, Math.PI * .86], ['g-wall', 25, 38.2, 6, PI2], ['g-tower', 28.4, 40, 13.5, Math.PI * .97], ['g-key', 34.6, 38.5, 18.7, -PI2]]) { await page.evaluate(({ x, z, y, yaw }) => { const P = PenGame.player; P.pos.set(x, y, z); P.vy = 0; P.yaw = yaw; for (let i = 0; i < 4; i++) __tick(); P.yaw = yaw; __dbg.setCamYaw(yaw); }, { x, z, y, yaw }); await snap(name); }
+    for (const [name, x, z, y, yaw] of [['g-gate', 5, 46, 0, PI2], ['g-yard', 21.2, 51.2, 0, Math.PI * .86], ['g-wall', 25, 38.2, 6, PI2], ['g-tower', 31.2, 37.2, 13.5, Math.PI * .97], ['g-key', 37.4, 35.7, 18.7, -PI2]]) { await page.evaluate(({ x, z, y, yaw }) => { const P = PenGame.player; P.pos.set(x, y, z); P.vy = 0; P.yaw = yaw; for (let i = 0; i < 4; i++) __tick(); P.yaw = yaw; __dbg.setCamYaw(yaw); }, { x, z, y, yaw }); await snap(name); }
     // 戦い：始まり・突進の予告・ぶつかって目を回した・仲間をよんだ・階段が出てくる
     const until = (cond, n = 1500) => page.evaluate(({ cond, n }) => { const f = new Function('c', 'P', 'return ' + cond); let i = 0; for (; i < n && !f(__cap(), PenGame.player); i++) { const P = PenGame.player; if (P.pos.y < 11) { P.pos.set(22, 11.4, 48.5); P.vy = 0; } __tick(__bot(1), false); } return i; }, { cond, n });
     const face = (n, code = '') => page.evaluate(code => { const P = PenGame.player, c = __cap(); if (code) new Function('c', 'P', code)(c, P); const a = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); P.yaw = a; __dbg.step(1, {}); P.yaw = a; __dbg.setCamYaw(a); }, code).then(() => snap(n));
@@ -120,7 +120,7 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
           const q = Math.hypot(G.camera.position.x - p.x, G.camera.position.y - p.y - 1.38, G.camera.position.z - p.z), s = last === null ? 0 : Math.abs(q - last); v = G.camera.position.clone().sub(p); if (lv) sw = Math.max(sw, v.distanceTo(lv)); lv = v; if (D.SEE && D.SEE.k > .5) see++; n++; if (q < 2.2) near++; if (s > .4) jump++; big = Math.max(big, s); last = q; }
         R.push({ near: Math.round(near / n * 100), jump, text: `${name}：近すぎ ${Math.round(near / n * 100)}%・急に動いた ${jump}回・1コマの最大 ${big.toFixed(2)}m（向きも入れて ${sw.toFixed(2)}m）・透かした ${Math.round(see / n * 100)}%` }); };
       seg('床の道（くらべる用）', [40, 0, 12], [[52, 12], [52, 30]]); seg('城 門→階段', [7.5, 0, 46], [[17, 46], [17.6, 49.2], [20.3, 48.6], [20.3, 38.3]]); seg('城壁の上', null, [[31.7, 38.3], [31.8, 51.9]]);
-      p.set(21.3, 11.4, 48); for (let i = 0; i < 230; i++) __tick(); seg('塔の階段', [28.5, 11.4, 42], [[28.5, 35.1], [34.8, 35.1], [34.8, 38.3], [31.7, 38.3]]);
+      p.set(21.3, 11.4, 48); for (let i = 0; i < 230; i++) __tick(); seg('塔の階段', [31.3, 11.4, 39.2], [[31.3, 32.3], [37.6, 32.3], [37.6, 35.5], [34.5, 35.5]]);
       seg('ひみつの部屋', [26.1, 0, 45], [[24, 42], [28.5, 42], [26.1, 45]]); seg('ベッドの下（入る→宝箱→出る）', [66, 0, 23], [[66, 15], [65, 8], [71, 8], [65, 8], [66, 15], [66, 23]]); seg('机の下', [-8, 0, 2], [[0, 2], [0, 7], [-7, 7]]); seg('本棚の1段目', [-35.4, 7, 60], [[-35.4, 53], [-34.5, 53], [-34.5, 40]]);
       return R; });
     cam.forEach(l => ok(!l.jump && l.near <= 10, l.text));

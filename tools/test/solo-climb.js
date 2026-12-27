@@ -26,7 +26,7 @@ function paths() {
     const P = PenGame.player, levels = [];
     const deck = () => { PenGame.enemy.clear(); __walk(21.3,48.4); for (let i=0; i<220; i++) __step(1); };
     for (const [x,z,h] of [[7.5,46],[17,46],[17.6,49.2],[20.3,48.6],[20.3,38.3,6],[31.7,38.3],[31.8,51.9],[21.3,51.9,11.4],
-      deck,[28.5,42.4],[28.5,35.1],[34.8,35.1],[34.8,38.3],[31.7,38.3,19]].map(a => a.call ? [a] : a)) {
+      deck,[31.3,39.6],[31.3,32.3],[37.6,32.3],[37.6,35.5],[34.5,35.5,19]].map(a => a.call ? [a] : a)) {
       if (x.call) { x(); continue; }
       __walk(x,z);
       if (h) { if (Math.abs(P.pos.y-h)>.05) throw Error('城を登れない '+P.pos.toArray()); levels.push(h); }
@@ -37,7 +37,7 @@ function paths() {
   window.__castleKey = () => {
     const G = PenGame, p = G.player.pos, step = n => { for (let i=0; i<n; i++) __step(1); };
     p.set(21.3,11.4,48.4); G.player.vy = 0; step(2); G.enemy.clear(); step(220);
-    p.set(31.7,19,38.3); G.player.vy = 0; step(1);
+    p.set(34.5,19,35.5); G.player.vy = 0; step(1);
   };
   // タンス：引き出しを登る → 天板（大将は倒したことにして、かごが開くのを待つ）→ 鍵
   window.__drawers = (step = (x,z,j) => __step(1,x,z,j)) => {
