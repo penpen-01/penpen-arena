@@ -5018,23 +5018,28 @@ function updateCamera(dt) {
   }
   // ほふくの間（ck 0〜1 でなめらかに）：見る高さを天井より下へ・見下ろす角を小さく（CAM_CRAWL）。スティックで決めた角（cam.pitch）は変えない
   cam.ck = (cam.ck || 0) + ((me.crawl && me.alive ? 1 : 0) - (cam.ck || 0)) * Math.min(1, dt * 4);
-  const head = me.pos.clone().add(V3(0, 1.5 + (CAM_CRAWL.h - 1.5) * cam.ck, 0)); let want = head;
+  const head = me.pos.clone().add(V3(0, 1.5 + (CAM_CRAWL.h - 1.5) * cam.ck, 0)), bk0 = cam.bk || 0, bk = bossCam(dt, me); let want = head;
+  if (!lockT && bk < bk0) cam.pitch = Math.max(C.pmin, cam.pitch - (BCAM.pitch - C.lockP) * (bk0 - bk));   // ロックが外れたら、見下ろす角も元へ
+  if (bk) setFov(C.fov + BCAM.fov * bk);
   if (lockT) {
     const d = lockT.pos.clone().sub(me.pos);
-    cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z) + (C.lockYaw || 0)) * Math.min(1, dt * 5);
-    cam.pitch += (C.lockP - cam.pitch) * Math.min(1, dt * 3);
+    cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z) + (C.lockYaw || 0) + (cam.lys || 0)) * Math.min(1, dt * 5);
+    cam.pitch += (C.lockP + (BCAM.pitch - C.lockP) * bk - cam.pitch) * Math.min(1, dt * 3);
     want = head.clone().lerp(lockT.pos.clone().add(V3(0, 1, 0)), C.lockLook);
   }
   cam.look.lerp(want, Math.min(1, dt * 10));
   // 切りかえたときに急に飛ばないよう、距離と横のずれはなめらかに寄せる
-  const k = Math.min(1, dt * 6); cam.dist += (C.dist - cam.dist) * k; cam.side += (camSide(C.side) - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
+  const k = Math.min(1, dt * 6); cam.dist += (C.dist + (BCAM.dist - C.dist) * bk - cam.dist) * k; cam.side += (camSide(C.side) - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
   const pt = cam.pitch + (Math.min(cam.pitch, CAM_CRAWL.p) - cam.pitch) * cam.ck;
   const right = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), fw = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
   // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる（CAMW。急に動かさない）
   const base = cam.look.clone().add(V3(0, cam.up, 0)), at = p => V3(-Math.sin(cam.yaw) * Math.cos(p), Math.sin(p), -Math.cos(cam.yaw) * Math.cos(p)).multiplyScalar(cam.dist).addScaledVector(right, cam.side);
   const snap = cam.d == null || cam.look.distanceTo(head) > 8;   // 始め・ワープ：すぐその場所へ
   // 天井が低い・うしろの段が高いとき：スティックで決めた角（pt）のまま近づきすぎるより、角を少し変えたほうが離れられるなら、そちらへ（po）
-  const room0 = camRoom(base, at(pt)); let po = 0;
+  // ロック中は、敵が見えるかも合わせて、回りこむ角と上下の角をえらぶ（lockView）
+  if (lockT && me === player) lockView(dt, me, base, pt); else { cam.ly = 0; cam.lv = null; }
+  cam.lys = (cam.lys || 0) + clamp((cam.ly || 0) - (cam.lys || 0), -LCAM.turn * dt, LCAM.turn * dt);
+  const room0 = lockT ? 1e9 : camRoom(base, at(pt)); let po = lockT ? cam.pw || 0 : 0;
   if (room0 < CAMW.tight * cam.dist) {
     let bs = room0 + CAMW.keep;
     for (const o of CAMW.tilt) { const p = clamp(pt + o, Math.min(pt, CAMW.pmin), Math.max(pt, C.pmax)), v = camRoom(base, at(p)) - Math.abs(p - pt) * CAMW.cost + (Math.abs(p - pt - (cam.pw || 0)) < .02 ? .3 : 0); if (v > bs) { bs = v; po = p - pt; } }
@@ -5058,7 +5063,7 @@ function updateCamera(dt) {
     tgt = P.clone().add(V3(fw.x * Math.cos(c), Math.sin(c), fw.z * Math.cos(c)).multiplyScalar(10));
   }
   slideCamera(dt, me, tgt);
-  bossCamera(dt, me, C, fw, right, tgt);
+  lockFrame(dt, me, tgt);
   if (shakeT > 0) { shakeT -= dt; if (!reduce && save.opt.shk) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(tgt);
   cineBack(dt);
@@ -5080,24 +5085,28 @@ function camRoom(o, off) {
 // ---------- 透かす（2026-12-27）：カメラとペンペンの間に物が入っている間だけ、ペンペンのまわりの丸い所を、点々でぬいて見せる ----------
 // 材質に小さい処理を足しておき（seeOn）、要るときだけ入れる（SEE.on。ふだんは今までと同じ重さ）。足もとより低い所（床）はぬかない。影はそのまま
 // r 丸の大きさ（ペンペンの所で。m。カメラに近い物ほど画面を広くふさぐので、丸も大きくする）・top 体のまん中の高さ・near ペンペンよりこれだけ手前の物から・in/out 出入りの速さ
-const SEE = { r: 1.15, top: .85, near: .6, in: 9, out: 5, k: 0, on: false, list: [], base: [], u: { uSeeP: { value: V3() }, uSeeU: { value: V3() }, uSeeV: { value: V3() } } };
+const SEE = { r: 1.15, top: .85, near: .6, in: 9, out: 5, k: 0, on: false, list: [], base: [], u: { uSeeP: { value: V3() }, uSeeU: { value: V3() }, uSeeV: { value: V3() }, uSeeQ: { value: V3() }, uSeeW: { value: new THREE.Vector4() } }, k2: 0 };
 const seeHook = sh => {
   Object.assign(sh.uniforms, SEE.u);
   sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 #ifdef SEE
-  { vec3 q = -vViewPosition; float t = dot(q, uSeeP) / dot(uSeeP, uSeeP), r = length(q / max(t, .001) - uSeeP);
-    float R = uSeeV.y * (1. + 1.3 * max(0., .8 - t)), a = uSeeV.x * (1. - smoothstep(R * .72, R, r)) * step(t, uSeeV.z) * step(-.72, dot(q - uSeeP, uSeeU));
+  { float a = max(seeA(-vViewPosition, uSeeP, vec4(uSeeV, .72)), seeA(-vViewPosition, uSeeQ, uSeeW));
     vec2 g = mod(floor(gl_FragCoord.xy), 4.), h = mod(g, 2.), e = floor(g * .5);
     float b = (4. * mod(2. * h.x + 3. * h.y, 4.) + mod(2. * e.x + 3. * e.y, 4.) + .5) / 16.;
     if (a > b) discard; }
-#endif`).replace('void main() {', 'uniform vec3 uSeeP, uSeeU, uSeeV;\nvoid main() {');
+#endif`).replace('void main() {', `uniform vec3 uSeeP, uSeeU, uSeeV, uSeeQ; uniform vec4 uSeeW;
+#ifdef SEE
+float seeA(vec3 q, vec3 P, vec4 V) { float t = dot(q, P) / max(dot(P, P), .001), r = length(q / max(t, .001) - P), R = V.y * (1. + 1.3 * max(0., .8 - t));
+  return V.x * (1. - smoothstep(R * .72, R, r)) * step(t, V.z) * step(-V.w, dot(q - P, uSeeU)); }
+#endif
+void main() {`);
 };
 // root の中の舞台の材質に足す
 function seeAdd(root, list) {
   root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && !list.includes(m)) { m.onBeforeCompile = seeHook; m.needsUpdate = true; list.push(m); } });
 }
 function seeSet(on) {
-  if (SEE.on === on) return; SEE.on = on;
+  if (!on) SEE.k2 = 0; if (SEE.on === on) return; SEE.on = on;
   for (const m of SEE.base.concat(SEE.list)) { if (on) m.defines.SEE = ''; else delete m.defines.SEE; m.needsUpdate = true; }
 }
 // 透かす形も先に作っておく（初めて透けるときに止まらないように）
@@ -5111,9 +5120,13 @@ function seeTick(dt, me) {
       if (L > .5 && segHit(a, d.divideScalar(L), L, 1) < L - .02) { hid = true; break; }
     }
   }
-  SEE.k = clamp(SEE.k + (hid ? SEE.in : -SEE.out) * dt, 0, 1); seeSet(SEE.k > 0); if (!SEE.on) return;
+  // ロックした敵も：自分からは見えるのに、カメラからは体のまん中も上も見えないとき、敵のまわりをぬく
+  const e = lockT, m = e && midOf(e, .9), hid2 = !!e && e.alive && me === player && !lockHid && lockHidden(e, camera.position);
+  if (e) SEE.q = V3(e.pos.x, m, e.pos.z);
+  SEE.k = clamp(SEE.k + (hid ? SEE.in : -SEE.out) * dt, 0, 1); SEE.k2 = clamp((SEE.k2 || 0) + (hid2 ? SEE.in : -SEE.out) * dt, 0, 1); seeSet(SEE.k > 0 || SEE.k2 > 0); if (!SEE.on) return;
   camera.updateMatrixWorld(); const V = camera.matrixWorldInverse, U = SEE.u;
   U.uSeeP.value.copy(c).applyMatrix4(V); U.uSeeU.value.set(0, 1, 0).transformDirection(V); U.uSeeV.value.set(SEE.k, SEE.r, 1 - SEE.near / U.uSeeP.value.length());
+  if (SEE.k2 > 0 && SEE.q) { const h = e ? topOf(e) - e.pos.y : 1.6; U.uSeeQ.value.copy(SEE.q).applyMatrix4(V); U.uSeeW.value.set(SEE.k2, clamp(h * .62, SEE.r, 3.6), 1 - (SEE.near + (e ? xr(e) : 0)) / U.uSeeQ.value.length(), (e ? m - e.pos.y : .9) - .13); } else U.uSeeW.value.set(0, 1, 0, 0);
 }
 // ---------- 道にそった滑り台（らせんスライダー）のカメラ（2026-12-19） ----------
 // ふつうのカメラは「向きのうしろ」に置くので、らせんの曲がる所ではスライダーの外に出て、壁や上の周がペンペンの前にかぶる。
@@ -5129,57 +5142,69 @@ function slideCamera(dt, me, tgt) {
   camera.position.lerp(cam.slP, cam.sk);
   tgt.lerp(V3(me.pos.x, me.pos.y + SLCAM.look, me.pos.z), cam.sk);
 }
-// ---------- ボス戦の見上げるカメラ（2026-12-19。企画書「6. モード」の「大ボス」） ----------
-// 大ボスは高さ 約10m。ふつうのカメラは見下ろしたままなので顔が映らない。大きい敵にロックしている間
-// （そのボスがカメラの前の方にいるとき）だけ、カメラを低くして、ペンペンの足とボスのてっぺんが両方入るぶんだけ見上げる。
-// 入らないときは少し引き、それでも入らないときは画角を少し広げる（それでも入らなければペンペンを優先して、てっぺんは切れる）。
-// うしろを向く・ロックを外す・ボスが倒れると、なめらかに元のカメラへもどる。上下の角はひとりでに決めるので、この間はスティックの上下は効かない。
-// BCAM：Claude が決めた数字（仮）。big これより高い敵だけ・h カメラの高さ（足もとから）・top/bot ボスのてっぺん/ペンペンの足を、画角の半分のどこまでに入れるか
-// far 引ける倍率（ふつうの距離の）・fov 広げられる画角・face ボスが前にいると見なす向き（カメラの前とボスの向きの cos。この間でなめらかに）・rate 入る/もどる速さ
-const BCAM = { big: 4, h: .8, top: .45, bot: .55, far: 2, fov: 15, face: [.2, .65], rate: 2.5 };
-// 2026-12-19 作者：ロック中だけ（体力の棒を出しているだけでは効かない。ロックを外すと、ふつうのカメラで上下も好きに見られる）
-function bossCamFoe() {
-  return lockT && lockT.foe && lockT.alive && lockT.h >= BCAM.big ? lockT : null;
+// ---------- ロック中のカメラ（2026-12-28 作り直し） ----------
+// 作者「ボスを全部映すから、足もとの赤い印が見えない」「壁ぎわや物があると、敵がまったく映らない（上から見下ろすとき）」。
+// ① 大きい敵（bossCam）：カメラを高く、うしろへ引く。床の印がつぶれず見える角度が先で、ボスのてっぺんは入る分だけ（前は床から 0.8m の低いカメラで見上げていた）
+// ② 壁や物があるとき（lockView）：左右に回りこむ角と上下の角をいくつか試し、敵が見えて、離れられる所をえらぶ
+// ③ 見る向き（lockFrame）：カメラがどこにあっても、自分と敵の両方が画面に入る向きにする
+// ④ それでも物にかくれたら、敵のまわりを透かす（SEE の2つ目の丸）
+// BCAM：big この高さから効き始めて、2つ目で全部効く（大将 3.2m は半分くらい）・dist うしろの距離・pitch 見下ろす角・fov 広げる画角・top/bot 敵のてっぺん/自分の足を、画角の半分のどこまでに入れるか・rate 入る/もどる速さ
+const BCAM = { big: [2.4, 4.2], dist: 8.2, pitch: .5, fov: 10, top: .6, bot: .54, rate: 2.5 };
+// LCAM：yaw 回りこむ角・cost 1ラジアン回りこむのは何m分の損か・hid 敵が見えないのは何m分の損か・keep 今の角のままなら得・move 今の角から1ラジアン動かすのは何m分の損か・flip 反対がわへ回りなおすのは何m分の損か（行ったり来たりすると酔うため）・every 考える間かく・hold 一度変えたら、もどすまで待つ秒・turn 回りこむ速さ（1秒に。ラジアン）
+//   top/bot/side 敵の上のはし・自分の足・左右を、画角の半分のどこまでに入れるか・rate 向きを変える速さ
+const LCAM = { yaw: [0, .4, -.4, .8, -.8, 1.15, -1.15], cost: 1.2, hid: 5, keep: 1, move: .8, flip: 2.5, every: .1, hold: 1, turn: 2.2, top: .66, bot: .8, side: .66, rate: 7 };
+// 大きい敵にロックしている度合い（0〜1）
+function bossCam(dt, me) {
+  const e = lockT, h = e && e.foe && e.alive && me === player && me.alive && mode === 'solo' ? e.h : 0, want = clamp((h - BCAM.big[0]) / (BCAM.big[1] - BCAM.big[0]), 0, 1);
+  cam.bk = (cam.bk || 0) + (want - (cam.bk || 0)) * Math.min(1, dt * BCAM.rate); if (!want && cam.bk < .002) cam.bk = 0; return cam.bk;
 }
-function bossCamera(dt, me, C, fw, right, tgt) {
-  const e = mode === 'solo' && me.alive ? bossCamFoe() : null;
-  let want = 0;
-  if (e) {
-    const tx = e.pos.x - me.pos.x, tz = e.pos.z - me.pos.z, tl = Math.hypot(tx, tz) || 1;
-    const c = (fw.x * tx + fw.z * tz) / tl, [a0, a1] = BCAM.face;
-    want = clamp((c - a0) / (a1 - a0), 0, 1); want = want * want * (3 - 2 * want);
-    cam.bFoe = e;
+// 敵 e の体のまん中も上も、点 p から見えないか（skip 2：細い物と光の壁は、かくしている物に数えない・sink カメラが壁にめりこんでいる分は数えない）
+function lockHidden(e, p, skip = 1, sink = .05) {
+  const m = midOf(e, .9); return [m, Math.max(m, topOf(e) - .2)].every(y => { const a = V3(e.pos.x, y, e.pos.z), d = p.clone().sub(a), L = d.length(); return L > .3 && segHit(a, d.divideScalar(L), L, skip) < L - sink; });
+}
+// 点 p から見て、自分の体（太さ .5・高さ 1.65）が敵 e の前に重なるか
+function lockBehind(me, e, p) {
+  const X = e.pos.x - p.x, Z = e.pos.z - p.z, t = ((me.pos.x - p.x) * X + (me.pos.z - p.z) * Z) / (X * X + Z * Z || 1); if (t <= 0 || t >= 1 || Math.hypot(p.x + X * t - me.pos.x, p.z + Z * t - me.pos.z) > .5) return false;
+  const m = midOf(e, .9); return [m, Math.max(m, topOf(e) - .2)].every(y => { const h = p.y + (y - p.y) * t - me.pos.y; return h > -.1 && h < 1.65; });
+}
+// 回りこむ角 cam.ly と、上下の角の足し分 cam.pw をえらぶ。base 見る点・pt 決めてある上下の角
+function lockView(dt, me, base, pt) {
+  if ((cam.lh = (cam.lh || 0) - dt) > 0 && cam.lv === lockT) return; cam.lh = LCAM.every; const fresh = cam.lv !== lockT; cam.lv = lockT;
+  const e = lockT, Y = Math.atan2(e.pos.x - me.pos.x, e.pos.z - me.pos.z) + (CAM.lockYaw || 0), L = cam.dist;
+  // min より点が高くなりえない角は、光線をとばさずに落とす（重さのため）
+  const tryAt = (yo, po, min = -1e9) => {
+    const y = Y + yo, p = clamp(pt + po, Math.min(pt, CAMW.pmin), Math.max(pt, CAM.pmax)), off = V3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)).multiplyScalar(L).add(V3(-Math.cos(y), 0, Math.sin(y)).multiplyScalar(cam.side)), ol = off.length();
+    const now = Math.abs(yo - (cam.ly || 0)) < .02 && Math.abs(p - pt - (cam.pw || 0)) < .02;
+    const add = (now ? LCAM.keep : 0) - Math.abs(yo) * LCAM.cost - Math.abs(p - pt) * CAMW.cost - Math.abs(yo - (cam.ly || 0)) * LCAM.move - (yo * (cam.ly || cam.lp || 0) < 0 ? LCAM.flip : 0);
+    if (ol + add + LCAM.hid <= min) return null;
+    const room = Math.min(camRoom(base, off), ol); if (room + add + LCAM.hid <= min) return null;
+    const q = base.clone().addScaledVector(off, room / ol), see = !lockBehind(me, e, q) && !lockHidden(e, q, 2, room <= CAMW.min + .01 ? 1 : .05), close = Math.max(0, xr(e) + 2.5 - Math.hypot(q.x - e.pos.x, q.z - e.pos.z));
+    return { yo, po: p - pt, see, good: see && room >= CAMW.tight * L, s: room + add + (see ? LCAM.hid : 0) - close * 2 };
+  };
+  let b = tryAt(0, 0);
+  if (b.good) {
+    // ふつうの角でよい：少し待ってからもどす（ふらつかない）。今の角で敵が見えないなら、待たない
+    if (fresh || (cam.lo = (cam.lo || 0) - LCAM.every) <= 0 || ((cam.ly || cam.pw) && !tryAt(cam.ly || 0, cam.pw || 0).see)) { if (cam.ly) { cam.lp = cam.ly; cam.lq = 1.5; } cam.ly = 0; cam.pw = 0; }
+    if (fresh || (cam.lq = (cam.lq || 0) - LCAM.every) <= 0) cam.lp = 0; return;
   }
-  cam.bk = (cam.bk || 0) + (want - (cam.bk || 0)) * Math.min(1, dt * BCAM.rate);
-  if (cam.bk < .002 || !cam.bFoe) { if (!want) { cam.bk = 0; cam.bFoe = null; } return; }
-  // 基準はペンペンの頭（ロック中の cam.look は相手の方へ寄っているので使わない）。なめらかに追う
-  const hp = me.pos.clone().add(V3(0, 1.5, 0));
-  if (!cam.bA || cam.bk < .05) cam.bA = hp; else cam.bA.lerp(hp, Math.min(1, dt * 10));
-  const A = cam.bA, b = cam.bFoe, feet = A.y - 1.5, camY = feet + BCAM.h, topY = topOf(b);
-  // ボスの手前の面までの奥行き（カメラの前の向きで測る）
-  const bd = (b.pos.x - A.x) * fw.x + (b.pos.z - A.z) * fw.z - b.r * .6;
-  // うしろの壁までの距離を先に測る（壁に当たって寄せられると、足が画面の下に切れるので、寄せた距離で角を決める）
-  const head = A.clone(), Dx = C.dist * BCAM.far, ray = V3(-fw.x * Dx, camY - head.y, -fw.z * Dx).addScaledVector(right, cam.side), rl = ray.length();
-  const maxD = Math.max(1.2, Dx * Math.min(1, camRoom(head, ray) / rl));
-  let D = Math.min(C.dist, maxD), fov = C.fov, cen = 0, ok = false;
-  for (let i = 0; i < 24 && !ok; i++) {
-    const half = fov * Math.PI / 360, dT = Math.max(1, bd + D), aT = Math.atan2(topY - camY, dT), aF = Math.atan2(feet - camY, D);
-    const lo = aT - half * BCAM.top, hi = aF + half * BCAM.bot, mid = Math.atan2(A.y - camY, D);
-    if (lo <= hi) { cen = clamp(mid, lo, hi); ok = true; }
-    else if (D < maxD - .01) D = Math.min(maxD, D + .4);
-    else if (fov < C.fov + BCAM.fov) fov = Math.min(C.fov + BCAM.fov, fov + 2);
-    else cen = hi;
+  if (cam.ly || cam.pw) { const c = tryAt(cam.ly || 0, cam.pw || 0, b.s); if (c && c.s > b.s) b = c; }
+  for (const yo of LCAM.yaw) for (const po of [0, ...CAMW.tilt]) if (yo || po) { const c = tryAt(yo, po, b.s); if (c && c.s > b.s) b = c; }
+  if (b.yo !== cam.ly || Math.abs(b.po - (cam.pw || 0)) > .001) cam.lo = LCAM.hold; cam.ly = b.yo; cam.pw = b.po;
+}
+// 見る向き：自分と敵の両方が画面に入るように、上下（fc）と左右（fy）を足す
+function lockFrame(dt, me, tgt) {
+  const P = camera.position, D = tgt.clone().sub(P), y0 = Math.atan2(D.x, D.z), c0 = Math.atan2(D.y, Math.hypot(D.x, D.z)), e = lockT, k = cam.bk || 0;
+  let dc = 0, dy = 0;
+  if (e && me === player && me.alive) {
+    const half = camera.fov * Math.PI / 360, hh = Math.atan(Math.tan(half) * camera.aspect), up = (x, y, z) => Math.atan2(y - P.y, Math.max(.4, Math.hypot(x - P.x, z - P.z))), top = LCAM.top + (BCAM.top - LCAM.top) * k, bot = LCAM.bot + (BCAM.bot - LCAM.bot) * k;
+    const eT = up(e.pos.x, topOf(e), e.pos.z), eB = up(e.pos.x, Math.min(midOf(e, .9), e.pos.y + 1), e.pos.z), mF = up(me.pos.x, me.pos.y + 1 - k, me.pos.z), mH = up(me.pos.x, me.pos.y + 1.5, me.pos.z);
+    if (eT - top * half > c0) dc = Math.max(0, Math.min(eT - top * half, mF + bot * half) - c0);         // 敵が上に外れる：自分のおなか（大きい敵のときは足もと）が残る分だけ上へ
+    else if (eB + bot * half < c0) dc = Math.min(0, Math.max(eB + bot * half, mH - .75 * half) - c0);    // 敵が下に外れる
+    const b = angDiff(y0, Math.atan2(e.pos.x - P.x, e.pos.z - P.z)), w = LCAM.side * hh; if (Math.abs(b) > w) dy = clamp(b - Math.sign(b) * w, -.9, .9);
   }
-  // 急に動かないよう、角と距離と画角はなめらかに寄せる（入り始めはそのまま）
-  const s = Math.min(1, dt * 4);
-  if (cam.bD == null || cam.bk < .05) { cam.bD = D; cam.bC = cen; cam.bF = fov; }
-  else { cam.bD += (D - cam.bD) * s; cam.bC += (cen - cam.bC) * s; cam.bF += (fov - cam.bF) * s; }
-  // カメラ：ペンペンのうしろ（と右へ side）の低い所（距離は上で壁の手前までにしてある）
-  const pos = head.clone().add(V3(-fw.x * cam.bD, camY - head.y, -fw.z * cam.bD).addScaledVector(right, cam.side));
-  const look = pos.clone().add(V3(fw.x * Math.cos(cam.bC), Math.sin(cam.bC), fw.z * Math.cos(cam.bC)).multiplyScalar(10));
-  const k = cam.bk;
-  camera.position.lerp(pos, k); tgt.lerp(look, k);
-  setFov(C.fov + (cam.bF - C.fov) * k);
+  const s = Math.min(1, dt * LCAM.rate); cam.fc = (cam.fc || 0) + (dc - (cam.fc || 0)) * s; cam.fy = (cam.fy || 0) + (dy - (cam.fy || 0)) * s;
+  if (Math.abs(cam.fc) + Math.abs(cam.fy) < 1e-4) return;
+  const c = c0 + cam.fc, y = y0 + cam.fy; tgt.copy(P).add(V3(Math.sin(y) * Math.cos(c), Math.sin(c), Math.cos(y) * Math.cos(c)).multiplyScalar(10));
 }
 
 // スナイパーのスコープ：のぞいている間（と撃った直後）は、目の位置からねらいの向きを見る。画角はのぞくほどせまく（ズーム）。自分の体は隠す
@@ -7965,7 +7990,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { SEE, CAMW, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.bD, c: cam.bC, fov: cam.bF }; },
+if (Net.mock) window.__dbg = { SEE, CAMW, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ

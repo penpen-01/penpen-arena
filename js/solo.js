@@ -3055,6 +3055,9 @@
       mesh.visible = target.visible = false;
       return { target, mesh, shot: null, onEnd() { target.visible = mesh.visible = false; fx.add(mesh); } };
     });
+    // 輪の中をうすくぬる（2026-12-28 作者「攻撃マークが見えない」。輪だけでは細い）。輪といっしょに動く。
+    const inside = new T.MeshBasicMaterial({ color: 0xff1829, transparent: true, opacity: .45, depthWrite: false }), disc = new T.CircleGeometry(.92, 36).rotateX(-PI / 2);
+    for (const m of [ring, ...toys.map(a => a.target)]) part(G, m, 'king-fill', disc, inside, 0, -.01, 0);
     ring.visible = stripe.visible = wave.visible = false;
     const d = { phase: 'walk', move: '', time: 0, count: 0 };
     const point = V3(), from = V3(), velocity = V3(), takeoff = V3();

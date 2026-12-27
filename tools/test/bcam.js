@@ -1,5 +1,5 @@
-// ボス戦の見上げるカメラ（js/game.js の BCAM・bossCamera）：ためしの部屋のボスの台で高さ 約10m のためしのボスを出し、
-// ① ロック中は見上げる（ボスのてっぺんとペンペンの足が両方画面に入る。遠く・近く）② ロックを外すと体力の棒が出ていても元のカメラ
+// 大きい敵のカメラ（js/game.js の BCAM・bossCam・lockFrame。2026-12-28 に、低い所から見上げる形から、高い所から床の印も見える形に作り直した。くわしい数は lcam.js）：ためしの部屋のボスの台で高さ 約10m のためしのボスを出し、
+// ① ロック中は高く引いて、足もとの床が見える（ペンペンの足が下の欄より上・ボスの顔のあたりまで入る。遠く・近く）② ロックを外すと体力の棒が出ていても元のカメラ
 // ③ ロックなしでは上下を広く動かせる（見上げても床にもぐらない）④ 倒すと元にもどる ⑤ 回す速さのせってい
 // 画像：out/bcam-far.png・out/bcam-near.png・out/bcam-free-up.png（ロックなしで見上げた所）
 const THREE_JS = __dirname + '/.cache/three.min.js';
@@ -33,9 +33,9 @@ const SP = __dirname + '/out';
   const frame = () => ev(() => {
     const C = __dbg.camera, P = PenGame.player, e = PenGame.boss.enemy || __dbg.foes[0], V = PenGame.THREE.Vector3;
     C.updateMatrixWorld(); const y = v => +v.project(C).y.toFixed(2);
-    return { top: y(new V(e.pos.x, e.pos.y + e.h, e.pos.z)), feet: y(P.pos.clone()), head: y(P.pos.clone().setY(P.pos.y + 1.6)), k: +__dbg.bcam.k.toFixed(2), fov: +C.fov.toFixed(1), camY: +C.position.y.toFixed(2), d: +P.pos.distanceTo(e.pos).toFixed(1) };
+    return { top: y(new V(e.pos.x, e.pos.y + e.h, e.pos.z)), mid: y(new V(e.pos.x, e.pos.y + e.h * .65, e.pos.z)), feet: y(P.pos.clone()), head: y(P.pos.clone().setY(P.pos.y + 1.6)), k: +__dbg.bcam.k.toFixed(2), fov: +C.fov.toFixed(1), camY: +C.position.y.toFixed(2), d: +P.pos.distanceTo(e.pos).toFixed(1) };
   });
-  const fits = f => f.top < .5 && f.top > .1 && f.feet > -.6 && f.head < f.top;   // 上の体力の棒より下・下のアイテムの欄より上
+  const fits = f => f.mid < .75 && f.feet > -.6 && f.head < f.top && f.camY > 3.5;   // 高さの 65%（顔のあたり）が入る・足が下のアイテムの欄より上・カメラが高い
   // ペンペンをボスの前（+z）に置いて、ボスの方（-z）を向かせる。カメラはペンペンのうしろ
   const place = z => ev(z => {
     const P = PenGame.player; P.pos.set(0, 0, z); P.yaw = Math.PI; P.vel && P.vel.set(0, 0, 0);
@@ -46,7 +46,7 @@ const SP = __dirname + '/out';
     // 遠く（ボスの前の面から 約12m）
     await place(boss.z + boss.r + 12); await wait(1.6);
     let f = await frame();
-    ok(f.k > .95 && fits(f), `ロック・遠く：見上げて、ボスのてっぺんとペンペンの足が両方入る ` + JSON.stringify(f));
+    ok(f.k > .95 && fits(f), `ロック・遠く：高い所から、ボスの顔とペンペンの足が両方入る ` + JSON.stringify(f));
     await p.screenshot({ path: `${SP}/bcam-far.png` });
     // 近く（3m）
     await place(boss.z + boss.r + 3); await wait(1.6);
@@ -79,7 +79,7 @@ const SP = __dirname + '/out';
   const sp = await ev(() => { __dbg.save.opt.camSpd = 4; const a = __dbg.camSpd(); __dbg.save.opt.camSpd = 0; const b = __dbg.camSpd(); __dbg.save.opt.camSpd = 2; return [a, b, __dbg.camSpd()]; });
   ok(sp[0] > 1.5 && sp[1] < .6 && sp[2] === 1, 'カメラを回す速さ（5・1・3） ' + JSON.stringify(sp));
   // ふつうの対戦では効かない（1人用だけ）
-  ok(await ev(() => __dbg.BCAM && __dbg.BCAM.big === 4), 'BCAM がある');
+  ok(await ev(() => __dbg.BCAM && __dbg.BCAM.big[1] > 4 && __dbg.LCAM), 'BCAM がある');
   if (errs.length) console.log(errs.join('\n'));
   ok(!errs.length, 'エラーなし');
   console.log(ng.length ? 'FAIL ' + ng.length : 'ALL OK');
