@@ -1816,6 +1816,12 @@ function coreOf(o, p, def = .6) {
   if (!o.foe) return o.pos.clone().add(V3(0, def, 0));
   const lo = Math.min(def, o.h / 2); return V3(o.pos.x, clamp(p.y, o.pos.y + lo, o.pos.y + Math.max(lo, o.h - def)), o.pos.z);
 }
+const BAT = { r: 6.5, cone: .3 };   // 打ち返せる玉：この近さで、ロックした相手の側（cos がこれより大きい）から来る玉を先にたたく
+function batNear(f, tgt) {
+  const tx = tgt.pos.x - f.pos.x, tz = tgt.pos.z - f.pos.z, tl = Math.hypot(tx, tz) || 1; let best = null, bd = BAT.r;
+  for (const o of foes) { if (!o.bat || !o.alive || o === tgt) continue; const x = o.pos.x - f.pos.x, z = o.pos.z - f.pos.z, d = Math.hypot(x, z); if (d < bd && x * tx + z * tz > BAT.cone * d * tl && Math.abs(o.pos.y - f.pos.y) < 2) { bd = d; best = o; } }
+  return best;
+}
 const aimOk = o => (!o.foe || o.lock !== false) && !GIM.unseen(o) && !GIM.afloat(o);   // unseen：アサシンマフラーで すがたを消している・afloat：ダイバーが浮き輪で泳いでいる
 
 // ---------- 効果音（音そのものは js/sound.js） ----------
@@ -3011,6 +3017,8 @@ class Fighter {
     }
     if (this.guardEnd > 0 && MOVES[this.wt] && MOVES[this.wt].ctr) { this.doCounter(); return; }   // ガードをはなしてすぐの攻撃もカウンター（スマホの片手操作用）
     if (!this.ground && MOVES[this.wt] && MOVES[this.wt].ja) { this.startMove('ja'); return; }
+    // 打ち返せる玉（敵の bat）が前から来ているときは、ロックした相手へ走らず、玉へ向けてふる（ロックしていないときと同じように打ち返せる）
+    const bt = tgt && !isMenu() && batNear(this, tgt); if (bt) { this.inAim = bt.pos.clone().sub(this.pos).setY(0); this.faceF = bt; this.startMove('a1'); return; }
     // ロックオン中で相手が少し遠いときは、ダッシュで近づいて攻撃（スタミナを使う）
     if (tgt && !isMenu()) {
       const L = Math.hypot(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z) - xr(tgt);
@@ -7092,7 +7100,7 @@ class Foe {
     this.max = this.hp = fnum(o.hp, 20, 1, 1e6);
     this.weight = fnum(o.weight, 1, .2, 1000);
     this.grab = o.grab != null ? !!o.grab : this.weight <= 1.5;   // つかみ投げ（グローブ）でつかめるか。重い敵はつかめない
-    this.armor = !!o.armor; this.solid = o.solid !== false; this.lock = o.lock !== false; this.bar = o.bar !== false; this.fly = !!o.fly; this.pose = o.pose !== false; this.map = o.map !== false;
+    this.armor = !!o.armor; this.solid = o.solid !== false; this.lock = o.lock !== false; this.bar = o.bar !== false; this.fly = !!o.fly; this.pose = o.pose !== false; this.map = o.map !== false; this.bat = !!o.bat;   // bat：打ち返せる玉（とちゅうで変えてよい）
     this.update = typeof o.update === 'function' ? o.update : null; this.onHit = typeof o.onHit === 'function' ? o.onHit : null; this.onDie = typeof o.onDie === 'function' ? o.onDie : null;
     this.data = o.data && typeof o.data === 'object' ? o.data : {};
     const y = fnum(o.y, 0, -50, 1e4);
@@ -7933,7 +7941,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 9,
+  v: 10,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -8051,7 +8059,7 @@ function frame(now) {
 let dbgCam = null, dbgFreeze = false;
 if (Net.mock) window.__dbg = { SEE, CAMW, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
-  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
+  cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
   shLite: liteOf,   // 影の間に使う かるい形（weight.js）
   step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); GIM.tick(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); player.gearTick(1 / 60); } } };

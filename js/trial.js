@@ -23,6 +23,8 @@
   const CRANE = { x: 7, z: 2.4, r: .8, at: { x: -38, y: .06, z: 18 } };
   // 区間3「はぐるま」の動く見本（2026-12-28。js/solo.js の buildCogs）。クレーンの台の左の緑の台。ビー玉の坂の向こう（+z）
   const COGS = { x: 9.6, z: 2.4, r: .8, at: { x: 38, y: .06, z: 56 } };
+  // 塔の番人「けしごむ砲兵長」の動く見本（2026-12-28。js/solo.js の addHocho）。はぐるまの台の左の紫の台。ふちに低い柵のある 18m四方（塔の てっぺんと同じ広さ）
+  const HOCHO = { x: 12.2, z: 2.4, r: .8, at: { x: 26, z: -18 }, half: 9, rail: 1.15 };
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
@@ -67,7 +69,7 @@
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(BOSS.r, BOSS.r, .06, 24), U.M(0xd04a3a)), BOSS.x, .03, BOSS.z, root);
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
     guardMake(G);
-    marbleMake(G); craneMake(G); cogsMake(G);
+    marbleMake(G); craneMake(G); cogsMake(G); hochoMake(G);
     moving(G);
     big(G);
   }
@@ -149,6 +151,30 @@
       P.pos.set(e.x, e.y, e.z); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = e.yaw; if (G.heal) G.heal(999); cogs.start();
     }
     const say = cogs.update(P.pos); if (say) G.solo.top = say;
+  }
+  // 13 塔の番人の見本
+  let gunner = null, chief = null;
+  function hochoMake(G) {
+    gunner = chief = null; if (!window.PenGuard || !window.PenGuard.hocho) return;
+    const U = G.util, THREE = G.THREE, root = G.solo.root, { at, half: H, rail } = HOCHO, tiles = [U.M(0x6f8f5c), U.M(0x5d7d4c)];
+    U.add(new THREE.Mesh(new THREE.CylinderGeometry(HOCHO.r, HOCHO.r, .06, 24), U.M(0x8a5cc0)), HOCHO.x, .03, HOCHO.z, root); sign(G, '砲兵長', HOCHO.z + 1.1, .7, HOCHO.x, .4);
+    U.add(new THREE.Mesh(U.BX(H * 2, .04, H * 2), tiles[0]), at.x, .02, at.z, root).receiveShadow = true;
+    for (let i = 0; i < 3; i++) U.add(new THREE.Mesh(new THREE.RingGeometry(2.6 + i * 2.6, 3 + i * 2.6, 40).rotateX(-Math.PI / 2), tiles[1]), at.x, .05, at.z, root);
+    for (const [dx, dz, w, d] of [[0, -1, 1, 0], [0, 1, 1, 0], [-1, 0, 0, 1], [1, 0, 0, 1]]) { const o = { x: at.x + dx * (H + .2), z: at.z + dz * (H + .2), w: w ? H * 2 + .8 : .4, d: d ? H * 2 : .4, h: rail }; U.add(new THREE.Mesh(U.BX(o.w, o.h, o.d), U.M(0x9a6a3c)), o.x, o.h / 2, o.z, root); G.col.box(o); }
+    gunner = window.PenGuard.hocho(G); gunner.model.visible = false; root.add(gunner.model);
+  }
+  const inHocho = (p, m) => Math.max(Math.abs(p.x - HOCHO.at.x), Math.abs(p.z - HOCHO.at.z)) < HOCHO.half + m;
+  function hochoTick(G, run) {
+    const P = G.player, A = HOCHO.at; if (!gunner) return;
+    const d = Math.hypot(P.pos.x - HOCHO.x, P.pos.z - HOCHO.z);
+    if (d > HOCHO.r + .7) run.hochoOk = true;
+    else if (d < HOCHO.r && run.hochoOk && P.ground) {
+      run.hochoOk = false; if (chief) { chief.data.clear(); chief.remove(); }
+      P.pos.set(A.x, .06, A.z - 7); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = 0; if (G.heal) G.heal(999);
+      const H = HOCHO.half; chief = gunner.spawn({ x: A.x, z: A.z + 3, yaw: Math.PI, area: [A.x - H, A.x + H, A.z - H, A.z + H] });
+    }
+    if (chief && !inHocho(P.pos, 6)) { chief.data.clear(); if (chief.alive) chief.remove(); chief = null; gunner.model.visible = false; }   // 広場をはなれたら、しまう
+    if (chief) G.solo.top = chief.alive ? chief.data.act === 'daze' ? 'めを まわしている！ いまだ！' : 'ビー玉を 打ち返して 当てよう（黒い てつの玉は よける）' : 'たおした！（台に もう一度 乗ると また 出る）';
   }
   // 塔の見本3つは、遠いとき・ほかの見本で遊んでいるときは描かない
   function towerShow(G) {
@@ -277,11 +303,11 @@
   function makeRun() {
     return {
       fly: true, sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
-      onEnd() { if (guard) guard.dispose(); if (marble) marble.dispose(); if (crane) crane.dispose(); if (cogs) cogs.dispose(); guard = foe = marble = crane = cogs = null; },
+      onEnd() { if (guard) guard.dispose(); if (marble) marble.dispose(); if (crane) crane.dispose(); if (cogs) cogs.dispose(); if (gunner) gunner.dispose(); guard = foe = marble = crane = cogs = gunner = chief = null; },
       update(dt, G) {
         tick(G);
         const P = G.player;
-        if (P) { bigPads(G, this); guardTick(G, this); marbleTick(G, this); craneTick(G, this); cogsTick(G, this); towerShow(G); } else G.solo.top = 'ためしの部屋';
+        if (P) { bigPads(G, this); guardTick(G, this); marbleTick(G, this); craneTick(G, this); cogsTick(G, this); hochoTick(G, this); towerShow(G); } else G.solo.top = 'ためしの部屋';
         if (P && P.pos.z > END && P.pos.y < .5 && Math.abs(P.pos.x) < 6) { P.pos.set(0, 0, 0); P.yaw = 0; }
         // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
         if (!P || !G.cine) return;

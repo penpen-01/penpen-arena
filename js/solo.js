@@ -6567,7 +6567,7 @@
       boss.rotation.z = jam ? .16*Math.sin(now*9) : 0; boss.position.y = yC+hy+.27+.25*Math.max(0,lift-.2)*Math.abs(Math.sin(now*14));
       for (const m of marbles) {
         const want = m.small ? C.small.speed : m.at.lane<0 ? C.big.bend : C.big.lane;
-        m.v += clamp(want-m.v,-C.brake*dt,(m.v<0 ? C.coast : C.accel)*dt); const ds = m.v*dt; m.s += ds; place(m,ds);
+        m.v += clamp(want-m.v,-C.brake*dt,(m.v<0 ? C.coast : C.accel)*dt); const ds = m.v*dt; m.s += ds; place(m,ds); m.foe.bat = m.v>0 && (p.x-m.pos.x)*m.at.du+(p.z-m.pos.z)*m.at.dv>0;   // ロック中でも、こちらへ来る玉を先にたたける
         if (m.s<0) { m.dead = 'home'; jam = now+C.jam; G.fx.toast('玉が つまった！'); G.fx.sfx('slam',m); G.fx.puff(m.pos,0xd9b98a,14); }
         else if (m.s>=(m.small ? sink : total)) m.dead = 'out';
         if (!m.dead) { hitPlayer(m); if (!m.small) bowl(m); }
@@ -7054,6 +7054,314 @@
     return { group, start, update, clear, entry:{ x:map.X(4.4), y:Y0, z:map.Z(-11), yaw:0 }, map, balls, cups, trays, steps, get wheel() { return wheel; }, get bridge() { return bridgeOn; }, get dir() { return dir; }, get squad() { return squad; }, get stats() { return run; }, get live() { return live; } };
   }
 
+  // ===== 塔の番人「けしごむ砲兵長」（2026-12-28）。使いこんだ大きい消しゴムの体に、紙ケースの軍服。肩に ラムネのびんの大砲をかつぎ、
+  // 背中の あみに入ったビー玉を つめて うつ。模様の画像は使わず、点ごとの色だけ（びんの中の玉だけ marbleSkin）。+z が正面・足もとが 0。
+  // w・d 体の幅と厚さ・sleeve 紙ケースの下と上・top 頭のてっぺん・gun 大砲の軸の場所
+  const HOCHO = { w:1.5, d:1.06, sleeve:[.52,1.72], top:2.72, gun:[-1.24,2.02,-.28], r:.95, h:3,
+    // hp 体力・soft ふだんの攻撃の効き方・half ここから手ごわくなる・mercy 当たったあと、次の玉が当たらない秒・laneAt 玉の道が始まる前への長さ
+    hp:340, soft:.5, half:.5, walk:1.5, turn:2.4, mercy:1.3, laneAt:1.5,
+    // うつ：load つめる・aim ねらう（赤い帯がのびる。lock は向きを変えない最後の秒）・r 玉の半径・speed 速さ・rest つぎまで・quick 2発目のつめる長さの割合・iron 何発に1つが鉄か（半分から）
+    shot:{ load:.7, aim:.9, lock:.22, fire:.42, rest:1.5, quick:.75, r:.62, speed:9.5, len:17, dmg:12, kb:8.5, up:6, iron:3 },
+    // どすん：near この近さに hug 秒いると・wind かがむ・air はねる・up 高さ・r 届く半径
+    press:{ near:3.5, hug:.55, wind:.72, air:.44, up:1.5, r:3.4, dmg:10, kb:10, rest:1 },
+    // ばらまく（半分から。あとは every 発うつごとに）：n 玉の数・arc 広さ・iron まん中の玉は鉄・life 割れるまで
+    spill:{ wind:1, n:5, arc:1.9, gap:.09, speed:6.2, iron:2, life:4.6, every:4, rest:1.7 },
+    // 打ち返し：speed 帰る速さ・dmg 当たった威力・daze 目を回す秒・mul その間の倍率・late 玉へ向けてふり始めてからこの秒は当たらない・ahead 当たりを玉より前へ出す長さ
+    back:{ speed:17, dmg:24, daze:3.4, mul:1.5, late:.24, ahead:.7 } };
+  function makeHocho(G, skin) {
+    const T = G.THREE, { toonMat } = G.util, S = HOCHO, sides = [-1,1], { w:W,d:D,top } = S, [s0,s1] = S.sleeve;
+    const white = 0xf6f4ec, blue = 0x2f78c0, deep = 0x225a94, gold = 0xf6bd45, brass = 0xc98a2e, navy = 0x24315c, ink = 0x1b1b28, foot = 0xf7b73c, crumb = 0x6f6b7c, net = 0xe86a2c, glassy = 0x46b9ac, line = 0x1c2a4a;
+    const mat = toonMat(0xffffff,{ vcol:true, shade:0xa6a6cb, gloss:.3, spec:0xffffff });
+    const { dress,box,sheet,decal,ring,put,merge } = shapeKit(G,mat,line);
+    const lathe = (pts,n,color) => dress(new T.LatheGeometry(pts.map(([x,y]) => new T.Vector2(x,y)),n),color), tube = (r0,r1,h,n,color,open = false) => dress(new T.CylinderGeometry(r0,r1,h,n,1,open),color);
+    const ball = (r,n,m,color) => dress(new T.SphereGeometry(r,n,m),color);
+    // 角の丸い箱（消しゴム）
+    function rubber(w, h, d, r, color) {
+      const g = new T.BoxGeometry(w,h,d,5,5,5), p = g.attributes.position, nor = g.attributes.normal, n = new T.Vector3();
+      const at = (c,H) => { const i = Math.round((c/H+1)*2.5); return [-H,-H+r*.42,-H+r,H-r,H-r*.42,H][i]; }, core = (c,H) => Math.max(-H+r,Math.min(H-r,c));
+      for (let i=0; i<p.count; i++) {
+        const q = [[p.getX(i),w/2],[p.getY(i),h/2],[p.getZ(i),d/2]].map(([c,H]) => { const a = at(c,H); return [a,core(a,H)]; });
+        n.set(...q.map(([a,c]) => a-c)).normalize(); p.setXYZ(i,...q.map(([,c],k) => c+n.getComponent(k)*r)); nor.setXYZ(i,n.x,n.y,n.z);
+      }
+      return dress(g,color);
+    }
+    const model = new T.Group(), body = new T.Group(); model.name = 'hocho'; body.name = 'hocho-body'; model.add(body);
+
+    // ----- 体：下に出た消しゴム、青い紙ケース（まん中は白い帯・金のボタン・すそに白いチューリップ）-----
+    const sh = s1-s0, sm = (s0+s1)/2, z = D/2+.03, stripe = .46, flat = (pts,color,x,y,off = 0) => put(dress(sheet(pts,.01+off),color),x,y,z);
+    const case_ = put(box(W+.06,sh,D+.06,(a,n) => Math.abs(n[1])>.5 ? white : blue),0,sm,0), band = [1,-1].map(k => put(dress(sheet([[-stripe/2,-sh/2],[stripe/2,-sh/2],[stripe/2,sh/2],[-stripe/2,sh/2]],0),white),0,sm,k*(z+.006),0,k>0 ? 0 : PI));
+    const rims = [s0+.05,s1-.05].map(y => put(box(W+.09,.1,D+.09,white),0,y,0));
+    const tulip = [[-.15,.13],[-.13,-.02],[-.05,-.1],[.05,-.1],[.13,-.02],[.15,.13],[.07,.04],[0,.15],[-.07,.04]], stem = [[-.018,-.1],[-.018,-.42],[.018,-.42],[.018,-.1]].reverse(), leaf = [[.018,-.4],[.05,-.26],[.15,-.17],[.13,-.33]];
+    const flowers = sides.map(s => [tulip.slice().reverse(),stem,leaf,leaf.map(([x,y]) => [-x,y]).reverse()].map(p => flat(p,white,s*.5,s0+.74)));
+    const buttons = [.4,.64,.88].map(k => put(tube(.075,.075,.06,8,gold),0,s0+sh*k,z+.02,PI/2));
+    const belt = put(box(W+.1,.13,D+.1,navy),0,s0+.2,0), buckle = put(decal(ring(.13,.13,12),gold,line,.02),0,s0+.2,z+.03);
+    const tail = put(dress(new T.ConeGeometry(.17,.42,6).rotateX(-PI/2+.35),white),0,.5,-D/2-.16);
+    const pad = put([ball(1,8,4,gold).scale(.3,.13,.4),tube(.3,.3,.05,10,brass).scale(1,1,1.33)],W/2-.03,s1+.02,0,0,0,-.12);
+    const saddle = [put(box(.62,.12,.3,0xb9783f),-W/2-.18,s1-.17,-.1,0,0,.0),put(box(.12,.5,.24,0x9a5f30),-W/2-.08,s1-.42,-.1,0,0,.35)];
+    merge(body,'coat',[put(rubber(W-.04,.44,D-.04,.12,white),0,.5,0),case_,band,rims,flowers,buttons,belt,buckle,tail,pad,saddle]).castShadow = true;
+
+    // ----- 背中：ビー玉の あみ袋 -----
+    const sack = [], hues = [0x2f7fd6,0x2f9a57,0xe0762a,0xd94f8a,0xf2c14a], spots = [[-.2,-.28],[.2,-.26],[0,-.05],[-.3,.02],[.3,.04],[-.16,.24],[.17,.26],[0,-.42]];
+    spots.forEach(([x,y],i) => { const q = 1-(x*x+y*y)*1.1; sack.push(put(ball(.19,8,5,hues[i%5]),x,y,-.16-.26*q)); });
+    // あみ：オレンジの袋から玉がはみ出し、太いひもが たてと よこに かかる
+    sack.push(put(ball(.46,8,6,0xb8481c).scale(1,1.22,.72),0,-.04,-.12),...[[-.42,-.02],[0,.02],[.42,-.02]].map(([a,y]) => put(dress(new T.TorusGeometry(.53,.034,3,8,PI).rotateZ(-PI/2).rotateY(PI/2),net).scale(1,1.12,1),0,y-.04,-.12,0,a)),
+      ...[-.3,.06].map(y => put(dress(new T.TorusGeometry(.49,.034,3,8,PI).rotateX(-PI/2),net),0,y,-.12)),put([tube(.06,.17,.2,6,net),tube(.17,.08,.12,6,net).translate(0,.15,0)],0,.6,-.2),put(tube(.1,.1,.07,8,gold),0,.54,-.2));
+    const bag = merge(body,'bag',sack,.12,sm+.02,-D/2-.05); bag.castShadow = true;
+
+    // ----- 頭：少しすりへって かたむいた消しゴム。くちばし・太いまゆ・消しかすの ひげ -----
+    const hh = top-s1+.1, head = new T.Group(); head.name = 'head'; head.position.set(0,s1-.06,0); body.add(head);
+    const eye = s => [put(decal(ring(.155,.165,16),0xffffff,ink,.026),s*.32,.62,D/2-.005),put(dress(sheet(ring(.085,.095,12),.02),ink),s*.29,.62,D/2),put(dress(sheet(ring(.03,.032,8),.026),0xffffff),s*.29-.03,.66,D/2)];
+    const brow = s => { const p = [[-.24,-.02],[.2,-.17],[.25,-.02],[-.2,.15]].map(([x,y]) => [-s*x,y]); return put(decal(s>0 ? p.reverse() : p,gold,ink,.022),s*.36,.86,D/2+.02); };
+    const blush = s => [0,1,2].map(i => put(dress(sheet([[-.05,-.05],[-.025,-.05],[.05,.05],[.025,.05]],.008),0xee8c98),s*.55+(i-1)*.06,.42,D/2));
+    const curl = s => [[.09,.0,.1],[.2,-.035,.105],[.31,-.045,.095],[.41,-.01,.08],[.47,.07,.062],[.45,.14,.045]].map(([x,y,r],i) => put(ball(r,6,4,i%2 ? 0x827e90 : crumb).scale(1.25,1,.9),s*x,.29+y,D/2+.05,0,0,s*(.3-i*.2)));
+    merge(head,'face',[put(rubber(W-.08,hh,D-.04,.15,white),0,hh/2,0),...sides.map(eye),...sides.map(brow),...sides.map(blush),...sides.map(curl),
+      put(dress(new T.CylinderGeometry(.02,.2,.34,4).rotateX(PI/2).scale(1,.72,1),(a,n) => n[1]<-.1 ? 0xd9922c : gold),0,.46,D/2+.13)]).castShadow = true;
+
+    // ----- 帽子：士官の帽子。つばの上の しるしは ビー玉 -----
+    const hat = new T.Group(); hat.name = 'hat'; hat.position.set(0,hh-.02,.02); head.add(hat);
+    const brim = [], arc = [-1.15,-.77,-.38,0,.38,.77,1.15], rim = (a,k,y) => [(.74+k)*Math.sin(a),y,(.57+k)*Math.cos(a)];
+    { const pos = [], out = arc.map(a => .3*Math.cos(a*.95)+.02); for (let i=0; i<6; i++) for (const [t,flip] of [[0,0],[-.05,1]]) { const a = rim(arc[i],-.04,.06+t), b = rim(arc[i+1],-.04,.06+t), c = rim(arc[i+1],out[i+1],-.06+t), e = rim(arc[i],out[i],-.06+t); (flip ? [a,b,c,a,c,e] : [a,c,b,a,e,c]).forEach(q => pos.push(...q)); }
+      for (let i=0; i<6; i++) { const c = rim(arc[i+1],out[i+1],-.06), e = rim(arc[i],out[i],-.06), c2 = rim(arc[i+1],out[i+1],-.11), e2 = rim(arc[i],out[i],-.11); [e,e2,c2,e,c2,c].forEach(q => pos.push(...q)); }
+      const g = new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.computeVertexNormals(); brim.push(dress(g,ink)); }
+    merge(hat,'cap',[lathe([[.77,-.06],[.76,.2],[.77,.24],[.98,.42],[.97,.5],[.8,.57],[0,.62]],16,(a,n) => a[1]<.215 ? navy : blue).scale(1,1,.78),tube(.775,.775,.06,16,gold,true).scale(1,1,.78).translate(0,.215,0),tube(.985,.985,.05,16,white,true).scale(1,1,.78).translate(0,.45,0),brim,
+      put([ball(.15,9,6,0x54d8c4).translate(0,0,.02),dress(new T.TorusGeometry(.17,.045,4,12),gold),put(tube(.17,.17,.06,14,brass),0,0,-.03,PI/2)],0,.27,.69,-.2)]).castShadow = true;
+
+    // ----- 大砲：ラムネのびん。口が前。くびれの所は とうめいで、つめた玉が見える -----
+    const gun = new T.Group(), shell = new T.Group(); gun.name = 'gun'; shell.name = 'shell'; gun.position.set(...S.gun); body.add(gun); gun.add(shell);
+    const along = g => g.rotateX(PI/2), hoop = (r,z,h = .1,c = gold) => along(tube(r,r,h,12,c)).translate(0,0,z);
+    const shine = (a,n) => n[1]>.55 && n[0]<.25 ? 0xb9f1e6 : n[1]<-.5 ? 0x2f938c : glassy;
+    merge(shell,'bottle',[along(lathe([[0,-1.2],[.36,-1.2],[.46,-1.12],[.47,-.3],[.42,-.08],[.3,.08],[.29,.16]],12,shine)),hoop(.485,-1.02,.12),hoop(.485,-.42,.12),hoop(.35,.16,.1),hoop(.47,.98,.12),
+      ...[0,1,2].map(i => put(box(.07,.07,.76,gold),.44*Math.sin(i*2.094+PI),.44*Math.cos(i*2.094+PI),.57)),
+      along(lathe([[.3,1.02],[.4,1.04],[.47,1.24],[.52,1.42],[.44,1.42],[.36,1.2],[.3,1.1]],12,(a,n) => a[2]>1.3 ? white : 0x3b86d6)),along(tube(.3,.3,.02,12,ink)).translate(0,0,1.13),
+      // びんの はり紙：白地に青い線と、赤い丸
+      along(tube(.478,.478,.4,12,white,true)).translate(0,0,-.72),...[-.57,-.87].map(z => along(tube(.483,.483,.05,12,0x3b86d6,true)).translate(0,0,z)),
+      put(decal(ring(.13,.13,12),0xe0523a,line,.014),-.475,0,-.72,0,-PI/2),put(decal(ring(.13,.13,12),0xe0523a,line,.014),0,.475,-.72,-PI/2)]).castShadow = true;
+    const clear = G.util.M(0xaef0e4,{ transparent:true, opacity:.34, depthWrite:false, roughness:.1 });
+    part(G,shell,'neck',along(new T.LatheGeometry([[.29,.18],[.4,.34],[.42,.57],[.4,.8],[.3,1]].map(([x,y]) => new T.Vector2(x,y)),16)),clear,0,0,0);
+    const load = part(G,body,'load',skin.ball(12,8)[0],skin.glass,0,0,0); load.visible = false;
+
+    // ----- ヒレ（紙ケースの そで）と足 -----
+    const fin = [[-.15,.1],[.15,.1],[.19,-.5],[.13,-.72],[-.13,-.72],[-.19,-.5]].reverse(), tip = [[-.172,-.62],[.172,-.62],[.14,-.84],[0,-.9],[-.14,-.84]].reverse();
+    for (const s of sides) {
+      const arm = new T.Group(); arm.name = 'arm'+s; arm.position.set(s*(W/2+.05),s1-.16,.05); body.add(arm);
+      merge(arm,'fin'+s,[put(dress(cut(T,fin,.17),(a,n) => Math.abs(n[2])<.5 ? deep : blue),0,0,0,0,PI/2),put(dress(cut(T,tip,.2),white),0,0,0,0,PI/2),put(box(.2,.07,.36,gold),0,-.55,0)]);
+    }
+    const toe = [[-.2,-.3],[.2,-.3],[.3,.26],[.17,.24],[.1,.38],[0,.27],[-.1,.38],[-.17,.24],[-.3,.26]];
+    for (const s of sides) merge(model,'foot'+s,[put(dress(cut(T,toe,.14),(a,n) => Math.abs(n[2])>.5 ? foot : 0xc9841f),0,.07,0,PI/2),tube(.12,.13,.3,8,foot).translate(0,.22,-.06)],s*.38,0,.06);
+
+    // ----- 目を回した星・うつ帯・ばらまく扇 -----
+    const stars = dizzyStars(G,head,hh+.95,.95), find = n => model.getObjectByName(n), arms = sides.map(s => [s,find('arm'+s)]), feet = sides.map(s => [s,find('foot'+s)]);
+    const rail = new T.Group(); rail.position.x = S.gun[0]; model.add(rail); model.tell = laneMark(G,rail,S.shot.r*2,S.shot.len,S.laneAt).show;
+    const fan = new T.Group(), slice = () => new T.CircleGeometry(1,20,-PI/2-S.spill.arc/2-.12,S.spill.arc+.24).rotateX(-PI/2); fan.name = 'warning'; fan.visible = false; fan.position.y = .05; fan.scale.set(6.5,1,6.5); model.add(fan);
+    part(G,fan,'area',slice(),markPaint(G,0xff1829,.34),0,0,0); const fill = part(G,fan,'fill',slice(),markPaint(G,0xff1829,.5),0,.012,0);
+    model.fan = k => { fan.visible = k>0; fill.scale.set(Math.max(.01,k),1,Math.max(.01,k)); };
+    model.REST = { pitch:0, roll:0, twist:0, lift:0, tall:1, nod:0, look:0, tilt:0, hat:0, stride:0, scrape:0,
+      gp:0, gy:0, gk:0,            // 大砲：上向き・横・うしろへ下がる
+      a0:.32, a1:1.15, b0:.42, b1:.1 };   // ヒレ（a 右＝大砲をささえる・b 左）：外へ・前へ
+    model.dizzy = (on,t) => { stars.visible = on; stars.rotation.y = t*4; };
+    model.pose = (p, phase = 0) => {
+      const fat = 1+(1-p.tall)*.5; body.rotation.set(p.pitch,p.twist,p.roll,'YXZ'); body.position.set(0,p.lift,0); body.scale.set(fat,p.tall,fat);
+      head.rotation.set(p.nod,p.look,p.tilt); hat.position.y = hh-.02+.28*p.hat; hat.rotation.set(-.22*p.hat,0,.2*p.hat);
+      gun.rotation.set(-p.gp,p.gy,0,'YXZ'); shell.position.z = -p.gk;
+      for (const [s,a] of arms) { const k = s<0 ? 'a' : 'b'; a.rotation.set(-p[k+1],0,s*p[k+0],'ZXY'); }
+      for (const [s,f] of feet) { const a = Math.sin(phase)*s, b = Math.max(0,Math.cos(phase)*s); f.position.set(s*.38,.2*b*p.stride+Math.max(0,p.lift),.06+.34*a*p.stride-(s>0 ? p.scrape : 0)); f.rotation.x = -.35*b*p.stride; }
+    };
+    // つめる玉：kind は色の番号（なし＝かくす）・k 0〜1 あみ から びんの口へ とんで、くびれに おさまるまで
+    const geos = skin.ball(12,8), q = new T.Vector3();
+    model.load = (kind, k = 1) => {
+      load.visible = kind!=null; if (kind==null) return; model.updateWorldMatrix(true,true); load.geometry = geos[kind]; load.scale.setScalar(.3);
+      const mouth = shell.localToWorld(q.set(0,0,k<.72 ? 1.5 : 1.5-.93*(k-.72)/.28)); body.worldToLocal(mouth);
+      if (k<.72) { const u = k/.72, a = [.12,s1+.05,-D/2-.45]; load.position.set(a[0]+(mouth.x-a[0])*u,a[1]+(mouth.y-a[1])*u+4*1.15*u*(1-u),a[2]+(mouth.z-a[2])*u); load.rotation.x = u*9; } else load.position.copy(mouth);
+    };
+    // 大砲の口（世界の位置）
+    model.mouth = v => { model.updateWorldMatrix(true,true); return shell.localToWorld(v.set(0,0,1.45)); };
+    model.stand = (o = {}) => { model.pose({ ...model.REST, ...o }); model.updateMatrixWorld(true); };
+    model.stand();
+    return model;
+  }
+
+  // 砲兵長の戦い方。ふだんは ぷにぷにで攻撃が半分しか効かない。うってくるビー玉を打ち返して当てると、目を回して 1.5倍 効く。
+  // 離れていれば うつ、くっつかれたら どすん。体力が半分から、2発つづける・3発に1つが鉄の玉・足もとに玉をばらまく。
+  // o：{ x, z, y, yaw, area:[x0,x1,z0,z1] 玉が割れる ふち, on(位置) 始める場所か, rand, onDie }。片づけは e.data.clear()。
+  function addHocho(G, model, skin, o) {
+    const S = HOCHO, C = S.shot, B = S.press, D = S.spill, K = S.back, T = G.THREE, { clamp } = G.util, rand = o.rand || Math.random, root = G.solo.root, side = -S.gun[0], Y = o.y || 0, [x0,x1,z0,z1] = o.area;
+    const X = { ...model.REST }, V = {}, p = { ...model.REST }; for (const k in X) V[k] = 0;
+    let act = 'ready', t = 0, len = 1, phase = 0, stiff = 150, hug = 0, n = 0, since = 0, kind = null, chain = 0, soft = false, told = false, seen = false, clang = 0, mercy = 0, poured = 0, wob = 0, softAt = 0;
+    const run = { shot:0, back:0, daze:0, hit:0, iron:0 }, mark = discMark(G,'hocho-mark'), wave = (u,a,b) => u>a && u<b ? Math.sin(PI*(u-a)/(b-a)) : 0;
+    const e = G.enemy.add({ name:'けしごむ砲兵長', x:o.x, z:o.z, y:Y, yaw:o.yaw || 0, r:S.r, h:S.h, hp:S.hp, weight:12, armor:true, pose:false, mesh:model, update:think,
+      onHit(h) {
+        if (act==='ready') return false;
+        if (act==='daze') { h.dmg *= K.mul; V.tall -= 2.4; V.lift += 1; return; }
+        if (h.silent) return;
+        // 消しゴムなので、へこんで もどるだけ
+        h.dmg *= S.soft; V.tall -= 3.2; V.nod += 2; V.hat += 1.5;
+        if (!soft) { soft = true; G.fx.toast('ぷにぷにで 半分しか きかない！ ビー玉を 打ち返そう'); }
+        if (G.clock>softAt) { softAt = G.clock+.3; G.fx.sfx('step',e,1); }
+      },
+      onDie() { e.pose = true; model.rotation.y = 0; model.dizzy(false,0); model.pose({ ...X, gp:-.4 },phase); clear(); o.onDie?.(e); } });
+    model.visible = true; model.rotation.y = 0; model.dizzy(false,0); model.load(null); model.tell(0); model.fan(0);
+    const go = (name,time) => { act = name; t = len = time; e.state = /load|aim|squat|air|dump|pour/.test(name) ? 'attack' : 'idle'; e.data.act = name; };
+
+    // ----- 玉。平らな床を まっすぐ転がり、ふちで割れる（bounce があれば1回はねる）-----
+    const balls = [], pool = [], geos = skin.ball(18,12), red = markPaint(G,0xff1829,.4), strip = new T.PlaneGeometry(C.r*1.9,1).rotateX(-PI/2).translate(0,0,.5), axis = new T.Vector3(), turn = new T.Quaternion(), v3 = new T.Vector3();
+    function throwBall(kind, x, y, z, yaw, v, q) {
+      const m = pool.pop() || { mesh:new T.Mesh(geos[0],skin.glass), mark:new T.Mesh(strip,red), pos:new T.Vector3() };
+      Object.assign(m,{ iron:kind===skin.IRON, color:skin.hue[kind], r:C.r, fx:Math.sin(yaw), fz:Math.cos(yaw), v, vy:-1, t:0, life:9, bounce:0, hurt:0, by:null, dead:'', roll:0, ...q });
+      m.pos.set(x,y,z); m.mesh.geometry = geos[kind]; m.mesh.name = 'marble'; m.mark.name = 'warning'; m.mesh.castShadow = true; m.mark.visible = false; root.add(m.mesh,m.mark);
+      m.foe = G.enemy.add({ name:'ビー玉', x, z, y:Y, r:m.r+.2, h:m.r*2+.5, hp:1e6, weight:1000, armor:true, grab:false, fly:true, solid:false, lock:false, bar:false, map:false, pose:false, data:{ marble:m }, onHit(h) { struck(m,h); } });
+      balls.push(m); return m;
+    }
+    function drop(m) { m.foe.remove(); root.remove(m.mesh,m.mark); pool.push(m); }
+    function clear() { for (const m of balls.splice(0)) drop(m); mark.hide(); model.tell(0); model.fan(0); model.load(null); }
+    function struck(m, h) {
+      if (h.silent || !h.by || m.dead || m.by) return;
+      if (m.iron) { if (G.clock>clang) { clang = G.clock+.5; G.fx.sfx('iron',m,1); G.fx.sparks(m.pos.clone(),0xffd98a,10,6); G.fx.toast('てつの玉は かたい！ よけよう！'); } return; }
+      // 打ち返した玉は、砲兵長へ まっすぐ帰る
+      const dx = e.pos.x-m.pos.x, dz = e.pos.z-m.pos.z, d = Math.hypot(dx,dz) || 1;
+      Object.assign(m,{ by:h.by, fx:dx/d, fz:dz/d, v:K.speed, vy:3, t:0, life:3, bounce:0 }); run.back++;
+      G.fx.sfx('marble',m,1); G.fx.impact(m.pos.clone(),m.color,true); G.fx.puff({ x:m.pos.x, y:Y, z:m.pos.z },0xd9b98a,8); G.fx.shake(.12);
+    }
+    function touch(m, q, r, h) {
+      const dx = q.x-m.pos.x, dz = q.z-m.pos.z, dy = m.pos.y-clamp(m.pos.y,q.y+Math.min(r,h/2),q.y+Math.max(h*.7,r)), R = m.r+r;
+      return dx*dx+dz*dz+dy*dy<R*R;
+    }
+    function hitPlayer(m) {
+      const P = G.player, now = G.clock; if (!P.alive || m.by || m.hurt>now || mercy>now || !touch(m,P.pos,.45,1.6)) return;
+      const dx = P.pos.x-m.pos.x, dz = P.pos.z-m.pos.z; if (dx*m.fx+dz*m.fz<-.35*m.r) return;   // 通りすぎた玉は当たらない
+      if (!m.iron && P.state==='attack' && P.st<K.late && -(dx*Math.sin(P.yaw)+dz*Math.cos(P.yaw))>.5*Math.hypot(dx,dz)) return;   // 玉へ向けて ふり始めている
+      if (G.enemy.area({ x:m.pos.x, y:P.pos.y+.8, z:m.pos.z },m.r+1.1,{ dmg:C.dmg, kb:C.kb, up:C.up, from:m.foe, hgt:3, ub:m.iron })) { run.hit++; mercy = now+S.mercy; G.fx.shake(.2); if (!m.iron) m.dead = 'smash'; }
+      else if (P.state==='guard') m.dead = 'smash';
+      else m.hurt = now+.12;
+    }
+    function rollBalls(dt) {
+      const P = G.player.pos;
+      for (const m of balls) {
+        m.t += dt; const ds = m.v*dt, R = m.r*Math.min(1,.55+m.t*3);
+        m.pos.x += m.fx*ds; m.pos.z += m.fz*ds; m.vy -= 26*dt; m.pos.y += m.vy*dt;
+        if (m.pos.y<Y+m.r) { m.pos.y = Y+m.r; if (m.vy<-5) { G.fx.puff({ x:m.pos.x, y:Y, z:m.pos.z },0xd9b98a,4); G.fx.sfx('slam',m,.35); m.vy *= -.22; } else m.vy = 0; }
+        m.mesh.position.copy(m.pos); m.mesh.scale.setScalar(R); m.mesh.quaternion.premultiply(turn.setFromAxisAngle(axis.set(m.fz,0,-m.fx),ds/m.r));
+        // 当たり（foe）は少し前へ出す：早めにふっても当たる
+        const k = m.by ? 0 : K.ahead, f = m.foe.pos; f.set(m.pos.x+m.fx*k,Math.max(Y,m.pos.y-m.r),m.pos.z+m.fz*k); m.foe.vy = 0; m.foe.burnT = 0; m.foe.hp = m.foe.max;
+        m.foe.bat = !m.by && (P.x-m.pos.x)*m.fx+(P.z-m.pos.z)*m.fz>0;   // ロック中でも、こちらへ来る玉を先にたたける
+        const ox = m.pos.x<x0+m.r ? 1 : m.pos.x>x1-m.r ? -1 : 0, oz = m.pos.z<z0+m.r ? 1 : m.pos.z>z1-m.r ? -1 : 0;
+        if ((ox && ox*m.fx<0) || (oz && oz*m.fz<0)) {
+          if (m.bounce-->0) { if (ox) m.fx = ox*Math.abs(m.fx); if (oz) m.fz = oz*Math.abs(m.fz); G.fx.sfx('marble',m,.5); } else m.dead = 'smash';
+        }
+        if (m.t>m.life) m.dead = 'smash';
+        if (m.dead) continue;
+        if (!m.by) hitPlayer(m);
+        else if (Math.hypot(e.pos.x-m.pos.x,e.pos.z-m.pos.z)<m.r+e.r+.2) { m.dead = 'smash'; bonk(m.by); if (!e.alive) return; }
+        // 前の床の赤い帯
+        const left = Math.min(m.fx>0 ? (x1-m.pos.x)/m.fx : m.fx<0 ? (x0-m.pos.x)/m.fx : 99,m.fz>0 ? (z1-m.pos.z)/m.fz : m.fz<0 ? (z0-m.pos.z)/m.fz : 99,m.v*.55);
+        m.mark.visible = !m.by && left>.5 && Math.hypot(P.x-m.pos.x,P.z-m.pos.z)<14;
+        if (m.mark.visible) { m.mark.position.set(m.pos.x,Y+.05,m.pos.z); m.mark.rotation.y = Math.atan2(m.fx,m.fz); m.mark.scale.z = left; }
+        if (G.clock>=m.roll) { m.roll = G.clock+.17; G.fx.sfx('roll',m,.6); }
+      }
+      // 打ち返した玉は、とちゅうの玉も割る。鉄の玉だけは われない
+      for (const a of balls) if (a.by && !a.dead) for (const b of balls) if (b!==a && !b.by && !b.dead && a.pos.distanceTo(b.pos)<a.r+b.r) { a.dead = 'smash'; if (b.iron) { G.fx.sfx('iron',b,1); run.iron++; } else b.dead = 'smash'; break; }
+      for (let i=balls.length-1; i>=0; i--) { const m = balls[i]; if (!m.dead) continue; G.fx.impact(m.pos.clone(),m.color,true); G.fx.sparks(m.pos.clone(),m.color,16,8); G.fx.sparks(m.pos.clone(),0xffffff,6,6); G.fx.sfx(m.iron ? 'iron' : 'glass',m,.8); drop(m); balls.splice(i,1); }
+    }
+    // 打ち返した玉が当たった
+    function bonk(by) {
+      run.daze++; mark.hide(); model.tell(0); model.fan(0); model.load(null); kind = null; chain = 0;
+      G.fx.impact(v3.copy(e.pos).setY(e.pos.y+1.6),0xffe08a,true); G.fx.sfx('bash',e); G.fx.shake(.3);
+      V.pitch = -6; V.lift = 4; V.hat = 6; V.tall = -4; V.roll = 3;
+      e.damage(K.dmg,by); if (!e.alive) return;
+      if (act!=='daze') { go('daze',K.daze); if (!told) { told = true; G.fx.toast('めを まわした！ いまだ！'); } }
+    }
+
+    // ----- うつ・どすん・ばらまく -----
+    // 大砲は右肩にあるので、玉の道が相手を通るように、体を少し左へ向ける
+    function sight(rate, dt) { const dx = G.player.pos.x-e.pos.x, dz = G.player.pos.z-e.pos.z, a = Math.atan2(dx,dz)+Math.asin(Math.min(.6,side/Math.max(2,Math.hypot(dx,dz)))); return e.face(e.pos.x+Math.sin(a)*9,e.pos.z+Math.cos(a)*9,rate,dt); }
+    // 玉の道の長さ（ふちまで。len を1とする）
+    function room() { const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), x = e.pos.x-side*fz, z = e.pos.z+side*fx, w = (f,q,a,b) => Math.abs(f)<.01 ? 99 : ((f>0 ? b : a)-q)/f; return clamp((Math.min(w(fx,x,x0,x1),w(fz,z,z0,z1))-S.laneAt)/C.len,.05,1); }
+    function start(name) {
+      hug = 0;
+      if (name==='press') { G.enemy.tell(e,true); go('squat',B.wind); G.fx.sfx('charge',e); }
+      else if (name==='spill') { since = 0; G.enemy.tell(e,true); go('dump',D.wind); G.fx.sfx('chargeFull',e); }
+      else { since++; load(1); }
+    }
+    function load(k) { const half = e.hp<e.max*S.half; kind = (half ? n%C.iron===C.iron-1 : false) ? skin.IRON : n%skin.IRON; n++; go('load',C.load*k); G.fx.sfx('marble',e,.7); }
+    function pick(near) {
+      const want = e.data.next; e.data.next = null; if (want) return want;
+      if (near) return 'press';
+      return e.hp<e.max*S.half && (!seen || since>=D.every) ? (seen = true,'spill') : 'shot';
+    }
+    function think(dt, e) {
+      const P = G.player, dx = P.pos.x-e.pos.x, dz = P.pos.z-e.pos.z, dist = Math.hypot(dx,dz), M = G.clock; e.vel.set(0,0,0); t -= dt;
+      const u = clamp(1-t/len,0,1), half = e.hp<e.max*S.half; Object.assign(p,model.REST); stiff = 150;
+      p.tall = 1+.018*Math.sin(M*2.4); p.nod = .02*Math.sin(M*2.4+1); p.b0 += .06*Math.sin(M*2.4);
+      if (act==='ready') {
+        p.gp = .5; p.gk = 0; if (P.alive && (!o.on || o.on(P.pos))) go('walk',1);
+      } else if (act==='walk') {
+        // 向きを変えながら、よちよち歩く。まん中から離れたら もどる
+        const before = e.yaw, angle = sight(S.turn,dt), hx = o.x-e.pos.x, hz = o.z-e.pos.z, home = Math.hypot(hx,hz), level = P.alive && e.ground && Math.abs(P.pos.y-Y)<3;
+        if (home>1.2 && dist>4) { e.vel.set(hx/home*S.walk,0,hz/home*S.walk); holdEdge(e,G); }
+        const step = Math.min(1,e.vel.length()/1.4+Math.abs(e.yaw-before)/dt*.5), was = Math.floor(phase/PI-.5); phase += dt*(step>.05 ? 8 : 0);
+        p.stride = .8*step; p.roll = -.08*step*Math.sin(phase+PI/2); p.lift = .06*step*Math.abs(Math.sin(phase)); p.gp = .35;
+        if (step>.3 && Math.floor(phase/PI-.5)!==was && dist<12) G.fx.sfx('slam',e,.12);
+        hug = level && dist<B.near ? hug+dt : 0;
+        if (e.data.next && t<=0 && level) { if (half) chain = 1; start(pick()); }
+        else if (hug>B.hug) start(pick(true));
+        else if (t<=0 && level && angle<.3 && dist>B.near) { chain = half ? 1 : 0; start(pick(false)); }
+      } else if (act==='load') {
+        // びんを立てて、あみから玉をほうりこむ
+        sight(2.4,dt); Object.assign(p,{ gp:1.02-.3*wave(u,.72,1), pitch:-.1, look:-.35, nod:-.22, tall:1.03-.09*wave(u,.7,1), b0:1.7*(1-u)+.4, b1:-.7+1.4*u, hat:.12 }); stiff = 220; model.load(kind,u);
+        if (t<=0) { go('aim',C.aim); G.enemy.tell(e,true); G.fx.sfx(kind===skin.IRON ? 'iron' : 'reload',e,.8); V.gp = -9; V.tall = -2; }
+      } else if (act==='aim') {
+        // びんを前へたおし、身をちぢめて ねらう。さいごの lock 秒は向きを変えない
+        if (t>C.lock) sight(2.6,dt); const q = u*u; model.load(kind,1); model.tell(u,room()); stiff = 210;
+        Object.assign(p,{ gp:.03, gk:.12*q, pitch:.1+.05*q, tall:.98-.12*q, nod:.07, a1:1.25, b0:.55, b1:1.1, scrape:.34, twist:.03*Math.sin(M*52)*q });
+        if (t<=0) fire();
+      } else if (act==='fire') {
+        // はね返り：びんが下がり、体がのけぞり、帽子がうく
+        const q = 1-u; Object.assign(p,{ gp:.32*q, gk:.42*q, pitch:-.24*q, tall:1+.05*q, hat:.7*q, scrape:.34, b0:1.1, b1:.4, nod:-.08 }); stiff = 190;
+        if (t<=0) { if (chain>0) { chain--; load(C.quick); } else go('walk',half ? C.rest*.8 : C.rest); }
+      } else if (act==='squat') {
+        e.face(P.pos.x,P.pos.z,1.5,dt); mark.aim(e.pos.x,Y,e.pos.z,B.r,.75*u); stiff = 200;
+        Object.assign(p,{ tall:.98-.34*Math.min(1,u*1.4), pitch:.06, b0:1.5, b1:-.2, a0:.7, gp:.5, twist:.04*Math.sin(M*60)*u });
+        if (t<=0) { go('air',B.air); G.fx.sfx('jump',e); V.tall = 6; }
+      } else if (act==='air') {
+        const y = B.up*4*u*(1-u); mark.aim(e.pos.x,Y,e.pos.z,B.r,.75+.25*u); Object.assign(p,{ tall:1.14, b0:2, b1:0, a0:.9, gp:.75, hat:.5*u }); stiff = 260; p.lift = X.lift = y; V.lift = 0;
+        if (t<=0) {
+          mark.hide(); X.lift = 0; X.tall = .62; V.tall = 0; V.gp = -6; V.hat = 6; go('land',B.rest);
+          G.fx.shake(.32); G.fx.sfx('slam',e); G.fx.sfx('boom',e,.5); for (let i=0; i<12; i++) G.fx.puff({ x:e.pos.x+B.r*.7*Math.sin(i*PI/6), y:Y+.1, z:e.pos.z+B.r*.7*Math.cos(i*PI/6) },0xe9dfd0,3);
+          if (G.enemy.area({ x:e.pos.x, y:Y+.3, z:e.pos.z },B.r,{ dmg:B.dmg, kb:B.kb, up:5, from:e, hgt:.9 })) run.hit++;
+        }
+      } else if (act==='land') {
+        stiff = 120; if (t<=0) go('walk',.5);
+      } else if (act==='dump') {
+        // びんの口を足もとへ向けて、ゆさぶる
+        e.face(P.pos.x,P.pos.z,2.4,dt); model.fan(u); model.load(0,1); stiff = 200;
+        Object.assign(p,{ gp:-.72*Math.min(1,u*2.2), pitch:.16, tall:.97, twist:.1*Math.sin(M*26)*u, a1:1, b0:1.4, b1:.7, hat:.1 });
+        if (t<=0) { poured = 0; go('pour',D.n*D.gap+.25); model.load(null); }
+      } else if (act==='pour') {
+        // 左から右へ ふりながら、玉をばらまく
+        const q = clamp(u*len/(D.n*D.gap),0,1); model.fan(0); stiff = 320; Object.assign(p,{ gp:-.72, pitch:.18, twist:(.5-q)*1.3, tall:.96, a1:1, b0:1.5, b1:.8 });
+        while (poured<D.n && t<len-poured*D.gap) {
+          const i = poured++, a = e.yaw+(.5-i/(D.n-1))*D.arc, k = i===D.iron ? skin.IRON : (i+n)%skin.IRON; throwBall(k,e.pos.x+1.7*Math.sin(a),Y+1,e.pos.z+1.7*Math.cos(a),a,D.speed,{ bounce:1, life:D.life }); G.fx.sfx('marble',e,.8); V.gk = 3;
+        }
+        if (t<=0) { n++; go('walk',D.rest); }
+      } else if (act==='daze') {
+        wob += dt*5; Object.assign(p,{ pitch:-.1+.07*Math.cos(wob), roll:.15*Math.sin(wob), tilt:.13*Math.sin(wob+.8), gp:-.55, tall:.93, hat:.55, a0:.3, a1:.35, b0:.3, b1:.05, look:.2*Math.sin(wob*.7) }); stiff = 90;
+        if (t<=0) { V.tall = 4; V.hat = -4; G.fx.sfx('equip',e); go('walk',.7); }
+      }
+      // もし ふちから落ちたら、まん中へ跳んでもどる
+      if (e.pos.y<Y-1.5) { e.pos.set(o.x,Y+4,o.z); e.vy = 0; e.ground = false; go('walk',1.2); }
+      if (act!=='aim') model.tell(0);
+      spring(X,V,p,dt,k => k==='stride' ? 420 : k==='tall' || k==='lift' ? stiff*1.3 : k==='hat' ? 90 : stiff);
+      model.pose(X,phase); model.dizzy(act==='daze',M); rollBalls(dt);
+    }
+    function fire() {
+      const m = model.mouth(v3); run.shot++; throwBall(kind,m.x,m.y,m.z,e.yaw,C.speed);
+      model.load(null); kind = null; go('fire',C.fire); V.gk = 9; V.pitch = -5; V.hat = 7; V.tall = 3;
+      e.kb.set(-Math.sin(e.yaw)*2.5,0,-Math.cos(e.yaw)*2.5); G.fx.sfx('boom',e,.8); G.fx.sfx('snipe',e,.5); G.fx.shake(.16); G.fx.puff({ x:m.x, y:m.y, z:m.z },0xf4f8ff,12); G.fx.sparks(v3.clone(),0x9ff1e4,12,7);
+    }
+    Object.assign(e.data,{ go, act, clear, balls, run, throwBall }); Object.defineProperty(e.data,'kind',{ get:() => kind });
+    model.pose(X);
+    return e;
+  }
+
   function init(G) {
     G.solo.register({
       card(el) {
@@ -7072,6 +7380,11 @@
       return { model, spawn:o => addTaisho(G,model,{ soldier, ...o }), dispose() { for (const t of maps) t.dispose(); } };
     },
     drummer: G => ({ model:makeDrummer(G) }),
+    // けしごむ砲兵長（塔のてっぺんの番人）
+    hocho(G) {
+      const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; }, skin = marbleSkin(G,tex);
+      const model = makeHocho(G,skin); return { model, skin, spawn:o => addHocho(G,model,skin,o), dispose() { for (const t of maps) t.dispose(); } };
+    },
     // ビー玉の塔の見本（区間1）。at はまん中の x・z
     marble(G, at) {
       const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; };
