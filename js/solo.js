@@ -11,20 +11,20 @@
     // 床の図面。広場の中心と、[種類, 中心x, 中心z, 幅, 奥行き, 高さ, 回転(度)]。
     // 高さ 2.4〜3.2 の物にはよじ登れる縁を付ける。山だけ末尾に表紙の色。
     districts: {
-      town: { name: 'ミニカーの街', plaza: [44, 9], mat: [41, 6, 34, 38], items: [
+      town: { name: 'ミニカーの街', plaza: [48, 9.5], mat: [41, 6, 34, 38], items: [
         // いすの横の商店街と、バスの止まる交差点
-        ['家',38,1,4,5,2.8], ['家',45,1,4,5,2.6], ['ビル',49.5,1,5,6,7],
+        ['ビル',49.5,1,5,6,7],
         ['家',39,-9,6,5,4.8,5], ['車',44,-9,2.8,5,1.6,-4],
         ['家',53,-10,7,4,4.2,180], ['バス',53.6,-4,3,7.8,3],
-        ['家',55,6,4,6,4.7,90], ['信号',51.6,7.5,.7,.7,3.8,90],
+        ['家',55,6,4,6,4.7,90], ['信号',51.6,6.3,.7,.7,3.8,90],
         ['車',35,8,2.4,4.6,1.5,82], ['信号',38,7.3,.7,.7,3.6],
         ['家',26,7,4,4,4.5,-90], ['車',26,11.7,2.5,5,1.7],
         ['バス',34,15,3.2,7,2.9,90], ['家',36,19,4,4.8,4.4,180],
         ['家',48,17,6,5,4.3,180], ['車',52.7,17,2.8,5,1.8,180],
-        ['車',41.1,21,2.7,5.6,1.9,93], ['バス',26.4,21,3.2,7.6,2.7,88],
+        ['車',45.9,23.5,2.7,5.6,1.9], ['バス',26.4,21,3.2,7.6,2.7,88],
         // 机と線路の間は車庫の列。西は森につながる。
-        ['家',20,18,5,4,3.1], ['家',15,18,4.8,4,4.8], ['車',10.8,18,2.6,5,1.4,9],
-        ['バス',4.7,21.5,3,6.6,2.8,94], ['車',0,20,2.3,4.5,1.7,-3],
+        ['家',20,18,5,4,3.1], ['家',15,18,4.8,4,4.8], ['車',11,18,2.6,5,1.4],
+        ['信号',19,24.5,.7,.7,3.2], ['バス',1.6,21,3,6.6,2.8], ['車',-1,14.5,2.3,4.5,1.7],
       ] },
       grove: { name: '積み木の森', plaza: [-11, 50],
         tree: { trunkRatio: .34, minTrunk: .6, maxTrunk: 1.2, clearance: 2.05, tallClearance: 2.4, topRatio: .36 }, items: [
@@ -159,10 +159,16 @@
         rush: { tell: .9, again: .55, len: 15, speed: 13, dmg: 10, kb: 7.5, rest: .9 },
         spin: { near: 3, tell: .75, r: 3, dmg: 8, kb: 7.5, rest: .8 }, dizzy: { t: 2.4, mul: 1.5 },
         gunners: [[20.9,35.5],[34.7,49.3]], call: [[24.4,38.4],[31.4,45.4]] } },
-    track: { x: 23, z: 47, w: 38, d: 38, radius: 7, crossing: -1, fence:22, tower:13.4, corner:20.4,
-      train:{ w:2.4, d:4.4, h:3, low:.36, speed:3, pitch:5, warning:12, swing:.8 },
-      parked:{ x:13, z:23, h:3.5 },
-      station:{ x:.45, z:38.5, w:2.1, d:5, h:4.4, chest:{ x:.43, z:37.2, radius:1.7, heal:30 } } },
+    track: { x:23, z:32, w:38, d:68,
+      // 出発点、続いて時計回りに [角の x, z, 半径]。
+      route:[[42,30,0],[42,66,7],[4,66,7],[4,30,14],[7,19,14],[7,-2,7],[42,-2,7]],
+      crossings:[[42,46],[23,66],[4,46],[42,9]],
+      train:{ w:2.4, d:4.4, h:3, low:.36, speed:5, pitch:5, warning:18, swing:.8 },
+      parked:{ x:10.8, z:24.5, h:3.5 },
+      sill:4.2, // 翼の三段ジャンプに、レールと歩ける段差 0.4m を足しても届かない高さ
+      drawer:{ x:12.4, z:9.4, radius:1.7, heal:30 },
+      chair:{ x:29, z:-5.7, radius:1.7, heal:30 },
+      station:{ x:.45, z:38.6, w:2.1, d:8.2, h:4.4, chest:{ x:.43, z:37.2, radius:1.7, heal:30 } } },
     arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20 },
     rug: { x: 71, z: 80, r: 14, goal: 2.5 },
     boss: {
@@ -298,7 +304,7 @@
         shelf.group.visible = SHELF.near(p, far);
         west.group.visible = p.x - MAP.west.corner.x <= far;
         slider.visible = Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) <= far + MAP.slider.z - SHELF.Z(MAP.shelf.terrace.z);
-        track.update();
+        const drawer = track.update(p);
         bed.update();
         dresser.update(p);
         rooms.update(p, area === 'floor');
@@ -373,7 +379,7 @@
             G.solo.top = '星のラグへ';
           } else if (atGate) G.solo.top = 'かぎが たりない ' + keys.count;
           else if (message || peak || fort || top || shortcut) G.solo.top = message || peak || fort || top || shortcut;
-          else if (treasure) G.solo.top = treasure;
+          else if (drawer || treasure) G.solo.top = drawer || treasure;
           else if (keys.complete || keys.justTaken) G.solo.top = 'かぎ ' + keys.count;
           else if (climbing) G.solo.top = shelf.hint(p);
           else if (keys.left('castle') && CASTLE.near(p,3)) G.solo.top = 'おしろを のぼろう';
@@ -476,13 +482,10 @@
     furniture(0, -6, 41, 1, 0, base, 0x4d3026);
     // 裏板は部屋の壁まで。奥の板との間は両脇から通り抜けられる。
     furniture(0, -12.5, 46, 3, 0, base, 0x80502f);
-    furniture(11, 3.2, 15, 17, 0, base, 0x563126);
-    for (let i = 0; i < 3; i++) {
-      const y = (i + .5) * base / 3;
-      furniture(11, 11.9, 14.6, .56, i * base / 3 + .11, (i + 1) * base / 3 - .11, 0xb37540);
-      furniture(11, 12.24, 4, .32, y - .28, y + .28, 0x74402a);
-      box(11, y + .15 - TOP, 12.45, 3.7, .44, .25, 0xd29853);
-    }
+    furniture(11, 3.2, 15, 17, 6.6, base, 0x563126);
+    furniture(11,11.9,14.6,.56,7.31,base-.11,0xb37540);
+    furniture(11,12.24,4,.32,8.72,9.28,0x74402a);
+    box(11,9.15-TOP,12.45,3.7,.44,.25,0xd29853);
     // たたんだ段ボールと幕板の間は空けておく。
     for (let i = 0; i < 4; i++) {
       furniture(-17 + 5.8 * i, 10, 5.7, .65, 0, 6.4, 0x805132);
@@ -503,6 +506,10 @@
     box(b.x-.52,2.27-TOP,b.z,.08,1.55,1.65,0x173e44);
     box(b.x-.57,2.38-TOP,b.z,.03,.94,.13,0xffedb9);
     for (const sign of [-1,1]) box(b.x-.58,2.01-TOP,b.z+sign*.24,.03,.14,.78,0xffedb9,0,plain,false,-sign*.75);
+    furniture(29,-5.5,7,2,3.5,3.9,0x985635);
+    // 翼で跳んでから横に動いても、床から乗れないように木のふちを付ける。
+    for (const z of [-4.6,-6.4]) furniture(29,z,7,.2,3.9,MAP.track.sill,0xd39854);
+    for (const x of [25.6,32.4]) furniture(x,-5.5,.2,1.6,3.9,MAP.track.sill,0xd39854);
     // いすの座面の下も、背もたれと座面の間も通れる。
     for (const x of [25, 33]) for (const z of [-6, 2]) {
       furniture(x, z, 1, 1, 0, 6.3, 0x80502f, true);
@@ -808,15 +815,15 @@
       c.strokeStyle = '#edbb62'; c.lineWidth = 6; c.strokeRect(0, 0, 256, 256);
       c.beginPath(); c.rect(53, 52, 155, 142);
       c.moveTo(0, 148); c.lineTo(256, 148);
-      c.moveTo(143, 0); c.lineTo(143, 256);
+      c.moveTo(136, 0); c.lineTo(136, 256);
       for (const [width, color] of [[34, '#cca477'], [29, '#49566a'], [2, '#f4cd77']]) {
         if (width === 2) c.setLineDash([7, 6]);
         c.lineWidth = width; c.strokeStyle = color; c.stroke();
       }
       c.fillStyle = '#e9d6a3';
       for (let i = -2; i <= 2; i++) {
-        c.fillRect(165, 147 + 5*i, 9, 3);
-        c.fillRect(142 + 5*i, 119, 3, 9);
+        c.fillRect(158, 147 + 5*i, 9, 3);
+        c.fillRect(135 + 5*i, 119, 3, 9);
         c.fillRect(78, 147 + 5*i, 9, 3);
       }
     }) });
@@ -2042,8 +2049,7 @@
       const parts = [];
       const box = (x,y,z,a,b,c,color) => parts.push([G.util.BX(a,b,c),color,x,y,z]);
       function round(x,y,z,r,l,color,axis) {
-        const g = new T.CylinderGeometry(r,r,l,10);
-        if (axis==='x') g.rotateZ(PI/2);
+        const g = new T.CylinderGeometry(r,r,l,8);
         if (axis==='z') g.rotateX(PI/2);
         parts.push([g,color,x,y,z]);
       }
@@ -2051,9 +2057,11 @@
       box(0,1.14,0,w,.16,d,red);
       for (const sign of [-1,1]) {
         for (const z of [-1.5,0,1.5]) {
-          round(sign*.99,low+.43,z,.43,.33,ink,'x');
-          round(sign*1.16,low+.43,z,.31,.06,red,'x');
-          round(sign*1.2,low+.43,z,.15,.04,gold,'x');
+          // 車輪の裏側や重なる円柱を省き、外側の円盤に赤と金の飾りを重ねる。
+          const tire = new T.CylinderGeometry(.43,.43,.33,8,1,true).rotateZ(PI/2);
+          parts.push([tire,ink,sign*.99,low+.43,z]);
+          for (const [x,r,color] of [[1.155,.43,ink],[1.19,.31,red],[1.22,.15,gold]])
+            parts.push([new T.CircleGeometry(r,8).rotateY(sign*PI/2),color,sign*x,low+.43,z]);
         }
         box(sign*1.22,.79,0,.05,.12,3,gold);
       }
@@ -2094,20 +2102,266 @@
     return { engine:model(true), coach:model(false) };
   }
 
-  function runTrain(G, models, gates) {
-    const T = G.THREE, { x,z,radius,train,crossing } = MAP.track;
-    const { speed,pitch,h,w,d,low,warning,swing } = train, start = G.clock;
-    // 北の直線の始まりから時計回り。曲線と直線で点の間隔をそろえる。
-    const pts = [], half = 19-radius;
-    for (let k=0; k<4; k++) {
-      const a = k*PI/2, c = Math.cos(a), s = Math.sin(a);
-      for (let j=-half; j<half; j++) pts.push([x+c*j+s*19,0,z+s*j-c*19]);
-      for (let j=0; j<11; j++) {
-        const b = a+j*PI/22;
-        pts.push([x+half*(c+s)+radius*Math.sin(b),0,z+half*(s-c)-radius*Math.cos(b)]);
-      }
+  // 引き出しの下二段。曲がり角の内側だけ、壁の上を横穴にする。
+  function buildTunnel(G,group,{box,plain}) {
+    const T = G.THREE, glow = new T.MeshBasicMaterial({color:0xffffff});
+    const { sill } = MAP.track;
+    const oak = 0xa06139, trim = 0xd39854, honey = 0xffdd54;
+    function wall(x0,x1,z0,z1,y0=0,h=6.6) {
+      const x=(x0+x1)/2, z=(z0+z1)/2, w=x1-x0, d=z1-z0;
+      box(x,(y0+h)/2,z,w,h-y0,d,oak);
+      G.col.box({ x,z,w,d,y0,h });
     }
+    wall(3.5,4.5,-5.3,11.7);
+    wall(3.5,18.5,-5.3,-4.5);
+    wall(17.8,18.5,.2,11.7);
+    wall(9.3,9.75,5,11);
+    wall(14,18.4,.3,.8);
+    wall(9.2,13.7,11,11.7);
+    wall(13.7,18.3,11,11.7,3.5);
+    for (const deg of [15,45,75]) {
+      const yaw=deg*PI/180, s=Math.sin(yaw), c=Math.cos(yaw);
+      const x=14-4.35*s, z=5-4.35*c;
+      box(x,sill/2,z,2.5,sill,.5,oak,yaw);
+      G.col.box({ x,z,w:2.5,d:.5,h:sill,yaw });
+      for (const y of [sill-.11,6.5]) box(x,y,z,2.52,.2,.56,honey,yaw,glow);
+      box(x,sill-.36,z,2.51,.3,.53,trim,yaw);
+    }
+    // 光の筋が壁から天井を伝い、横穴のふちにつながる。
+    for (const [x,z] of [[9.24,5],[14,.25]]) box(x,(sill+6.6)/2,z,.14,6.6-sill,.14,honey,0,glow);
+    for (const y of [.35,2.9,5.94]) {
+      box(4.53,y,3.55,.09,.18,16.1,trim);
+      box(11.5,y,-4.47,14,.18,.09,trim);
+    }
+    for (const z of [-2,1.6,5.2,8.8]) box(4.51,3.3,z,.045,6.6,.07,0x753f29);
+    for (const x of [6.5,10,13.5,17]) box(x,3.3,-4.49,.07,6.6,.045,0x753f29);
+    for (const [x,w] of [[6.9,.2],[7.55,.73],[8.3,.14]]) {
+      box(x,4.95,-4.38,w,3.25,.05,honey,0,glow);
+      box(x+1.74,6.55,-1.21,w,.055,7.38,honey,.50,glow);
+    }
+    // 木のさんに挟まった色えんぴつ。
+    for (const [z,color] of [[5,0x288578],[9,0x2e63b8]]) {
+      box(4.58,1.95,z,.14,.29,3.2,color,0,plain,false,.22);
+      box(4.58,2.32,z-1.61,.14,.29,.35,0xe7967c,0,plain,false,.22);
+      box(4.58,1.57,z+1.69,.13,.18,.36,0xe6b572,0,plain,false,.22);
+      box(4.58,1.51,z+1.91,.12,.09,.15,color,0,plain,false,.22);
+    }
+    // 積み木の門。開口の内側に出っ張らせない。
+    for (const x of [4,9.7]) for (let j=0;j<5;j++)
+      box(x,.66+j*1.32,11.94,.98,1.29,.6,[0x285790,0x2f9a57,0xe79932][j%3]);
+    for (let i=-3;i<=3;i++) box(6.85+.96*i,7.19,12,.94,1.15,.73,
+      i===0 ? 0xf2c230 : i%2 ? 0x2e63b8 : 0x2f9a57);
+    for (const s of [-1,1]) box(6.85+s*.19,7.18,12.38,.1,.12,.59,0x50322b,PI/2,plain,false,s*.76);
+
+    const leaf = new T.Group(), panel = boxes(G,leaf);
+    leaf.name='drawer-exit'; leaf.position.set(16.05,0,12.2); group.add(leaf);
+    function face(draw,x,y,z) {
+      draw(x,y,z,4.5,3.38,.28,0xb37540);
+      draw(x,y,z+.27,1.8,.48,.32,0x74402a);
+      draw(x,y+.1,z+.46,1.74,.37,.16,trim);
+    }
+    for (const x of [11.45,16.05]) face(box,x,5.4,12.06);
+    face(box,11.45,1.69,12.06);
+    face(panel.box,0,1.69,-.14); panel.finish();
+    const door = G.col.box({ x:16.05,z:12.06,w:4.5,d:.28,h:3.38 });
+    const room = new T.Group(), inside = boxes(G,room), draw = inside.box;
+    room.name='drawer'; group.add(room);
+    // 便せんと切手、青い帯の消しゴム、二つのクリップ。飛びおりる角を空ける。
+    draw(13.75,.025,5.9,8,.05,10.2,0xce995b);
+    for (const x of [10.5,12,13.5,15,16.5]) draw(x,.052,5.9,.03,.009,10.2,oak);
+    draw(14.6,.085,5.3,3,.06,2.1,0xe8d8b0,.26);
+    for (let i=0;i<4;i++) draw(14.45,.12,4.9+.32*i,1.65,.01,.045,0x6895ae,.26);
+    draw(15.56,.13,4.47,.62,.04,.63,0x22618c,.26);
+    draw(15.56,.16,4.47,.38,.03,.38,0xf4af37,1);
+    draw(16.9,.26,2.25,1.1,.42,2.4,0xb4cde0);
+    draw(16.9,.27,2.12,1.13,.45,1.57,0x305cb2);
+    for (const [x,z,color] of [[10.6,7.9,0x247468],[16.9,7,0x6c5297]]) {
+      for (const u of [-.26,0,.26]) draw(x+u,.1,z,.085,.09,u?1.55:1,color);
+      draw(x,.1,z+.74,.58,.09,.09,color);
+      draw(x-.13,.1,z-.73,.32,.09,.09,color);
+      draw(x,.1,z-.6,.09,.09,.28,color);
+    }
+    const chest = buildChest(G,room,draw,WORLD,MAP.track.drawer,0,true);
+    inside.finish();
+    let found=false, until=0, opening=null, open=false;
+    return function update(p) {
+      room.visible = p.y<7 && ((p.x>3 && p.x<19 && p.z>-5.3 && p.z<12.3) ||
+        (opening!==null && Math.hypot(p.x-16,p.z-12)<18));
+      if (!found && p.y<sill && p.x>9.75 && p.x<17.8 && p.z>.8 && p.z<11 &&
+          (p.x>=14 || p.z>=5 || Math.hypot(p.x-14,p.z-5)<4.1)) {
+        found=true; until=G.clock+2; chest.reveal();
+      }
+      if (found && G.player.ground) chest.check(p);
+      if (opening===null && found && p.x>13.8 && p.x<18.3 && p.z>=10.72 && p.z<11.92 && p.y<3.5) {
+        opening=G.clock; G.col.remove(door);
+      }
+      if (opening!==null && !open) {
+        const t = Math.min(1,(G.clock-opening)/.6);
+        leaf.rotation.x=t*t*PI/2;
+        if (t===1) {
+          open=true;
+          G.col.box({ x:16.05,z:13.89,w:4.5,d:3.38,h:.28 });
+        }
+      }
+      if (G.clock<until) return 'ひみつの ひきだし！';
+      if (G.clock<chest.until) return 'たからばこを あけた！';
+    };
+  }
+
+  // 直線の接点と角の二等分線から円弧を求める。車両・線路・警笛は同じ道を使う。
+  function railway(G,group) {
+    const { route } = MAP.track, pts = [];
+    const bends = route.map(([x,z,r],i) => {
+      const [u,v] = route[(i+route.length-1)%route.length], [a,b] = route[(i+1)%route.length];
+      const from = Math.atan2(x-u,z-v), to = Math.atan2(a-x,b-z);
+      const turn = Math.atan2(Math.sin(to-from),Math.cos(to-from));
+      const trim = r*Math.tan(Math.abs(turn)/2);
+      return { from,turn,r, x0:x-trim*Math.sin(from), z0:z-trim*Math.cos(from),
+        x1:x+trim*Math.sin(to), z1:z+trim*Math.cos(to) };
+    });
+    // 床に向いた底面と、つながったレールの切り口を省く。レールとまくら木を各1回で描く。
+    function strip(ends) {
+      const g = G.util.BX(1,1,1), normal = g.attributes.normal;
+      g.setIndex(Array.from(g.index.array).filter(i => normal.getY(i)>=0 && (ends || !normal.getZ(i))));
+      return boxes(G,group,g);
+    }
+    const rails=strip(false), sleepers=strip(true);
+    function rail(x,z,yaw,d) {
+      rails.box(x,.22,z,.19,.16,d+.03,0xe0aa54,yaw);
+      G.col.box({ x,z,yaw,w:.19,d,h:.3,y0:.14 });
+    }
+    function tie(x,z,yaw) {
+      sleepers.box(x,.07,z,2.8,.14,.47,0x51372e,yaw);
+      G.col.box({ x,z,yaw,w:2.8,d:.47,h:.14 });
+    }
+    bends.forEach(({x1:x,z1:z},i) => {
+      const { x0,z0,from,turn,r } = bends[(i+1)%bends.length];
+      const dx = x0-x, dz = z0-z, len = Math.hypot(dx,dz), n = Math.ceil(len), ties = Math.round(len*.75);
+      for (let j=0; j<n; j++) pts.push([x+dx*j/n,0,z+dz*j/n]);
+      for (let j=0; j<ties; j++) tie(x+dx*(j+.5)/ties,z+dz*(j+.5)/ties,from);
+      for (const u of [-.82,.82]) rail(x+dx/2+u*Math.cos(from),z+dz/2-u*Math.sin(from),from,len);
+      if (!r) return;
+      const radius = Math.sign(turn)*r, cx = x0+radius*Math.cos(from), cz = z0-radius*Math.sin(from);
+      const steps = Math.ceil(r*Math.abs(turn)/.94), da = turn/steps;
+      for (let j=0; j<steps; j++) {
+        const a = from+da*j, b = a+da/2;
+        pts.push([cx-radius*Math.cos(a),0,cz+radius*Math.sin(a)]);
+        tie(cx-radius*Math.cos(b),cz+radius*Math.sin(b),b);
+        for (const t of [radius-.82,radius+.82]) {
+          const d = t*Math.cos(da/2);
+          rail(cx-d*Math.cos(b),cz+d*Math.sin(b),b,2*t*Math.sin(da/2)-.012);
+        }
+      }
+    });
+    rails.finish(); sleepers.finish();
     const path = G.col.path(pts,{loop:true});
+    // 曲がり角の先も線路に沿って測る。50cm ごとの短い線分に投影する。
+    const n = Math.ceil(path.len*2), step = path.len/n;
+    const samples = Array.from({length:n},(_,i) => path.at(i*step));
+    function nearest(x,z) {
+      let best = 1.6**2, at = -1;
+      for (let i=0; i<n; i++) {
+        const a = samples[i], u = x-a.x, v = z-a.z;
+        if (Math.abs(u)>2.1 || Math.abs(v)>2.1) continue;
+        const b = samples[(i+1)%n], dx = b.x-a.x, dz = b.z-a.z;
+        const f = G.util.clamp((u*dx+v*dz)/(dx*dx+dz*dz),0,1);
+        const d = (u-f*dx)**2+(v-f*dz)**2;
+        if (d<=best) { best=d; at=(i+f)*step; }
+      }
+      return at;
+    }
+    return { path,nearest };
+  }
+
+  function crossings(G,group,kit,materials,road) {
+    const T = G.THREE, { box,solid } = kit, { blocks,colors } = materials;
+    const { train,crossings } = MAP.track, { speed,warning,swing,d,pitch } = train;
+    const parts = [], yellow = 0xffc32d, black = 0x273549;
+    // しま模様の境目で箱同士が接する面を省き、両端だけふさぐ。
+    const stripe = G.util.BX(.23,.24,1);
+    stripe.setIndex(Array.from(stripe.index.array).filter(i => !stripe.attributes.normal.getZ(i)));
+    for (const y of [0,1.1]) {
+      for (let j=0; j<6; j++) parts.push([stripe,j%2 ? yellow : black,0,y,.5+j]);
+      parts.push([new T.PlaneGeometry(.23,.24).rotateY(PI),black,0,y,0],
+        [new T.PlaneGeometry(.23,.24),yellow,0,y,6]);
+    }
+    for (const z of [.15,3,5.85]) parts.push([G.util.BX(.18,.92,.17),black,0,.55,z]);
+    const arms = new T.InstancedMesh(painted(T,parts,'color'),G.util.M(0xffffff,{vertexColors:true}),8);
+    const lights = new T.InstancedMesh(new T.SphereGeometry(.27,6,4),new T.MeshBasicMaterial({color:0xffed38}),8);
+    const stamp = new T.Object3D();
+    arms.name = 'barriers'; group.add(arms,lights);
+    const gates = crossings.map(([x,z],i) => {
+      const south = z===66, yaw = south ? PI/2 : 0;
+      solid(x,z,south?5:4,south?4:5,.36,0xbe8341,undefined,.31);
+      const sides = [-1,1].map(sign => {
+        const u = x+(south?0:sign*3), v = z+(south?sign*3:0);
+        const px = u-(south?sign*3:0), pz = v-(south?0:sign*3);
+        solid(px,pz,.38,.38,3.5,black);
+        for (let j=0; j<4; j++) box(px,.4+.8*j,pz,.42,.36,.42,yellow);
+        for (const tilt of [-1,1]) box(px,3.45,pz,.17,.26,1.86,yellow,yaw,undefined,false,tilt*.76);
+        // 東は柵がないので、街道側の腕の先にも受け柱を残す。
+        if (x===42 && z===46 && sign===1) {
+          solid(u,v+3,.38,.38,1,black);
+          box(u,.75,v+3,.42,.36,.42,yellow);
+        }
+        if (i===3) {
+          for (const [mid,len] of [[4.5,2.6],[13.2,2]]) {
+            solid(u,mid,.23,len,1.2,0x35638a);
+            box(u,1.12,mid,.27,.16,len,yellow);
+          }
+        }
+        return { sign,px,pz,yaw:yaw+(sign<0 ? PI : 0),col:null,
+          wall:{ x:u,z:v,w:6.2,d:.3,h:2.4,yaw:south?0:PI/2,see:true } };
+      });
+      // 西の北側は駅。南の柵は線路の外側。
+      if (south || x===4) for (const s of [-1,1]) {
+        if (!south && s<0) continue;
+        for (let j=0; j<5; j++) {
+          const a = s*(4.1+1.65*j);
+          solid(x+(south?a:-3),z+(south?3:a),south?1.65:1,south?1:1.65,
+            j%2 ? 2.7 : 3.7,colors[((south?3:2)+j)%4],blocks);
+        }
+      }
+      return { pos:new T.Vector3(x,2.6,z),south,sides,at:road.nearest(x,z),bell:-1 };
+    });
+    function under(p,wall) {
+      return p.y<2.4 && Math.abs(p.x-wall.x)<=(wall.yaw ? .3 : 3.1) && Math.abs(p.z-wall.z)<=(wall.yaw ? 3.1 : .3);
+    }
+    return function update(t,distance,p) {
+      let index=0,lit=0;
+      const len = road.path.len;
+      for (const gate of gates) {
+        const { pos,south,at,sides } = gate;
+        const passed = (distance-at+1.5*len)%len-len/2;
+        const before = passed+d/2+warning, after = passed-d/2-2*pitch-2.5;
+        const closed = G.util.clamp(Math.min(before/(speed*swing),1-after/(speed*swing)),0,1);
+        const dx = Math.abs(p.x-pos.x), dz = Math.abs(p.z-pos.z);
+        const inside = p.y<2.4 && (south?dz:dx)<3 && (south?dx:dz)<=3.1;
+        if (closed && dx*dx+dz*dz<=225 && t>=gate.bell) {
+          G.fx.sfx('tick',gate,.75); gate.bell=t+.4;
+        }
+        for (const side of sides) {
+          const { wall,px,pz,yaw } = side;
+          stamp.position.set(px,1.1,pz);
+          stamp.rotation.set((closed-1)*PI/2,yaw,0,'YXZ'); stamp.updateMatrix();
+          arms.setMatrixAt(index++,stamp.matrix);
+          if (closed && t*3%1<.6) lights.setMatrixAt(lit++,stamp.matrix.makeTranslation(px,2.64,pz));
+          // 中の人には両側を開ける。下りた腕の真下に敵がいたら、その腕だけ待つ。
+          if (closed<1 || inside || under(p,wall) || G.enemy.list.some(e => e.alive && under(e.pos,wall))) {
+            if (side.col) { G.col.remove(side.col); side.col=null; }
+          } else if (!side.col) {
+            side.col = G.col.box(wall);
+          }
+        }
+      }
+      lights.count=lit; lights.visible=lit>0;
+      arms.instanceMatrix.needsUpdate = lights.instanceMatrix.needsUpdate = true;
+    };
+  }
+
+  function runTrain(G,models,road,gates) {
+    const T = G.THREE, { speed,pitch,h,w,d,low } = MAP.track.train, start = G.clock;
+    const { path,nearest } = road;
     const cars = [models.engine,models.coach,models.coach.clone()].map((mesh,i) => {
       mesh.name = 'train-'+i;
       const p = path.at(-i*pitch);
@@ -2115,16 +2369,40 @@
     });
     const smoke = new T.InstancedMesh(new T.SphereGeometry(1,8,5),
       new T.MeshBasicMaterial({color:0xfff6e3,transparent:true,opacity:.72,depthWrite:false}),4);
+    const lamp = part(G,models.engine,'headlight',new T.CircleGeometry(.45,10),
+      new T.MeshBasicMaterial({color:0xffec31}),0,1.86,2.24);
     models.engine.add(smoke);
-    const puff = new T.Object3D();
-    // 踏切の中心までの道のり。東・西は中心から北へ1mずれている。
-    const quarter = path.len/4;
-    const stops = [quarter+half+crossing,3*quarter+half-crossing,2*quarter+half];
-    return function update() {
+    const puff = new T.Object3D(), engine = { pos:models.engine.position };
+    let touch = -2, horn = -1;
+    return function update(p) {
       const t = G.clock-start, distance = t*speed;
       for (let i=0; i<cars.length; i++) {
-        const p = path.at(distance-i*pitch);
-        cars[i].set(p.x,0,p.z,p.yaw);
+        const q = path.at(distance-i*pitch);
+        cars[i].set(q.x,0,q.z,q.yaw);
+      }
+      const { x,z,yaw } = cars[0], s = Math.sin(yaw), c = Math.cos(yaw);
+      const a = (p.x-x)*s+(p.z-z)*c, b = (p.x-x)*c-(p.z-z)*s;
+      const at = p.y<2 && Math.hypot(p.x-x,p.z-z)<18 ? nearest(p.x,p.z) : -1;
+      const warn = at>=0 && (at-distance%path.len+path.len)%path.len<=15+d/2;
+      lamp.visible = warn && t*3%1<.6;
+      if (warn && t>=horn) { G.fx.sfx('go',engine,.85); horn=t+1; }
+      // 押され続けている間は再発しない。ガード・回避も本体に任せる。
+      if (p.y<2 && a>1 && a<d/2+.8 && Math.abs(b)<w/2+.4) {
+        if (t-touch>1) {
+          const sign = b<0 ? -1 : 1, k = .5/Math.hypot(.6,1);
+          G.enemy.area({ x:p.x-k*(.6*s+sign*c),y:p.y+.8,z:p.z-k*(.6*c-sign*s) },1,{ dmg:15,kb:12,up:4 });
+        }
+        touch=t;
+      }
+      // 兵も正面で押される。直線の終わりまで運ばれないよう、自分の足で横へ抜ける。
+      for (const e of G.enemy.list) {
+        if (!e.alive || e.name!=='ダンボール兵' || e.pos.y>=h) continue;
+        const u=e.pos.x-x, v=e.pos.z-z, front=u*s+v*c, side=u*c-v*s;
+        if (front>1 && front<d/2+.6 && Math.abs(side)<w/2+.55) {
+          const sign = side<0 ? -1 : 1;
+          e.data.trainUntil=G.clock+.15;
+          e.data.trainX=sign*c; e.data.trainZ=-sign*s;
+        }
       }
       for (let i=0; i<smoke.count; i++) {
         const age = (t+i/smoke.count)%1;
@@ -2133,105 +2411,50 @@
         puff.updateMatrix(); smoke.setMatrixAt(i,puff.matrix);
       }
       smoke.instanceMatrix.needsUpdate = true;
-      for (let i=0; i<gates.length; i++) {
-        const { arm,light } = gates[i];
-        const passed = (distance-stops[i]+path.len*1.5)%path.len-path.len/2;
-        const before = passed+d/2+warning, after = passed-d/2-(cars.length-1)*pitch;
-        const closed = G.util.clamp(Math.min(before/(speed*swing),1-after/(speed*swing)),0,1);
-        arm.rotation.x = (closed-1)*PI/2;
-        light.visible = closed>0 && t*3%1<.6;
-      }
+      gates(t,distance,p);
     };
   }
 
-  // 円弧は内外それぞれの半径で弦を作る。接点のレールを重ねない。
-  function buildTrack(G, materials) {
-    const { radius,crossing,fence,tower,corner,station,parked,train } = MAP.track, half = 19 - radius;
-    const layout = plan(MAP.track, 0, 0, 38, 38), group = layout.group(G, 'track');
-    const { box, solid, finish } = terrain(G, group, layout, materials), { colors, blocks } = materials;
-    function rail(x, z, a, len) {
-      box(x, .22, z, .19, .16, len, 0xe0aa54, a);
-      layout.box(G, { x, z, yaw: a, w: .19, d: len, h: .3, y0: .14 });
-    }
-    function tie(x, z, a) {
-      box(x, .07, z, 2.8, .14, .47, 0x51372e, a);
-      layout.box(G, { x, z, yaw: a, w: 2.8, d: .47, h: .14 });
-    }
-    const T = G.THREE, gates = [], models = trainModels(G);
-    const lamp = new T.Mesh(new T.SphereGeometry(.26,8,6),new T.MeshBasicMaterial({color:0xffed38}));
-    const slices = 10, turn = PI / (2 * slices);
-    for (let k = 0; k < 4; k++) {
-      // 直線は正確に90度ずつ向ける。sin(π) の丸め誤差で西の柵を横倒しにしない。
-      const a = k * PI / 2, c = [1,0,-1,0][k], s = [0,1,0,-1][k];
-      for (const r of [18.18, 19.82]) rail(c * r, -s * r, a, 2 * half);
-      for (let i = 0; i < 18; i++) {
-        const u = half * ((i + .5) / 9 - 1);
-        tie(19*c + u*s, -19*s + u*c, a);
-      }
-      for (let i = 0; i < slices; i++) {
-        const b = a + turn * (i + .5), x = half * (c - s), z = -half * (s + c);
-        tie(x + radius * Math.cos(b), z - radius * Math.sin(b), b);
-        for (const r of [radius - .82, radius + .82]) {
-          const d = r * Math.cos(turn / 2);
-          rail(x + d * Math.cos(b), z - d * Math.sin(b), b, 2 * r * Math.sin(turn / 2) - .012);
-        }
-      }
-      if (k === 1) continue;
-      // 東西と南に踏切。線路を横切る板、縞の標識と両側の柵。
-      const offset = k === 3 ? 0 : crossing;
-      solid(c*19, -s*19 + offset, s ? 5 : 4, s ? 4 : 5, .36, 0xbe8341, undefined, .31);
-      for (const side of [-1, 1]) {
-        const x = c*fence + s*side*3, z = -s*fence + c*side*3 + offset;
-        solid(x, z, .38, .38, 3.5, 0x303749);
-        for (let i = 0; i < 4; i++) box(x, .4 + i * .8, z, .42, .36, .42, 0xf2c230);
-        for (const tilt of [-1, 1]) box(x + c * tilt * .09, 3.45, z - s * tilt * .09,
-          .17, .26, 1.86, 0xffc33c, a, undefined, false, tilt * .76);
-        if (side===-1) {
-          const arm = new T.Group(), stripes = boxes(G,arm), light = lamp.clone();
-          arm.name = 'barrier-'+k;
-          arm.position.set(x-c*.36,1.34,z+s*.36); arm.rotation.order = 'YXZ'; arm.rotation.y = a;
-          for (let j=0; j<12; j++) stripes.box(0,0,.25+j*.5,.18,.24,.5,j%2 ? 0xffc32d : 0x273549);
-          stripes.finish();
-          light.position.set(x-c*.29,2.64,z+s*.29);
-          group.add(arm,light); gates.push({ arm,light });
-        }
-        if (k===0) continue;
-        for (let i = 0; i < 5; i++) {
-          if (k===2 && side===1 && i>=1 && i<=3) continue;
-          const u = side * (4.1 + 1.65 * i);
-          solid(c*fence + s*u, -s*fence + c*u + offset, s ? 1.65 : 1, s ? 1 : 1.65,
-            i % 2 ? 2.7 : 3.7, colors[(k + i) % 4], blocks);
-        }
-      }
-    }
-    // カーブの内側に短い積み木の塔。線路を空けたまま、城の四方に長い直線が通るのを防ぐ。
-    for (const x of [-tower, tower]) for (const z of [-tower, tower]) {
-      if (x>0 && z<0) continue; // 北東は、城の大きい塔が立っている
-      solid(x, z, 3.6, 3.6, 1.8, 0xe6aa3c, blocks);
-      solid(x, z, 3, 3, 3.8, 0x285790, blocks, 1.8);
-    }
-    // 北のカーブを示す積み木。
-    for (const x of [-corner, corner]) {
-      solid(x, -corner, 2, 2, 1.8, 0x875137, blocks);
-      solid(x, -corner, 2, 2, 3.8, x < 0 ? 0x2f9a57 : 0x2e63b8, blocks, 1.8);
+  function buildTrack(G,materials) {
+    const { station,parked,train,chair } = MAP.track;
+    const layout = plan(MAP.track,23,32,38,68), group = layout.group(G,'track');
+    const kit = terrain(G,group,layout,materials), {box,solid} = kit, {blocks} = materials;
+    const road = railway(G,group), models = trainModels(G);
+    const move = runTrain(G,models,road,crossings(G,group,kit,materials,road));
+    // 北東は城の大きい塔が立っている。
+    for (const [x,z] of [[9.6,33.6],[9.6,60.4],[36.4,60.4]]) {
+      solid(x,z,3.6,3.6,1.8,0xe6aa3c,blocks);
+      solid(x,z,3,3,3.8,0x285790,blocks,1.8);
     }
     const car = models.coach.clone();
-    car.rotation.y = PI/2; car.scale.y = parked.h/train.h;
-    car.position.set(parked.x-MAP.track.x,0,parked.z-MAP.track.z);
+    car.scale.y = parked.h/train.h;
+    car.position.set(parked.x,0,parked.z);
     group.add(car);
-    box(car.position.x,.21,car.position.z,train.d-.15,.42,train.w-.26,0x71402a);
-    G.col.box({ x:parked.x,z:parked.z,w:train.d,d:train.w,h:parked.h,ledge:true });
+    box(parked.x,.21,parked.z,train.w-.26,.42,train.d-.15,0x71402a);
+    G.col.box({ x:parked.x,z:parked.z,w:train.w,d:train.d,h:parked.h,ledge:true });
 
-    const { w,d,h } = station, x = station.x-MAP.track.x, z = station.z-MAP.track.z;
+    const { w,d,h,x,z } = station;
     solid(x,z,w,d,h,0x287692,blocks);
     box(x,h-.22,z,w+.06,.4,d+.06,0xffbb26);
-    for (const sign of [-1,1]) box(x,h+.024,z+1.12+sign*.27,.18,.04,.99,0x65ffd7,PI/2+sign*.76);
-    const chest = buildChest(G,group,box,layout,{ ...station.chest,
-      x:station.chest.x-MAP.track.x,z:station.chest.z-MAP.track.z },h);
-    finish();
-    const update = runTrain(G,models,gates);
-    update();
-    return { group, layout, update, chest };
+    for (const sign of [-1,1]) {
+      box(x,h+.024,z+1.12+sign*.27,.18,.04,.99,0x65ffd7,PI/2+sign*.76);
+      // 列車から見える横木の手前の面に、上を向いた矢印。
+      box(30.6+sign*.2,3.85,-4.474,.05,.13,.61,0x65ffd7,PI/2,kit.plain,false,sign*.75);
+    }
+    const chest = buildChest(G,group,box,layout,station.chest,h);
+    const beam = new G.THREE.Group(), batch = boxes(G,beam);
+    beam.name='chair'; group.add(beam);
+    const extra = buildChest(G,beam,batch.box,WORLD,chair,3.9);
+    batch.finish();
+    const drawer = buildTunnel(G,group,kit);
+    kit.finish();
+    function update(p) {
+      move(p);
+      beam.visible = Math.hypot(p.x-chair.x,p.z-chair.z)<=35;
+      if (G.player.ground) extra.check(p);
+      return drawer(p) || (G.clock<extra.until ? 'たからばこを あけた！' : '');
+    }
+    return { group,layout,update,chest };
   }
 
   function buildShelf(G, materials) {
@@ -2373,7 +2596,7 @@
     return { group, contains, checkpoint, hint, update:rope.update };
   }
 
-  function buildChest(G,group,box,layout,{x,z,radius,heal,full},y) {
+  function buildChest(G,group,box,layout,{x,z,radius,heal,full},y,hidden=false) {
     const lid = new G.THREE.Group(), batch = boxes(G,lid);
     const size = full ? 1.3 : 1;
     lid.name = group.name+'-lid'; lid.position.set(x-.5*size,y+.56*size,z); group.add(lid);
@@ -2387,9 +2610,11 @@
     batch.box(1,.01,0,.16,.3,.25,0xffcc42);
     batch.finish();
     layout.box(G,{x,z,w:size,d:1.45*size,y0:y,h:y+.56*size});
-    const target = G.radar.add({x:layout.X(x),y:y+.5,z:layout.Z(z)});
+    const target = {x:layout.X(x),y:y+.5,z:layout.Z(z)};
+    if (!hidden) G.radar.add(target);
     return {
       until: 0,
+      reveal() { G.radar.add(target); },
       check(p) {
         if (this.until || Math.abs(p.y-y)>.7 || Math.hypot(p.x-target.x,p.z-target.z)>radius) return;
         this.until = G.clock+2;
@@ -4203,7 +4428,8 @@
   function showEnemy(e, dist, G) {
     const m = e.mesh, range = Math.hypot(dist, e.pos.y - G.player.pos.y);
     m.visible = (!e.data.room || e.data.room.visible) && !e.data.hidden && range <= Math.min(MAP.maze.range + 10, G.scene.fog.far + 20);
-    const close = range < 24 && !e.data.quiet;
+    // 列車と番人が一緒に見える全景でも、近くの敵に影や輪郭線を使う余裕を残す。
+    const close = range < 20 && !e.data.quiet;
     if (m.close === close) return;
     m.close = close;
     for (const outline of m.outlines) outline.visible = close;
@@ -4250,7 +4476,9 @@
         e.state = 'idle'; d.cool = .4 + 1.4;
       }
     } else {
-      if (!returnHome(e, dt, 3.2)) {
+      if (G.clock < d.trainUntil) {
+        walk(e, e.pos.x+d.trainX, e.pos.z+d.trainZ, 3.2, dt);
+      } else if (!returnHome(e, dt, 3.2)) {
         if ((d.bed || (!d.give && dist <= 12)) && G.enemy.sees(e, p)) {
           let active = 0;
           for (const other of d.squad) if (other.alive && other.data.swing > 0) active++;

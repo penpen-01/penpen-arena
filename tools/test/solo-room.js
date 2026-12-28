@@ -181,7 +181,7 @@ if (require.main === module) room(async (page, ok) => {
     const edges = await page.evaluate(() => {
       const G = PenGame;
       return [
-        [-28, 38, -1, 0, -31.5], [57, 12, 1, 0, 59.5], [5.5, 16, 0, -1, 12.68],
+        [-28, 38, -1, 0, -31.5], [57, 12, 1, 0, 59.5], [16, 14.5, 0, -1, 12.7],
         [29, -9, 0, -1, -13.5], [86, 58, 1, 0, 89.5],
         [16.5, 9, 0, 1, 11.5, 12], [-1, 98.8, 0, 1, 99.5], [-37, 95, 0, 1, 99.5],
       ].map(([x, z, dx, dz, boundary, y = 0]) => {
@@ -200,16 +200,26 @@ if (require.main === module) room(async (page, ok) => {
       __walk(29, -2);
       const seat = G.col.ceilAt(P.pos.x, P.pos.z, P.pos.y);
       __step(120, -1);
-      const inside = P.pos.toArray();
+      // 線路の上は東の口からトンネルへ。まくら木の上を通って戻る。
+      const tunnel = P.pos.toArray();
       __walk(36, -2);
+      const track = P.pos.toArray();
+      // 南に寄れば、以前と同じく右の脚の間から引き出しの側板まで歩ける。
+      __walk(36, .8); __walk(29, .8);
+      __step(120, -1);
+      const inside = P.pos.toArray();
+      __walk(36, .8);
       const outside = P.pos.toArray();
       const Q = __start(-26, 3.5);
       __walk(-16, 3.5);
       const under = Q.pos.toArray();
       // 落ちたあとは奥の板の左端を回り込み、右の脚の間から外へ。
       __walk(-21.7, 0); __walk(-21.7, -8.2); __walk(25, -8.2);
-      return { seat, back: G.col.ceilAt(33, -2, 7.2), inside, outside, under, exit: Q.pos.toArray() };
+      return { seat, back: G.col.ceilAt(33, -2, 7.2), tunnel, track, inside, outside, under, exit: Q.pos.toArray() };
     });
+    ok(furniture.tunnel[0] < 16.3 && furniture.tunnel[1] === .14 &&
+      furniture.track[0] > 35.8 && furniture.track[1] === .14,
+      'いすの下からまくら木の上を歩いてトンネルに入り、同じ道を戻れる', furniture);
     ok(furniture.seat === 5.7 && furniture.back === 10.2 && furniture.inside[0] === 19 &&
       furniture.inside[1] === 0 && furniture.outside[0] > 35.8 && furniture.outside[1] === 0,
       'いすの下をくぐり、右の脚の間から引き出しの横まで入って戻れる', furniture);

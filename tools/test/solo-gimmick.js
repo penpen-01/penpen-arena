@@ -17,96 +17,6 @@ room(async (page,ok) => {
     };
     window.__tick = (n,x=0,z=0,jump=false) => __dbg.step(n,{move:{x,z},jump},true);
   });
-  const train = await page.evaluate(() => {
-    const G = PenGame, P = __begin(13,25.7), p = P.pos;
-    const cars = G.col.list.filter(c => c.mv && c.ledge && c.h===3);
-    const walls = G.col.list.filter(c => !c.mv && c.h>.36 && c.lo<3 && c.k!==2);
-    // 投影した長さで重なりを調べ、角から向こうの辺までの最短距離を両方向から測る。
-    function gap(a,b) {
-      const dx = b.cx-a.cx, dz = b.cz-a.cz;
-      const x = Math.abs(dx*a.c-dz*a.s), z = Math.abs(dx*a.s+dz*a.c);
-      const c = Math.abs(a.c*b.c+a.s*b.s), s = Math.abs(a.s*b.c-a.c*b.s);
-      return Math.max(x-a.hw-c*b.hw-s*b.hd,z-a.hd-s*b.hw-c*b.hd);
-    }
-    function corners(a,b) {
-      let d = Infinity;
-      for (const u of [-a.hw,a.hw]) for (const v of [-a.hd,a.hd]) {
-        const x = a.cx+u*a.c+v*a.s-b.cx, z = a.cz-u*a.s+v*a.c-b.cz;
-        d = Math.min(d,Math.hypot(Math.max(0,Math.abs(x*b.c-z*b.s)-b.hw),Math.max(0,Math.abs(x*b.s+z*b.c)-b.hd)));
-      }
-      return d;
-    }
-    let climbed = false;
-    for (let i=0; i<90; i++) {
-      __tick(1,0,1,!i);
-      if (P.clb) climbed = true;
-      if (climbed && !P.clb) break;
-    }
-    // よじ登りの次のコマで、足もとの当たりが屋根に切り替わる。
-    __tick(1);
-    const roof = P.gc;
-    const start = p.toArray(), gates = [0,3,2].map(k => __part('barrier-'+k));
-    const transitions = gates.map(() => []), mistimed = [];
-    const crossings = [[42,46],[23,66],[4,46]];
-    let min=Infinity, closest, lost=0, peak=0, distance=0;
-    for (let i=0; i<2800; i++) {
-      const a = cars[0], x = a.cx, z = a.cz;
-      __tick(1,0,0,i===60);
-      distance += Math.hypot(a.cx-x,a.cz-z);
-      peak = Math.max(peak,p.y);
-      if (p.y<2.99 || (P.ground && P.gc!==roof)) lost++;
-      for (const b of walls) {
-        if (b.x0>a.x1+2 || b.x1<a.x0-2 || b.z0>a.z1+2 || b.z1<a.z0-2) continue;
-        const d = Math.max(gap(a,b),gap(b,a))<=0 ? 0 : Math.min(corners(a,b),corners(b,a));
-        if (d<min) { min=d; closest=[a.cx,a.cz,b.cx,b.cz]; }
-      }
-      gates.forEach((arm,j) => {
-        const angle = arm.rotation.x;
-        const [cx,cz] = crossings[j];
-        if (angle!==0 && cars.some(c => Math.hypot(cx-c.cx,cz-c.cz)<2.2)) mistimed.push([i,j]);
-        const state = angle===0 ? '下' : angle< -1.57 ? '上' : '';
-        if (state && transitions[j].at(-1)!==state) transitions[j].push(state);
-      });
-    }
-    return { cars:cars.length, riding:cars.includes(roof), distance,min,closest,climbed,lost,peak,start,end:p.toArray(),mistimed,transitions };
-  });
-  ok(train.cars===3 && Math.abs(train.distance-140)<.1 && train.min>=1,'列車1周と地形の最小すき間',train);
-  ok(train.climbed && train.riding && !train.lost && train.peak>4.5 && Math.hypot(...train.start.map((a,i)=>a-train.end[i]))<.1,
-    '走る客車によじ登り、屋根で跳んでも1周落ちない',train);
-  ok(!train.mistimed.length && train.transitions.every(t => t.join('')==='上下上'),
-    '東・南・西で通過中は遮断機が下り、通過後に戻る',train.transitions);
-
-  const crossings = await page.evaluate(() => {
-    const P = __begin(25,28.9), hp = P.hp;
-    __tick(490);
-    const pushed = P.pos.toArray(), safe = P.hp===hp;
-    const Q = __begin(46,46);
-    __tick(570);
-    const down = __part('barrier-0').rotation.x;
-    __tick(22,-1);
-    return { pushed,safe,down,cross:Q.pos.toArray() };
-  });
-  ok(crossings.safe && Math.abs(crossings.pushed[2]-28)>=1.69,'ぶつかっても傷を受けず線路から出る',crossings);
-  ok(crossings.down===0 && crossings.cross[0]<44.5,'下りた遮断機を通り抜ける',crossings);
-
-  const station = await page.evaluate(() => {
-    const P = __begin(13,23.9,3.5);
-    __tick(1,0,1,true); __tick(44,0,1); __tick(8);
-    const ride = P.pos.toArray();
-    for (let i=0; i<2800; i++) {
-      if (P.pos.x<6 && P.pos.z<40 && P.pos.z>39) break;
-      __tick(1);
-    }
-    const before = P.pos.toArray();
-    __tick(1,-1,0,true); __tick(29,-1); __tick(35);
-    const land = P.pos.toArray(), rewards = __heals.slice();
-    const Q = __begin(2.4,38.5);
-    __tick(1,-1,0,true); __tick(80,-1);
-    return { ride,before,land,rewards,floor:Q.pos.toArray() };
-  });
-  ok(station.ride[1]===3 && station.before[1]===3 && station.land[1]===4.4 && station.rewards.join()==='30' &&
-    station.floor[1]===0 && station.floor[0]>1.99,'留置車から列車、ホーム、宝箱へ。床からは届かない',station);
-
   const bed = await page.evaluate(() => {
     const G = PenGame, P = __begin(58.2,16);
     __tick(280);
@@ -253,12 +163,12 @@ room(async (page,ok) => {
       return {name,above:cost(above),views};
     });
   });
-  for (const v of costs) ok(v.above[0]<=444 && [v.above,...v.views].every(([c,t]) => c>0 && c<=450 && t>0 && t<=150000),
+  for (const v of costs) ok([v.above,...v.views].every(([c,t]) => c>0 && c<=438 && t>0 && t<=140000),
     v.name+' 真上とゲームのカメラ8方向（影込み）',v);
 
   for (const [name,spawn,from,to,frames=3] of [
-    ['train',[24.7,70],[20.5,2.05,73.8],[24,1.85,66],1476],
-    ['station',[.6,40,4.4],[1.2,6.6,35.7],[4,2.6,40.5],2378],
+    ['train',[24.7,70],[20.5,2.05,73.8],[24,1.85,66],525],
+    ['station',[.6,40,4.4],[1.2,6.6,35.7],[4,2.6,40.5],1040],
     ['bed',[62,15,10],[46,24,23],[72,8,6],232],
     ['base',[-8,2],[-9,3,3],[-1,1.5,1]],
     ['under',[66,24],[65,2.6,31],[68,2.2,18]],

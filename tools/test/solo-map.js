@@ -11,6 +11,8 @@ room(async (page, ok) => {
     for (let i=0; i<180; i++) __step(1);
     const respawns = PenGame.enemy.list.filter(e => e.alive && !(e.pos.y>11 && e.pos.x>19 && e.pos.x<37) && !(e.pos.y>25 && e.pos.x>72)).length; // 城の隊長たち3体と タンスの大将は、始まる前は攻撃が効かない
     __start(-16.5, 35);
+    // 東の踏切が開き、列車が工事現場を離れてから常設の通路を測る。
+    __step(1620);
     __dbg.camTick(1);
     const G = PenGame, root = G.solo.root;
     // 50cm方眼。棚の上の板や机の天板を、下の床を埋める物として数えない。
@@ -228,15 +230,15 @@ room(async (page, ok) => {
 
   const walks = await page.evaluate(() => {
     // 戦闘を省き、定規の着地点から各広場へ別々に歩く。途中でジャンプは使わない。
-    const north = [[-10,32],[1.4,32],[1.4,24.8],[14,24.8]];
+    const north = [[-10,32],[1.4,32],[1.4,27.6],[14,27.6]];
     const forest = [[-16,44],[-15,46],[-13.5,50]];
     const books = [...forest,[-13.5,66],[-12.75,68],[-12.75,76],[-6,76]];
     const paths = {
-      town:[...north,[30,24.8],[44.4,24.5],[44.4,13]],
+      town:[...north,[30,27.6],[43.6,24.5],[43.6,9.5]],
       grove:forest,
       books,
       studio:[...books,[-6,81],[-2,86],[12.5,86],[12.5,79],[30,79]],
-      site:[...north,[45.5,24.8],[45.5,27],[45.5,32.5],[55,32.5]],
+      site:[...north,[43.6,27.6],[45.5,27],[45.5,32.5],[55,32.5]],
     };
     return Object.entries(paths).map(([key,path]) => {
       const G = PenGame, P = __start(-16.5,35), t = __dbg.clock;
@@ -251,8 +253,8 @@ room(async (page, ok) => {
   const jumps = await page.evaluate(() => {
     const G = PenGame;
     // 床から縁をつかみ、同じ地区の次の台に跳び移る。
-    const upper = [[38,1,4,5,45],[-11,18,3.5,3,-4.5],[-17.7,70.5,5,4,-9],
-      [19,76,5,1.6,27],[49,29,4,4,56]].map(([x,z,w,d,to]) => {
+    const upper = [[26.4,21,7.6,3.2,20,18],[-11,18,3.5,3,-4.5],[-17.7,70.5,5,4,-9],
+      [19,76,5,1.6,27],[49,29,4,4,56]].map(([x,z,w,d,to,tz]) => {
       const dir = x<0 ? 1 : -1;
       const P = __start(x,z-dir*(d/2+1.5));
       G.enemy.clear();
@@ -264,11 +266,14 @@ room(async (page, ok) => {
       }
       const first = P.pos.y;
       if (!climb) return [x,false,first];
-      __walk(x+w/2-.45,z);
+      const side = Math.sign(to-x);
+      __walk(x+side*(w/2-.45),tz ? z-1 : z);
       // 葉の段を下りたときは、足が着いてから次の木へ跳ぶ。
       for (let i=0; i<16 && !P.ground; i++) __step(1);
-      __step(1,1,0,true); __step(47,1);
-      return [x,climb,first,P.pos.x>=to-w/2 && P.ground,P.pos.y];
+      const dx = tz ? -.88 : 1, dz = tz ? -.47 : 0;
+      __step(1,dx,dz,true); __step(47,dx,dz);
+      const landed = tz ? Math.abs(P.pos.x-to)<2.5 && Math.abs(P.pos.z-tz)<2 && P.pos.y===3.1 : P.pos.x>=to-w/2;
+      return [x,climb,first,landed && P.ground,P.pos.y];
     });
     // 幹の横（葉の真下）を歩く。跳ぶと下の葉が天井になる。
     const passes = [[-12,43,false],[-8,36,false],[-8,36,true]].map(([x,z,jump]) => {
@@ -395,14 +400,15 @@ room(async (page, ok) => {
   ok(walls.every(([x,z,locked]) => locked && (x < 51 || z < 59)), '外から門・壁・タンスを越えて扉に行けない', walls);
   const crossings = await page.evaluate(() => {
     const G = PenGame;
-    return [[0,46,1,0],[46,46,-1,0],[23,71,0,-1]].map(([x,z,dx,dz]) => {
+    return [[0,46,1,0],[46,46,-1,0],[23,71,0,-1],[46,9,-1,0]].map(([x,z,dx,dz]) => {
       const P = __start(x,z);
       G.enemy.clear();
-      __step(80,dx,dz);
+      if (x===46 && z===46) __step(300); // 先頭が近い東だけ、開くまで待つ
+      __dbg.step(80,{move:{x:dx,z:dz}},true);
       return (P.pos.x-x)*dx + (P.pos.z-z)*dz;
     });
   });
-  ok(crossings.every(d => d > 7), '西・東・南の踏切を歩いて渡れる', crossings);
+  ok(crossings.every(d => d > 7), '西・東・南・街の開いた踏切を歩いて渡れる', crossings);
 
   await page.evaluate(require('./solo-climb.js'));
   const climb = await page.evaluate(() => {
