@@ -4428,7 +4428,8 @@
   function showEnemy(e, dist, G) {
     const m = e.mesh, range = Math.hypot(dist, e.pos.y - G.player.pos.y);
     m.visible = (!e.data.room || e.data.room.visible) && !e.data.hidden && range <= Math.min(MAP.maze.range + 10, G.scene.fog.far + 20);
-    const close = range < 24 && !e.data.quiet;
+    // 列車と番人が一緒に見える全景でも、近くの敵に影や輪郭線を使う余裕を残す。
+    const close = range < 20 && !e.data.quiet;
     if (m.close === close) return;
     m.close = close;
     for (const outline of m.outlines) outline.visible = close;
