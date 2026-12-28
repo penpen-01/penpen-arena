@@ -167,7 +167,8 @@
       parked:{ x:10.8, z:24.5, h:3.5 },
       sill:4.2, // 翼の三段ジャンプに、レールと歩ける段差 0.4m を足しても届かない高さ
       drawer:{ x:12.4, z:9.4, radius:1.7, heal:30 },
-      chair:{ x:29, z:-5.7, radius:1.7, heal:30 },
+      // いすの下のホーム。屋根（3m）より少し低いので、座面に頭をぶつけても乗れる。床からはふつうのジャンプ（約2.4m まで）では届かない。
+      chair:{ x:29, z:-5.7, radius:1.7, heal:30, deck:{ x:28.8, z:-5.38, w:8.2, d:2.16, h:2.8 } },
       station:{ x:.45, z:38.6, w:2.1, d:8.2, h:4.4, chest:{ x:.43, z:37.2, radius:1.7, heal:30 } } },
     arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20 },
     rug: { x: 71, z: 80, r: 14, goal: 2.5 },
@@ -482,7 +483,7 @@
     furniture(0, -6, 41, 1, 0, base, 0x4d3026);
     // 裏板は部屋の壁まで。奥の板との間は両脇から通り抜けられる。
     furniture(0, -12.5, 46, 3, 0, base, 0x80502f);
-    furniture(11, 3.2, 15, 17, 6.6, base, 0x563126);
+    furniture(11, 3.2, 15, 17, 6.6, base, 0x563126, true); // 影を落とす（下の隠し部屋に日が差さない）
     furniture(11,11.9,14.6,.56,7.31,base-.11,0xb37540);
     furniture(11,12.24,4,.32,8.72,9.28,0x74402a);
     box(11,9.15-TOP,12.45,3.7,.44,.25,0xd29853);
@@ -506,10 +507,19 @@
     box(b.x-.52,2.27-TOP,b.z,.08,1.55,1.65,0x173e44);
     box(b.x-.57,2.38-TOP,b.z,.03,.94,.13,0xffedb9);
     for (const sign of [-1,1]) box(b.x-.58,2.01-TOP,b.z+sign*.24,.03,.14,.78,0xffedb9,0,plain,false,-sign*.75);
-    furniture(29,-5.5,7,2,3.5,3.9,0x985635);
-    // 翼で跳んでから横に動いても、床から乗れないように木のふちを付ける。
-    for (const z of [-4.6,-6.4]) furniture(29,z,7,.2,3.9,MAP.track.sill,0xd39854);
-    for (const x of [25.6,32.4]) furniture(x,-5.5,.2,1.6,3.9,MAP.track.sill,0xd39854);
+    // いすの下のホーム。駅と同じ黄色い帯と緑の矢印で「ここへ跳べる」を伝える。奥と東の手すりは、跳びすぎて落ちないため。
+    const { x:dx,z:dz,w:dw,d:dd,h:dh } = MAP.track.chair.deck, front = dz+dd/2;
+    furniture(dx,dz,dw,dd,dh-.42,dh,0xa9683b);
+    for (let i=-3; i<=3; i++) box(dx+i*dw/7,dh+.012-TOP,dz,.04,.024,dd,0x7a4426);
+    // ふちの黄色い帯。上の面にも細く回して、ななめから見ても線でつながって見えるようにする。
+    box(dx,dh-.17-TOP,front,dw+.06,.44,.06,0xffbb26);
+    box(dx,dh+.03-TOP,front-.1,dw+.06,.06,.24,0xffbb26);
+    box(dx-dw/2,dh-.17-TOP,dz,.06,.44,dd+.06,0xffbb26);
+    furniture(dx,dz-dd/2+.1,7,.2,dh,dh+.75,0xd39854);
+    furniture(dx+dw/2-.1,front-.65,.2,1.3,dh,dh+.75,0xd39854);
+    for (const x of [-3.1,3.1]) box(dx+x,dh-.72-TOP,dz+.25,.3,.62,1.5,0x7a4426);
+    for (const x of [-2.6,2.4]) for (const sign of [-1,1])
+      box(dx+x+sign*.4,dh+.045-TOP,dz+.15,.26,.04,1.3,0x65ffd7,sign*.76);
     // いすの座面の下も、背もたれと座面の間も通れる。
     for (const x of [25, 33]) for (const z of [-6, 2]) {
       furniture(x, z, 1, 1, 0, 6.3, 0x80502f, true);
@@ -2102,14 +2112,85 @@
     return { engine:model(true), coach:model(false) };
   }
 
+  // 隠し部屋の電球と、その光。横穴（わくの内がわ）を通った光だけが、トンネルの向かいの壁に落ちる。
+  // 光は「うしろの色 ×（1＋明るさ）」で重ねるので、板の継ぎ目や鉛筆がそのまま見える。光（Light）もテクスチャも足さない。
+  function drawerLamp(G,group) {
+    const T = G.THREE, { sill } = MAP.track, at = new T.Vector3(15.3,5.55,6.7), cord = 1.05;
+    const lit = new T.Group(), pos = [], nor = [], out = [];
+    lit.name = 'drawer-light'; group.add(lit);
+    // 四角い面を1枚。o は角、u・v は辺。through＝1 は横穴ごしに照らされる面。
+    function face(o,u,v,through) {
+      const a = new T.Vector3(...o), b = a.clone().add(new T.Vector3(...u)), d = a.clone().add(new T.Vector3(...v)), c = b.clone().add(d).sub(a);
+      const n = b.clone().sub(a).cross(d.clone().sub(a)).normalize();
+      // 2枚重ねて、明るさを（1＋明るさ）の2乗まで上げる。
+      for (let k=0; k<2; k++) for (const p of [a,b,c,a,c,d]) { pos.push(p.x,p.y,p.z); nor.push(n.x,n.y,n.z); out.push(through); }
+    }
+    face([4.69,0,11.7],[0,0,-16.01],[0,6.6,0],1);
+    face([4.69,0,-4.31],[13.1,0,0],[0,6.6,0],1);
+    face([4.69,6.59,-4.31],[13.1,0,0],[0,0,16],1);
+    face([9.77,.16,11],[0,0,-5.97],[0,6.4,0],0);
+    face([14.03,.16,.82],[3.75,0,0],[0,6.4,0],0);
+    face([17.78,.16,.82],[0,0,10.16],[0,6.4,0],0);
+    face([13.7,.16,10.98],[-3.93,0,0],[0,6.4,0],0);
+    face([17.78,3.5,10.98],[-4.08,0,0],[0,3.1,0],0);
+    face([9.77,.16,10.98],[8.01,0,0],[0,0,-10.16],0);
+    for (const deg of [15,45,75]) {
+      const s = Math.sin(deg*PI/180), c = Math.cos(deg*PI/180);
+      face([14-4.08*s-1.08*c,.16,5-4.08*c+1.08*s],[2.16*c,0,-2.16*s],[0,sill-.16,0],0);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+    geo.setAttribute('through',new T.Float32BufferAttribute(out,1));
+    const from = { value:at.clone() };
+    const wash = new T.Mesh(geo,new T.ShaderMaterial({
+      uniforms:{ from, sill:{ value:sill } }, transparent:true, depthWrite:false, side:T.DoubleSide,
+      blending:T.CustomBlending, blendSrc:T.DstColorFactor, blendDst:T.OneFactor,
+      vertexShader:`attribute float through; varying vec3 p, n; varying float k;
+        void main() { p = (modelMatrix*vec4(position,1.)).xyz; n = normal; k = through; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader:`uniform vec3 from; uniform float sill; varying vec3 p, n; varying float k;
+        void main() {
+          vec3 d = p-from; float r = length(d), g = max(dot(n,-d)/r,0.);
+          if (k>.5) {
+            // 横穴は、(14,5) から 4.35m の円の4分の1。光の線が円を出る所の高さと左右で、通るかを決める。
+            vec2 o = from.xz-vec2(14.,5.), h = d.xz;
+            float a = dot(h,h), b = dot(o,h), t = (-b+sqrt(max(b*b-a*(dot(o,o)-18.9),0.)))/a;
+            vec3 q = from+d*t; float e = .07;
+            g = (.35+.65*g)*smoothstep(-e,e,q.y-sill-.02)*smoothstep(-e,e,6.34-q.y)*smoothstep(-e,e,13.93-q.x)*smoothstep(-e,e,4.88-q.z)*step(t,1.);
+            g *= 1.3/(1.+r*r*.004);
+          } else g = (.25+.75*g)*1.02/(1.+r*r*.035);
+          // 木の色は赤が強いので、緑と青を多めに持ち上げて、電球の黄色みにする。
+          gl_FragColor = vec4(min(vec3(.56,.8,.74)*g,1.),1.);
+        }` }));
+    wash.renderOrder = -1; lit.add(wash); // 煙より先に描く（煙まで明るくしない）
+    // コードと口金は1つにまとめる。電球とにじみは光る色。
+    const hang = new T.Group(), dark = 0x39271f;
+    hang.position.set(at.x,at.y+cord,at.z); lit.add(hang);
+    hang.add(new T.Mesh(painted(T,[[new T.CylinderGeometry(.025,.025,cord-.3,5),dark,0,-(cord-.3)/2,0],
+      [new T.CylinderGeometry(.13,.16,.3,8),0xd9a441,0,-cord+.36,0],[new T.CylinderGeometry(.2,.2,.05,8),dark,0,-.02,0]],'color'),
+      G.util.M(0xffffff,{ vertexColors:true })));
+    const bulb = new T.Mesh(new T.SphereGeometry(.24,10,8),new T.MeshBasicMaterial({ color:0xfff2c4, fog:false }));
+    bulb.position.y = -cord; bulb.scale.y = 1.15; hang.add(bulb);
+    const halo = new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({ transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+      vertexShader:'varying vec2 q; void main() { q = position.xy*2.; vec4 c = modelViewMatrix*vec4(0.,0.,0.,1.); c.xy += position.xy*3.4; c.z += .3; gl_Position = projectionMatrix*c; }',
+      fragmentShader:'varying vec2 q; void main() { float a = max(1.-length(q),0.); gl_FragColor = vec4(vec3(1.,.72,.32)*(a*a*.55+a*a*a*a*.5),1.); }' }));
+    halo.position.y = -cord; halo.frustumCulled = false; hang.add(halo);
+    // 電球は少しゆれて、壁の光もいっしょに動く。近くにいるときだけ描く。
+    return function update(p) {
+      lit.visible = p.y<9 && Math.hypot(p.x-9,p.z-3)<30;
+      if (!lit.visible) return;
+      const t = G.clock, w = .1;
+      hang.rotation.set(w*.6*Math.sin(t*1.9),0,w*Math.sin(t*2.3));
+      from.value.set(hang.position.x+cord*Math.sin(hang.rotation.z),at.y,hang.position.z-cord*Math.sin(hang.rotation.x));
+    };
+  }
+
   // 引き出しの下二段。曲がり角の内側だけ、壁の上を横穴にする。
   function buildTunnel(G,group,{box,plain}) {
-    const T = G.THREE, glow = new T.MeshBasicMaterial({color:0xffffff});
-    const { sill } = MAP.track;
-    const oak = 0xa06139, trim = 0xd39854, honey = 0xffdd54;
+    const T = G.THREE, { sill } = MAP.track, oak = 0xa06139, trim = 0xd39854;
     function wall(x0,x1,z0,z1,y0=0,h=6.6) {
       const x=(x0+x1)/2, z=(z0+z1)/2, w=x1-x0, d=z1-z0;
-      box(x,(y0+h)/2,z,w,h-y0,d,oak);
+      box(x,(y0+h)/2,z,w,h-y0,d,oak,0,plain,true); // 影を落とす（部屋の中に日が差さない）
       G.col.box({ x,z,w,d,y0,h });
     }
     wall(3.5,4.5,-5.3,11.7);
@@ -2124,21 +2205,19 @@
       const x=14-4.35*s, z=5-4.35*c;
       box(x,sill/2,z,2.5,sill,.5,oak,yaw);
       G.col.box({ x,z,w:2.5,d:.5,h:sill,yaw });
-      for (const y of [sill-.11,6.5]) box(x,y,z,2.52,.2,.56,honey,yaw,glow);
-      box(x,sill-.36,z,2.51,.3,.53,trim,yaw);
+      // 横穴の木のわく：下の台・その下の細い板・上の板。
+      box(x,sill-.07,z,2.6,.18,.7,trim,yaw);
+      box(x,sill-.24,z,2.55,.16,.58,0x8a5230,yaw);
+      box(x,6.47,z,2.6,.26,.62,trim,yaw);
     }
-    // 光の筋が壁から天井を伝い、横穴のふちにつながる。
-    for (const [x,z] of [[9.24,5],[14,.25]]) box(x,(sill+6.6)/2,z,.14,6.6-sill,.14,honey,0,glow);
+    box(9.5,(sill+6.6)/2,4.98,.64,6.6-sill,.18,trim);
+    box(14.02,(sill+6.6)/2,.52,.18,6.6-sill,.66,trim);
     for (const y of [.35,2.9,5.94]) {
       box(4.53,y,3.55,.09,.18,16.1,trim);
       box(11.5,y,-4.47,14,.18,.09,trim);
     }
     for (const z of [-2,1.6,5.2,8.8]) box(4.51,3.3,z,.045,6.6,.07,0x753f29);
     for (const x of [6.5,10,13.5,17]) box(x,3.3,-4.49,.07,6.6,.045,0x753f29);
-    for (const [x,w] of [[6.9,.2],[7.55,.73],[8.3,.14]]) {
-      box(x,4.95,-4.38,w,3.25,.05,honey,0,glow);
-      box(x+1.74,6.55,-1.21,w,.055,7.38,honey,.50,glow);
-    }
     // 木のさんに挟まった色えんぴつ。
     for (const [z,color] of [[5,0x288578],[9,0x2e63b8]]) {
       box(4.58,1.95,z,.14,.29,3.2,color,0,plain,false,.22);
@@ -2156,9 +2235,9 @@
     const leaf = new T.Group(), panel = boxes(G,leaf);
     leaf.name='drawer-exit'; leaf.position.set(16.05,0,12.2); group.add(leaf);
     function face(draw,x,y,z) {
-      draw(x,y,z,4.5,3.38,.28,0xb37540);
-      draw(x,y,z+.27,1.8,.48,.32,0x74402a);
-      draw(x,y+.1,z+.46,1.74,.37,.16,trim);
+      draw(x,y,z,4.5,3.38,.28,0xb37540,0,undefined,true);
+      draw(x,y,z+.27,1.8,.48,.32,0x74402a,0,undefined,true);
+      draw(x,y+.1,z+.46,1.74,.37,.16,trim,0,undefined,true);
     }
     for (const x of [11.45,16.05]) face(box,x,5.4,12.06);
     face(box,11.45,1.69,12.06);
@@ -2183,10 +2262,12 @@
     }
     const chest = buildChest(G,room,draw,WORLD,MAP.track.drawer,0,true);
     inside.finish();
+    const lamp = drawerLamp(G,group);
     let found=false, until=0, opening=null, open=false;
     return function update(p) {
       room.visible = p.y<7 && ((p.x>3 && p.x<19 && p.z>-5.3 && p.z<12.3) ||
         (opening!==null && Math.hypot(p.x-16,p.z-12)<18));
+      lamp(p);
       if (!found && p.y<sill && p.x>9.75 && p.x<17.8 && p.z>.8 && p.z<11 &&
           (p.x>=14 || p.z>=5 || Math.hypot(p.x-14,p.z-5)<4.1)) {
         found=true; until=G.clock+2; chest.reveal();
@@ -2438,13 +2519,11 @@
     box(x,h-.22,z,w+.06,.4,d+.06,0xffbb26);
     for (const sign of [-1,1]) {
       box(x,h+.024,z+1.12+sign*.27,.18,.04,.99,0x65ffd7,PI/2+sign*.76);
-      // 列車から見える横木の手前の面に、上を向いた矢印。
-      box(30.6+sign*.2,3.85,-4.474,.05,.13,.61,0x65ffd7,PI/2,kit.plain,false,sign*.75);
     }
     const chest = buildChest(G,group,box,layout,station.chest,h);
     const beam = new G.THREE.Group(), batch = boxes(G,beam);
     beam.name='chair'; group.add(beam);
-    const extra = buildChest(G,beam,batch.box,WORLD,chair,3.9);
+    const extra = buildChest(G,beam,batch.box,WORLD,chair,chair.deck.h);
     batch.finish();
     const drawer = buildTunnel(G,group,kit);
     kit.finish();

@@ -120,25 +120,25 @@ room(async (page,ok) => {
     __place(9.9,24.5,3.5);
     __tick(36,-1,0,true); __tick(18);
     const parked=[__cars.includes(P.gc),p.toArray()];
-    // 屋根の中央（座面が低い横木の前では北へ0.4m寄る）から跳び、連続で成功した区間を測る。
+    // 屋根の中央から跳び、連続で成功した区間を測る。いすの下だけは、ねらわずに真左を押したまま（作者「マジで難しい」→ 台を下げて長くした）。
     const times=[];
-    for (const [name,x,z] of [['駅',4,38.6],['横木',29,-2],['横穴',9,.05]]) {
+    for (const [name,x,z] of [['駅',4,38.6],['いすの下',29,-2],['横穴',9,.05]]) {
       const mid=__at(x,z);
       let begin, width=0, streak=0;
       const hits=[];
       for (let i=-22;i<=22;i++) {
         __seek(mid+5+i*.5);
         const c=__cars[1];
-        __place(c.cx,c.cz-(name==='横木'?.4:0),3);
+        __place(c.cx,c.cz,3);
         let hit=false;
         for (let j=0;j<85;j++) {
           const u=name==='駅'?.5-p.x:name==='横穴'?13-p.x:0;
-          const v=name==='横木'?-5.55-p.z:name==='横穴'?5.8-p.z:0;
+          const v=name==='いすの下'?-9:name==='横穴'?5.8-p.z:0;
           const len=Math.max(.2,Math.hypot(u,v));
           __tick(1,u/len,v/len,!j);
           if (name==='横穴' ? p.y<3.8 && p.x>9.75 && p.z>.8 && Math.hypot(p.x-14,p.z-5)<4.1 :
             P.ground && (name==='駅' ? p.y===4.4 :
-              p.z<-4.9 && p.x>=25.5 && p.x<=32.5 && (p.y===3.9 || Math.abs(p.y-4.46)<.01))) { hit=true; break; }
+              p.z<-4.2 && p.y>=2.8 && p.y<3.6)) { hit=true; break; }
         }
         hits.push(hit?'+':'-');
         streak=hit?streak+1:0;
@@ -149,29 +149,28 @@ room(async (page,ok) => {
     return {parked,times,rewards:__heals};
   });
   ok(jumps.parked[0],'留置車から走る列車へ跳び乗る',jumps.parked);
-  ok(jumps.times.every(({seconds},i)=>seconds>=[1.5,1.2,2][i]) && jumps.rewards.filter(n=>n===30).length>=2,
-    '屋根から跳び移れる秒数（0.1秒刻み）と駅・横木の回復',jumps);
+  ok(jumps.times.every(({seconds},i)=>seconds>=[1.5,1.7,2][i]) && jumps.rewards.filter(n=>n===30).length>=2,
+    '屋根から跳び移れる秒数（0.1秒刻み）と駅・いすの下の回復',jumps);
 
   const floor = await page.evaluate(() => {
     const G=PenGame,P=__begin(),p=P.pos, failures=[];
     let high=0;
     for (const wings of [false,true]) for (const dash of [false,true]) {
       P.setGear('none',wings?'wings':'none');
-      // 横木の真下で頭をぶつけず、レールの上で高さを稼いでから横へ移動する場合も試す。
-      const trials=[[3.18,38,-1,0,4.4],[29,-2.82,0,-1,3.9],
+      // いすの下の台（2.8m）は、ふつうの装備では届かない。翼の三段ジャンプなら届いてよい。
+      const trials=[[3.18,38,-1,0,4.4],...(wings ? [] : [[29,-2.82,0,-1,2.8],[26,-2.82,0,-1,2.8],[23.2,-4.6,1,0,2.8]]),
         [7.82,5,1,0,3.8],[9.63,.63,.707,.707,3.8],[14,-1.18,0,1,3.8]];
-      if (wings) for (const delay of [15,25,35,45]) for (const z of [-2.82,-1.18]) trials.push([29,z,0,-1,3.9,delay]);
-      for (const [x,z,dx,dz,limit,delay=0] of trials) {
+      for (const [x,z,dx,dz,limit] of trials) {
         __seek(5);
         __place(x,z,.3);
         let jumps=0,peak=0;
         for (let i=0;i<100;i++) {
           const jump=!i || (wings && jumps<3 && P.vy<=0 && !P.ground);
           if (jump) jumps++;
-          __dbg.step(1,{move:{x:dx,z:i<delay?0:dz},jump,dash},true);
+          __dbg.step(1,{move:{x:dx,z:dz},jump,dash},true);
           peak=Math.max(peak,p.y);
         }
-        if (peak>=limit) failures.push({wings,dash,x,z,delay,peak});
+        if (peak>=limit) failures.push({wings,dash,x,z,peak});
         high=Math.max(high,peak);
       }
     }
@@ -182,12 +181,12 @@ room(async (page,ok) => {
       for (let i=0;i<135;i++) {
         const dx=29-p.x,dz=-5.7-p.z,l=Math.max(.1,Math.hypot(dx,dz));
         __dbg.step(1,{move:{x:dx/l,z:dz/l},jump:i===2,dash:true},true);
-        if (P.ground && p.y===3.9) failures.push([x,z]);
+        if (P.ground && p.y===2.8) failures.push([x,z]);
       }
     }
     return { failures,high };
   });
-  ok(!floor.failures.length && floor.high>3.5,'レールから普通・翼の三段・ダッシュでも届かない。横木へは座面・家・バスからも届かない',floor);
+  ok(!floor.failures.length && floor.high>3.5,'レールから普通・ダッシュでは届かない（駅と横穴は翼の三段でも）。いすの下へは座面・家・バスからも届かない',floor);
 
   const impact = await page.evaluate(() => {
     const G=PenGame,P=__begin(),p=P.pos,results=[];
