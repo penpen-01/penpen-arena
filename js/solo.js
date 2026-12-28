@@ -2069,7 +2069,7 @@
       box(0,1.94,mid,w-.23,1.46,len-.08,engine ? red : 0x209879);
       box(0,1.58,mid,w-.19,.13,len,gold);
       box(0,h-.19,mid,w,.38,len,engine ? gold : blue);
-      box(0,2.63,mid,w-.08,.08,len,ink);
+      box(0,2.63,mid,w-.08,.08,len-.04,ink); // 端の面は、屋根より 2cm 内、車体より 2cm 外
       for (let i=0; i<(engine ? 1 : 3); i++) {
         const z = engine ? mid : (i-1)*1.36;
         box(0,2.15,z,w-.15,.91,1.11,ink);
@@ -2142,14 +2142,14 @@
     // 木のさんに挟まった色えんぴつ。
     for (const [z,color] of [[5,0x288578],[9,0x2e63b8]]) {
       box(4.58,1.95,z,.14,.29,3.2,color,0,plain,false,.22);
-      box(4.58,2.32,z-1.61,.14,.29,.35,0xe7967c,0,plain,false,.22);
+      box(4.58,2.32,z-1.61,.18,.33,.35,0xe7967c,0,plain,false,.22);
       box(4.58,1.57,z+1.69,.13,.18,.36,0xe6b572,0,plain,false,.22);
       box(4.58,1.51,z+1.91,.12,.09,.15,color,0,plain,false,.22);
     }
     // 積み木の門。開口の内側に出っ張らせない。
     for (const x of [4,9.7]) for (let j=0;j<5;j++)
       box(x,.66+j*1.32,11.94,.98,1.29,.6,[0x285790,0x2f9a57,0xe79932][j%3]);
-    for (let i=-3;i<=3;i++) box(6.85+.96*i,7.19,12,.94,1.15,.73,
+    for (let i=-3;i<=3;i++) box(6.85+.97*i,7.19,12,.95,1.15,.73,
       i===0 ? 0xf2c230 : i%2 ? 0x2e63b8 : 0x2f9a57);
     for (const s of [-1,1]) box(6.85+s*.19,7.18,12.38,.1,.12,.59,0x50322b,PI/2,plain,false,s*.76);
 
@@ -2307,7 +2307,7 @@
         if (i===3) {
           for (const [mid,len] of [[4.5,2.6],[13.2,2]]) {
             solid(u,mid,.23,len,1.2,0x35638a);
-            box(u,1.12,mid,.27,.16,len,yellow);
+            box(u,1.15,mid,.27,.14,len+.04,yellow); // 上と端の面を、青い板から 2cm 出す
           }
         }
         return { sign,px,pz,yaw:yaw+(sign<0 ? PI : 0),col:null,
@@ -2394,9 +2394,9 @@
         }
         touch=t;
       }
-      // 兵も正面で押される。直線の終わりまで運ばれないよう、自分の足で横へ抜ける。
+      // 兵と砲兵も正面で押される。直線の終わりまで運ばれないよう、自分の足で横へ抜ける（ゼンマイは丸くて、ひとりでに外れる）。
       for (const e of G.enemy.list) {
-        if (!e.alive || e.name!=='ダンボール兵' || e.pos.y>=h) continue;
+        if (!e.alive || (e.name!=='ダンボール兵' && e.name!=='けしごむ砲兵') || e.pos.y>=h) continue;
         const u=e.pos.x-x, v=e.pos.z-z, front=u*s+v*c, side=u*c-v*s;
         if (front>1 && front<d/2+.6 && Math.abs(side)<w/2+.55) {
           const sign = side<0 ? -1 : 1;
@@ -4425,11 +4425,12 @@
     return mesh;
   }
 
-  function showEnemy(e, dist, G) {
+  const FIGHT = 24;
+  function showEnemy(e, dist, G, near = 20) {
     const m = e.mesh, range = Math.hypot(dist, e.pos.y - G.player.pos.y);
     m.visible = (!e.data.room || e.data.room.visible) && !e.data.hidden && range <= Math.min(MAP.maze.range + 10, G.scene.fog.far + 20);
-    // 列車と番人が一緒に見える全景でも、近くの敵に影や輪郭線を使う余裕を残す。
-    const close = range < 20 && !e.data.quiet;
+    // 列車と番人が一緒に見える全景でも、近くの敵に影や輪郭線を使う余裕を残す。番人は、戦っている間だけ闘技場の角から角まで（FIGHT）。
+    const close = range < near && !e.data.quiet;
     if (m.close === close) return;
     m.close = close;
     for (const outline of m.outlines) outline.visible = close;
@@ -5627,7 +5628,7 @@
       get open() { return post.open; },
       update(p,exploring) {
         const text = post.update(p,exploring);
-        if (boss?.alive) { boss.data.hidden = boss.data.act==='hide'; showEnemy(boss,Math.hypot(boss.pos.x-p.x,boss.pos.z-p.z),G); }
+        if (boss?.alive) { boss.data.hidden = boss.data.act==='hide'; showEnemy(boss,Math.hypot(boss.pos.x-p.x,boss.pos.z-p.z),G,post.phase==='fight' ? FIGHT : 20); }
         return text;
       },
     };
@@ -5776,7 +5777,7 @@
     function think(dt,e) {
       const d = e.data, p = G.player.pos, dx = p.x-e.pos.x, dz = p.z-e.pos.z, dist = Math.hypot(dx,dz), hurt = e.hp<e.max/2;
       e.vel.set(0,0,0);
-      showEnemy(e,dist,G);
+      showEnemy(e,dist,G,post.phase==='fight' ? FIGHT : 20);
       d.t -= dt;
       // 転がりおわりは、少しすべる（ふちの手前で止まる）。
       if (d.slide>0) {
@@ -6202,8 +6203,12 @@
     showEnemy(e, dist, G);
     if (d.asleep || !e.mesh.visible || e.busy || !p.alive) { cancelAim(e); return; }
     d.cool = Math.max(0, d.cool - dt);
-    if (Math.abs(p.pos.y - e.pos.y) > 3 && (dist > 18 || !G.enemy.sees(e, p))) { cancelAim(e); return; }
-    if (dist < 6) {
+    const train = G.clock < d.trainUntil;
+    if (!train && Math.abs(p.pos.y - e.pos.y) > 3 && (dist > 18 || !G.enemy.sees(e, p))) { cancelAim(e); return; }
+    if (train) {
+      cancelAim(e);
+      walk(e, e.pos.x+d.trainX, e.pos.z+d.trainZ, 3.2, dt);
+    } else if (dist < 6) {
       cancelAim(e);
       e.face(p.pos.x, p.pos.z, 6, dt);
       e.vel.set(-dx, 0, -dz).setLength(1.6);

@@ -367,6 +367,30 @@ room(async (page,ok) => {
   ok(foes.every(v=>v.min<40.8 && !v.blocked && !v.damage && !v.near.length),
     '持ち場は線路から3mより遠い。街の兵は踏切と列車に引っかからず渡る',foes);
 
+  // 3種類の敵を、いちばん長い直線・トンネル・いすの前の線路に置く。列車の前から自分で抜けて、運ばれ続けない。
+  const carried = await page.evaluate(() => {
+    const G=PenGame,out=[];
+    for (const name of ['ダンボール兵','ゼンマイ歯車ペンギン','けしごむ砲兵']) for (const [x,z] of [[42,18],[7,8],[15,-2]]) {
+      window.__t0=G.clock;
+      const P=__start(8,47), e=G.enemy.list.find(e=>e.name===name && e.pos.y<3);
+      window.__cars=G.col.list.filter(c => c.mv && c.ledge && c.h===3);
+      for (const o of [...G.enemy.list]) if (o!==e) o.damage(10000);
+      __seek(__at(x,z)-6);
+      e.pos.set(x,0,z); P.pos.set(23,0,30);
+      let front=0,stuck=false;
+      const walls=G.col.list.filter(c=>!c.mv && c.k===0 && c.h>.5);
+      for (let i=0;i<600;i++) {
+        __tick(1);
+        const c=__cars[0], q=__rail.at((G.clock-__t0)*5), s=Math.sin(q.yaw), k=Math.cos(q.yaw), u=e.pos.x-c.cx, v=e.pos.z-c.cz;
+        if (u*s+v*k>1 && u*s+v*k<3.4 && Math.abs(u*k-v*s)<1.9) front++;
+        if (__inside(e.pos,walls)) stuck=true;
+      }
+      out.push([name,x,z,+(front/60).toFixed(2),stuck,e.pos.toArray().map(v=>+v.toFixed(1))]);
+    }
+    return out;
+  });
+  ok(carried.every(([,,,t,stuck])=>t<3 && !stuck),'敵3種が列車の前に出ても、3秒かからずに横へ抜ける',carried);
+
   for (const [name,from,to] of [
     ['map'],['mouth',[9.8,4,30],[7,3.5,12]],['ride',[7,5.15,7.2],[9.5,4.35,1.4]],
     ['room',[10.25,4.4,4.8],[13.8,1.35,8.6]],['chair',[28,5.45,1.7],[29,4,-4.8]],
