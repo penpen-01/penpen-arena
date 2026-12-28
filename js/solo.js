@@ -7263,6 +7263,229 @@
     return e;
   }
 
+  // ===== ドールハウス（2026-12-28。見本は ためしの部屋の台「ドールハウス」）=====
+  // だるまさんが ころんだ：奥のオルゴールの人形が 目をとじて回っている（音楽が鳴っている）間だけ動ける。音楽が止まると目をあけて こちらを見る。
+  // 見られている時に動くと、大きな手（この家で遊んでいる子）につままれて、その階の始めへもどされる。家具のかげ（青い床）なら、見られていても動いてよい。
+  // その階の おめかしの道具をひろって人形へ運ぶと、着けてくれる（いくつかまとめて運んでもよい。見つかると、持っていた道具は元の場所へもどる）。全部そろうと、よろこんで見なくなり、手が次の階を積んで、上へ運んでくれる。3階建て（1階 4m）→ 屋上 12m
+  // u：西→東（0〜19）、v：-奥→+手前（入口）。遊んでいる間は、今いる階より上を描かない（ふたを取った人形の家。カメラが天井と壁に当たらない）
+  const DOLLS = { w:19, d:22, fh:4, plate:.4, wall:3.6, rail:.95,
+    // reach 道具をひろえる近さ・give 人形にわたせる近さ
+    // eye 人形の目の高さ・grace 目があいてから見のがす秒・slow これより速く動くと見つかる（m/秒）・warn 音楽が止まるまでの ゆっくりになる秒
+    eye:2.6, grace:.4, slow:1.1, warn:.8, reach:.95, give:2.6,
+    tune:[4,2,0,2,4,5,4,-1,3,1,3,5,4,-1,2,-1,4,2,0,2,5,7,6,5,4,3,2,1,0,-1,-1,-1],
+    // hand 手の動き：つまむ・持ち上げる・運ぶ・おろす 秒
+    hand:[.4,.45,1,.5],
+    // things：[形, u, v, 幅, 奥行き, 高さ, 色, 向き]。向きは背中のある側（n 奥・s 手前・w 西・e 東）。wear：[道具, u, v, 高さ]
+    floors:[
+      { name:'リビング', wall:[0xf8d3dc,0xf3bccb], tile:[0xe9cda6,0xdfbd92], dress:0xf06d9c, hair:0x8a5230, start:[16,8.9], doll:[3.2,-9], beat:.25, play:[1.5,2.6], look:[1.4,1.8], feint:0,
+        wear:[['ribbon',2.2,9.4,0],['wand',16.6,-8.6,0]], foes:[], holes:[],
+        things:[['sofa',12.2,4.4,5,1.9,1.95,0x4f9fc4,'n'],['tv',4.6,7.6,3.6,1.1,2.3,0x7a4a2c,'s'],['counter',7.4,.2,4.4,1.5,1.55,0xe8a33c],['fridge',17.3,-.6,1.9,1.9,3,0xeef3f4,'e'],['shelf',11.9,-5.6,1.2,4,2.6,0xb9713a,'e'],['plant',18,3.6,.9,.9,.8,0x2f9a57],['plant',7.4,-9.9,.9,.9,.8,0x2f9a57]] },
+      { name:'しんしつ', wall:[0xcfe3f5,0xb6d2ee], tile:[0xd9c3e6,0xcab0da], dress:0x4f8fdc, hair:0xe0a23a, start:[3,-8.6], doll:[15.8,9], beat:.22, play:[1.3,2.4], look:[1.3,1.7], feint:0,
+        wear:[['tiara',9.6,-7.3,1.05],['neck',17.2,-3.4,0],['fan',2.6,7.6,0]], foes:[[7.5,3.4],[14.5,-.6]], holes:[],
+        things:[['bed',9.6,-8.3,3.6,4.6,1.05,0xf29ab4,'n'],['wardrobe',17,-9.9,3.2,1.5,3,0xf3e3c3,'n'],['shelf',2.3,2.4,3.4,1.2,2.4,0x8f6acb,'n'],['mirror',12.4,2.6,.7,3,2.8,0xe9b41f,'e'],['toybox',7.2,-1.2,2.6,1.7,1.5,0xd8452f],['plant',18.1,3,.9,.9,.8,0x2f9a57]] },
+      { name:'やねうら', wall:[0xe3c79c,0xd6b684], tile:[0xb98a58,0xa97a4b], dress:0xf2b83c, hair:0x46352c, start:[16,8.6], doll:[3.2,-9], beat:.19, play:[1.1,2], look:[1.2,1.6], feint:.3,
+        wear:[['wings',17.2,-8.8,0],['crown',2.6,8.6,0]], foes:[], holes:[[6.2,12.4,2.6,5],[8.6,11.8,-6.6,-2.4],[0,4.6,-.6,1.8]],
+        things:[['trunk',15.6,1.2,3,1.6,1.7,0x9a5a34],['clock',7.4,8.2,1.5,1.3,3.1,0x7a3f26,'s'],['crates',17.2,-4.6,2.2,2,2.5,0xc9975c],['trunk',5.6,-3.6,2.4,1.5,1.75,0x2f6f86],['drum',13.2,-8.4,1.6,1.6,1.4,0xd8452f]] },
+    ] };
+  function buildDollhouse(G, at, { soldier, rand }) {
+    const T = G.THREE, C = DOLLS, { toonMat, clamp, M } = G.util, Y0 = at.y || 0, W = C.w, E = C.d/2, FH = C.fh, map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d);
+    const group = new T.Group(); group.name = 'dollhouse'; G.solo.root.add(group);
+    const gold = 0xf2b83c, cream = 0xfff3dc, pink = 0xe9789c, dark = 0x4a3328, lerp = (a,b,k) => a+(b-a)*k, smooth = k => k*k*(3-2*k), mat = toonMat(0xffffff,{ vcol:true, shade:0xb79aa8, gloss:.2 }), paint = list => painted(T,list), pick = a => lerp(a[0],a[1],rand());
+    const cyl = (r0,r1,h,n = 12,open) => new T.CylinderGeometry(r0,r1,h,n,1,open), ball = (r,n = 14,m = 10) => new T.SphereGeometry(r,n,m), cube = (w,h,d) => new T.BoxGeometry(w,h,d);
+
+    // ----- おめかしの道具（床に落ちている形と、人形が着けた形は同じ）-----
+    const star = () => { const s = new T.Shape(); for (let i=0; i<10; i++) { const a = i*PI/5, r = i%2 ? .1 : .23; s[i ? 'lineTo' : 'moveTo'](Math.sin(a)*r,Math.cos(a)*r); } return new T.ExtrudeGeometry(s,{ depth:.08, bevelEnabled:false }).translate(0,0,-.04); };
+    const ring = (n,r,f) => Array.from({ length:n },(_,i) => f(Math.sin(i*2*PI/n)*r,Math.cos(i*2*PI/n)*r,i));
+    const GOODS = {
+      ribbon:{ name:'リボン', on:'head', p:[.34,.46,.12], r:[.1,0,-.55], geo:() => paint([-1,1].map(s => [new T.ConeGeometry(.21,.38,8).rotateZ(s*PI/2),0xe0384c,s*.2,0,0]).concat([[ball(.1,8,6),0xff8a96,0,0,.03]])) },
+      wand:{ name:'ステッキ', on:'body', p:[.78,2.05,.16], r:[.25,0,-.35], geo:() => paint([[cyl(.035,.035,.72,8),cream,0,-.2,0],[star(),gold,0,.26,0],[ball(.06,8,6),0xe0384c,0,-.57,0]]) },
+      tiara:{ name:'ティアラ', on:'head', p:[0,.43,.2], r:[-.35,0,0], geo:() => paint([[new T.TorusGeometry(.33,.035,6,18,PI).rotateX(-PI/2).rotateY(PI),gold,0,0,0],...[-.9,-.45,0,.45,.9].map(a => [new T.ConeGeometry(.07,.2+.16*Math.cos(a*1.3),6),gold,Math.sin(a)*.33,.12,Math.cos(a)*.33]),[ball(.06,8,6),0x4edacb,0,.07,.37]]) },
+      neck:{ name:'くびかざり', on:'body', p:[0,1.42,0], r:[.2,0,0], geo:() => paint(ring(12,.25,(x,z,i) => [ball(i ? .055 : .1,8,6),i ? cream : 0x4edacb,x,i ? 0 : -.05,z])) },
+      fan:{ name:'せんす', on:'body', p:[-.8,2,.14], r:[0,0,.35], geo:() => paint([[cyl(.42,.42,.04,10,false).rotateX(PI/2).scale(1,.72,1),0xf6c0d2,0,.06,0],[cyl(.3,.3,.06,10,false).rotateX(PI/2).scale(1,.72,1),0xffffff,0,.06,0],[cyl(.04,.05,.36,8),gold,0,-.3,0]]) },
+      wings:{ name:'はね', on:'body', p:[0,1.35,-.3], r:[0,0,0], geo:() => paint([-1,1].flatMap(s => [[ball(.4,10,8).scale(.62,1,.12).rotateZ(-s*.7),0xeaf6ff,s*.36,.22,0],[ball(.28,10,8).scale(.62,1,.12).rotateZ(-s*2),0xcfe6fb,s*.3,-.16,0]])) },
+      crown:{ name:'かんむり', on:'head', p:[0,.62,0], r:[-.12,0,0], geo:() => paint([[cyl(.31,.27,.2,14),gold,0,0,0],...ring(7,.28,(x,z) => [new T.ConeGeometry(.08,.22,6),gold,x,.19,z]),...ring(7,.31,(x,z,i) => [ball(.045,6,5),[0xe0384c,0x4edacb][i%2],x,0,z])]) },
+    };
+
+    // ----- オルゴールの人形。体（spin）が回り、頭は別に向く。目は とじた目と あいた目を入れかえる -----
+    function makeDoll(F) {
+      const g = new T.Group(), spin = new T.Group(), head = new T.Group(), skin = 0xffe2c8, pale = new T.Color(F.dress).lerp(new T.Color(0xffffff),.55).getHex(); spin.position.y = .7; head.position.y = 1.95; g.add(spin); spin.add(head);
+      const lathe = (pts,n = 22) => new T.LatheGeometry(pts.reverse().map(([x,y]) => new T.Vector2(x,y)),n), limb = (r0,r1,l,x,y,z,rx,rz,color) => [cyl(r0,r1,l,8).rotateX(rx).rotateZ(rz),color,x,y,z];
+      const base = part(G,g,'box',paint([[cyl(1.08,1.16,.56,24),cream,0,.32,0],[cyl(1.24,1.28,.1,24),gold,0,.05,0],[cyl(1.16,1.18,.1,24),gold,0,.63,0],[cyl(.62,.66,.06,20),F.dress,0,.69,0],...ring(10,1.13,(x,z,i) => [ball(.12,8,6),i%2 ? F.dress : gold,x,.33,z])]),mat,0,0,0,true);
+      const key = part(G,g,'key',paint([[cyl(.06,.06,.4,8).rotateZ(PI/2),gold,.1,0,0],[new T.TorusGeometry(.17,.055,6,14).rotateY(PI/2),gold,.3,.17,0],[new T.TorusGeometry(.17,.055,6,14).rotateY(PI/2),gold,.3,-.17,0]]),mat,1.2,.33,0);
+      const arm = new T.TorusGeometry(.72,.055,6,18,PI*1.62).rotateZ(-PI*.31);
+      const body = part(G,spin,'body',paint([limb(.075,.06,.78,0,.44,0,0,0,skin),[new T.ConeGeometry(.1,.2,8).rotateX(PI),F.dress,0,.1,0],limb(.075,.055,.5,.14,.62,.1,.5,.9,skin),limb(.055,.05,.42,.18,.42,.2,.2,-.8,skin),
+        [lathe([[.1,.94],[.5,.92],[.94,.72],[.9,.68],[.5,.8],[.1,.82]]),pale,0,0,0],[lathe([[.2,1.06],[.46,1],[.78,.88],[.74,.82],[.4,.92],[.1,.92]]),F.dress,0,0,0],[cyl(.24,.19,.42,14),F.dress,0,1.22,0],[cyl(.2,.24,.08,14),pale,0,1.45,0],[cyl(.07,.08,.16,8),skin,0,1.52,0],
+        [arm,skin,0,1.98,0],...[-1,1].map(s => [ball(.09,8,6),pale,s*.4,1.39,0])]),mat,0,0,0,true);
+      const face = part(G,head,'head',paint([[ball(.54,20,14),skin,0,0,0],[new T.SphereGeometry(.585,20,10,0,2*PI,0,PI*.52).rotateX(-.5),F.hair,0,.02,-.02],[ball(.25,12,8),F.hair,0,.66,-.12],[new T.TorusGeometry(.17,.05,6,12).rotateX(PI/2),F.dress,0,.55,-.1],
+        ...[-1,1].map(s => [ball(.09,8,6).scale(1,.62,.4),0xff9fae,s*.31,-.17,.42]),[new T.TorusGeometry(.07,.018,5,10,PI).rotateZ(PI),0xb8434c,0,-.19,.515]]),mat,0,0,0,true);
+      const shut = part(G,head,'eyes-shut',paint([-1,1].flatMap(s => [[new T.TorusGeometry(.105,.024,5,12,PI).rotateZ(PI),dark,s*.21,.04,.5],[cyl(.014,.014,.08,5).rotateZ(s*.9),dark,s*.31,-.01,.485]])),mat,0,0,0);
+      const open = part(G,head,'eyes-open',paint([-1,1].flatMap(s => [[ball(.155,14,10).scale(1,1.2,.42),0xffd23c,s*.21,.03,.455],[ball(.105,12,8).scale(1,1.25,.42),0x2a1a3a,s*.21,.03,.5],[ball(.036,8,6),0xffffff,s*.21+.04,.09,.545]])),mat,0,0,0); open.visible = false;
+      for (const m of [base,body,face]) m.castShadow = true;
+      const worn = {}; for (const [k] of F.wear) { const w = GOODS[k], m = part(G,w.on==='head' ? head : spin,'wear',w.geo(),mat,...w.p); m.rotation.set(...w.r); m.visible = false; worn[k] = m; }
+      return { g, spin, head, key, shut, open, worn };
+    }
+
+    // ----- 階。当たりは、積んだときに作って、しまうときに消す -----
+    const plainGeo = new T.PlaneGeometry(1,1), glow = new T.MeshBasicMaterial({ color:0xffe36a, transparent:true, opacity:.2, side:T.DoubleSide, depthWrite:false }), beamGeo = cyl(.34,.6,3,14,true);
+    function carve(holes) {   // 穴をよけて床を長方形に分ける
+      const us = [...new Set([0,W,...holes.flatMap(h => [h[0],h[1]])])].sort((a,b) => a-b), out = [];
+      for (let i=0; i<us.length-1; i++) { const u = (us[i]+us[i+1])/2, cut = holes.filter(h => u>h[0] && u<h[1]).sort((a,b) => a[2]-b[2]); let v = -E; for (const h of cut) { if (h[2]>v) out.push([us[i],us[i+1],v,h[2]]); v = h[3]; } if (v<E) out.push([us[i],us[i+1],v,E]); }
+      return out;
+    }
+    function storey(k) {
+      const F = C.floors[k], roof = !F, y0 = Y0+FH*k, g = map.group(G,'storey',y0), fine = new T.Group(), walls = new T.Group(), cols = [], hides = [], blocks = []; group.add(g); g.add(fine,walls);
+      const plate = boxes(G,g), kit = boxes(G,fine), paper = boxes(G,walls,plainGeo), round = boxes(G,fine,cyl(.5,.5,1,14)), { box } = kit; for (const b of [plate,kit,round]) b.plain.color.setScalar(.72); paper.plain.color.setScalar(.8);
+      // 高さ1m をこえる家具は、カメラが当たらない（see）。かくれる時は本体が透かす。当てると、せまい部屋でカメラが 1m まで寄る
+      const solid = (u0,u1,v0,v1,a,b,o) => cols.push({ x:map.X((u0+u1)/2), z:map.Z((v0+v1)/2), w:u1-u0, d:v1-v0, y0:y0+a, h:y0+b, see:a>=0 && b>1, ...o });
+      const fill = (u0,u1,v0,v1,a,b,color,shadow = true) => box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,kit.plain,shadow);
+      const holes = F ? F.holes : [];
+      if (k) for (const [a,b,c,d] of carve(holes)) { solid(a,b,c,d,-C.plate,0); plate.box((a+b)/2,-C.plate/2,(c+d)/2,b-a,C.plate,d-c,roof ? 0xd9738f : 0xb98a62,0,plate.plain,true); }
+      else plate.box(W/2,-.01,0,W,.04,C.d,0xb98a62);
+      for (const [a,b,c,d] of holes) for (const [u,v,w,q] of [[(a+b)/2,c-.06,b-a+.24,.12],[(a+b)/2,d+.06,b-a+.24,.12],[a-.06,(c+d)/2,.12,d-c],[b+.06,(c+d)/2,.12,d-c]]) if (u>.1) plate.box(u,.02,v,w,.08,q,0xf2b83c);
+      const rail = (u0,u1,v0,v1) => { solid(u0,u1,v0,v1,0,C.rail,{ see:true }); const long = u1-u0>v1-v0, L = long ? u1-u0 : v1-v0, n = Math.round(L/1.2), cu = (u0+u1)/2, cv = (v0+v1)/2; plate.box(cu,C.rail-.06,cv,long ? L : .16,.12,long ? .16 : L,cream,0,plate.plain,true); plate.box(cu,.36,cv,long ? L : .07,.07,long ? .07 : L,cream); for (let i=0; i<=n; i++) { const t = (i/n-.5)*(L-.14); plate.box(cu+(long ? t : 0),C.rail/2,cv+(long ? 0 : t),.13,C.rail,.13,cream,0,plate.plain,true); } };
+      if (k) rail(0,W,E-.18,E);
+      if (roof) { rail(0,W,-E,-E+.18); rail(0,.18,-E+.18,E-.18); rail(W-.18,W,-E+.18,E-.18); }
+      const S = { k, g, fine, walls, cols, hides, blocks, on:null, y0, F, tiles:null, doll:null, goods:[] };
+      if (roof) { plate.finish(); return S; }
+      // 壁：内がわを向いた うすい面だけ（外からは すけて見える）。上のほうに帯、下に腰板、まどは絵のように貼る
+      solid(-.3,0,-E,E,0,C.wall,{ see:true }); solid(W,W+.3,-E,E,0,C.wall,{ see:true }); solid(-.3,W+.3,-E-.3,-E,0,C.wall,{ see:true });
+      const stripes = (n,put) => { for (let i=0; i<n; i++) { put(i,2.2,2.8,F.wall[i%2],0); put(i,.42,.84,cream,.012); put(i,3.5,.2,gold,.014); } };
+      stripes(20,(i,y,h,color,o) => { const v = -E+(i+.5)*C.d/20; paper.box(o,y,v,C.d/20,h,1,color,PI/2); paper.box(W-o,y,v,C.d/20,h,1,color,-PI/2); }); stripes(17,(i,y,h,color,o) => paper.box((i+.5)*W/17,y,-E+o,W/17,h,1,color,0));
+      const pane = (u,v,yaw) => { const n = [Math.sin(yaw),Math.cos(yaw)], t = [Math.cos(yaw),-Math.sin(yaw)], put = (s,y,w,h,color,o) => paper.box(u+n[0]*o+t[0]*s,y,v+n[1]*o+t[1]*s,w,h,1,color,yaw); put(0,2.15,2.5,1.7,0xffffff,.02); put(0,2.15,2.2,1.4,0x9ed7f2,.03); put(0,2.15,.12,1.4,0xffffff,.04); put(0,2.15,2.2,.12,0xffffff,.045); for (const s of [-1,1]) put(s*1.22,2.1,.5,1.9,F.dress,.05); };
+      for (const v of [-5.5,2]) { pane(0,v,PI/2); pane(W,v-1.4,-PI/2); } for (const u of [6.4,13.4]) pane(u,-E,0);
+
+      // 家具。hides は人形の目をさえぎる箱 [u0,u1,v0,v1,高さ]
+      const put = (u0,u1,v0,v1,a,b,color,hide,o) => { solid(u0,u1,v0,v1,a,b,o); fill(u0,u1,v0,v1,a,b,color); if (hide) hides.push([u0,u1,v0,v1,b]); };
+      const make = {
+        sofa(u0,u1,v0,v1,h,c,side) { const [a,b] = side==='n' ? [v0,v0+.55] : [v1-.55,v1]; blocks.push([u0,u1,v0,v1]); put(u0,u1,a,b,0,h,c,true); put(u0+.5,u1-.5,side==='n' ? b : v0,side==='n' ? v1 : a,0,.8,0x3d86a8); for (const u of [u0,u1-.5]) put(u,u+.5,side==='n' ? b : v0,side==='n' ? v1 : a,0,1.15,c); for (let i=0; i<3; i++) fill(u0+.6+i*1.28,u0+1.8+i*1.28,b+.02,b+.4,.82,1.55,[0xffe08a,0xf6c0d2,0xbfe8d8][i]); },
+        tv(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,.85,c); put(u0+.35,u1-.35,(v0+v1)/2-.14,(v0+v1)/2+.14,.85,h,0x2c2a3c,true); hides.push([u0,u1,v0,v1,.85]); fill(u0+.5,u1-.5,v0+.38,v0+.42,1,h-.15,0x6fd0e8,false); fill(u0+.8,u0+1.5,v0+.35,v0+.4,1.25,1.7,0xffe08a,false); for (const u of [u0+.9,u1-.9]) fill(u-.12,u+.12,v0-.04,v0+.02,.4,.52,gold,false); },
+        counter(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); solid(u0,u1,v0,v1,0,h); hides.push([u0,u1,v0,v1,h]); fill(u0+.06,u1-.06,v0+.06,v1-.06,0,h-.14,c); fill(u0,u1,v0,v1,h-.14,h,cream); const n = 4, w = (u1-u0)/n; for (let i=0; i<n; i++) for (const [a,s] of [[v0+.03,-1],[v1-.03,1]]) { fill(u0+w*i+.12,u0+w*(i+1)-.12,a-.04,a+.04,.15,h-.3,0xf6c877,false); fill(u0+w*(i+.5)-.06,u0+w*(i+.5)+.06,a+s*.05-.03,a+s*.05+.03,h-.55,h-.43,dark,false); } round.box(u0+1.2,h+.04,(v0+v1)/2,.7,.08,.7,0xffffff); round.box(u0+1.2,h+.14,(v0+v1)/2,.42,.14,.42,0xe0384c); round.box(u1-1.2,h+.2,(v0+v1)/2,.5,.4,.5,0x4f9fc4); round.box(u1-1.2,h+.42,(v0+v1)/2,.54,.05,.54,0xffffff); },
+        fridge(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); fill(u0-.05,u0+.01,v0+.06,v1-.06,1.95,2.02,0x8a96a4,false); for (const y of [1.2,2.45]) fill(u0-.14,u0-.02,v0+.22,v0+.32,y-.3,y+.3,0x8a96a4); for (const [y,v,q] of [[2.5,.9,0xe0384c],[1.5,1.2,0xffd23c],[1.35,.8,0x2f9a57]]) fill(u0-.04,u0,v0+v-.12,v0+v+.12,y-.12,y+.12,q,false); },
+        shelf(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); const long = u1-u0>v1-v0, L = (long ? u1-u0 : v1-v0)-.3, n = Math.floor(L/.34); for (let r=0; r<2; r++) for (const s of [0,1]) { const y = .3+r*(h-.35)/2; for (let i=0; i<n; i++) { const t = (long ? u0 : v0)+.15+(i+.5)*L/n, q = [0xe0384c,0x2f6bc4,0xffd23c,0x2f9a57,0xf6c0d2,0x7a55b5][(i*5+r*2+s*3)%6], b = y+.55+((i*7+r)%4)*.07; if ((i+r*3+s)%7===5) continue; if (long) fill(t-.14,t+.14,(s ? v1 : v0)-.05,(s ? v1 : v0)+.05,y,b,q,false); else fill((s ? u1 : u0)-.05,(s ? u1 : u0)+.05,t-.14,t+.14,y,b,q,false); } } },
+        wardrobe(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); fill(u0-.08,u1+.02,v0,v1+.08,h-.16,h+.02,pink); for (const s of [0,1]) { const a = u0+.15+s*(u1-u0)/2; fill(a,a+(u1-u0)/2-.3,v1,v1+.05,.3,h-.35,0xffffff,false); fill(s ? a+.08 : a+(u1-u0)/2-.5,s ? a+.2 : a+(u1-u0)/2-.38,v1+.05,v1+.13,1.35,1.65,gold,false); } },
+        bed(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v0+.3,0,2.2,0xb9713a,true); put(u0,u1,v0+.3,v1,0,h,c); hides.push([u0,u1,v0+.3,v1,h]); fill(u0-.04,u1+.04,v0+.3,v1+.04,0,.4,0xb9713a); fill(u0+.3,u1-.3,v0+.35,v0+1.4,h,h+.26,0xffffff); fill(u0-.03,u1+.03,v0+1.7,v0+2.1,h-.4,h+.03,0xffffff,false); for (const u of [u0,u1-.24]) round.box(u+.12,2.28,v0+.15,.34,.2,.34,gold); },
+        mirror(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); for (const [u,s] of [[u0,-1],[u1,1]]) { fill(u-.03,u+.03,v0+.25,v1-.25,.45,h-.25,0xbfe6f5,false); fill(u+s*.02-.03,u+s*.02+.03,v0+.7,v0+1,.8,h-.6,0xffffff,false); } },
+        toybox(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); fill(u0-.06,u1+.06,v0-.06,v1+.06,h-.25,h+.01,gold); for (const [a,b,q] of [[.5,.45,0x2f6bc4],[1.3,.7,0xffd23c],[2,.5,0x2f9a57]]) for (const v of [v0-.03,v1+.03]) fill(u0+a-.2,u0+a+.2,v-.04,v+.04,b-.2,b+.2,q,false); },
+        trunk(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); fill(u0-.04,u1+.04,v0-.04,v1+.04,h*.62,h*.68,dark,false); for (const u of [u0+.45,u1-.65]) fill(u,u+.2,v0-.06,v1+.06,0,h+.03,0xe2b36a,false); for (const v of [v0-.08,v1+.08]) fill((u0+u1)/2-.17,(u0+u1)/2+.17,v-.03,v+.03,h*.5,h*.78,gold,false); },
+        clock(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); put(u0,u1,v0,v1,0,h,c,true); fill(u0-.08,u1+.08,v0-.08,v1+.08,h-.18,h+.02,0x5a2c1a); for (const [v,s] of [[v0,-1],[v1,1]]) { const cu = (u0+u1)/2; fill(cu-.48,cu+.48,v-.04,v+.04,h-1.25,h-.3,cream,false); fill(cu-.03,cu+.03,v+s*.05-.02,v+s*.05+.02,h-.78,h-.42,dark,false); fill(cu,cu+.28,v+s*.05-.02,v+s*.05+.02,h-.81,h-.75,dark,false); fill(cu-.3,cu+.3,v-.03,v+.03,.4,h-1.45,0x2c1a12,false); fill(cu-.12,cu+.12,v+s*.04-.03,v+s*.04+.03,.6,.9,gold,false); } },
+        crates(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); solid(u0,u1,v0,v1,0,h); hides.push([u0,u1,v0,v1,h]); fill(u0,u1,v0,v1,0,h*.55,c); fill(u0+.12,u1-.02,v0+.06,v1-.1,h*.55,h,0xb27f45); for (const y of [.12,h*.5,h*.62,h-.1]) fill(u0-.03,u1+.03,v0-.03,v1+.03,y-.07,y+.07,0x8d6236,false); },
+        drum(u0,u1,v0,v1,h,c) { blocks.push([u0,u1,v0,v1]); solid(u0+.1,u1-.1,v0+.1,v1-.1,0,h); hides.push([u0+.1,u1-.1,v0+.1,v1-.1,h]); const u = (u0+u1)/2, v = (v0+v1)/2, d = u1-u0; round.box(u,h/2,v,d,h-.1,d,c,0,round.plain,true); for (const y of [.1,h-.1]) round.box(u,y,v,d+.12,.16,d+.12,gold,0,round.plain,true); round.box(u,h-.02,v,d-.1,.06,d-.1,cream); },
+        plant(u0,u1,v0,v1,h,c) { const u = (u0+u1)/2, v = (v0+v1)/2; blocks.push([u0,u1,v0,v1]); solid(u-.32,u+.32,v-.32,v+.32,0,h); round.box(u,h/2-.05,v,.75,h-.1,.75,0xd9793c,0,round.plain,true); round.box(u,h-.08,v,.84,.16,.84,0xe88f52); for (let i=0; i<7; i++) { const a = i*2.4; box(u+Math.sin(a)*.24,h+.35+.12*(i%3),v+Math.cos(a)*.24,.2,.85,.07,i%2 ? c : 0x4fb873,a,kit.plain,true,.5); } },
+      };
+      for (const [kind,u,v,w,d,h,color,side] of F.things) make[kind](u-w/2,u+w/2,v-d/2,v+d/2,h,color,side);
+      // 人形
+      const doll = S.doll = makeDoll(F), [du,dv] = F.doll; doll.g.position.set(du,0,dv); fine.add(doll.g); solid(du-.95,du+.95,dv-.95,dv+.95,0,.7); solid(du-.4,du+.4,dv-.4,dv+.4,.7,3.1,{ see:true }); blocks.push([du-1.2,du+1.2,dv-1.2,dv+1.2]);
+      // 入口のしるし（ドアマット）
+      fill(F.start[0]-1.1,F.start[0]+1.1,F.start[1]-.8,F.start[1]+.8,0,.012,pink,false);
+      // 道具
+      for (const [kind,u,v,h] of F.wear) {
+        const q = new T.Group(); q.position.set(u,h,v); g.add(q); const m = part(G,q,'goods',GOODS[kind].geo(),mat,0,1,0,true); m.scale.setScalar(1.55); part(G,q,'beam',beamGeo,glow,0,1.6,0);
+        S.goods.push({ kind, u, v, h, q, m, name:GOODS[kind].name, st:0, t:0, a:null });
+      }
+      // 床のタイル（1m）。人形から見えない所は いつも青っぽい。見られている間は、見える所が黄色く光る
+      const at2 = (list,u,v,m = 0) => list.some(([a,b,c,d]) => u>a-m && u<b+m && v>c-m && v<d+m), cells = [];
+      for (let i=0; i<W; i++) for (let j=0; j<C.d; j++) { const u = i+.5, v = -E+j+.5; if (!at2(holes,u,v,.3) && !at2(blocks,u,v,.1) && !(Math.abs(u-F.start[0])<1.4 && Math.abs(v-F.start[1])<1.1)) cells.push({ u, v, base:F.tile[(i+j)%2], safe:!sees(S,u,0,v) }); }
+      const tiles = new T.InstancedMesh(new T.PlaneGeometry(.95,.95).rotateX(-PI/2),M(0xb4b4b4),cells.length), o = new T.Object3D(); cells.forEach((c,i) => { o.position.set(c.u,.016,c.v); o.updateMatrix(); tiles.setMatrixAt(i,o.matrix); tiles.setColorAt(i,new T.Color(c.base)); }); tiles.receiveShadow = true; fine.add(tiles); S.tiles = { mesh:tiles, cells, mode:'' };
+      plate.finish(); kit.finish(); paper.finish(); round.finish();
+      return S;
+    }
+    // 人形の目から、ペンペン（足もとの高さ y）の おなか か 頭が見えるか
+    function sees(S, u, y, v) {
+      const [du,dv] = S.F.doll;
+      return [.75,1.35].some(up => !S.hides.some(([a,b,c,d,h]) => { let t0 = 0, t1 = 1; for (const [p,q,lo,hi] of [[du,u,a,b],[C.eye,y+up,0,h],[dv,v,c,d]]) { const e = q-p; if (Math.abs(e)<1e-6) { if (p<lo || p>hi) return false; continue; } const m = (lo-p)/e, n = (hi-p)/e; t0 = Math.max(t0,Math.min(m,n)); t1 = Math.min(t1,Math.max(m,n)); } return t0<t1; }));
+    }
+    const paintC = new T.Color(), yellow = new T.Color(0xffd84a), blue = new T.Color(0x6f9bea), white = new T.Color(0xffffff);
+    function shine(S, mode) {   // play・warn（ちかちか）・look・glad
+      const t = S.tiles; if (t.mode===mode) return; t.mode = mode;
+      t.cells.forEach((c,i) => { paintC.set(c.base); if (mode==='glad') paintC.lerp(white,.35); else if (c.safe) paintC.lerp(blue,mode==='look' ? .92 : .74); else if (mode==='look') paintC.lerp(yellow,.92); else if (mode==='warn') paintC.lerp(yellow,.45); t.mesh.setColorAt(i,paintC); }); t.mesh.instanceColor.needsUpdate = true;
+    }
+    const storeys = [0,1,2,3].map(storey);
+    function build(S, on) { if (!!S.on===on) return; if (on) S.on = S.cols.map(o => G.col.box(o)); else { for (const c of S.on) G.col.remove(c); S.on = null; } }
+
+    // ----- 外がわ（遊んでいない時だけ描く）：ピンクの板の壁・白いまど・階のさかいの帯 -----
+    const shell = map.group(G,'doll-shell',Y0), skinKit = boxes(G,shell); group.add(shell); skinKit.plain.color.setScalar(.76);
+    const slab = (u0,u1,v0,v1,a,b,color,s = true) => skinKit.box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,skinKit.plain,s);
+    slab(-.28,-.02,-E-.3,E,0,12,0xf2a3b8); slab(W+.02,W+.28,-E-.3,E,0,12,0xf2a3b8); slab(-.28,W+.28,-E-.3,-E-.02,0,12,0xf2a3b8);
+    for (let k=0; k<3; k++) { const y = FH*k; for (const [a,b] of [[-.4,-.28],[W+.28,W+.4]]) for (const v of [-6.5,0,6.5]) { slab(a,b,v-1.35,v+1.35,y+.95,y+3.05,0xffffff); const m = a<0 ? a-.03 : b; slab(m,m+.03,v-1.1,v+1.1,y+1.2,y+2.8,0x8fcdea,false); for (const s of [-1,1]) slab(a,b,v+s*1.8-.35,v+s*1.8+.35,y+.95,y+3.05,0x7a55b5); } for (const [a,b] of [[-.5,0],[W,W+.5]]) slab(a,b,E-.25,E+.2,y,y+FH,cream); slab(-.5,W+.5,E-.12,E+.2,y+FH-.4,y+FH,cream); slab(-.45,W+.45,-E-.45,-E-.3,y+FH-.4,y+FH,cream); }
+    for (let i=0; i<10; i++) slab(1+i*1.9-.45,1+i*1.9+.45,E+.2,E+.26,11.45,11.85,[pink,0xffd23c,0x7ac9b8][i%3],false);
+    skinKit.finish();
+
+    // ----- 大きな手。白い手ぶくろで、指先が下（原点は つまむ所）-----
+    const hand = part(G,group,'hand',paint([[ball(1,18,12).scale(1,.86,.72),cream,0,2.5,0],...[[-.62,.28,1],[0,.36,1.12],[.62,.28,1]].flatMap(([x,z,l]) => [[cyl(.3,.27,1.5*l,10).rotateX(.2),cream,x,1.35,z+.12],[ball(.29,10,8),cream,x*.95,.62,z+.0]]),[cyl(.31,.27,1.3,10).rotateX(-.42),cream,0,1.35,-.62],[ball(.29,10,8),cream,0,.72,-.36],[cyl(.72,.82,.5,16),pink,0,3.45,0],[cyl(.9,.9,.16,16),0xffffff,0,3.2,0],[cyl(.62,.7,3,14),0x7ac9b8,0,5.1,0],...[-.35,0,.35].map(x => [cyl(.035,.035,.62,6).rotateX(.35),0xe3cda6,x,2.75,.66])]),toonMat(0xffffff,{ vcol:true, shade:0xc3aebc }),0,0,0,true); hand.castShadow = true; hand.visible = false;
+    // 音ぷ（オルゴールから上る）
+    const noteGeo = paint([[ball(.13,8,6).scale(1.25,.9,.6),0x7a3fae,0,0,0],[cyl(.028,.028,.5,6),0x7a3fae,.14,.26,0],[cube(.2,.07,.05),0x7a3fae,.23,.49,0]]), notes = Array.from({ length:7 },() => { const m = part(G,group,'note',noteGeo,mat,0,0,0); m.visible = false; return { m, t:-9, a:0 }; });
+
+    // ----- 進み方 -----
+    let live = false, now = G.clock, run = null, cur = 0, ph = 'play', t0 = 0, end = 0, beatAt = 0, beat = 0, squad = [], trip = null, turn = 0, from = 0, feint = false, still = null, flown = [];
+    const me = () => G.player, spot = (S,u,h,v) => new T.Vector3(map.X(u),S.y0+h,map.Z(v)), yawTo = (S,p) => Math.atan2(p.x-map.X(S.F.doll[0]),p.z-map.Z(S.F.doll[1])), face = S => { const [u,v] = S.F.start, [a,b] = S.F.doll; return Math.atan2(a-u,b-v); };
+    const eyes = (S,open) => { S.doll.open.visible = open; S.doll.shut.visible = !open; };
+    function view() { for (const S of storeys) { S.g.visible = !live || S.k<=cur || !!(trip && trip.next && S.k===cur+1); S.fine.visible = !live || S.k>=cur || (S.k===1 && cur===2); } shell.visible = !live; }
+    function go(p) { ph = p; t0 = now; const S = storeys[cur], F = S.F; if (p==='play') { end = now+pick(F.play); beatAt = now; eyes(S,false); shine(S,'play'); } else if (p==='warn') { feint = rand()<F.feint; end = now+C.warn; beat = Math.ceil(beat); beatAt = now; from = S.doll.spin.rotation.y; } else if (p==='look') { end = now+pick(F.look); eyes(S,true); shine(S,'look'); G.fx.sfx('stare',{ pos:spot(S,F.doll[0],2,F.doll[1]) },1); still = me().pos.clone(); } else if (p==='glad') { end = now+1.7; eyes(S,false); shine(S,'glad'); } }
+    function note(S, len) {
+      const n = C.tune[beat++%C.tune.length]; beatAt += len; if (n<0) return; const [u,v] = S.F.doll; G.fx.sfx('box'+n,{ pos:spot(S,u,2,v) },1);
+      const q = notes.reduce((a,b) => a.t<b.t ? a : b); q.t = now; q.a = beat*2.1; q.m.position.copy(spot(S,u+Math.sin(q.a)*.9,1.1,v+Math.cos(q.a)*.9)); q.from = q.m.position.y; q.m.visible = true;
+    }
+    function clear() { for (const e of squad) e.remove(); squad = []; if (live && G.carry.active) G.carry.drop(); if (live) G.fx.quiet(false); live = false; trip = null; hand.visible = false; for (const n of notes) n.m.visible = false; cur = 3; for (const S of storeys) { S.g.position.x = map.X(0); build(S,true); if (S.F) { eyes(S,false); shine(S,'play'); for (const q of S.goods) { q.st = 0; q.q.visible = q.q.children[1].visible = true; q.q.position.set(q.u,q.h,q.v); q.m.position.set(0,1,0); } for (const m of Object.values(S.doll.worn)) m.visible = false; } } view(); }
+    function start() { clear(); live = true; now = G.clock; cur = 0; for (const S of storeys.slice(1)) build(S,false); run = { t:0, go:now, seen:0, look:0, fall:0, got:0, drop:0, laps:[], done:0 }; beat = 0; G.fx.quiet(true); enter(); view(); }
+    function enter() { const S = storeys[cur]; for (const [u,v] of S.F.foes) squad.push(addDanboru(G,soldier,map.X(u),map.Z(v),rand,squad,undefined,S.y0)); go('play'); }
+    function lift(kind) {   // 手がつまむ。back＝この階の始めへ・up＝次の階（または屋上）へ
+      const P = me(), S = storeys[cur], N = kind==='up' ? storeys[cur+1] : S, st = N.F ? N.F.start : [W/2,4], q = N.F ? face(N) : PI; if (P.alive && !G.carry.take({ view:q })) return false;
+      trip = { kind, t0:now, from:P.pos.clone(), yaw:P.yaw, to:spot(N,st[0],.5,st[1]), face:q, next:false, y:Math.max(P.pos.y,N.y0)+2.6 }; ph = 'trip'; hand.visible = true; for (const e of squad) e.data.asleep = true; return true;
+    }
+    function lose() { for (const q of storeys[cur].goods) if (q.st===1) { q.st = 4; q.t = now; q.a = q.q.position.clone(); run.drop++; } }
+    function caught() { run.seen++; lose(); G.fx.sfx('mikiri',me(),1); G.fx.shake(.2); G.fx.toast(run.seen===1 ? 'みつかった！ おにんぎょうは うごいちゃ だめ' : 'みつかった！'); if (!lift('back')) home(); }
+    function home() { const S = storeys[cur], P = me(), [u,v] = S.F.start; P.pos.copy(spot(S,u,.3,v)); P.vy = 0; P.kb.set(0,0,0); P.yaw = face(S); go('play'); }
+    function travel(dt) {
+      const P = me(), [a,b,c,d] = C.hand, t = now-trip.t0, q = trip, up = q.kind==='up', p = q.from.clone(), kUp = smooth(clamp((t-a)/b,0,1)), kGo = smooth(clamp((t-a-b)/c,0,1)), kDn = smooth(clamp((t-a-b-c)/d,0,1));
+      if (!P.alive || !G.carry.active) { hand.visible = false; trip = null; if (P.alive) { if (up) arrive(); else home(); } return; }
+      p.x = lerp(q.from.x,q.to.x,kGo); p.z = lerp(q.from.z,q.to.z,kGo); p.y = kDn ? lerp(q.y,q.to.y,kDn) : lerp(q.from.y,q.y,kUp);
+      G.carry.set({ x:p.x, y:p.y, z:p.z, yaw:q.yaw+Math.atan2(Math.sin(q.face-q.yaw),Math.cos(q.face-q.yaw))*kGo, ax:.12*Math.sin(t*7)*(1-kDn), az:.18*Math.sin(t*5)*(1-kDn), view:q.face });
+      hand.position.set(p.x,p.y+1.05+(1-smooth(clamp(t/a,0,1)))*6,p.z);
+      if (up) { const N = storeys[cur+1]; if (!q.next && t>a+b*.6) { q.next = true; view(); G.fx.sfx('throw',P,.7); } if (q.next && !N.on) { const k = clamp((t-a-b*.6)/.75,0,1); N.g.position.x = map.X(0)+(1-smooth(k))*-26; if (k===1) { build(N,true); G.fx.sfx('bash',P,1); G.fx.shake(.18); } } }
+      if (kDn===1) { G.carry.drop({}); q.off = now; trip = null; if (up) arrive(); else home(); hand.userData.up = now; }
+    }
+    function arrive() { const L = run.laps; L.push(+(now-run.go-L.reduce((a,b) => a+b,0)).toFixed(1)); const N = storeys[cur+1]; N.g.position.x = map.X(0); build(N,true); for (const e of squad) e.remove(); squad = []; cur++; view(); if (cur===3) { run.done = now; ph = 'done'; G.fx.quiet(false); G.fx.sfx('win',me()); G.fx.sfx('chest',me(),1); G.fx.sparks(me().pos.clone().setY(me().pos.y+1.5),0xffe27a,26,6); } else enter(); }
+    const REST = new Set(['idle','guard','stun','dead']);
+    function update(p) {
+      const dt = Math.min(.05,Math.max(0,G.clock-now)); now = G.clock; const P = me(), hu = hand.userData.up;
+      for (const n of notes) if (n.m.visible) { const k = (now-n.t)/1.3; if (k>1) { n.m.visible = false; continue; } n.m.position.y = n.from+k*2.1; n.m.rotation.y = n.a+k*2; n.m.scale.setScalar(Math.min(1,k*6)*(k>.7 ? (1-k)/.3 : 1)*1.5+.001); }
+      if (!trip && hand.visible) { const k = clamp((now-hu)/.5,0,1); hand.position.y += dt*22*k; if (k===1) hand.visible = false; }
+      if (!live) return '';
+      if (!P.alive) { if (trip) { trip = null; hand.visible = false; } return ''; }
+      for (const e of squad) e.data.asleep = ph!=='play' && ph!=='warn';
+      if (ph==='done') { if (p.y<Y0+8) clear(); return `おめかし かんりょう！ ${(run.done-run.go).toFixed(1)}びょう・みつかった ${run.seen}かい`; }
+      run.t = now-run.go; if (trip) { travel(dt); return ph==='trip' ? (trip && trip.kind==='up' ? 'つぎの かいへ！' : 'もういちど！') : ''; }
+      const S = storeys[cur], F = S.F, D = S.doll, u = p.x-map.X(0), v = p.z-map.Z(0), h = p.y-S.y0;
+      if (cur ? h<-1.3 : (h>-1 && (v>E+6 || v<-E-6 || u<-6 || u>W+6))) { if (!cur) { clear(); return ''; } run.fall++; lose(); G.fx.puff(p,0xffffff,12); G.fx.sfx('equip',P); G.fx.toast('おっと！ もどってきた'); home(); }
+      // 道具：近づくとひろって頭の上に持つ（いくつでも）→ 人形のそばへ運ぶと、飛んでいって着く。st：0 落ちている・1 持っている・2 人形へ・3 着けた・4 元の場所へもどる
+      const left = S.goods.filter(q => q.st!==3).length, near = Math.hypot(F.doll[0]-u,F.doll[1]-v)<C.give;
+      for (const q of S.goods) {
+        const m = q.q.position, k = clamp((now-q.t)/(q.st===4 ? .6 : .7),0,1), e = smooth(k); if (q.st!==3) q.m.rotation.y += dt*(q.st===2 ? 9 : 2); q.m.scale.setScalar(q.st===1 ? lerp(1.55,.85,e) : q.st===2 ? .95 : 1.55);
+        const fly = (x,y,z,up) => m.set(lerp(q.a.x,x,e),lerp(q.a.y,y,e)+Math.sin(k*PI)*up,lerp(q.a.z,z,e));
+        if (q.st===0) { q.m.position.y = 1+Math.sin(now*3+q.u)*.1; if (ph!=='glad' && Math.hypot(q.u-u,q.v-v)<C.reach && Math.abs(q.h-h)<1.4) { q.st = 1; q.t = now; q.q.children[1].visible = false; q.a = m.clone(); G.fx.sfx('chest',P,.9); G.fx.sparks(spot(S,q.u,q.h+1,q.v),0xffe27a,14,4); G.fx.toast(q.name+'！ おにんぎょうに とどけよう'); } }
+        else if (q.st===1) { const mine = S.goods.filter(o => o.st===1), a = now*1.6+mine.indexOf(q)*2*PI/mine.length, w = mine.length>1 ? .55 : 0; fly(u+Math.sin(a)*w,h+1.15,v+Math.cos(a)*w,0); if (near && k===1) { q.st = 2; q.t = now; q.a = m.clone(); G.fx.sfx('throw',P,.7); } }
+        else if (q.st===2) { fly(F.doll[0],1.6,F.doll[1],1.4); if (k===1) { q.st = 3; q.q.visible = false; D.worn[q.kind].visible = true; run.got++; G.fx.sfx('potion',P,.9); G.fx.sparks(spot(S,F.doll[0],2.8,F.doll[1]),0xffc0da,16,4); if (S.goods.every(g => g.st===3)) go('glad'); } }
+        else if (q.st===4) { fly(q.u,q.h,q.v,2); if (k===1) { q.st = 0; q.q.children[1].visible = true; } }
+      }
+      D.key.rotation.x += dt*(ph==='play' || ph==='glad' ? 5 : ph==='warn' ? 1.5 : 0);
+      const want = yawTo(S,p);
+      if (ph==='play') { D.spin.rotation.y += dt*4.2; D.spin.position.y = .7+Math.abs(Math.sin(now*6))*.05; D.head.rotation.y = 0; while (now>=beatAt) note(S,F.beat); if (now>end && left) go('warn'); }
+      else if (ph==='warn') {
+        const k = clamp((now-t0)/C.warn,0,1); let d = want-from; d = ((d%(2*PI))+2*PI)%(2*PI); if (d<PI*.6) d += 2*PI; D.spin.rotation.y = from+d*(1-(1-k)*(1-k)); D.spin.position.y = .7; while (now>=beatAt) note(S,.24+.12*(beat%3)); shine(S,Math.floor(k*5)%2 ? 'play' : 'warn');
+        if (k===1) go(feint ? 'play' : 'look');
+      }
+      else if (ph==='look') {
+        D.spin.rotation.y = want; if (now-t0>C.grace && dt>0) { const sp = Math.hypot(p.x-still.x,p.z-still.z)/dt, vy = Math.abs(p.y-still.y)/dt; if ((sp>C.slow || vy>C.slow || !REST.has(P.state)) && P.state!=='stun' && sees(S,u,Math.max(0,h),v)) { D.spin.rotation.y = want; caught(); return 'みつかった！'; } }
+        still.copy(p); if (now>end) { run.look++; G.fx.sfx('tick',P,.8); go('play'); }
+      }
+      else if (ph==='glad') { D.spin.rotation.y += dt*9; D.spin.position.y = .7+Math.abs(Math.sin(now*9))*.22; while (now>=beatAt) note(S,.12); if (now>end && P.ground) lift('up'); }
+      const got = S.goods.length-left, held = S.goods.some(q => q.st===1), count = `${F.name}：おめかし ${got}/${S.goods.length}`;
+      return ph==='glad' ? 'おめかし できた！ ありがとう！' : ph==='look' ? 'うごくな！（青い ゆかは 見られない）' : ph==='warn' ? 'とまれ！' : `${count}　${held ? 'おにんぎょうに とどけよう' : 'ひかる どうぐを ひろおう'}`;
+    }
+    clear();
+    const E0 = C.floors[0].start; return { group, start, update, clear, entry:{ x:map.X(E0[0]), y:Y0+.05, z:map.Z(E0[1]), yaw:face(storeys[0]) }, map, storeys, sees, hand, get trip() { return trip; }, get squad() { return squad; }, get phase() { return ph; }, get left() { return end-now; }, get since() { return now-t0; }, get cur() { return cur; }, get stats() { return run; }, get live() { return live; } };
+  }
+
   function init(G) {
     G.solo.register({
       card(el) {
@@ -7296,6 +7519,11 @@
     crane(G, at) {
       const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; }, soldier = makeDanboru(G,tex,enemyPrints(tex)); soldier.visible = false; G.solo.root.add(soldier);
       return Object.assign(buildCrane(G,at,{ soldier, tex, rand:random(0xc4a2) }),{ dispose() { for (const t of maps) t.dispose(); } });
+    },
+    // ドールハウスの見本
+    doll(G, at) {
+      const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; }, soldier = makeDanboru(G,tex,enemyPrints(tex)); soldier.visible = false; G.solo.root.add(soldier);
+      return Object.assign(buildDollhouse(G,at,{ soldier, rand:random(0xd011) }),{ dispose() { for (const t of maps) t.dispose(); } });
     },
     // 区間3「はぐるま」の見本
     cogs(G, at) {

@@ -6154,12 +6154,13 @@ function setFog(n, f) { if (scene.fog.near !== n || scene.fog.far !== f) { scene
 // 画面（gs）が変わったときに、見た目の切り替え（HUDを隠す・画面を出す など）をまとめて行う
 let gsShown = '', onlineShown = null;
 const themeMeta = document.querySelector('meta[name=theme-color]');
+// BGM：メニューの画面はホームの曲、試合は対戦の曲。試合が終わったら止める（結果画面で勝ち負けの短い曲）。1人用の回は quiet で止められる
+function pickBgm() { if (gs !== 'end' && gs !== 'sres') Snd.bgm(isMenu() ? 'home' : (gs === 'ending' && !roundBrk) || (SOLO.run && SOLO.quiet) ? null : 'battle'); }
 function syncGs() {
   if (onlineShown !== online) { onlineShown = online; document.body.toggleAttribute('data-online', online); }
   if (gs === gsShown) return;
   gsShown = gs; document.body.dataset.gs = gs;
-  // BGM：メニューの画面はホームの曲、試合は対戦の曲。試合が終わったら止める（結果画面で勝ち負けの短い曲）
-  if (gs !== 'end' && gs !== 'sres') Snd.bgm(isMenu() ? 'home' : gs === 'ending' && !roundBrk ? null : 'battle');
+  pickBgm();
   for (const k of SHOWN) $('#' + k).hidden = gs !== k;
   $('#ov').style.display = gs === 'room' || gs === 'end' ? 'grid' : 'none';
   if (gs !== 'end') { $('#ov').classList.remove('side'); }
@@ -7477,7 +7478,7 @@ function soloResult(r) {
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
 function soloTeardown() {
   const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null; RADAR.length = 0;
-  SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
+  if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; bossHide();
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   seeSet(false); SEE.k = 0; SEE.list = [];
@@ -7941,7 +7942,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 10,
+  v: 11,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -7959,7 +7960,8 @@ const PenGame = {
     slider: soloOnly(o => sliderMake(o), '滑り台を作れません'),
   },
   // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)
-  fx: { sfx, toast, shake, puff, sparks, impact, particle },
+  // quiet(true) で BGM を止める（1人用の回の中だけ。終わるともどる。v11。音楽そのものが合図になる仕掛けのため）
+  fx: { sfx, toast, shake, puff, sparks, impact, particle, quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
   // 敵（1人用の回の中だけ。終わると消える。v2）：add(o) で作る（返す敵の中身は docs/solo.md「5. 敵」）・list いまの敵・敵の攻撃 strike/area/shot・予告の光 tell・見えるか sees・clear 全部消す・FOE 数字
   enemy: {
     add: soloOnly(o => foeAdd(o), '敵を出せません'), get list() { return foes.slice(); },

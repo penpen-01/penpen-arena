@@ -143,10 +143,14 @@ window.Snd = (() => {
     marble: (d, t) => { osc(d, t, { type: 'triangle', f: 1960, f2: 1900, dur: .3, vol: .3 }); osc(d, t, { type: 'triangle', f: 2930, dur: .18, vol: .16 }); osc(d, t, { f: 240, f2: 90, dur: .16, vol: .6 }); return .32; },
     iron: (d, t) => { osc(d, t, { type: 'square', f: 410, f2: 396, dur: .3, vol: .12 }); osc(d, t, { type: 'triangle', f: 1130, dur: .22, vol: .2 }); osc(d, t, { f: 120, f2: 70, dur: .2, vol: .7 }); return .32; },
     glass: (d, t) => { noise(d, t, { type: 'highpass', f: 3500, dur: .16, vol: .8, a: .002 }); for (let i = 0; i < 6; i++) osc(d, t + i * .03, { type: 'triangle', f: 2300 + (i * 977) % 2100, dur: .16, vol: .13 }); return .4; },
+    // ドールハウス：オルゴールの音（box0〜box7。下の行で作る）・ふり向いた（ジャン）
+    stare: (d, t) => { for (const m of [64, 70, 76]) osc(d, t, { type: 'triangle', f: mtof(m), dur: .5, vol: .2 }); osc(d, t, { type: 'square', f: mtof(88), f2: mtof(87), dur: .25, vol: .06, lp: 3000 }); return .5; },
     // 試合の合図
     tick: (d, t) => { osc(d, t, { type: 'square', f: 880, dur: .09, vol: .18, lp: 3000 }); return .1; },
     go: (d, t) => { osc(d, t, { type: 'square', f: 1320, dur: .38, vol: .12, lp: 3500 }); osc(d, t, { type: 'triangle', f: 660, dur: .38, vol: .2 }); return .4; },
   };
+  // オルゴール（ソの音から始まる明るい音階。高い音ほど短い）
+  [79, 81, 83, 86, 88, 91, 93, 95].forEach((m, i) => { SE['box' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .55, vol: .34, a: .002 }); osc(d, t, { f: mtof(m + 12), dur: .3, vol: .13, a: .002 }); osc(d, t, { f: mtof(m + 31), dur: .06, vol: .06, a: .001 }); return .56; }; });
 
   // ----- BGM -----
   // 楽譜の書き方：音の名前（C4＝ド、#・b も使える）を空白で区切る。「-」は前の音をのばす、「.」は休み。

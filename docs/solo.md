@@ -60,11 +60,11 @@
 - ポーズの窓には上の帯の文字（`G.solo.top`）が出る
 - `solo.js` の関数でエラーが出ても、ゲームは止まらない（コンソールに `[solo.js]` と出る。`update` はその回はもう呼ばれない）。テストではコンソールのエラーを見ること
 
-## 3. 窓口 `window.PenGame`（v10）
+## 3. 窓口 `window.PenGame`（v11）
 
 | 名前 | 中身 |
 |---|---|
-| `v` | 窓口の版（いまは 9。2 で `enemy`、3 で `power`・`heal`、4 で `cine`、5 で `boss`、6 で `col.mover`・`col.path`・`col.spiral`・`col.slider`、7 で `radar`、8 で `col.drop` と箱のしるし `see`、9 で `carry` を足した）。窓口を足したら上がる |
+| `v` | 窓口の版（いまは 11。2 で `enemy`、3 で `power`・`heal`、4 で `cine`、5 で `boss`、6 で `col.mover`・`col.path`・`col.spiral`・`col.slider`、7 で `radar`、8 で `col.drop` と箱のしるし `see`、9 で `carry`、10 で敵の `bat`、11 で `fx.quiet` を足した）。窓口を足したら上がる |
 | `THREE`・`scene`・`camera`・`renderer` | three.js（r128）と、ゲームの描画 |
 | `util` | 形と色の道具：`M(色, {map, roughness…})` 舞台と同じ材質・`BX(w,h,d)` 箱の形・`add(mesh, x, y, z, 親)` 置く（影つき）・`shadowAll`・`canvasTex(w, h, 描く関数, [くり返し])` 絵の模様・`toonMat`/`addOutline` ペンペンと同じアニメ調の塗りと黒い輪郭・`disposeTree`・`rnd`・`clamp`・`pick`・`ease`・`angDiff`・`V3` |
 | `radar` | レーダーヘルメット（装備）がさがす物（v7）。`add(mesh か {x, y, z})`・`remove(物)`・`clear()`。`visible` が false の間はさがさない。**`root` の子で名前が `key` で終わる物（今の `shelf-key`）は、足さなくてもさがす**。宝箱や大事な物を置いたら `add` する |
@@ -75,7 +75,7 @@
 | `carry` | つるす（下の「6.7 つるす」）：自分のペンペンをアームなどでつかんで運ぶ |
 | `boss` | ボスの体力の棒（下の「6.6 ボスの体力の棒」）：画面の上に名前と体力を出す（頭の上の札のかわり） |
 | `heal(n)` | 自分の HP を `n` 回復する（最大HPまで。紫の数字が出る。倒れているときは何もしない）。回復した量を返す。1人用の回の中だけ |
-| `fx` | 効果と音：`sfx(名前, 位置 {pos} か null, 大きさ)`・`toast(文字)`・`shake(秒)`・`puff(位置, 色, 数)` 土けむり・`sparks(位置, 色, 数, 速さ)`・`impact(位置, 色, 大きいか)`・`particle` |
+| `fx` | 効果と音：`sfx(名前, 位置 {pos} か null, 大きさ)`・`toast(文字)`・`shake(秒)`・`puff(位置, 色, 数)` 土けむり・`sparks(位置, 色, 数, 速さ)`・`impact(位置, 色, 大きいか)`・`particle`・`quiet(true/false)`＝BGM を止める／もどす（音楽そのものが合図になる仕掛けのため。回が終わると、ひとりでにもどる。v11） |
 | `solo` | `register(mod)`・`start(run)`・`end(why, 文字)`・`running`（回の中か）・`root`（形を入れる箱）・`top`（上の帯の文字。入れると出る） |
 | `save` | 1人用の保存：`save.data` はふつうの JSON にできる物を入れる箱（クーラーボックスの広さなど）。`save.write()` で書きこむ |
 | `player`・`fighters` | 自分のペンペン（`pos`・`hp`・`max`・`alive`・`ground` など）と、試合にいる羽の一覧 |
