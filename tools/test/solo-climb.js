@@ -511,7 +511,7 @@ if (require.main === module) room(async (page,ok) => {
         visible:G.enemy.list.filter(e => e.mesh.visible).length};
     });
   });
-  ok(whole.every(v => v.calls>0 && v.calls<=450 && v.triangles>0 && v.triangles<=150000),'全地区と高所の敵が出た後の全景',whole);
+  ok(whole.every(v => v.calls>0 && v.calls<=438 && v.triangles>0 && v.triangles<=140000),'全地区と高所の敵が出た後の全景',whole);
 
   const views = await page.evaluate(() => {
     const G = PenGame, {renderer,scene,camera,THREE} = G, info = renderer.info;
