@@ -14,7 +14,8 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
   await page.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo', null, { timeout: 60000 });
   await ev(() => {
     const D = __dbg, G = PenGame; D.freeze(true);
-    window.__tick = (inp, n = 1) => { for (let i = 0; i < n; i++) { D.step(1, inp || {}); __run.update(1 / 60, G); D.fx(1 / 60); } };
+    window.__tick = (inp, n = 1) => { for (let i = 0; i < n; i++) { if (window.__glass) for (const m of __m.marbles) m.iron = false; D.step(1, inp || {}); __run.update(1 / 60, G); D.fx(1 / 60); } };
+    // __glass を true にすると、鉄の玉もただのビー玉として測る
     window.__in = () => { const P = G.player; P.pos.set(0, 0, 0); P.vy = 0; __tick({}, 2); P.pos.set(4.4, 0, 2.4); __tick({}, 2); return P; };
     // 図面の (u, v) へ。y を書かなければ、その所の床
     window.__put = (u, v, y) => { const P = G.player, k = u > 9.9 ? 0 : u > 5.9 ? 1 : 2; P.pos.set(__m.map.X(u), y === undefined ? __m.level(k, v) : y, __m.map.Z(v)); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); };
@@ -42,6 +43,7 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
       R.fall = []; for (const k of [0, 1, 2]) for (const [du, v] of [[0, -4], [0, 4], [1.3, 0], [-1.3, 0], [1.3, 11], [-1.3, -11]]) { fresh(); for (const e of [...M.squad]) e.remove(); __put(x[k] + du, v); const y = P.pos.y; let n = 0; while (!M.stats.hit && n++ < 900) { __tick(); if (!M.stats.hit) { __put(x[k] + du, v); } } const hp = P.hp, th = [0, 0]; let low = 99; for (let i = 0; i < 150; i++) { __tick(); th[0] = Math.max(th[0], P.pos.y - y); low = Math.min(low, P.pos.y); } R.fall.push([k, du, v, M.stats.hit, 100 - hp, +th[0].toFixed(1), +(y - low).toFixed(1), __uv(P.pos), +low.toFixed(1)]); }
       // 折り返しの広場の、曲がり角で飛ばされても外へ落ちない
       R.turn = []; for (let s = 36; s < 80; s += 1) { const w = M.where(s); if (w.lane >= 0) continue; for (const o of [-1, 0, 1]) { fresh(); solo0(); const u = w.u + w.dv * o, v = w.v - w.du * o, at = () => { P.pos.set(M.map.X(u), w.y, M.map.Z(v)); P.vy = 0; P.kb.set(0, 0, 0); }; at(); let n = 0, low = 99; while (!M.stats.hit && n++ < 700) { __tick(); if (!M.stats.hit) at(); } for (let i = 0; i < 150; i++) { __tick(); low = Math.min(low, P.pos.y); } R.turn.push([s, o, M.stats.hit, +(w.y - low).toFixed(1), __uv(P.pos)]); } }
+      window.__glass = true;
       // うちかえす：玉が近づいたら 攻撃1回。前にふる早さ（玉との距離）ごとに
       R.back = [2, 2.6, 3.2, 3.8, 4.4, 5].map(d => { fresh(); for (const e of [...M.squad]) e.remove(); __put(7.9, 6); P.yaw = Math.PI; __until(() => { __put(7.9, 6); P.yaw = Math.PI; P.hp = 100; return M.marbles.some(m => !m.small && m.at.lane === 1 && P.pos.z - m.pos.z > 0 && P.pos.z - m.pos.z < d); }, 900); const h0 = M.stats.hit; M.stats.hit = 0; __tick({ attack: true }); __tick({ attackUp: true }); let up = 0; for (let i = 0; i < 90; i++) { __tick(); up = Math.min(up, ...M.marbles.map(m => m.v)); } return [d, M.stats.back, M.stats.hit, +up.toFixed(1)]; });
       // 武器の種類ごと：大玉との距離を変えて1回ふる。どれかの距離で打ち返せるか
@@ -57,6 +59,12 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
       fresh(); for (const e of [...M.squad]) e.remove(); const m0 = big().find(m => m.at.lane === 1) || big()[0]; __until(() => { __put(20, -20, 0); P.hp = 100; return m0.at.lane === 1 && m0.at.left < 14; }); const n0 = big().length; m0.v = -13; R.crash = [__until(() => { __put(20, -20, 0); return !M.marbles.includes(m0); }, 300), m0.dead, M.stats.crash || 0];
       // 兵をはねる
       fresh(); const e0 = M.squad[0], hp0 = e0.hp; e0.pos.set(M.map.X(7.9), M.level(1, 0), M.map.Z(0)); __until(() => { __put(20, -20, 0); P.hp = 100; if (e0.hp === hp0) e0.pos.set(M.map.X(7.9), M.level(1, 0), M.map.Z(0)); return e0.hp < hp0; }, 900); R.bowl = [M.stats.bowl, +(hp0 - e0.hp).toFixed(0)];
+      // 鉄の玉：たたいても もどらない・ガードしても当たる・回避でぬけられる・打ち返した玉だけが割れる・3つに1つ出る
+      window.__glass = false; const ironAt = d => __until(() => { __put(7.9, 6); P.yaw = Math.PI; P.hp = P.sta = 100; for (const m of big()) if (!m.iron) m.dead = 'out'; return M.marbles.some(m => m.iron && m.at.lane === 1 && P.pos.z - m.pos.z > 0 && P.pos.z - m.pos.z < d); }, 1800);
+      const ironTry = (d, inp, up) => { fresh(); solo(); ironAt(d); const m = M.marbles.find(m => m.iron && m.at.lane === 1); M.stats.hit = 0; for (let i = 0; i < 60; i++) __tick(i && inp.guard ? inp : i === 0 ? inp : i === 1 && up ? up : {}); return [M.stats.back, M.stats.hit, 100 - P.hp, +m.v.toFixed(1)]; };
+      R.iron = { hit: ironTry(4, { attack: true }, { attackUp: true }), guard: ironTry(6, { guard: true }), dodge: ironTry(3, { dodge: true, move: { x: 0, z: -1 } }) };
+      fresh(); solo(); const fe = big().find(m => m.iron), gl = big().filter(m => !m.iron).sort((a, b) => a.s - b.s)[0]; gl.v = -13; R.iron.crash = [__until(() => { __put(20, -20, 0); return !M.marbles.includes(gl); }, 300), gl.dead, M.marbles.includes(fe), M.stats.iron];
+      let seen = [], last = null; fresh(); solo(); for (let i = 0; i < 60 * 40; i++) { __put(20, -20, 0); __tick(); const m = big().at(-1); if (m && m !== last && m.s < 3) { last = m; seen.push(m.iron ? 1 : 0); } } R.iron.row = seen.join(''); window.__glass = true;
       // 小玉：立っていると当たる・跳べば当たらない（跳びはじめの距離ごと）
       R.small = [0, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6].map(d => { fresh(); for (const e of [...M.squad]) e.remove(); __put(3.9, 6); let j = 0, seen = null; M.stats.hit = 0; for (let i = 0; i < 1500; i++) { for (const m of big()) if (m.at.lane === 2 && m.pos.z < P.pos.z + 9 && m.pos.z > P.pos.z - 4) m.dead = 'out'; const s = M.marbles.find(m => m.small && m.pos.z > P.pos.z); if (s) seen = s; const go = d && !j && s && s.pos.z - P.pos.z < d; if (go) j = 1; __tick(go ? { jump: true } : {}); P.hp = 100; if (seen && (seen.dead || seen.pos.z < P.pos.z - 3)) break; } return [d, M.stats.hit]; });
       // 家まで転がし返す → つまる
@@ -72,13 +80,14 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
     ok(r.back.filter(b => b[1] && !b[2]).length >= 3, '攻撃で大玉を打ち返せる [玉との距離, 打ち返し, 当たった, 速さ]', r.back);
     for (const a of r.arms) ok((a[1].match(/1/g) || []).length >= 2, `${a[0]} でも打ち返せる（玉との距離 2.4・3・3.6・4.2・5・6・7m）`, a[1]);
     ok(!r.guard[2] && r.guard[1] > 4, 'ガードすると玉を押しもどす [減った体力, もどった m, 当たった, のこりスタミナ]', r.guard); ok(r.dodge.some(d => !d[1]), '回避で通りぬけられる [始める距離, 当たった]', r.dodge);
+    ok(!r.iron.hit[0] && r.iron.hit[1] && r.iron.hit[3] > 0 && r.iron.guard[1] && !r.iron.dodge[1], '鉄の玉：たたいても・ガードしても止まらない。回避でぬけられる [打ち返し, 当たった, 減った体力, 速さ]', r.iron); ok(r.iron.crash[1] === 'smash' && r.iron.crash[2] && /001001/.test(r.iron.row), '打ち返した玉だけが割れて、鉄の玉は残る・3つに1つ出る', [r.iron.crash, r.iron.row]);
     ok(r.rail.every(v => v[2] > 0), '柵の上を歩いても 玉に当たる（抜け道がない）[坂, u, 当たった, 高さ]', r.rail);
     ok(r.crash[1] === 'smash', '打ち返した玉が次の玉とぶつかって割れる', r.crash); ok(r.bowl[1] > 0, '大玉が兵をはねる', r.bowl);
     ok(r.small[0][1] > 0 && r.small.slice(1).filter(b => !b[1]).length >= 3, '小玉：立っていると当たる・跳べばよけられる [跳ぶ距離, 当たった]', r.small);
     ok(r.jam[0] === 'home' && r.jam[1] > 5, '家まで転がし返すと しばらく出ない', r.jam); ok(!r.gone[0] && r.gone[1] === 0, 'はなれると片づく', r.gone);
   }
 
-  // ロボット：玉の間を見て 次のくぼみまで進む（safe）・何も見ないで歩く（walk）・攻撃を連打しながら歩く（mash）・大玉が近づいたら1回だけふる（hit）・走る（dash）。難しさの証拠にはしない（はまる所がないかと、連打だけで抜けられないかを見る）
+  // ロボット：玉の間を見て 次のくぼみまで進む（safe）・何も見ないで歩く（walk）・攻撃を連打しながら歩く（mash）・大玉が近づいたら1回だけふる（hit）・ビー玉は打ち返して鉄の玉はくぼみでよける（both）・走る（dash）。難しさの証拠にはしない（はまる所がないかと、連打だけで抜けられないかを見る）
   if (run('bot')) {
     const r = await ev(() => {
       const G = PenGame, P = G.player, M = __m, x = [11.9, 7.9, 3.9], N = [[0, -1, -7.6], [0, 1, 0], [0, 1, 7.6], [1, -1, 7.6], [1, 1, 0], [1, 1, -7.6], [2, -1, -7.6], [2, 1, 0], [2, -1, 7.6]];
@@ -92,25 +101,25 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
           // 落ちた・飛ばされた：今いる高さの坂の、いちばん近い点から やりなおす
           if (t % 20 === 0) { let bi = i, bd = 1e9; way.forEach((w, n) => { const y = w[2] === 0 && n === 5 ? 3.4 : n === 11 ? 6.8 : M.level(w[2], w[1]), d = Math.hypot(w[0] - u, w[1] - v) + 5 * Math.abs(y - P.pos.y); if (d < bd) { bd = d; bi = n; } }); if (Math.abs(bi - i) > 1) i = bi; }
           const [tu, tv, , nk] = way[Math.min(i, way.length - 1)], inp = { move: { x: 0, z: 0 } }; let aim = [tu, tv];
-          if (mode === 'safe') {
-            const s = sOf(), balls = M.marbles.filter(m => m.v > 0 && m.s < s + 1.5).map(m => (s - m.s) / m.v), eta = balls.length ? Math.min(...balls) : 99, small = M.marbles.find(m => m.small && m.s < s && s - m.s < 3.9 && s - m.s > 1.5);
+          if (mode === 'safe' || mode === 'both') {
+            const risk = m => mode === 'safe' || m.iron, s = sOf(), balls = M.marbles.filter(m => risk(m) && m.v > 0 && m.s < s + 1.5).map(m => (s - m.s) / m.v), eta = balls.length ? Math.min(...balls) : 99, small = M.marbles.find(m => m.small && m.s < s && s - m.s < 3.9 && s - m.s > 1.5);
             const near = N.map((n, j) => [j, x[n[0]] + n[1] * 2.9, n[2], n[0]]).filter(n => Math.abs(M.level(n[3], n[2]) - P.pos.y) < 1.6).sort((a, b) => Math.hypot(a[1] - u, a[2] - v) - Math.hypot(b[1] - u, b[2] - v))[0], inside = near && Math.hypot(near[1] - u, near[2] - v) < 1.1;
             // 次のくぼみに着くまでに玉が来ないか
-            const ahead = Math.max(...M.marbles.filter(m => m.v > 0 && !m.small && m.s < s).map(m => m.s), -1e3), need = 9.5 / 6.4 + .3, free = (s - 9.5 - ahead) / 7.5 > need || s - ahead > 26;
+            const ahead = Math.max(...M.marbles.filter(m => risk(m) && m.v > 0 && !m.small && m.s < s).map(m => m.s), -1e3), need = 9.5 / 6.4 + .3, free = (s - 9.5 - ahead) / 7.5 > need || s - ahead > 26;
             if (hold !== null) { if (inside && free && eta > .5) hold = null; else aim = [near ? near[1] : u, near ? near[2] : v]; }
             else if (near && nk !== undefined && Math.hypot(near[1] - u, near[2] - v) < 3.6 && !free && eta < 2.4) { hold = near[0]; aim = [near[1], near[2]]; }
             if (small && hold === null) inp.jump = true;
           }
           const dx = aim[0] - u, dz = aim[1] - v, L = Math.hypot(dx, dz); if (hold === null && L < .8) { i = Math.min(i + 1, way.length - 1); }
           if (L > .25) inp.move = { x: dx / L, z: dz / L };
-          if (mode === 'hit') { const s = sOf(), m = M.marbles.find(m => !m.small && m.v > 0 && s - m.s > 1 && s - m.s < 4.2); if (m && P.state !== 'attack') { P.yaw = Math.atan2(m.pos.x - P.pos.x, m.pos.z - P.pos.z); inp.attack = true; } if (P.state === 'attack') inp.attackUp = true; if (M.marbles.some(m => m.small && m.s < s && s - m.s < 3.9 && s - m.s > 1.5)) inp.jump = true; }
+          if (mode === 'hit' || (mode === 'both' && hold === null)) { const s = sOf(), m = M.marbles.find(m => !m.small && !(mode === 'both' && m.iron) && m.v > 0 && s - m.s > 1 && s - m.s < 4.2); if (m && P.state !== 'attack') { P.yaw = Math.atan2(m.pos.x - P.pos.x, m.pos.z - P.pos.z); inp.attack = true; } if (P.state === 'attack') inp.attackUp = true; if (M.marbles.some(m => m.small && m.s < s && s - m.s < 3.9 && s - m.s > 1.5)) inp.jump = true; }
           if (mode === 'mash') { if (t % 14 === 0) inp.attack = true; if (t % 14 === 2) inp.attackUp = true; } if (mode === 'dash') inp.dash = true;
           __tick(inp); if (!P.alive || P.hp <= 0) { deaths++; } P.hp = Math.max(P.hp, 40);
           if (t % 60 === 0) { if (P.pos.distanceTo(last) < .3 && hold === null) stuck++; else stuck = 0; if (stuck > 5) { bad.push(__uv(P.pos)); stuck = 0; } last.copy(P.pos); }
         }
-        const s = M.stats; return { mode, done: !!s.done, time: +(s.done ? s.t : t / 60).toFixed(1), hit: s.hit, back: s.back, bowl: s.bowl, crash: s.crash || 0, at: __uv(P.pos), bad };
+        const s = M.stats; return { mode, done: !!s.done, time: +(s.done ? s.t : t / 60).toFixed(1), hit: s.hit, back: s.back, bowl: s.bowl, crash: s.crash, iron: s.iron, at: __uv(P.pos), bad };
       };
-      return [go('safe'), go('safe'), go('safe'), go('walk'), go('mash'), go('hit'), go('hit'), go('dash')];
+      return [go('safe'), go('safe'), go('safe'), go('walk'), go('mash'), go('hit'), go('both'), go('both'), go('dash')];
     });
     r.forEach(v => console.log('  ', JSON.stringify(v)));
     ok(r.slice(0, 3).every(v => v.done), 'くぼみを使えば 登りきれる'); ok(r.every(v => !v.bad.length), 'はまる所がない');

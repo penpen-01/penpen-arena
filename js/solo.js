@@ -6258,8 +6258,8 @@
     // くぼみ：[坂, 東 1・西 -1, v]。w は坂にそった幅、d は奥行き。1本目と2本目の西のくぼみは、となりの坂の下の洞（room：坂の下がわへ、カメラが入る分だけ広げる長さ）
     niche:{ w:3.04, d:1.9, room:3.04, at:[[0,-1,-7.6],[0,1,0],[0,1,7.6],[1,-1,7.6],[1,1,0],[1,1,-7.6],[2,-1,-7.6],[2,1,0],[2,-1,7.6]] },
     guards:[[1,1,0],[1,1,-7.6]],
-    // 大玉：r 半径・lane 坂の速さ・bend 曲がり角の速さ・every 出る間かく。小玉：横に3つならぶ（gap の間かく）。after は大玉の何秒あとか、skip は大玉いくつに1回か
-    big:{ r:1.35, lane:7.5, bend:5.5, every:3.8 }, small:{ r:.55, speed:8, gap:1.1, after:1.9, skip:2 },
+    // 大玉：r 半径・lane 坂の速さ・bend 曲がり角の速さ・every 出る間かく。小玉：横に3つならぶ（gap の間かく）。after は大玉の何秒あとか、skip は大玉いくつに1回か。iron：大玉いくつに1つが鉄の玉か（たたいてもガードしても止まらない。くぼみか回避）
+    big:{ r:1.35, lane:7.5, bend:5.5, every:3.8 }, small:{ r:.55, speed:8, gap:1.1, after:1.9, skip:2 }, iron:3,
     accel:7, brake:12, coast:2, slow:3, hit:{ dmg:12, kb:9, up:12 }, tap:{ dmg:5, kb:5 }, bowl:{ dmg:40, kb:10, up:9 },
     // coast：打ち返した玉が上がるときの減り方（小さいほど遠くまで上がり、次の玉とぶつかって割れる）。slow：これより遅い玉は当たらない
     // たたいたとき：base と per×威力 で上へもどる（max まで）。far より遠くからの弾は、威力×shot だけ おそくなる。push は上がわからたたいたとき。ahead は当たりを玉より前に出す長さ（早めにふっても当たる）。late は、玉へ向けてふり始めてからこの秒数は 玉が当たらない（ぎりぎりでも打ち返せる）
@@ -6381,10 +6381,15 @@
     const boss = captain.clone(); boss.visible = true; boss.scale.setScalar(2.1); boss.rotation.y = PI; boss.position.set(hu,yC+hy+.27,E-1.5); group.add(boss);
     const wings = [1,-1].map(s => boss.getObjectByName('wing'+s)), flash = boss.getObjectByName('flash'); if (flash) flash.visible = false;
 
-    // ----- ビー玉：4色を1枚の模様にまとめる -----
-    const hue = [0x2f7fd6,0x2f9a57,0xe0762a,0x7a4fc0], css = n => '#'+n.toString(16).padStart(6,'0');
+    // ----- ビー玉3色と鉄の玉を、1枚の模様にまとめる -----
+    const IRON = 3, hue = [0x2f7fd6,0x2f9a57,0xe0762a,0x59616d], css = n => '#'+n.toString(16).padStart(6,'0');
     const swirl = tex(256,256,c => hue.forEach((color,i) => {
       c.save(); c.beginPath(); c.rect(0,i*64,256,64); c.clip(); c.fillStyle = css(color); c.fillRect(0,i*64,256,64);
+      if (i===IRON) {   // 鉄の玉：明るい帯と、びょう
+        c.fillStyle = '#3d434d'; c.fillRect(0,i*64+22,256,20); c.fillStyle = '#c9a24a'; c.fillRect(0,i*64+20,256,3); c.fillRect(0,i*64+41,256,3);
+        c.fillStyle = '#aeb6c2'; for (let x=16; x<256; x+=32) { c.beginPath(); c.ellipse(x,i*64+32,4.5,6,0,0,2*PI); c.fill(); }
+        c.restore(); return;
+      }
       for (const [y,h,a,n,col] of [[14,15,7,2,'rgba(255,255,255,.75)'],[24,7,8,2,'rgba(20,20,50,.4)'],[44,13,8,1,'rgba(255,244,205,.85)'],[53,5,7,1,'rgba(20,20,50,.35)']]) {
         c.fillStyle = col; c.beginPath();
         for (let x=0; x<=256; x+=8) c.lineTo(x,i*64+y+a*Math.sin(x/256*2*PI*n));
@@ -6396,12 +6401,13 @@
     const glass = M(0xffffff,{ map:swirl, roughness:.1 }), ball = (n,m) => hue.map((_,i) => { const g = new T.SphereGeometry(1,n,m), uv = g.attributes.uv; for (let k=0; k<uv.count; k++) uv.setY(k,1-(i+.03+.94*(1-uv.getY(k)))/4); return g; });
     const bigs = ball(26,18), smalls = ball(14,10), red = markPaint(G,0xff1829,.46), lane = new T.PlaneGeometry(C.big.r*2,1).rotateX(-PI/2).translate(0,0,.5);
 
-    let marbles = [], pool = [], live = false, mercy = 0, born = 0, count = 0, now = G.clock, jam = 0, squad = [], run = null, lift = 0;
+    let marbles = [], pool = [], live = false, mercy = 0, clang = 0, born = 0, count = 0, now = G.clock, jam = 0, squad = [], run = null, lift = 0;
     const axis = new T.Vector3(), turn = new T.Quaternion();
-    function make(small,s,off = 0,color = count%4) {
+    function make(small,s,off = 0,color = count%IRON,iron = false) {
+      if (iron) color = IRON;
       const m = pool.pop() || { mesh:new T.Mesh(bigs[0],glass), mark:new T.Mesh(lane,red) };
       m.mesh.geometry = (small ? smalls : bigs)[color]; m.mesh.castShadow = m.mesh.receiveShadow = true; m.mesh.name = 'marble'; m.mark.name = 'warning';
-      Object.assign(m,{ small, r:small ? C.small.r : C.big.r, s, off, v:small ? C.small.speed : 5, color:hue[color], hurt:0, by:null, dead:false, roll:0, pos:m.pos || new T.Vector3() });
+      Object.assign(m,{ small, iron, r:small ? C.small.r : C.big.r, s, off, v:small ? C.small.speed : 5, color:hue[color], hurt:0, by:null, dead:false, roll:0, pos:m.pos || new T.Vector3() });
       m.mesh.scale.setScalar(m.r); group.add(m.mesh,m.mark); m.mark.visible = false;
       m.foe = G.enemy.add({ name:'ビー玉', x:at.x, z:at.z, y:0, r:m.r, h:m.r*2, hp:1e6, weight:1000, armor:true, grab:false, fly:true, solid:false, lock:false, bar:false, map:false, pose:false, data:{ marble:m },
         onHit(h) { struck(m,h); } });
@@ -6421,6 +6427,7 @@
     function struck(m,h) {
       const by = h.by; if (h.silent || !by || m.dead) return;
       if (m.small) { m.dead = 'smash'; m.by = by; return; }
+      if (m.iron) { if (G.clock>clang) { clang = G.clock+.5; G.fx.sfx('iron',m,1); G.fx.sparks(m.pos.clone(),0xffd98a,10,6); G.fx.toast('てつの玉は かたい！ くぼみへ！'); } return; }
       const dx = by.pos.x-m.pos.x, dz = by.pos.z-m.pos.z, below = dx*m.at.du+dz*m.at.dv>0, B = C.back, was = m.v;
       if (!below) m.v = Math.max(m.v,B.push);
       else if (Math.hypot(dx,dz)>B.far) m.v = Math.max(-B.base,m.v-h.dmg*B.shot);
@@ -6440,8 +6447,8 @@
     function hitPlayer(m) {
       const P = G.player, { clock } = G; if (!P.alive || m.hurt>clock || (m.small && mercy>clock) || !touch(m,P.pos,m.small ? .42 : C.body,1.6)) return;
       const dx = P.pos.x-m.pos.x, dz = P.pos.z-m.pos.z; if ((dx*m.at.du+dz*m.at.dv)*Math.sign(m.v)<-.35*m.r || Math.abs(m.v)<C.slow) return;   // 通りすぎた玉のうしろは当たらない
-      if (P.state==='attack' && P.st<C.back.late && -(dx*Math.sin(P.yaw)+dz*Math.cos(P.yaw))>.5*Math.hypot(dx,dz)) return;
-      const o = m.small ? C.tap : C.hit, n = G.enemy.area({ x:m.pos.x, y:P.pos.y+.8, z:m.pos.z },m.r+1.2,{ ...o, from:m.foe, hgt:3 });
+      if (!m.iron && P.state==='attack' && P.st<C.back.late && -(dx*Math.sin(P.yaw)+dz*Math.cos(P.yaw))>.5*Math.hypot(dx,dz)) return;
+      const o = m.small ? C.tap : C.hit, n = G.enemy.area({ x:m.pos.x, y:P.pos.y+.8, z:m.pos.z },m.r+1.2,{ ...o, from:m.foe, hgt:3, ub:m.iron });
       if (n) { m.hurt = clock+1.4; if (run && !run.done) run.hit++; if (m.small) m.dead = 'smash'; else { mercy = clock+C.mercy; G.fx.shake(.25); } }
       else if (P.state==='guard') { m.hurt = clock+.4; if (m.small) m.dead = 'smash'; else m.v = -C.back.guard; }
       else m.hurt = clock+.12;
@@ -6457,9 +6464,9 @@
       }
     }
     function start() {
-      clear(); live = true; now = G.clock; born = now+1; count = 0; jam = mercy = 0; run = { t:0, hit:0, back:0, bowl:0, go:false, done:0 };
+      clear(); live = true; now = G.clock; born = now+1; count = 0; jam = mercy = clang = 0; run = { t:0, hit:0, back:0, bowl:0, crash:0, iron:0, go:false, done:0 };
       // はじめから道の上に玉がある（始めてすぐ1つ目が見える）
-      for (let s = C.big.lane*C.big.every*.95; s<total-9; s += C.big.lane*C.big.every*.95) { make(false,s); count++; }
+      for (let s = C.big.lane*C.big.every*.95; s<total-9; s += C.big.lane*C.big.every*.95) { make(false,s,0,count%IRON,!count); count++; }   // はじめの3つは、下から ビー玉・ビー玉・鉄
       for (const [k,s,v] of C.guards) { const e = addDanboru(G,soldier,map.X(C.x[k]+s*(W+N.d/2)),map.Z(v),rand,squad,undefined,level(k,v)); e.yaw = s>0 ? -PI/2 : PI/2; e.data.wait = 1e6; squad.push(e); }
     }
     function update(p) {
@@ -6468,8 +6475,8 @@
       // 出す：大玉は every 秒ごと。skip 回に1回、あとから小玉3つ
       if (jam && now>jam) { jam = 0; born = now+.8; }
       if (!jam) {
-        if (now>=born) { make(false,0); lift = 0; born = now+C.big.every; count++; if (count%C.small.skip===0) run.row = now+C.small.after; }
-        if (run.row && now>=run.row) { run.row = 0; for (const o of [-1,0,1]) make(true,.6,o*C.small.gap,(count+o+4)%4); }
+        if (now>=born) { make(false,0,0,count%IRON,count%C.iron===C.iron-1); lift = 0; born = now+C.big.every; count++; if (count%C.small.skip===0) run.row = now+C.small.after; }
+        if (run.row && now>=run.row) { run.row = 0; for (const o of [-1,0,1]) make(true,.6,o*C.small.gap,(count+o+3)%IRON); }
       }
       const soon = jam ? 0 : clamp(1-(born-now)/.7,0,1); lift += (soon-lift)*Math.min(1,dt*12);
       wings.forEach((w,i) => { w.rotation.x = -2.5*lift; w.rotation.z = (i ? -1 : 1)*(.46+.25*lift); });
@@ -6486,11 +6493,14 @@
         if (m.mark.visible) { const a = m.at; m.mark.position.set(a.u+a.du*m.r*.5,level(a.lane,a.v+a.dv*m.r*.5)+.05,a.v+a.dv*m.r*.5); m.mark.rotation.set(lean,Math.atan2(a.du,a.dv),0,'YXZ'); m.mark.scale.z = len; }
         if (!m.small && now>=m.roll && Math.abs(m.v)>1) { m.roll = now+.17; if (Math.hypot(p.x-m.pos.x,p.z-m.pos.z)<16) G.fx.sfx('roll',m,.8); }
       }
-      // 玉どうしがぶつかると、大玉は両方われて道があく（小玉は小玉だけ）
+      // 玉どうしがぶつかると、大玉は両方われて道があく（小玉は小玉だけ。鉄の玉は割れずに、そのまま転がってくる）
       for (let i=0; i<marbles.length; i++) for (let j=i+1; j<marbles.length; j++) {
         const a = marbles[i], b = marbles[j]; if (a.dead || b.dead || (a.small && b.small) || Math.abs(a.s-b.s)>8 || a.pos.distanceTo(b.pos)>a.r+b.r) continue;
-        if (!a.small) a.dead = b.small ? false : 'smash'; if (!b.small) b.dead = a.small ? false : 'smash'; if (a.small) a.dead = 'smash'; if (b.small) b.dead = 'smash';
-        if (a.dead && b.dead) { if (run && !run.done) run.crash = (run.crash || 0)+1; if (a.by || b.by) G.fx.toast('パリン！ みちが あいた'); }
+        // 小玉はいつも割れる。大玉どうしは両方。ただし鉄の玉は割れない
+        const tough = (m,o) => m.iron || (!m.small && o.small); if (!tough(a,b)) a.dead = 'smash'; if (!tough(b,a)) b.dead = 'smash';
+        if (a.small || b.small || (!a.dead && !b.dead)) continue;
+        if (run && !run.done) run[a.iron || b.iron ? 'iron' : 'crash']++;
+        if (a.iron || b.iron) G.fx.sfx('iron',a,1); if (a.by || b.by) G.fx.toast(a.iron || b.iron ? 'てつの玉は われない！' : 'パリン！ みちが あいた');
       }
       if (marbles.some(m => m.dead)) { for (const m of marbles) if (m.dead) { if (m.dead==='smash') smash(m); drop(m); } marbles = marbles.filter(m => !m.dead); }
       // 時間と、おわり
@@ -6500,7 +6510,7 @@
       if (run.go && !run.done && G.player.ground && p.y>yC-.05 && u>5.9 && v>H) { run.done = now; G.fx.sfx('chest',G.player); G.fx.toast('のぼりきった！'); }
       if (run.done) return `のぼりきった！ ${run.t.toFixed(1)}びょう・あたった ${run.hit}かい・うちかえした ${run.back}かい`;
       if (p.y<.15) return 'ビー玉の さかを のぼろう';
-      return p.y<yA-.02 ? '大玉が きたら みどりの くぼみへ！' : p.y<yB-.02 ? '大玉は たたくと 上へ ころがる！' : '小さい玉は とびこえよう！';
+      return p.y<yA-.02 ? '大玉が きたら みどりの くぼみへ！' : p.y<yB-.02 ? 'ビー玉は たたこう！ くろい てつの玉は くぼみへ！' : '小さい玉は とびこえよう！';
     }
     return { group, start, update, clear, entry:{ x:map.X(11.9), z:map.Z(-E-3), yaw:0 }, level, map, where, total, get marbles() { return marbles; }, get squad() { return squad; }, get stats() { return run; }, get live() { return live; } };
   }
