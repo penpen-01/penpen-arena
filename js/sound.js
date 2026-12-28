@@ -138,6 +138,10 @@ window.Snd = (() => {
     // ロケランを撃つ（ドン→シュー）
     rocket: (d, t) => { noise(d, t, { type: 'lowpass', f: 1600, f2: 350, dur: .22, vol: .9, a: .004 }); osc(d, t, { f: 130, f2: 48, dur: .24, vol: .75 }); noise(d, t + .04, { f: 900, f2: 2600, q: .7, dur: .55, vol: .45, a: .06 }); return .6; },
     boom: (d, t) => { noise(d, t, { type: 'lowpass', f: 2200, f2: 120, dur: .8, vol: 1, a: .005 }); osc(d, t, { f: 110, f2: 35, dur: .6, vol: .9 }); return .85; },
+    // ビー玉の塔：転がる（ゴロ…。続けて鳴らす）・たたいた（カーン）・割れた（パリン）
+    roll: (d, t) => { noise(d, t, { type: 'lowpass', f: 240, f2: 130, dur: .24, vol: .9, a: .05 }); osc(d, t, { f: 72, f2: 60, dur: .22, vol: .3, a: .05 }); return .25; },
+    marble: (d, t) => { osc(d, t, { type: 'triangle', f: 1960, f2: 1900, dur: .3, vol: .3 }); osc(d, t, { type: 'triangle', f: 2930, dur: .18, vol: .16 }); osc(d, t, { f: 240, f2: 90, dur: .16, vol: .6 }); return .32; },
+    glass: (d, t) => { noise(d, t, { type: 'highpass', f: 3500, dur: .16, vol: .8, a: .002 }); for (let i = 0; i < 6; i++) osc(d, t + i * .03, { type: 'triangle', f: 2300 + (i * 977) % 2100, dur: .16, vol: .13 }); return .4; },
     // 試合の合図
     tick: (d, t) => { osc(d, t, { type: 'square', f: 880, dur: .09, vol: .18, lp: 3000 }); return .1; },
     go: (d, t) => { osc(d, t, { type: 'square', f: 1320, dur: .38, vol: .12, lp: 3500 }); osc(d, t, { type: 'triangle', f: 660, dur: .38, vol: .2 }); return .4; },

@@ -47,7 +47,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/sound.js` | 効果音とBGM（ブラウザで合成） |
 | `js/net.js` | Firebase の接続。`?mock` で `tools/fake-firebase.js` |
 | `js/solo.js` | 1人用（ダンジョン）。**GPT（Codex）のファイル**。本体とは `window.PenGame` だけでつながる |
-| `js/trial.js` | **ためしの部屋**（Claude のファイル）。地形の動き（はしご・滑る・はね台・よじ登り・ほふく）を一列に並べた部屋。右の広場にリフト・らせんスライダー・列車。左の広場に高さ 30m のらせん（台で 1.5／2／3／4周を選ぶとワープ。周の数を決めるため）。スタートの右わきの緑の台「大将」で、番人の戦い（`window.PenGuard`＝`js/solo.js`）。「ひとりで」のカードの下のボタン（本体の `trialBtn`）から入る。**試してない仕掛け・モーションはここに置いて作者に試してもらう**（対戦のマップには置かない） |
+| `js/trial.js` | **ためしの部屋**（Claude のファイル）。地形の動き（はしご・滑る・はね台・よじ登り・ほふく）を一列に並べた部屋。右の広場にリフト・らせんスライダー・列車。左の広場に高さ 30m のらせん（台で 1.5／2／3／4周を選ぶとワープ。周の数を決めるため）。スタートの右わきの緑の台「大将」で、番人の戦い（`window.PenGuard`＝`js/solo.js`）。いちばん左の青い台「ビー玉」で、ビー玉の塔・区間1の見本（`PenGuard.marble`＝`buildMarbleRun`・数字 `MARBLE`）。「ひとりで」のカードの下のボタン（本体の `trialBtn`）から入る。**試してない仕掛け・モーションはここに置いて作者に試してもらう**（対戦のマップには置かない） |
 | `database.rules.json` | Firebase のルール（作者が反映する） |
 | `docs/next.md` | **次にやること**（いちばん新しい計画。新しい会話はここから） |
 | `docs/design.md` | 企画書 |
@@ -106,7 +106,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 頭と体の装備（`js/gear.js`）→ `"gear.js <id>"`（お手本の絵と並べるシートは `gset.js`、監修のシートは `gshot.js`、地形の動きの途中は `gterr.js`、試合の動画は `gvid.js`。重なりと見た目は数字で見ない。決まりは `docs/gear.md` の「テスト」）
   - 装備の特殊能力（`js/gimmick.js`・`GIM`）→ `gimmick.js`（約5秒。見た目のシートは `gimshot.js`、形とお手本を並べるのは `gset2.js`）。`Fighter.update`・`hurt`・`applyHit` の呼ぶ所を変えたら `motion`・`net` も
   - 形・輪郭線・影・舞台の描き方（`lite`・`bakeWorld`・`meshes`） → `weight.js`・`thumbs.js check`・`"play.js q"`。装備の移動のモーションのシートは `gmove.js`
-  - **ロック中のカメラ（`LCAM`・`lockView`・`lockFrame`・`BCAM`・`bossCam`）→ `lcam.js`（`map`・`move`・`boss`。約2分）と `bcam.js`・`"solo-castle.js cam"`・`motion`**。ロックオン（`LOCK`・`cycleLock`・`lockTick`）→ `lock.js`（`foe.js`・`bcam.js`・`"pause.js ph"` も）。カメラの壁の当たり・透かす（`CAMW`・`camRoom`・`SEE`・`thinCol`）→ `"solo-castle.js cam"`（急に動いた 0回・近すぎ 10% まで）と `bcam.js`・`cer.js`・`tmover.js`・`motion`。1人用の敵の歩き方・ふち → `solo-edge.js`（`"solo-castle.js fight"` も）。タンスの引き出しの道・天板の大将 → `solo-keep.js`、番人の戦いの進み方（`guardPost`）→ `solo-keep.js` と `"solo-castle.js fight"`
+  - **ロック中のカメラ（`LCAM`・`lockView`・`lockFrame`・`BCAM`・`bossCam`）→ `lcam.js`（`map`・`move`・`boss`。約2分）と `bcam.js`・`"solo-castle.js cam"`・`motion`**。ロックオン（`LOCK`・`cycleLock`・`lockTick`）→ `lock.js`（`foe.js`・`bcam.js`・`"pause.js ph"` も）。カメラの壁の当たり・透かす（`CAMW`・`camRoom`・`SEE`・`thinCol`）→ `"solo-castle.js cam"`（急に動いた 0回・近すぎ 10% まで）と `bcam.js`・`cer.js`・`tmover.js`・`motion`。1人用の敵の歩き方・ふち → `solo-edge.js`（`"solo-castle.js fight"` も）。ビー玉の坂（`MARBLE`・`buildMarbleRun`）→ `marble.js`（約20秒）。タンスの引き出しの道・天板の大将 → `solo-keep.js`、番人の戦いの進み方（`guardPost`）→ `solo-keep.js` と `"solo-castle.js fight"`
   - 当たり・地形の動き・`PenGame` → `terrain.js`（当たりは全部の動きに効くので、変えたら `motion` も）。敵（`Foe`・`hitList`・敵の攻撃）→ `foe.js`（相手を探す所を変えたら `motion` も）。強さの倍率（`POW`・`applyHit`・弾）→ `power.js`。ムービー・ボス戦の窓口（`CINE`・`PenGame.cine`・`BOSS`・`PenGame.boss`）→ `boss.js`。大きい敵のカメラ（`BCAM`・`bossCam`）→ `bcam.js`・`"lcam.js boss"`（カメラを変えたら `motion`・`cer.js` も）。地形の動きのモーション（`SLD`・`slideAnim`。滑る間は `model` の大きさと組 `sl` を使う）→ `tmotion.js`、よじ登り（`CLB`・`climbAnim`）→ `tclimb.js`、はしご（`LAD`・`ladderAnim`）→ `tladder.js`、ほふく・はねる（`CRW`・`BNC`）→ `tcrawl.js`（`restPose` を変えたら4つとも）。ペンペンの骨（`BONE`・`buildPenguin`・シェーダー）→ `tbone.js`（形や骨を変えたら `cer.js`・地形の動きの4つも）。ためしの部屋 → `trial.js`。乗って動く床・道にそった滑り台・滑り台のカメラ（`Mover`・`sliderMake`・`SLCAM`）→ `tmover.js`（当たりと Fighter の動きなので `terrain.js`・`motion`・`cer.js` も）。ベータの鍵（`BKEY`）→ `beta.js`。GPT の PR は `terrain.js`・`foe.js`・`power.js` と GPT の `solo*.js` を回す（ボス戦は `boss.js`・`bcam.js` も。マップを変えたら見えない壁の `ghost.js` も）
   - 歩く・止まる動き（`phase`・`calm`）→ `stop.js`。**勝利画面・`cerAnim`・Fighter の共通の動きを変えたら `cer.js`**（モーションのテストだけでは勝利画面のこわれは見つからない。2026-12-18 生き残りの勝利画面が固まった）
   - ルール・HUD・結果 → `rules.js`。HUD・ポーズ → `pause.js`（`"pause.js ph"` で端末1つ）。れんしゅうの着がえ・相手の攻撃（`refit`・`PRAC`）→ `prac.js`（`ph` は約100秒）。そうびの一覧（`renderPick`）→ `prac.js`・`sub.js`・`phone.js 13`。せってい → `set.js`。ボタンの配置 → `lay.js`（`pt` も）。ダッシュのボタン（`RUN`）→ `run-btn.js`。ずかん・あそびかた → `zukan.js`。タイトル → `title.js`。**画面を変えたら `phone.js 13`（iPhone の内カメラの余白・はみ出し・指のスライド）も**。画面・ボタン・文字 → `ui`。工房 → `kobo.js`。通信 → `net`。音 → `snd-game.js`。CPU → `cpu.js`
@@ -138,7 +138,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 - **A はできた**（2026-12-28。公開した。作者が遊ぶのはこれから。ロックオン・カメラ・敵が高い所から落ちない・ベッドの下。`PenGame` は v8）
 - **B もできた**（2026-12-28。公開した。武器のちらつき7本 → 0件〔`flick.js`〕・ツインファングを光る青い刃先の牙の形に作り直し〔作者「まぁいいよ。正直もっとできる気がするけどこれ以上はいいや」〕）→ **次は C**
 - **C**：城の直しと、タンスの番人「ダンボール大将」
-- **D**：本棚をやめて「ビー玉の塔」（番人「けしごむ砲兵長」）
+- **D**：本棚をやめて「ビー玉の塔」（番人「けしごむ砲兵長」）。**区間1「ビー玉の坂」の見本を、ためしの部屋に作った**（2026-12-28。公開した。`docs/next.md` の D1）→ **作者が遊んで決める**。OK なら区間2・3と番人、だめなら別の案。それまで今の本棚は消さない
 - **Codex**：**仕事9（おもちゃ箱キングの作り直し。PR #14）を入れた**（2026-12-28。三面図に似た・8m・技は6つ。作者が遊ぶのはこれから）→ **仕事10（ベッドの上のモンスターハウスと巨大ホッチキス獣。PR #15）を入れた**（2026-12-28。三面図に似た。Claude が、はりつくと攻撃が止まるのを直した〔跳びのく `leap`〕。テスト `solo-bed.js`。作者が遊ぶのはこれから）→ **仕事11（列車。机の引き出し → いすの下 → 街を回る・ひかれる・踏切・隠し部屋。PR #16）を入れた**（2026-12-28。Claude が、砲兵が列車に運ばれ続けるのを直した。テスト `solo-train.js`。作者が遊ぶのはこれから。企画書「列車」）→ 今は Codex の仕事はない
 - 決まり：**全部の鍵を「大きい番人を倒すともらえる」形にする**（作者）・面白さを決める所は動く見本を先に作る・ロボットのテストは難しさの証拠にしない・ローラーのよろけとダッシュのボタンは作者「いいんじゃない？」
 
