@@ -12,6 +12,7 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
   await ev(() => { const G = PenGame, start = G.solo.start; G.solo.start = run => { window.__run = run; return start(run); }; const m = PenGuard.hocho; PenGuard.hocho = (...a) => window.__h = m(...a); });
   await page.click('#t-tap'); await page.waitForTimeout(300); await page.click('#h-solo'); await page.waitForTimeout(200); await page.click('[data-st=trial]'); await page.click('#trial-go');
   await page.waitForFunction(() => __dbg.gs === 'play' && PenGame.mode === 'solo', null, { timeout: 60000 });
+  await ev(require('./tower-bot.js'));
   await ev(() => {
     const D = __dbg, G = PenGame, P = G.player; D.freeze(true);
     window.__tick = (inp, n = 1) => { for (let i = 0; i < n; i++) { D.step(1, inp || {}); __run.update(1 / 60, G); D.fx(1 / 60); } };
@@ -19,12 +20,7 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
     window.__until = (f, n = 900, inp) => { let i = 0; for (; i < n && !f(); i++) __tick(inp && inp()); return i; };
     window.__put = (d, a = Math.PI, y = .04) => { const e = window.__e; P.pos.set(e.pos.x + Math.sin(a) * d, y, e.pos.z + Math.cos(a) * d); P.vy = 0; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); P.yaw = a + Math.PI; P.hp = P.sta = 100; };
     window.__hit = (d = 10) => { const e = window.__e, h = e.hp; e.hurt(d, P, false, new G.THREE.Vector3(0, 0, -1), null, 1, false, null); return +(h - e.hp).toFixed(1); };
-    // ロボット：青い玉は打ち返す・黒い玉は横へ回避・近づきすぎない・目を回したら なぐる。mash はずっと近くで なぐるだけ
-    window.__brain = mode => { const e = window.__e, d = e.data, dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, L = Math.hypot(dx, dz), to = { x: dx / L, z: dz / L }; let bt = window.__bt = (window.__bt || 0) + 1;
-      const press = on => on ? (bt % 14 === 0 ? { attack: true } : bt % 14 === 2 ? { attackUp: true } : {}) : {}, near = d.balls.filter(m => !m.by && m.t > .1).map(m => { const x = P.pos.x - m.pos.x, z = P.pos.z - m.pos.z; return { m, s: x * m.fx + z * m.fz, o: Math.abs(x * m.fz - z * m.fx) }; }).filter(q => q.s > -.3 && q.o < 1.3).sort((a, b) => a.s - b.s)[0];
-      if (mode !== 'mash') { if (near && near.s < (near.m.iron ? 3 : 3.6)) return near.m.iron ? (P.state === 'idle' || P.state === 'move' ? { dodge: true, move: { x: -near.m.fz, z: near.m.fx } } : { move: { x: -near.m.fz, z: near.m.fx } }) : P.state === 'attack' ? {} : (P.yaw = Math.atan2(-near.m.fx, -near.m.fz), window.__sw = !window.__sw) ? { attack: true } : { attackUp: true };
-        if (/squat|air/.test(d.act) && L < 5) return { move: { x: -to.x, z: -to.z }, dash: true }; if (d.act !== 'daze') return L < 6 ? { move: { x: -to.x, z: -to.z } } : L > 9 ? { move: to } : {}; }
-      return L > 2 ? { move: to, dash: true } : press(true); };
+    window.__brain = mode => __bots.hocho(window.__e)(mode);   // ロボットの考え方は tower-bot.js
   });
   if (run('num')) {
     const r = await ev(() => {

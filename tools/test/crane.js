@@ -26,28 +26,8 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
     window.__ride = (id, n = 900) => { const a = __arm(id), y = [0, 2.8, 5.6][a.on]; return __until(() => { if (!a.held) __put(a.u, a.v, y); G.player.hp = 100; return a.held === 'me'; }, n); };
   });
 
-  // ロボットの考え方（bot・cam・vid で使う）。good：全部うまくやる・sloppy：ジャンプが早い／おそい・ゆれを気にしない・slow：影のそばで待つだけ。返す物 { x, z, jump }（世界の向き）
-  await ev(() => {
-    const G = PenGame, M = __m, A = __arm, S = { pick: 0, at: {}, held: null }; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    window.__brain = mode => {
-      const P = G.player, u = P.pos.x - M.map.X(0), v = P.pos.z - M.map.Z(0), y = P.pos.y - __y0(), h = M.arms.find(a => a.held === 'me'), o = { x: 0, z: 0, jump: false }, wild = mode === 'sloppy';
-      const go = (a, b, near = .3) => { const dx = a - u, dz = b - v, L = Math.hypot(dx, dz); if (L > near) { o.x = dx / L; o.z = dz / L; } return L; };
-      if (h && S.held !== h.id) { S.held = h.id; S.err = wild ? (rnd() - .5) * 9 : 0; S.lean = wild ? rnd() * 2 - 1 : 0; S.t = G.clock; }
-      if (!h && P.ground) S.held = null;
-      if (h) {
-        if (h.id === 'A') o.jump = h.v < -4.5 + S.err;
-        if (h.id === 'B') { o.x = wild ? S.lean : h.v < 1.4 ? 1 : h.v < 5.8 ? -1 : 1; if (h.v > 11.5 + S.err) { o.x = 1; o.jump = h.du > .3 || wild || h.v > 16; } }
-        if (h.id === 'C' && h.phase === 'end') { const d = A('D'); if (wild ? G.clock - S.t > 5 + S.err * .3 : Math.abs(d.u - h.u) < 1.2) { o.z = -1; o.jump = true; } }
-        return o;
-      }
-      if (!P.ground) { if (S.held === 'B') o.x = 1; if (S.held === 'C') { o.z = -1; o.x = Math.sign(A('D').u - u) * .4; } return o; }
-      if (y > 8) return o;
-      const a = A(y < 1.5 ? 'A' : y < 4.5 ? 'B' : 'C');
-      if (a.id === 'B' && v < -11.5 && u > 3.4 && u < 7.6) go(3, -11); else if (a.id === 'A' && u < 4 && v > 17) go(5.5, 17);
-      else { const L = go(a.u, a.held || a.phase === 'back' ? a.spots[0] : a.v, .25); if (L < 1 && a.phase === 'seek') { const w = Math.max(.35, Math.min(1, L)); o.x *= w; o.z *= w; } }
-      return o;
-    };
-  });
+  // ロボットの考え方（bot・cam・vid で使う）。good：全部うまくやる・sloppy：ジャンプが早い／おそい・ゆれを気にしない・slow：影のそばで待つだけ。（考え方は tower-bot.js）
+  await ev(require('./tower-bot.js')); await ev(() => { window.__brain = __bots.crane(__m); });
 
   if (run('shot') && only) {
     const wide = async (name, w, h, from, to, fov) => { const r = await ev(({ w, h, from, to, fov }) => { const { renderer, scene, THREE: T } = PenGame, X = __m.map.X, Z = __m.map.Z, fog = scene.fog, s = renderer.getSize(new T.Vector2()), pr = renderer.getPixelRatio(), cam = new T.PerspectiveCamera(fov, w / h, .1, 260); cam.position.set(X(from[0]), from[1], Z(from[2])); cam.lookAt(X(to[0]), to[1], Z(to[2]));
@@ -83,7 +63,8 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
       const leapB = (v, pump, steer) => { fresh(); __put(2.5, -6, 2.8); __ride('B'); const a = __arm('B'); wait(() => a.v > v, 900, () => ({ move: { x: a.v < 1.4 ? 1 : a.v < 5.8 ? -1 : pump, z: 0 } })); const s = [+a.du.toFixed(2), +a.vu.toFixed(1)]; __tick({ jump: true, move: { x: steer, z: 0 } }); wait(() => P.ground, 200, () => ({ move: { x: steer, z: 0 } })); return [v, pump, steer, ...s, ...__uv(P.pos)]; };
       R.leapB = [[7, 1, 1], [8.5, 1, 1], [10, 1, 1], [12, 1, 1], [14, 1, 1], [16, 1, 1], [18, 1, 1], [12, 0, 1], [12, 1, 0], [12, 0, 0]].map(a => leapB(...a));
       // C → D：とびうつる時の D の位相を変えて。先に走りながら（C が着く前）と、着いてから待って
-      const leapC = (t, wait0, steer) => { fresh(); __put(10.5, 17.5, 5.6); __ride('C'); const a = __arm('C'), d = __arm('D'); wait(() => a.phase === 'end', 900); wait(() => 0, Math.round(t * 60)); if (wait0) wait(() => Math.abs(d.u - 10.5) < 1.2, 400); const u = +d.u.toFixed(1); __tick({ jump: true, move: { x: 0, z: -steer } }); wait(() => P.ground || d.held === 'me', 200, () => ({ move: { x: 0, z: -steer } })); return [t, u, d.held === 'me', __uv(P.pos)[1]]; };
+      const leapC = (t, wait0, steer) => { fresh(); __put(10.5, 17.5, 5.6); __ride('C'); const a = __arm('C'), d = __arm('D'); wait(() => a.phase === 'end', 900); wait(() => 0, Math.round(t * 60)); if (wait0) { let far = 0; wait(() => { const q = Math.abs(d.u - 10.5), come = q < far; far = q; return come && q < 1.2; }, 400); }   // 近づいてくる時に跳ぶ
+        const u = +d.u.toFixed(1); __tick({ jump: true, move: { x: 0, z: -steer } }); wait(() => P.ground || d.held === 'me', 200, () => ({ move: { x: 0, z: -steer } })); return [t, u, d.held === 'me', __uv(P.pos)[1]]; };
       R.leapC = [0, .6, 1.2, 1.8, 2.4, 3, 3.6, 4.2].map(t => leapC(t, false, 1)); R.waitC = [0, 1, 2].map(t => leapC(t, true, 1)); R.noSteer = leapC(0, true, 0);
       // C で何もしないと、しばらくして はなされる
       fresh(); __put(10.5, 17.5, 5.6); __ride('C'); const t0 = wait(() => !G.carry.active, 1500); R.hangC = [+(t0 / 60).toFixed(1), land()];

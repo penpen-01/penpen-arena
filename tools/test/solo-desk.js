@@ -84,7 +84,7 @@ const out = __dirname + '/out/';
       const { calls, triangles } = info.render;
       const visible = enemy.list.filter(e => {
         const a = e.pos.clone().project(camera);
-        return e.mesh.visible && Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)) < 1;
+        return e.mesh?.visible && Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)) < 1;
       }).length;
       let parts = 0, outlines = 0, shadows = 0, tris = 0;
       enemy.list[0].mesh.traverse(m => {

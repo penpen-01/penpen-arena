@@ -10,10 +10,10 @@ async function prepare(page) {
   })));
 }
 
-async function room(checks) {
+async function room(checks, video) {   // video：録画を入れるフォルダー（あれば試合の画面を録る）
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+    const size = { width: 844, height: 390 }, page = await browser.newPage({ viewport: size, hasTouch: true, ...(video ? { recordVideo: { dir: video, size } } : {}) });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' || m.text().includes('[solo.js]')) errors.push(m.text()); });
@@ -86,8 +86,8 @@ if (require.main === module) room(async (page, ok) => {
       ['view', [16, 9, 12, true], [13, 21, 8], [14, 6, 61]],
       ['desk', [-12, 36], [-6, 5, 41], [2, 11.6, 8]],
       ['bed', [57, 12], [43, 12, 21], [76, 7, 3]],
-      ['shelf', [-21, 80], [6, 4.7, 78], [-32, 20, 63]],
-      ['top', [-35, 60, 43], [-33, 49, 46], [7, 9, 47]],
+      ['tower', [-21, 80], [6, 4.7, 78], [-32, 17, 63]],
+      ['top', [-35, 60, 30], [-33, 36, 46], [7, 9, 47]],
       ['map', [-36, 62, 7]],
     ]) {
       const ghost = name.startsWith('ghost-');
@@ -118,7 +118,7 @@ if (require.main === module) room(async (page, ok) => {
           camera.position.set(22, 70, 43); camera.up.set(0, 0, -1); camera.lookAt(22, 0, 43);
           // 全体図では霧と区画の非表示を外し、遠くのおもちゃも含めた負荷を測る。
           scene.fog = null;
-          for (const name of ['desk','floor','shelf','bed','castle','track','dresser','rug']) {
+          for (const name of ['desk','floor','tower','bed','castle','track','dresser','rug']) {
             G.solo.root.getObjectByName(name).visible = true;
           }
         } else {
@@ -128,7 +128,7 @@ if (require.main === module) room(async (page, ok) => {
         const info = renderer.info;
         info.autoReset = false; info.reset(); renderer.render(scene, camera); info.autoReset = true;
         const { calls, triangles } = info.render;
-        const visible = G.enemy.list.filter(e => e.mesh.visible &&
+        const visible = G.enemy.list.filter(e => e.mesh?.visible &&
           e.pos.clone().project(camera).toArray().every(t => Math.abs(t) <= 1)).length;
         let image;
         if (map) {
@@ -137,7 +137,7 @@ if (require.main === module) room(async (page, ok) => {
           sheet.width = 1400; sheet.height = 1260;
           c.drawImage(canvas, 0, 0);
           const bands = [[.4,'#65d7a8','段差'], [3,'#309dff','おもちゃ'], [9,'#ac78ff','家具'],
-            [20,'#f68a34','本棚・タンス']];
+            [20,'#f68a34','塔・タンス']];
           c.globalAlpha = .39;
           for (let x = 20; x < 1380; x += 4) for (let y = 20; y < 1160; y += 4) {
             const h = G.col.groundAt((x - 478) / 10, (y - 158) / 10);
@@ -176,12 +176,12 @@ if (require.main === module) room(async (page, ok) => {
       const list = PenGame.enemy.list.filter(e => e.pos.x < -30 && e.pos.z > 35);
       return list.map(e => [e.name, +e.pos.y.toFixed(1), e.ground]);
     });
-    ok(guards.length === 2 && guards.some(([n,y,g]) => g && n === 'ダンボール兵' && y === 7) &&
-      guards.some(([n,y,g]) => g && n === 'けしごむ砲兵' && y === 21.4), '棚に兵と上の本から撃つ砲兵', guards);
+    ok(guards.filter(([n]) => n === 'ダンボール兵').length === 2 && guards.filter(([n]) => n === 'ビー玉').length >= 3 &&
+      guards.some(([n,y,g]) => g && n === 'けしごむ砲兵長' && y === 30), '塔の坂に兵2体と玉、屋上に番人', guards);
     const edges = await page.evaluate(() => {
       const G = PenGame;
       return [
-        [-28, 38, -1, 0, -31.5], [57, 12, 1, 0, 59.5], [16, 14.5, 0, -1, 12.7],
+        [-28, 90, -1, 0, -45.5], [57, 12, 1, 0, 59.5], [16, 14.5, 0, -1, 12.7],
         [29, -9, 0, -1, -13.5], [86, 58, 1, 0, 89.5],
         [16.5, 9, 0, 1, 11.5, 12], [-1, 98.8, 0, 1, 99.5], [-37, 95, 0, 1, 99.5],
       ].map(([x, z, dx, dz, boundary, y = 0]) => {
@@ -192,7 +192,7 @@ if (require.main === module) room(async (page, ok) => {
       });
     });
     ok(edges.every(([a, b, y, h]) => Math.abs(a - b) < .05 && Math.abs(y - h) < .05),
-      '本棚・ベッド・引き出し・窓・見晴らし台の柵・壁3か所を跳び越せない', edges);
+      '壁・ベッド・引き出し・窓・見晴らし台の柵・壁3か所を跳び越せない', edges);
     // 仕事6a。右からいすの下を通り、机の脚の間に入って同じ道を戻る。
     const furniture = await page.evaluate(() => {
       const G = PenGame, P = __start(36, -2);

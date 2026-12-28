@@ -30,6 +30,8 @@ const OUT = .6, IN = .45, STEP = .5, RATIO = .25, AREA = .5;
       __dbg.step(3, { move: { x: 0, z: 0 } });
       // わざと見えない箱（見つけられるかの確かめ）。机の上の何もない所。
       const fake = G.col.box({ x: -15, z: -6, w: 2, d: 2, h: 13.5, y0: 12 });
+      // 塔の中の小さい部品は、近くにいるときだけ描く。ここでは全部出して調べる
+      for (const n of ['crane-game','cog-works']) for (const g of root.getObjectByName(n)?.children || []) if (g.type === 'Group') g.visible = true;
       root.updateMatrixWorld(true);
       const shown = o => { for (let a = o; a; a = a.parent) if (!a.visible) return false; return true; };
       const foe = new Set();
@@ -39,7 +41,13 @@ const OUT = .6, IN = .45, STEP = .5, RATIO = .25, AREA = .5;
         if (!o.isMesh || o.userData.ol || foe.has(o) || !shown(o)) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
         if (m.transparent && m.opacity < .15) return;   // 透明な板は 0.15 以上なら見えている
-        meshes.push(o);
+        // 数の多い形（InstancedMesh）は1つずつに分けて、当たりの近くの物だけに光線を当てる（全部に当てると何分もかかる）
+        const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+        for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
+          const q = o.isInstancedMesh ? new T.Mesh(g, o.material) : o;
+          if (q !== o) { o.getMatrixAt(i, q.matrixWorld); q.matrixWorld.premultiply(o.matrixWorld); }
+          const b = g.boundingSphere.clone().applyMatrix4(q.matrixWorld); meshes.push({ q, c: b.center, r: b.radius });
+        }
       });
       const cols = G.col.list.filter(c => c.k !== 2);
       const inside = (x, y, z) => cols.some(c => {
@@ -57,16 +65,17 @@ const OUT = .6, IN = .45, STEP = .5, RATIO = .25, AREA = .5;
       }
       const inRoom = (x, z) => x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1;
       const world = (c, lx, lz) => [c.cx + lx * c.c + lz * c.s, c.cz - lx * c.s + lz * c.c];
-      const rc = new T.Raycaster(), o = new T.Vector3(), d = new T.Vector3();
+      let near; const rc = new T.Raycaster(), o = new T.Vector3(), d = new T.Vector3();
       const seen = (x, y, z, dx, dy, dz) => {
         o.set(x - dx * OUT, y - dy * OUT, z - dz * OUT); d.set(dx, dy, dz);
         rc.set(o, d); rc.far = OUT + IN;
-        return rc.intersectObjects(meshes, false).length > 0;
+        return near.some(q => rc.intersectObject(q, false).length > 0);
       };
       const list = [];
       for (const c of cols) {
         if (c.k !== 0 || walls.includes(c)) continue;
-        let n = 0, miss = 0;
+        let n = 0, miss = 0; const far = Math.hypot(c.hw, c.hd, (c.h - c.lo) / 2) + OUT + IN;
+        near = meshes.filter(m => Math.hypot(m.c.x - c.cx, m.c.y - (c.h + c.lo) / 2, m.c.z - c.cz) < m.r + far).map(m => m.q);
         const pts = [];
         const test = (x, y, z, dx, dy, dz) => {
           if (!inRoom(x, z) || inside(x - dx * .3, y - dy * .3, z - dz * .3)) return;
@@ -95,8 +104,11 @@ const OUT = .6, IN = .45, STEP = .5, RATIO = .25, AREA = .5;
             test(x, c.ta, z, 0, -1, 0);
           }
         }
+        // 塔の区間3の、玉が入る管の口（北へ口があいた透明な管。人は入れない）
+        if (Math.hypot(c.cx + 25, c.cz - 48.05) < .1 && c.lo > 24) continue;
         const area = miss * STEP * STEP;
-        if (n && miss / n > RATIO && area > AREA) {
+        // すき間のある低い柵（see）は、横木の間が空いていてよい
+        if (n && miss / n > (c.see && c.h - c.lo < 1.6 ? .75 : RATIO) && area > AREA) {
           list.push({ fake: c === fake, at: [c.cx, c.cz].map(v => +v.toFixed(2)), size: [2 * c.hw, 2 * c.hd].map(v => +v.toFixed(2)),
             y: [+c.lo.toFixed(2), +c.h.toFixed(2)], yaw: +c.yaw.toFixed(2), miss: +(miss / n).toFixed(2), area,
             ex: pts.filter((_, i) => i % Math.ceil(pts.length / 3) === 0) });

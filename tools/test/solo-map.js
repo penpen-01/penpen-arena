@@ -9,7 +9,7 @@ room(async (page, ok) => {
     const spawns = PenGame.enemy.list.map(e => ({name:e.name, x:e.pos.x, z:e.pos.z}));
     for (const e of PenGame.enemy.list.slice()) e.damage(1e5);
     for (let i=0; i<180; i++) __step(1);
-    const respawns = PenGame.enemy.list.filter(e => e.alive && !(e.pos.y>11 && e.pos.x>19 && e.pos.x<37) && !(e.pos.y>25 && e.pos.x>72)).length; // 城の隊長たち3体と タンスの大将は、始まる前は攻撃が効かない
+    const respawns = PenGame.enemy.list.filter(e => e.alive && !(e.pos.y>11 && e.pos.x>19 && e.pos.x<37) && !(e.pos.y>25 && e.pos.x>72) && e.pos.x>-30).length; // 塔（x -32 より西）と、 城の隊長たち3体と タンスの大将は、始まる前は攻撃が効かない
     __start(-16.5, 35);
     // 東の踏切が開き、列車が工事現場を離れてから常設の通路を測る。
     __step(1620);
@@ -181,7 +181,7 @@ room(async (page, ok) => {
     const distance = Math.hypot(gate.x - ramp.cx, gate.z - ramp.z1);
     const fog = G.scene.fog;
     // タンスは折り返しの一番上（z=23）の奥を避け、天板の手前の縁を見る。
-    const views = [['shelf',-31.8,19,34.5], ['castle',16.2,14,53.6], ['dresser',71.85,26,31]].map(([name,x,y,z]) => {
+    const views = [['tower',-19.8,21.4,46], ['castle',16.2,14,53.6], ['dresser',71.85,26,31]].map(([name,x,y,z]) => {
       const p = new G.THREE.Vector3(-16.5, 3, 35), to = new G.THREE.Vector3(x,y,z);
       return [name, root.getObjectByName(name).visible, p.distanceTo(to), G.enemy.sees(p, to)];
     });
@@ -226,7 +226,7 @@ room(async (page, ok) => {
     '並びを変えた本の山と工場は6b2と同じ5つ以上の入口');
   ok(survey.diameter <= 15 && survey.landing, '空き地の最大直径15m以内・坂の下の半径6mは空ける', [survey.diameter,survey.center,survey.landing]);
   ok(survey.distance >= 80 && survey.signs, '定規の下から門まで80m以上・鍵と王冠は霧の外', survey.distance);
-  ok(survey.views.every(([,visible,d,seen]) => visible && d < survey.far && seen), '本棚・城・タンスが見える', survey.views);
+  ok(survey.views.every(([,visible,d,seen]) => visible && d < survey.far && seen), '塔・城・タンスが見える', survey.views);
 
   const walks = await page.evaluate(() => {
     // 戦闘を省き、定規の着地点から各広場へ別々に歩く。途中でジャンプは使わない。
@@ -333,10 +333,10 @@ room(async (page, ok) => {
     ['top', [22, 43, 6]],
     ['desk', [16, 9, 12, true], [13, 21, 8], [14, 6, 61]],
     ['floor', [-16.5, 35], [-16.5, 4.5, 28], [-8, 3.6, 54]],
-    ['shelf', [-18, 36], [2, 6, 28], [-37, 21, 54]],
+    ['tower', [-18, 36], [2, 6, 28], [-37, 17, 54]],
     ['arena', [49, 86], [31, 20, 95], [70, 4, 80]],
     ['castle', [21.3, 48.4, 11.4], [5, 24, 66], [26, 9, 43]],
-    ['key', [-39, 65, 43], [-42, 48, 70], [9, 8, 45]],
+    ['key', [-39, 50, 30], [-43, 36, 40], [9, 8, 45]],
     ['d1',[42,12],[40,3.45,17],[45,2.3,5]],
     ['d2',[-14,48],[-19,3.45,45],[-7,2.35,49]],
     ['d3',[-3,83],[2,3.45,87],[-9,2.6,80]],
@@ -383,7 +383,7 @@ room(async (page, ok) => {
     delete result.image;
     if (result.eye) ok(result.eye[0]>0 && result.eye[0]<=450 && result.eye[1]>0 && result.eye[1]<=150000,
       name+' 広場の目の高さでの描画', result.eye);
-    ok(result.calls > 0 && result.calls <= 450 && result.triangles > 0 && result.triangles <= 150000, '影込みの描画', result);
+    ok(result.calls > 0 && result.calls <= 450 && result.triangles > 0 && result.triangles <= (from ? 150000 : 160000), '影込みの描画', result);   // 真上からの全景は、ゲームにないカメラなので少しゆるい
   }
 
   const walls = await page.evaluate(() => {
@@ -422,25 +422,25 @@ room(async (page, ok) => {
   });
   ok(climb.join() === '6,11.4,19,26', '城壁→見晴らし台→塔、引き出し→天板', climb);
 
+  await page.evaluate(require('./tower-bot.js')); await page.evaluate(require('./solo-tower.js'));
   await page.setViewportSize({ width: 667, height: 375 });
   const route = await page.evaluate(() => {
     const G = PenGame, P = __start(-16.5,35);
     G.enemy.clear();
-    for (const [x,z] of [[-21,35],[-21,44],[-22.75,44],[-22.75,66],[-30,66],[-30,76.1]]) __walk(x,z);
-    const { levels,time } = __climb(), top = G.solo.top;
+    for (const [x,z] of [[-21,35],[-26,29],[-34.1,28]]) __walk(x,z);
+    // 塔：3つの区間 → 屋上の番人 → かご → 鍵（ロボット。tower-bot.js）
+    const t0 = G.clock, c = __climb(), levels = Object.values(c.log).map(v => v[1]), climb = +(G.clock-t0).toFixed(1), fight = __guardFight(c), top = G.solo.top;
     const b = document.querySelector('#solo-key')?.getBoundingClientRect();
     const badge = !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
-    __walk(-39,69.4);
-    let turn = false, ladder = false;
-    for (let i = 0; i < 1150; i++) {
-      __step(1,1);
-      if (P.clb?.rev) turn = true;
-      if (P.lad) ladder = true;
-      if (ladder && !P.lad && P.ground) break;
-    }
+    // 帰りはスライダーで床へ
+    for (const [x,z] of [[-39,61],[-30,64],[-24.4,65],[-24.4,70],[-23.5,72]]) __walk(x,z);
+    for (let i=0; i<160 && !P.sld; i++) __step(1,0,1);
+    let slide = !!P.sld;
+    for (let i=0; i<950 && (P.sld || P.pos.y>.02); i++) __step(1);
+    __step(35,0,1);
     const floor = P.pos.toArray();
-    // 帰りのはしごから続けて歩く。門の前で待っても戦闘にはならない。
-    for (const [x,z] of [[-30,66],[-12.75,66],[-12.75,76],[-6,76],[-6,81],[-2,86],[12.5,86],
+    // 門の前で待っても戦闘にはならない。
+    for (const [x,z] of [[-7.5,91],[-7.5,86.5],[12.5,86],
       [12.5,79],[30,79],[31,85],[42,86],[50.4,86]]) __walk(x,z);
     const door = G.solo.root.getObjectByName('rug-door');
     __step(65);
@@ -462,10 +462,10 @@ room(async (page, ok) => {
     for (let i = 0; i < 200 && !G.cine.active; i++) __step(1,.95,-.3);
     const intro = G.cine.active;
     if (intro) document.querySelector('#cine-skip').click();
-    return { levels,time,top,badge,turn,ladder,floor,locked,both,all,moving,open,intro,boss:G.boss.enemy?.name };
+    return { levels,climb,fight,top,badge,slide,floor,locked,both,all,moving,open,intro,boss:G.boss.enemy?.name };
   });
-  ok(route.levels.join() === '7,14.2,21.4,26,30,35.8,43' && route.badge &&
-    route.top === 'かぎ 1/3' && route.turn && route.ladder && route.floor[1] === 0, '床から鍵までの秒数と帰りのはしご', route);
+  ok(route.levels.join() === '10.2,13.6,22,22,30,30' && route.badge &&
+    route.top === 'かぎ 1/3' && route.slide && route.floor[1] === 0, '床から塔の鍵まで（登り・番人の秒数）と、帰りのスライダー', route);
   ok(route.locked && route.both==='2/3' && route.all==='3/3' && route.moving && route.open && route.intro && route.boss === 'おもちゃ箱キング',
-    '本棚の鍵だけでは閉まっている。タンスと城の鍵も集めて門へ歩き、紹介ムービーからボス戦へ');
+    '塔の鍵だけでは閉まっている。タンスと城の鍵も集めて門へ歩き、紹介ムービーからボス戦へ');
 }).catch(err => { console.error(err); process.exitCode = 1; });

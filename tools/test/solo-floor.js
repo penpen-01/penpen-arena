@@ -36,7 +36,7 @@ const out = __dirname + '/out/';
         __dbg.step(n, { move: { x, z }, jump });
         __run.update(n / 60, G);
       };
-      window.__layout = () => G.enemy.list.map(e => [e.name, ...e.pos.toArray()]);
+      window.__layout = () => G.enemy.list.filter(e => e.pos.x > -30).map(e => [e.name, ...e.pos.toArray()]);
       window.__gear = e => e.name === 'ゼンマイ歯車ペンギン';
       window.__floor = (x, z, seed = 1028) => {
         if (G.solo.running) G.solo.end('quit');
@@ -53,7 +53,7 @@ const out = __dirname + '/out/';
         const { calls, triangles } = info.render;
         const visible = enemy.list.filter(e => {
           const a = e.pos.clone().project(camera);
-          return e.mesh.visible && Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)) < 1;
+          return e.mesh?.visible && e.pos.x > -30 && Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)) < 1;
         }).length;
         return { calls, triangles, visible };
       };
@@ -96,7 +96,7 @@ const out = __dirname + '/out/';
       const start = __dbg.clock, slide = !!P.sld, arrow = G.solo.root.getObjectByName('ramp-arrow').visible;
       let minSpeed = Infinity, early = false;
       for (let i = 0; i < 200 && P.sld; i++) {
-        if (G.enemy.list.length) early = true;
+        if (G.enemy.list.some(e => e.name !== 'けしごむ砲兵長')) early = true;   // 塔の屋上の番人は、下からも見えるように始めからいる
         const z = P.pos.z;
         __step(1);
         minSpeed = Math.min(minSpeed, (P.pos.z - z) * 60);
@@ -185,7 +185,7 @@ const out = __dirname + '/out/';
       return { edges, blocked, high, end: D.pos.toArray() };
     });
     ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 &&
-      Math.abs([x + 31.5, x + 22.905, z - 10.825, z - 55.88][i]) < .05)), '本棚・大木の幹・机の下の段ボール・柱は歩いて跳んでも越えない', terrain.edges);
+      Math.abs([x + 35.6, x + 22.905, z - 10.825, z - 55.88][i]) < .05)), '塔の坂の柵・大木の幹・机の下の段ボール・柱は歩いて跳んでも越えない', terrain.edges);
     ok(terrain.blocked < -9 && terrain.high >= 1.6 && terrain.end[0] > -4 && terrain.end[1] === 0,
       '切り株を跳び越える', [terrain.blocked, terrain.high, terrain.end]);
 
@@ -335,7 +335,7 @@ const out = __dirname + '/out/';
     ok(cancel, '予告中にひるむと中止して帯が消える');
     const crowd = await ev(() => {
       __floor(-16.5, 36);
-      const G = PenGame, list = G.enemy.list;
+      const G = PenGame, list = G.enemy.list.filter(e => e.pos.x > -30);   // 塔の兵は数えない
       list.forEach((e, i) => {
         const a = i % 3 * Math.PI * 2 / 3, dist = __gear(e) ? 5 : 1.6;
         const x = -16.5 - Math.sin(a) * dist, z = 36 - Math.cos(a) * dist;

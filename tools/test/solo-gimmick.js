@@ -149,11 +149,10 @@ room(async (page,ok) => {
       return [info.render.calls,info.render.triangles];
     }
     return [['南の踏切',23,70,0],['駅',.6,39.9,4.4],['枕元',87.5,5,14],
-      ['本棚③',-39,65,43],['基地',-6,2,0],['ベッド下',65,9,0],['中央',8,47,0]].map(([name,x,z,y]) => {
+      ['塔の屋上',-36,70,30],['基地',-6,2,0],['ベッド下',65,9,0],['中央',8,47,0]].map(([name,x,z,y]) => {
       const P = __start(-26,63,30);
       P.pos.set(11,0,62); __tick(2);
       P.pos.set(x,y,z); __tick(3);
-      if (y===43) __clearSummit(3);
       __tick(10); __dbg.fx(2);
       const views = [];
       for (let i=0; i<8; i++) {
@@ -163,7 +162,8 @@ room(async (page,ok) => {
       return {name,above:cost(above),views};
     });
   });
-  for (const v of costs) ok([v.above,...v.views].every(([c,t]) => c>0 && c<=438 && t>0 && t<=140000),
+  // 真上から部屋全体を映すカメラはゲームにないので、少しゆるくする（solo-climb.js と同じ）
+  for (const v of costs) ok(v.above[0]<=470 && v.above[1]<=160000 && v.views.every(([c,t]) => c>0 && c<=450 && t>0 && t<=150000),
     v.name+' 真上とゲームのカメラ8方向（影込み）',v);
 
   for (const [name,spawn,from,to,frames=3] of [

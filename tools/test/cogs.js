@@ -26,35 +26,8 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
     window.__lever = () => { const P = G.player, d = __m.dir; __put(3.3, -2.9, 2.7); P.yaw = 0; P.state = 'idle'; __tick({ attack: true }); __until(() => __m.dir !== d, 90); __until(() => P.state === 'idle', 90); return __m.dir; };
   });
 
-  // ロボットの考え方（bot・cam・vid で使う）。good：まっすぐ・slow：1つするごとに 1.5秒 ぼんやりする。返す物 { x, z, jump, attack }（世界の向き）
-  await ev(() => {
-    const G = PenGame, M = __m, S = { t: 0, atk: 0, step: '', idle: 0 };
-    window.__brain = mode => {
-      const P = G.player, u = P.pos.x - M.map.X(0), v = P.pos.z - M.map.Z(0), y = P.pos.y - __y0(), o = { x: 0, z: 0, jump: false, attack: false }, now = G.clock;
-      const go = (a, b, near = .25) => { const dx = a - u, dz = b - v, L = Math.hypot(dx, dz); if (L > near) { o.x = dx / L; o.z = dz / L; } return L; };
-      const phase = s => { if (S.step !== s) { S.step = s; S.idle = now + (mode === 'slow' ? 1.5 : 0); } return now < S.idle; };
-      const strike = (a, b) => { const L = go(a, b - 1.3, .3); if (L < .45) { const d = Math.abs(P.yaw % (2 * Math.PI)); if (d > .3 && d < 6) { o.x = 0; o.z = .2; } else { o.x = o.z = 0; if (now > S.atk && P.state === 'idle') { S.atk = now + .6; o.attack = true; } } } };
-      if (y > 7.9 && v > 8.4) { go(5.4, 10.7); return o; }
-      if (v < -4 || y < 2.3) {                                   // 1段目
-        if (y > 2.6 && u > 8.2) { if (phase('balcony')) return o; go(9.4, -3); return o; }
-        const t = M.trays.find(t => t.mv.has(P));
-        if (t) { if (t.y > 2.45) go(9.6, -5.2); else go(t.u, -5.25, .3); return o; }
-        if (M.wheel.on || /run|fall/.test(M.balls[0].state)) { if (phase('ride')) return o; if (v > -7.4 && (u < 5.2 || u > 6.8)) go(6, -7.8); else if (v < -7.3 && Math.abs(u - 6) > .4) go(6, -7.9); else { const t = M.trays.find(t => Math.abs(t.u - 6) < .75 && t.y < 1); if (t && t.y < .75) go(6, -5.2, .1); else go(6, -6.9, .2); } return o; }
-        if (phase('tee1')) return o; strike(2.2, -9.6); return o;
-      }
-      if (y < 5.3 && v < 3.2) {                                  // 2段目
-        if (M.bridge.state === 'down') { if (phase('bridge')) return o; if (y > 2.8 || (Math.abs(u - 1.7) < .5 && v < -2)) go(1.7, 4.4); else if (v > -2.8 && u < 3.2) go(1.7, -3.1); else go(1.7, -3.2); return o; }
-        const E = M.cups[0].full, w = M.cups[1].full;
-        if (E && !w && M.dir === 0) { if (phase('lever')) return o; strike(3.3, -1.4); return o; }
-        if (M.balls[1].state === 'tee') { if (phase('tee2')) return o; strike(7, -1.5); } return o;
-      }
-      const b = M.balls[2], on = M.steps[0].k > .6 && b.state === 'run', L = M.steps.findIndex(s => Math.abs(u - s.u) < .95 && Math.abs(v - 7.4) < 1);   // 3段目
-      if (L >= 0 && y > 5.7) { if (L === 2) { go(9.8, 10); return o; } const n = M.steps[L + 1]; go(n.u, 7.4); if (P.ground && u > M.steps[L].u + .45) o.jump = true; return o; }
-      if (!P.ground) { const n = M.steps.find(s => s.u > u + .1); if (n) go(n.u, 7.4); return o; }
-      if (on || b.state === 'run') { if (phase('race')) return o; if (v < 6.8 && u < 3.4) go(3.4, 7.3); else { go(4.6, 7.4); if (u > 3.05 && on) o.jump = true; } return o; }
-      if (phase('tee3')) return o; if (u > 3 && v > 6) go(3.4, 5); else strike(1.9, 5.3); return o;
-    };
-  });
+  // ロボットの考え方（bot・cam・vid で使う）。good：まっすぐ・slow：1つするごとに 1.5秒 ぼんやりする。（考え方は tower-bot.js）
+  await ev(require('./tower-bot.js')); await ev(() => { window.__brain = __bots.cogs(__m); });
 
   if (run('shot') && only) {
     const wide = async (name, w, h, from, to, fov) => { const r = await ev(({ w, h, from, to, fov }) => { const { renderer, scene, THREE: T } = PenGame, X = __m.map.X, Z = __m.map.Z, fog = scene.fog, s = renderer.getSize(new T.Vector2()), pr = renderer.getPixelRatio(), cam = new T.PerspectiveCamera(fov, w / h, .1, 260); cam.position.set(X(from[0]), from[1], Z(from[2])); cam.lookAt(X(to[0]), to[1], Z(to[2]));
