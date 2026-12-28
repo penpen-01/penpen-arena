@@ -32,7 +32,8 @@
         ['木',-11,18,3.5,3,2.9], ['木',-4.5,18,3.5,3,2.7], ['柱',-2,18,1.4,1.5,4.6],
         ['倒木',-11,22,1.6,5,1.5], ['木',-10,26,3,2.9,4.5,7],
         ['柱',-4,26,1.4,2,3.8], ['木',-1.6,27,3.3,3,4.9], ['切株',-2,29.5,2,2,1.6],
-        ['木',-33,17,3.2,4,4.1,6], ['倒木',-30,17,2.5,1.5,1.4],
+        ['木',-35.8,20.5,3,3.4,4.1,6], ['倒木',-27.2,15.5,2.5,1.5,1.4],   // ドールハウスの入口（x -34〜-28・z 9）の前は あけておく
+        
         ['柱',-23,16,1.3,1.6,4.9], ['木',-23,19,3.2,4.3,2.8], ['切株',-25.7,20,2,2,1.9],
         ['倒木',-32,24.6,6,1.7,1.6,-12], ['木',-29,28,3.4,3.4,4.8], ['柱',-29,30.4,1,1.3,3],
         ['木',-22,27,3.5,3.5,2.6], ['柱',-22,24.5,1.3,1.4,3.9],
@@ -102,7 +103,11 @@
       { name: 'castle', x: 34.5, z: 35.5, h: 19, radius: 1.5, entry: { x: 7.5, z: 46 } },
     ],
     cage: { size: 2.6, lift: .8 },   // かぎの鳥かご：大きさと、上がる秒
-    cubby: { x: -36.5, z: -2, w: 19, d: 22, h: 12, bridge: 3, bridgeZ: 3.5 },
+    // ドールハウス（2026-12-28。前は ただのピンクの箱「カラーボックス」。中の遊びは DOLLS と buildDollhouse）。屋上 12m は 机 → 本の道 の通り道。
+    // gaps：屋上の柵の切れ目（家の図面の座標。east は v＝はしごと えんぴつの橋・south は u＝本の道への板）。gift：遊び終わると屋上に出る宝箱（u,v）。
+    // detail：これより近いと中の家具や人形までくわしく描く（輪郭線と影は sharp より近い、同じ高さの階だけ）。shade：影を作る近さ。trim：これより遠いと、窓の よろい戸・はしご・板を省く。hint：これより近いと案内の文字が出る
+    cubby: { x: -36.5, z: -2, w: 19, d: 22, h: 12, bridge: 3, bridgeZ: 3.5,
+      gaps: { east: [.8,7.2], south: [2,6] }, gift: { u: 9.5, v: .4, radius: 2 }, detail: 24, sharp: 12, shade: 28, trim: 70, hint: 13 },
     displays: [{ x: -42, z: 16.5, w: 8, d: 11, h: 17 }, { x: -42, z: 27.5, w: 8, d: 11, h: 22 }],
     west: { ladderZ: 0, board: 4, books: [18.8,20.6], depth: 3, corner: { x: -26, z: 33.6, d: 5.5, h: 22 },
       guard: [-42,26], open: 1, thick: .5,
@@ -233,7 +238,7 @@
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
     let left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
-    let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep;
+    let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll;
     let nest, roster = [], shades = [];
     // 影は自分のまわり（本体の影の広さ 約30m）にしか出ない。それより遠い区画は、影を作る計算を休ませる
     const SHADE = 34;
@@ -274,10 +279,13 @@
         rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
         keys = buildKeys(G);
         tower = buildTower(G, materials, { tex, soldier, rand: random(seed ^ 0x6c2) });
+        doll = buildDollhouse(G, { x:MAP.cubby.x, z:MAP.cubby.z }, { soldier, rand: random(seed ^ 0xd011), room: MAP.cubby });
+        doll.group.userData.doll = doll;   // テストから見る
         garrison = buildGarrison(G, castle, soldier, gunner, random(seed ^ 0x6c3));
         nest = buildNest(G, bed.group, soldier, gear, gunner, random(seed ^ 0xbed));
         keep = buildKeep(G, tex, soldier, random(seed ^ 0xc2));
         for (const [g,layout] of [[desk,DESK],[castle.group,CASTLE],[dresser.group,DRESSER],[bed.group,bed.layout],[track.group,track.layout]]) shade(g, p => layout.near(p,SHADE));
+        shade(doll.group, p => doll.map.near(p,MAP.cubby.shade));
         shade(slider, p => Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) < SHADE + 12); shade(rug.group, p => Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) < SHADE + MAP.arena.w / 2);
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
@@ -303,8 +311,10 @@
         rug.group.visible = Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) <= far + MAP.rug.r + 1;
         bed.group.visible = bed.layout.near(p, far);
         tower.show(p, far);
+        doll.show(p, far);
         for (const s of shades) { const on = s.near(p); if (on !== s.on) { s.on = on; for (const m of s.list) m.castShadow = on; } }
         west.group.visible = p.x - MAP.west.corner.x <= far;
+        west.porch.visible = doll.fine && !doll.live;
         slider.visible = Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) <= far + MAP.slider.z - MAP.tower.terrace.z[0];
         const drawer = track.update(p);
         bed.update();
@@ -354,11 +364,13 @@
             roster = squads.gears.concat(squads.soldiers, squads.gunners);
           }
           const shortcut = west.update(p) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
-          const climb = tower.update(p, deployed), message = nest.update(p), battle = nest.active || tower.busy || fort || top;
+          const climb = tower.update(p, deployed, doll.live), message = nest.update(p), play = doll.update(p), battle = nest.active || tower.busy || doll.live || fort || top;
           const treasure = rooms.check(p);
           if (battle) {
             for (const e of roster) e.data.asleep = true;
           } else selectEnemies(roster, p);
+          // ドールハウスの2階からは部屋じゅうが見えて重いので、遠くで眠っている敵は描かない
+          for (const e of roster) e.data.hidden = doll.live && Math.hypot(e.pos.x-p.x,e.pos.z-p.z)>12;
           // 高い所から飛びこんで、かぎなしで闘技場の中に下りたら、門の前へもどす。
           const { arena } = MAP;
           if (p.y<arena.h && p.x>GATE.x+arena.thick/2+.5 && p.z>arena.z-arena.d/2+arena.thick) {
@@ -371,17 +383,19 @@
           if (rug.arrow.visible) keys.guide(p,rug.arrow);
           rug.beacon.visible = keys.complete && !atGate;
           if (atGate && keys.complete) {
-            tower.clear();
+            tower.clear(); doll.clear();
             G.enemy.clear();
             area = 'gate'; clearAt = G.clock;
             keys.hide();
             G.fx.sfx('equip', G.player);
             G.solo.top = '星のラグへ';
           } else if (atGate) G.solo.top = 'かぎが たりない ' + keys.count;
+          else if (doll.live) G.solo.top = play;
           else if (message || fort || top || shortcut) G.solo.top = message || fort || top || shortcut;
           else if (drawer || treasure) G.solo.top = drawer || treasure;
           else if (keys.complete || keys.justTaken) G.solo.top = 'かぎ ' + keys.count;
           else if (climb) G.solo.top = climb;
+          else if (play) G.solo.top = play;
           else if (keys.left('castle') && CASTLE.near(p,3)) G.solo.top = 'おしろを のぼろう';
           else if (Math.hypot(p.x - ENTRY_X, p.z - ENTRY_Z) < 12) G.solo.top = 'ビー玉の とうを のぼろう';
           else G.solo.top = 'へやを たんけんしよう';
@@ -1114,27 +1128,26 @@
   }
 
   function buildWest(G, materials) {
-    const { colors, blocks } = materials, { cubby, west, displays: [a,b] } = MAP;
+    const { colors, blocks } = materials, { cubby, west, displays: [a,b] } = MAP, porch = new G.THREE.Group();
     const group = new G.THREE.Group();
-    group.name = 'west'; G.solo.root.add(group);
+    group.name = 'west'; porch.name = 'doll-porch'; G.solo.root.add(group,porch);
     const { box, solid, finish, ladder, arrow, book, plain } = climbingTools(G, group, WORLD, materials);
-    for (const [i, area] of [cubby,a,b].entries()) {
-      const { x, z, w, h, d } = area, face = x + w / 2;
-      const rows = i ? 4 : 2, cols = i ? 2 : 3;
-      solid(x, z, w, d, h, i ? 0x854a31 : 0x994868);
+    for (const [i, area] of [a,b].entries()) {
+      const { x, z, w, h, d } = area, face = x + w / 2, rows = 4, cols = 2;
+      solid(x, z, w, d, h, 0x854a31);
       for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
         const v = z + ((k + .5) / cols - .5) * d, y = (j + .5) * h / rows;
-        const color = colors[(j + k + i) % 4];
-        box(face, y, v, .16, h / rows - .6, d / cols - .6, i ? 0x412d3c : color);
-        if (i) {
-          for (const side of [-1, 1]) box(face + .13, y - .45, v + side, .14, 2.4, 1.9, side < 0 ? color : 0xe69936, 0, blocks);
-        } else box(face + .12, y + 1.35, v, .15, .6, 2.5, 0x452e38);
+        const color = colors[(j + k + i + 1) % 4];
+        box(face, y, v, .16, h / rows - .6, d / cols - .6, 0x412d3c);
+        for (const side of [-1, 1]) box(face + .13, y - .45, v + side, .14, 2.4, 1.9, side < 0 ? color : 0xe69936, 0, blocks);
       }
     }
     const start = cubby.z + cubby.d/2, end = a.z - a.d/2, seam = b.z - b.d/2;
-    ladder(cubby.x + cubby.w/2,west.ladderZ,0,cubby.h);
-    solid(a.x,(start+end)/2,west.board,end-start,cubby.h,0xc48a49,plain,cubby.h-.45);
-    arrow(a.x,cubby.h,start-1);
+    // ドールハウスの外がわ：床から屋上へのはしご（家の壁の厚みの分だけ外）と、本の道への板・やじるし
+    const out = climbingTools(G, porch, WORLD, materials);
+    out.ladder(cubby.x + cubby.w/2 + .42,west.ladderZ,0,cubby.h);
+    WORLD.box(G,{ x:a.x, z:(start+end)/2, w:west.board, d:end-start, y0:cubby.h-.45, h:cubby.h }); out.box(a.x,cubby.h-.225,(start+end)/2,west.board,.45,end-start,0xc48a49);
+    out.arrow(a.x,cubby.h,start-1); out.finish();
     ladder(a.x,end,cubby.h,a.h,false);
     for (let i = 0; i < west.books.length; i++) {
       const d = (west.books.length-i)*west.depth;
@@ -1192,7 +1205,7 @@
       }
       if (G.clock-since<2) return 'ちかみちが ひらいた！';
     }
-    return {group,update};
+    return {group,porch,update};
   }
 
   // 板と左右の柵を一つの動く床にする。両端で乗り移る面は城壁・テラスと平行。
@@ -5541,8 +5554,9 @@
     const contains = p => p.y>.2 && p.x<=C.cogs.x+6 && p.z>=z0-.5 && p.z<=z1+.5 && (p.x<=FACE+2 || p.y>cy-.5);
 
     // 区間の始まりと おわり：近づくと始まり、上の区間へ進むと片づける
-    function sections(p) {
+    function sections(p, rest) {
       const P = G.player, low = p.y<C.crane-.6;
+      if (rest) { if (run.live) run.clear(); return; }
       if (low) { if (!run.live && run.map.near(p,C.wake)) run.start(); } else if (run.live && p.y>C.crane+.5) run.clear();
       if (!crane.live && P.ground && crane.map.near(p,0) && p.y>C.crane-.1 && p.y<cy-.5) crane.start();
       else if (crane.live && !G.carry.active && (p.y>H-1 || (p.y>cy-1 && p.x>FACE+2))) crane.clear();
@@ -5578,8 +5592,9 @@
       },
       clear() { for (const q of parts) q.clear(); boss?.data.clear(); ball.visible = false; },
       retire() { this.clear(); for (const g of geos) g.dispose(); },
-      update(p,exploring) {
-        rescue(p); sections(p);
+      // rest：ドールハウスで遊んでいる間は、玉を止めて休む
+      update(p,exploring,rest) {
+        rescue(p); sections(p,rest);
         const text = parts.map(q => q.live ? q.update(p) : undefined), fight = post.update(p,exploring), now = G.clock; feed();
         for (const q of parts) for (const e of q.squad) if (e.alive) showEnemy(e,Math.hypot(e.pos.x-p.x,e.pos.z-p.z),G);
         if (boss?.alive) showEnemy(boss,Math.hypot(boss.pos.x-p.x,boss.pos.z-p.z),G,post.phase==='fight' ? FIGHT : p.y>H-3 ? 20 : 10);
@@ -7287,7 +7302,9 @@
         wear:[['wings',17.2,-8.8,0],['crown',2.6,8.6,0]], foes:[], holes:[[6.2,12.4,2.6,5],[8.6,11.8,-6.6,-2.4],[0,4.6,-.6,1.8]],
         things:[['trunk',15.6,1.2,3,1.6,1.7,0x9a5a34],['clock',7.4,8.2,1.5,1.3,3.1,0x7a3f26,'s'],['crates',17.2,-4.6,2.2,2,2.5,0xc9975c],['trunk',5.6,-3.6,2.4,1.5,1.75,0x2f6f86],['drum',13.2,-8.4,1.6,1.6,1.4,0xd8452f]] },
     ] };
-  function buildDollhouse(G, at, { soldier, rand }) {
+  // room：本物の部屋に置くとき（MAP.cubby）。ためしの部屋との違い：前から入ると始まる・前へ出ると終わる・上の階の前から飛び下りてもやめられて、次は着いた階から・
+  // 終わると屋上に宝箱が出て、もう見はられない・遠いときは1まとめの かんたんな形だけ描く（show）
+  function buildDollhouse(G, at, { soldier, rand, room }) {
     const T = G.THREE, C = DOLLS, { toonMat, clamp, M } = G.util, Y0 = at.y || 0, W = C.w, E = C.d/2, FH = C.fh, map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d);
     const group = new T.Group(); group.name = 'dollhouse'; G.solo.root.add(group);
     const gold = 0xf2b83c, cream = 0xfff3dc, pink = 0xe9789c, dark = 0x4a3328, lerp = (a,b,k) => a+(b-a)*k, smooth = k => k*k*(3-2*k), mat = toonMat(0xffffff,{ vcol:true, shade:0xb79aa8, gloss:.2 }), paint = list => painted(T,list), pick = a => lerp(a[0],a[1],rand());
@@ -7310,14 +7327,14 @@
     function makeDoll(F) {
       const g = new T.Group(), spin = new T.Group(), head = new T.Group(), skin = 0xffe2c8, pale = new T.Color(F.dress).lerp(new T.Color(0xffffff),.55).getHex(); spin.position.y = .7; head.position.y = 1.95; g.add(spin); spin.add(head);
       const lathe = (pts,n = 22) => new T.LatheGeometry(pts.reverse().map(([x,y]) => new T.Vector2(x,y)),n), limb = (r0,r1,l,x,y,z,rx,rz,color) => [cyl(r0,r1,l,8).rotateX(rx).rotateZ(rz),color,x,y,z];
-      const base = part(G,g,'box',paint([[cyl(1.08,1.16,.56,24),cream,0,.32,0],[cyl(1.24,1.28,.1,24),gold,0,.05,0],[cyl(1.16,1.18,.1,24),gold,0,.63,0],[cyl(.62,.66,.06,20),F.dress,0,.69,0],...ring(10,1.13,(x,z,i) => [ball(.12,8,6),i%2 ? F.dress : gold,x,.33,z])]),mat,0,0,0,true);
+      const base = part(G,g,'box',paint([[cyl(1.08,1.16,.56,24),cream,0,.32,0],[cyl(1.24,1.28,.1,24),gold,0,.05,0],[cyl(1.16,1.18,.1,24),gold,0,.63,0],[cyl(.62,.66,.06,20),F.dress,0,.69,0],...ring(10,1.13,(x,z,i) => [ball(.12,6,4),i%2 ? F.dress : gold,x,.33,z])]),mat,0,0,0,true);
       const key = part(G,g,'key',paint([[cyl(.06,.06,.4,8).rotateZ(PI/2),gold,.1,0,0],[new T.TorusGeometry(.17,.055,6,14).rotateY(PI/2),gold,.3,.17,0],[new T.TorusGeometry(.17,.055,6,14).rotateY(PI/2),gold,.3,-.17,0]]),mat,1.2,.33,0);
       const arm = new T.TorusGeometry(.72,.055,6,18,PI*1.62).rotateZ(-PI*.31);
       const body = part(G,spin,'body',paint([limb(.075,.06,.78,0,.44,0,0,0,skin),[new T.ConeGeometry(.1,.2,8).rotateX(PI),F.dress,0,.1,0],limb(.075,.055,.5,.14,.62,.1,.5,.9,skin),limb(.055,.05,.42,.18,.42,.2,.2,-.8,skin),
         [lathe([[.1,.94],[.5,.92],[.94,.72],[.9,.68],[.5,.8],[.1,.82]]),pale,0,0,0],[lathe([[.2,1.06],[.46,1],[.78,.88],[.74,.82],[.4,.92],[.1,.92]]),F.dress,0,0,0],[cyl(.24,.19,.42,14),F.dress,0,1.22,0],[cyl(.2,.24,.08,14),pale,0,1.45,0],[cyl(.07,.08,.16,8),skin,0,1.52,0],
         [arm,skin,0,1.98,0],...[-1,1].map(s => [ball(.09,8,6),pale,s*.4,1.39,0])]),mat,0,0,0,true);
-      const face = part(G,head,'head',paint([[ball(.54,20,14),skin,0,0,0],[new T.SphereGeometry(.585,20,10,0,2*PI,0,PI*.52).rotateX(-.5),F.hair,0,.02,-.02],[ball(.25,12,8),F.hair,0,.66,-.12],[new T.TorusGeometry(.17,.05,6,12).rotateX(PI/2),F.dress,0,.55,-.1],
-        ...[-1,1].map(s => [ball(.09,8,6).scale(1,.62,.4),0xff9fae,s*.31,-.17,.42]),[new T.TorusGeometry(.07,.018,5,10,PI).rotateZ(PI),0xb8434c,0,-.19,.515]]),mat,0,0,0,true);
+      const face = part(G,head,'head',paint([[ball(.54,18,11),skin,0,0,0],[new T.SphereGeometry(.585,18,8,0,2*PI,0,PI*.52).rotateX(-.5),F.hair,0,.02,-.02],[ball(.25,10,7),F.hair,0,.66,-.12],[new T.TorusGeometry(.17,.05,6,12).rotateX(PI/2),F.dress,0,.55,-.1],
+        ...[-1,1].map(s => [ball(.09,6,5).scale(1,.62,.4),0xff9fae,s*.31,-.17,.42]),[new T.TorusGeometry(.07,.018,5,10,PI).rotateZ(PI),0xb8434c,0,-.19,.515]]),mat,0,0,0,true);
       const shut = part(G,head,'eyes-shut',paint([-1,1].flatMap(s => [[new T.TorusGeometry(.105,.024,5,12,PI).rotateZ(PI),dark,s*.21,.04,.5],[cyl(.014,.014,.08,5).rotateZ(s*.9),dark,s*.31,-.01,.485]])),mat,0,0,0);
       const open = part(G,head,'eyes-open',paint([-1,1].flatMap(s => [[ball(.155,14,10).scale(1,1.2,.42),0xffd23c,s*.21,.03,.455],[ball(.105,12,8).scale(1,1.25,.42),0x2a1a3a,s*.21,.03,.5],[ball(.036,8,6),0xffffff,s*.21+.04,.09,.545]])),mat,0,0,0); open.visible = false;
       for (const m of [base,body,face]) m.castShadow = true;
@@ -7327,6 +7344,10 @@
 
     // ----- 階。当たりは、積んだときに作って、しまうときに消す -----
     const plainGeo = new T.PlaneGeometry(1,1), glow = new T.MeshBasicMaterial({ color:0xffe36a, transparent:true, opacity:.2, side:T.DoubleSide, depthWrite:false }), beamGeo = cyl(.34,.6,3,14,true);
+    // 遠くから見る形：家ぜんぶ（外がわ・屋上・大きい家具）を1まとめに。くわしい形の代わりに描く。
+    // 外から見える物を先に、家の中（deep）をあとに並べて、前の口が見えない向きでは中の分を描かない（mesh.count）
+    const farG = room ? map.group(G,'doll-far',Y0) : null, farKit = room ? boxes(G,farG) : null, deep = [], skin = [], trim = []; if (farKit) { group.add(farG); farKit.plain.color.setScalar(.74); }
+    const far = room && ((k, ...q) => (k===3 ? skin : deep).push(q));
     function carve(holes) {   // 穴をよけて床を長方形に分ける
       const us = [...new Set([0,W,...holes.flatMap(h => [h[0],h[1]])])].sort((a,b) => a-b), out = [];
       for (let i=0; i<us.length-1; i++) { const u = (us[i]+us[i+1])/2, cut = holes.filter(h => u>h[0] && u<h[1]).sort((a,b) => a[2]-b[2]); let v = -E; for (const h of cut) { if (h[2]>v) out.push([us[i],us[i+1],v,h[2]]); v = h[3]; } if (v<E) out.push([us[i],us[i+1],v,E]); }
@@ -7337,18 +7358,21 @@
       const plate = boxes(G,g), kit = boxes(G,fine), paper = boxes(G,walls,plainGeo), round = boxes(G,fine,cyl(.5,.5,1,14)), { box } = kit; for (const b of [plate,kit,round]) b.plain.color.setScalar(.72); paper.plain.color.setScalar(.8);
       // 高さ1m をこえる家具は、カメラが当たらない（see）。かくれる時は本体が透かす。当てると、せまい部屋でカメラが 1m まで寄る
       const solid = (u0,u1,v0,v1,a,b,o) => cols.push({ x:map.X((u0+u1)/2), z:map.Z((v0+v1)/2), w:u1-u0, d:v1-v0, y0:y0+a, h:y0+b, see:a>=0 && b>1, ...o });
-      const fill = (u0,u1,v0,v1,a,b,color,shadow = true) => box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,kit.plain,shadow);
+      const inner = (u0,u1,v0,v1,a,b,color,shadow) => box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,kit.plain,shadow); const fill = (u0,u1,v0,v1,a,b,color,shadow = true) => { inner(u0,u1,v0,v1,a,b,color,shadow); if (far && shadow && Math.max(u1-u0,v1-v0,b-a)>1) far(k,(u0+u1)/2,FH*k+(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color); };
       const holes = F ? F.holes : [];
       if (k) for (const [a,b,c,d] of carve(holes)) { solid(a,b,c,d,-C.plate,0); plate.box((a+b)/2,-C.plate/2,(c+d)/2,b-a,C.plate,d-c,roof ? 0xd9738f : 0xb98a62,0,plate.plain,true); }
       else plate.box(W/2,-.01,0,W,.04,C.d,0xb98a62);
       for (const [a,b,c,d] of holes) for (const [u,v,w,q] of [[(a+b)/2,c-.06,b-a+.24,.12],[(a+b)/2,d+.06,b-a+.24,.12],[a-.06,(c+d)/2,.12,d-c],[b+.06,(c+d)/2,.12,d-c]]) if (u>.1) plate.box(u,.02,v,w,.08,q,0xf2b83c);
-      const rail = (u0,u1,v0,v1) => { solid(u0,u1,v0,v1,0,C.rail,{ see:true }); const long = u1-u0>v1-v0, L = long ? u1-u0 : v1-v0, n = Math.round(L/1.2), cu = (u0+u1)/2, cv = (v0+v1)/2; plate.box(cu,C.rail-.06,cv,long ? L : .16,.12,long ? .16 : L,cream,0,plate.plain,true); plate.box(cu,.36,cv,long ? L : .07,.07,long ? .07 : L,cream); for (let i=0; i<=n; i++) { const t = (i/n-.5)*(L-.14); plate.box(cu+(long ? t : 0),C.rail/2,cv+(long ? 0 : t),.13,C.rail,.13,cream,0,plate.plain,true); } };
-      if (k) rail(0,W,E-.18,E);
-      if (roof) { rail(0,W,-E,-E+.18); rail(0,.18,-E+.18,E-.18); rail(W-.18,W,-E+.18,E-.18); }
-      const S = { k, g, fine, walls, cols, hides, blocks, on:null, y0, F, tiles:null, doll:null, goods:[] };
+      if (far) for (const [a,b,c,d] of k ? carve(holes) : [[0,W,-E,E]]) far(k,(a+b)/2,k ? y0-Y0-C.plate/2 : .02,(c+d)/2,b-a,k ? C.plate : .06,d-c,roof ? 0xd9738f : F.tile[1]);
+      const rail = (u0,u1,v0,v1) => { solid(u0,u1,v0,v1,0,C.rail,{ see:true }); const long = u1-u0>v1-v0, L = long ? u1-u0 : v1-v0, n = Math.round(L/1.2), cu = (u0+u1)/2, cv = (v0+v1)/2; plate.box(cu,C.rail-.06,cv,long ? L : .16,.12,long ? .16 : L,cream,0,plate.plain,true); if (far) far(k,cu,FH*k+C.rail-.06,cv,long ? L : .16,.12,long ? .16 : L,cream); plate.box(cu,.36,cv,long ? L : .07,.07,long ? .07 : L,cream); for (let i=0; i<=n; i++) { const t = (i/n-.5)*(L-.14); plate.box(cu+(long ? t : 0),C.rail/2,cv+(long ? 0 : t),.13,C.rail,.13,cream,0,plate.plain,true); } };
+      const cut = (a,b,gap,put) => { if (gap) { put(a,gap[0]); put(gap[1],b); } else put(a,b); }, gaps = roof && room ? room.gaps : {};
+      if (k) cut(0,W,gaps.south,(a,b) => rail(a,b,E-.18,E));
+      if (roof) { rail(0,W,-E,-E+.18); rail(0,.18,-E+.18,E-.18); cut(-E+.18,E-.18,gaps.east,(a,b) => rail(W-.18,W,a,b)); }
+      const S = { k, g, fine, walls, cols, hides, blocks, on:null, y0, F, tiles:null, doll:null, goods:[], line:[], cast:[], sharp:true };   // line・cast：人形と道具の輪郭線・影を作る形（room では、いる階だけ描く）
       if (roof) { plate.finish(); return S; }
       // 壁：内がわを向いた うすい面だけ（外からは すけて見える）。上のほうに帯、下に腰板、まどは絵のように貼る
       solid(-.3,0,-E,E,0,C.wall,{ see:true }); solid(W,W+.3,-E,E,0,C.wall,{ see:true }); solid(-.3,W+.3,-E-.3,-E,0,C.wall,{ see:true });
+      if (far) { const w = F.wall[0]; far(k,.04,FH*k+C.wall/2,0,.06,C.wall,C.d,w); far(k,W-.04,FH*k+C.wall/2,0,.06,C.wall,C.d,w); far(k,W/2,FH*k+C.wall/2,-E+.04,W,C.wall,.06,w); }
       const stripes = (n,put) => { for (let i=0; i<n; i++) { put(i,2.2,2.8,F.wall[i%2],0); put(i,.42,.84,cream,.012); put(i,3.5,.2,gold,.014); } };
       stripes(20,(i,y,h,color,o) => { const v = -E+(i+.5)*C.d/20; paper.box(o,y,v,C.d/20,h,1,color,PI/2); paper.box(W-o,y,v,C.d/20,h,1,color,-PI/2); }); stripes(17,(i,y,h,color,o) => paper.box((i+.5)*W/17,y,-E+o,W/17,h,1,color,0));
       const pane = (u,v,yaw) => { const n = [Math.sin(yaw),Math.cos(yaw)], t = [Math.cos(yaw),-Math.sin(yaw)], put = (s,y,w,h,color,o) => paper.box(u+n[0]*o+t[0]*s,y,v+n[1]*o+t[1]*s,w,h,1,color,yaw); put(0,2.15,2.5,1.7,0xffffff,.02); put(0,2.15,2.2,1.4,0x9ed7f2,.03); put(0,2.15,.12,1.4,0xffffff,.04); put(0,2.15,2.2,.12,0xffffff,.045); for (const s of [-1,1]) put(s*1.22,2.1,.5,1.9,F.dress,.05); };
@@ -7374,7 +7398,7 @@
       };
       for (const [kind,u,v,w,d,h,color,side] of F.things) make[kind](u-w/2,u+w/2,v-d/2,v+d/2,h,color,side);
       // 人形
-      const doll = S.doll = makeDoll(F), [du,dv] = F.doll; doll.g.position.set(du,0,dv); fine.add(doll.g); solid(du-.95,du+.95,dv-.95,dv+.95,0,.7); solid(du-.4,du+.4,dv-.4,dv+.4,.7,3.1,{ see:true }); blocks.push([du-1.2,du+1.2,dv-1.2,dv+1.2]);
+      const doll = S.doll = makeDoll(F), [du,dv] = F.doll; doll.g.position.set(du,0,dv); fine.add(doll.g); solid(du-.95,du+.95,dv-.95,dv+.95,0,.7); solid(du-.4,du+.4,dv-.4,dv+.4,1.3,3.1,{ see:true }); if (far) for (const [y,w,h,c] of [[.33,2.2,.66,cream],[1.6,1.5,.26,F.dress],[1.95,.5,.6,F.dress],[2.68,.98,.98,F.hair]]) far(k,du,y0-Y0+y,dv,w,h,w,c); blocks.push([du-1.2,du+1.2,dv-1.2,dv+1.2]);
       // 入口のしるし（ドアマット）
       fill(F.start[0]-1.1,F.start[0]+1.1,F.start[1]-.8,F.start[1]+.8,0,.012,pink,false);
       // 道具
@@ -7387,6 +7411,7 @@
       for (let i=0; i<W; i++) for (let j=0; j<C.d; j++) { const u = i+.5, v = -E+j+.5; if (!at2(holes,u,v,.3) && !at2(blocks,u,v,.1) && !(Math.abs(u-F.start[0])<1.4 && Math.abs(v-F.start[1])<1.1)) cells.push({ u, v, base:F.tile[(i+j)%2], safe:!sees(S,u,0,v) }); }
       const tiles = new T.InstancedMesh(new T.PlaneGeometry(.95,.95).rotateX(-PI/2),M(0xb4b4b4),cells.length), o = new T.Object3D(); cells.forEach((c,i) => { o.position.set(c.u,.016,c.v); o.updateMatrix(); tiles.setMatrixAt(i,o.matrix); tiles.setColorAt(i,new T.Color(c.base)); }); tiles.receiveShadow = true; fine.add(tiles); S.tiles = { mesh:tiles, cells, mode:'' };
       plate.finish(); kit.finish(); paper.finish(); round.finish();
+      if (room) for (const q of [doll.g,...S.goods.map(q => q.q)]) q.traverse(m => { if (m.userData.ol) S.line.push(m); else if (m.castShadow) { m.castShadow = false; S.cast.push(m); } });
       return S;
     }
     // 人形の目から、ペンペン（足もとの高さ y）の おなか か 頭が見えるか
@@ -7404,11 +7429,16 @@
 
     // ----- 外がわ（遊んでいない時だけ描く）：ピンクの板の壁・白いまど・階のさかいの帯 -----
     const shell = map.group(G,'doll-shell',Y0), skinKit = boxes(G,shell); group.add(shell); skinKit.plain.color.setScalar(.76);
-    const slab = (u0,u1,v0,v1,a,b,color,s = true) => skinKit.box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,skinKit.plain,s);
-    slab(-.28,-.02,-E-.3,E,0,12,0xf2a3b8); slab(W+.02,W+.28,-E-.3,E,0,12,0xf2a3b8); slab(-.28,W+.28,-E-.3,-E-.02,0,12,0xf2a3b8);
-    for (let k=0; k<3; k++) { const y = FH*k; for (const [a,b] of [[-.4,-.28],[W+.28,W+.4]]) for (const v of [-6.5,0,6.5]) { slab(a,b,v-1.35,v+1.35,y+.95,y+3.05,0xffffff); const m = a<0 ? a-.03 : b; slab(m,m+.03,v-1.1,v+1.1,y+1.2,y+2.8,0x8fcdea,false); for (const s of [-1,1]) slab(a,b,v+s*1.8-.35,v+s*1.8+.35,y+.95,y+3.05,0x7a55b5); } for (const [a,b] of [[-.5,0],[W,W+.5]]) slab(a,b,E-.25,E+.2,y,y+FH,cream); slab(-.5,W+.5,E-.12,E+.2,y+FH-.4,y+FH,cream); slab(-.45,W+.45,-E-.45,-E-.3,y+FH-.4,y+FH,cream); }
+    const slab = (u0,u1,v0,v1,a,b,color,s = true) => { const q = [(u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color]; skinKit.box(...q,0,skinKit.plain,s); if (far) (color===0x7a55b5 ? trim : skin).push(q); }, top = 11.95;   // 屋上の床（12m）と同じ高さにすると ちらつく
+    slab(-.28,-.02,-E-.3,E,0,top,0xf2a3b8); slab(W+.02,W+.28,-E-.3,E,0,top,0xf2a3b8); slab(-.28,W+.28,-E-.3,-E-.02,0,top,0xf2a3b8);
+    for (let k=0; k<3; k++) {
+      const y = FH*k, y1 = y+FH-.05;
+      // まど。東はまん中を よけて、はしごを通す。部屋に置いたとき、西は部屋の壁にくっつくので付けない
+      for (const [a,b] of room ? [[W+.28,W+.4]] : [[-.4,-.28],[W+.28,W+.4]]) for (const v of [-6.5,-2.05,6.5]) { slab(a,b,v-1.35,v+1.35,y+.95,y+3.05,0xffffff); const m = a<0 ? a-.03 : b; slab(m,m+.03,v-1.1,v+1.1,y+1.2,y+2.8,0x8fcdea,false); for (const s of [-1,1]) slab(a,b,v+s*1.8-.35,v+s*1.8+.35,y+.95,y+3.05,0x7a55b5); }
+      for (const [a,b] of [[-.5,0],[W,W+.5]]) slab(a,b,E-.25,E+.2,y,y1,cream); slab(-.5,W+.5,E+.01,E+.2,y1-.4,y1,cream); slab(-.45,W+.45,-E-.45,-E-.3,y1-.4,y1,cream);
+    }
     for (let i=0; i<10; i++) slab(1+i*1.9-.45,1+i*1.9+.45,E+.2,E+.26,11.45,11.85,[pink,0xffd23c,0x7ac9b8][i%3],false);
-    skinKit.finish();
+    skinKit.finish(); if (far) { for (const q of [...skin,...trim,...deep]) farKit.box(...q,0,farKit.plain,true); farKit.finish(); farG.visible = false; }
 
     // ----- 大きな手。白い手ぶくろで、指先が下（原点は つまむ所）-----
     const hand = part(G,group,'hand',paint([[ball(1,18,12).scale(1,.86,.72),cream,0,2.5,0],...[[-.62,.28,1],[0,.36,1.12],[.62,.28,1]].flatMap(([x,z,l]) => [[cyl(.3,.27,1.5*l,10).rotateX(.2),cream,x,1.35,z+.12],[ball(.29,10,8),cream,x*.95,.62,z+.0]]),[cyl(.31,.27,1.3,10).rotateX(-.42),cream,0,1.35,-.62],[ball(.29,10,8),cream,0,.72,-.36],[cyl(.72,.82,.5,16),pink,0,3.45,0],[cyl(.9,.9,.16,16),0xffffff,0,3.2,0],[cyl(.62,.7,3,14),0x7ac9b8,0,5.1,0],...[-.35,0,.35].map(x => [cyl(.035,.035,.62,6).rotateX(.35),0xe3cda6,x,2.75,.66])]),toonMat(0xffffff,{ vcol:true, shade:0xc3aebc }),0,0,0,true); hand.castShadow = true; hand.visible = false;
@@ -7416,17 +7446,28 @@
     const noteGeo = paint([[ball(.13,8,6).scale(1.25,.9,.6),0x7a3fae,0,0,0],[cyl(.028,.028,.5,6),0x7a3fae,.14,.26,0],[cube(.2,.07,.05),0x7a3fae,.23,.49,0]]), notes = Array.from({ length:7 },() => { const m = part(G,group,'note',noteGeo,mat,0,0,0); m.visible = false; return { m, t:-9, a:0 }; });
 
     // ----- 進み方 -----
-    let live = false, now = G.clock, run = null, cur = 0, ph = 'play', t0 = 0, end = 0, beatAt = 0, beat = 0, squad = [], trip = null, turn = 0, from = 0, feint = false, still = null, flown = [];
+    let live = false, now = G.clock, run = null, cur = 0, ph = 'play', t0 = 0, end = 0, beatAt = 0, beat = 0, squad = [], trip = null, from = 0, feint = false, still = null;
+    let saved = 0, won = false, near = true, fine = true, thanks = 0;   // room：次に始まる階・終わったか・くわしい形を描いているか・お礼の文字を出す時刻
+    // 屋上の宝箱（room）。遊び終わるまで見えない・当たりもない
+    const gift = room && (() => { const g = new T.Group(); g.name = 'doll-gift'; g.visible = false; group.add(g); let o; const kit = boxes(G,g), chest = buildChest(G,g,kit.box,{ X:x => x, Z:z => z, box:(_,q) => { o = q; } },{ x:map.X(room.gift.u), z:map.Z(room.gift.v), radius:room.gift.radius, full:true },Y0+FH*3,true); kit.finish(); return { chest, open() { g.visible = true; G.col.box(o); chest.reveal(); G.fx.sparks(new T.Vector3(o.x,Y0+FH*3+.8,o.z),0xffe27a,20,5); } }; })();
     const me = () => G.player, spot = (S,u,h,v) => new T.Vector3(map.X(u),S.y0+h,map.Z(v)), yawTo = (S,p) => Math.atan2(p.x-map.X(S.F.doll[0]),p.z-map.Z(S.F.doll[1])), face = S => { const [u,v] = S.F.start, [a,b] = S.F.doll; return Math.atan2(a-u,b-v); };
     const eyes = (S,open) => { S.doll.open.visible = open; S.doll.shut.visible = !open; };
-    function view() { for (const S of storeys) { S.g.visible = !live || S.k<=cur || !!(trip && trip.next && S.k===cur+1); S.fine.visible = !live || S.k>=cur || (S.k===1 && cur===2); } shell.visible = !live; }
+    function sharpen(k) { for (const S of storeys) { const on = S.k===k; if (S.sharp===on) continue; S.sharp = on; for (const m of S.line) m.visible = on; for (const m of S.cast) m.castShadow = on; } }
+    function view() { if (farG) farG.visible = !near; for (const S of storeys) { S.g.visible = near && (!live || S.k<=cur || !!(trip && trip.next && S.k===cur+1)); S.fine.visible = !live || S.k>=cur || (S.k===1 && cur===2); } shell.visible = near && !live; }
     function go(p) { ph = p; t0 = now; const S = storeys[cur], F = S.F; if (p==='play') { end = now+pick(F.play); beatAt = now; eyes(S,false); shine(S,'play'); } else if (p==='warn') { feint = rand()<F.feint; end = now+C.warn; beat = Math.ceil(beat); beatAt = now; from = S.doll.spin.rotation.y; } else if (p==='look') { end = now+pick(F.look); eyes(S,true); shine(S,'look'); G.fx.sfx('stare',{ pos:spot(S,F.doll[0],2,F.doll[1]) },1); still = me().pos.clone(); } else if (p==='glad') { end = now+1.7; eyes(S,false); shine(S,'glad'); } }
     function note(S, len) {
       const n = C.tune[beat++%C.tune.length]; beatAt += len; if (n<0) return; const [u,v] = S.F.doll; G.fx.sfx('box'+n,{ pos:spot(S,u,2,v) },1);
       const q = notes.reduce((a,b) => a.t<b.t ? a : b); q.t = now; q.a = beat*2.1; q.m.position.copy(spot(S,u+Math.sin(q.a)*.9,1.1,v+Math.cos(q.a)*.9)); q.from = q.m.position.y; q.m.visible = true;
     }
-    function clear() { for (const e of squad) e.remove(); squad = []; if (live && G.carry.active) G.carry.drop(); if (live) G.fx.quiet(false); live = false; trip = null; hand.visible = false; for (const n of notes) n.m.visible = false; cur = 3; for (const S of storeys) { S.g.position.x = map.X(0); build(S,true); if (S.F) { eyes(S,false); shine(S,'play'); for (const q of S.goods) { q.st = 0; q.q.visible = q.q.children[1].visible = true; q.q.position.set(q.u,q.h,q.v); q.m.position.set(0,1,0); } for (const m of Object.values(S.doll.worn)) m.visible = false; } } view(); }
-    function start() { clear(); live = true; now = G.clock; cur = 0; for (const S of storeys.slice(1)) build(S,false); run = { t:0, go:now, seen:0, look:0, fall:0, got:0, drop:0, laps:[], done:0 }; beat = 0; G.fx.quiet(true); enter(); view(); }
+    function clear() { for (const e of squad) e.remove(); squad = []; if (live && G.carry.active) G.carry.drop(); if (live) G.fx.quiet(false); live = false; trip = null; hand.visible = false; for (const n of notes) n.m.visible = false; cur = 3; for (const S of storeys) { S.g.position.x = map.X(0); build(S,true); if (S.F) { eyes(S,false); shine(S,'play'); for (const q of S.goods) { q.st = 0; q.q.visible = q.q.children[1].visible = true; q.q.position.set(q.u,q.h,q.v); q.m.position.set(0,1,0); } for (const m of Object.values(S.doll.worn)) m.visible = false; if (won || S.k<saved) finished(S); } } view(); }
+    function finished(S) { for (const q of S.goods) { q.st = 3; q.q.visible = false; } for (const m of Object.values(S.doll.worn)) m.visible = true; }
+    function start() { clear(); live = true; now = G.clock; cur = 0; for (const S of storeys.slice(1)) build(S,false); run = { t:0, go:now, seen:0, look:0, fall:0, got:0, drop:0, laps:[], done:0 }; beat = 0; G.fx.quiet(true);
+      if (!room) { enter(); view(); return; }
+      // 始める階。上の階の前から入ってきたときも、大きな手で始めの場所へ運ぶ
+      const p = me().pos, up = saved && p.y<Y0+2; cur = up ? saved-1 : saved; for (const S of storeys) build(S,S.k<=cur); view(); G.fx.toast(saved ? 'つづきから あそぼう！' : 'おんがくが とまったら うごかないで！');
+      if (up) { if (!lift('up')) { cur++; build(storeys[cur],true); view(); enter(); home(); } } else { enter(); if (p.y>Y0+2 && !lift('back')) home(); }
+    }
+    function leave() { saved = cur; clear(); if (saved) G.fx.toast(`つぎは ${saved+1}かいから あそべる`); }
     function enter() { const S = storeys[cur]; for (const [u,v] of S.F.foes) squad.push(addDanboru(G,soldier,map.X(u),map.Z(v),rand,squad,undefined,S.y0)); go('play'); }
     function lift(kind) {   // 手がつまむ。back＝この階の始めへ・up＝次の階（または屋上）へ
       const P = me(), S = storeys[cur], N = kind==='up' ? storeys[cur+1] : S, st = N.F ? N.F.start : [W/2,4], q = N.F ? face(N) : PI; if (P.alive && !G.carry.take({ view:q })) return false;
@@ -7441,22 +7482,32 @@
       p.x = lerp(q.from.x,q.to.x,kGo); p.z = lerp(q.from.z,q.to.z,kGo); p.y = kDn ? lerp(q.y,q.to.y,kDn) : lerp(q.from.y,q.y,kUp);
       G.carry.set({ x:p.x, y:p.y, z:p.z, yaw:q.yaw+Math.atan2(Math.sin(q.face-q.yaw),Math.cos(q.face-q.yaw))*kGo, ax:.12*Math.sin(t*7)*(1-kDn), az:.18*Math.sin(t*5)*(1-kDn), view:q.face });
       hand.position.set(p.x,p.y+1.05+(1-smooth(clamp(t/a,0,1)))*6,p.z);
-      if (up) { const N = storeys[cur+1]; if (!q.next && t>a+b*.6) { q.next = true; view(); G.fx.sfx('throw',P,.7); } if (q.next && !N.on) { const k = clamp((t-a-b*.6)/.75,0,1); N.g.position.x = map.X(0)+(1-smooth(k))*-26; if (k===1) { build(N,true); G.fx.sfx('bash',P,1); G.fx.shake(.18); } } }
+      if (up) { const N = storeys[cur+1]; if (!q.next && t>a+b*.6) { q.next = true; for (const e of squad) e.remove(); squad = []; view(); G.fx.sfx('throw',P,.7); } if (q.next && !N.on) { const k = clamp((t-a-b*.6)/.75,0,1); N.g.position.x = map.X(0)+(1-smooth(k))*-26; if (k===1) { build(N,true); G.fx.sfx('bash',P,1); G.fx.shake(.18); } } }
       if (kDn===1) { G.carry.drop({}); q.off = now; trip = null; if (up) arrive(); else home(); hand.userData.up = now; }
     }
-    function arrive() { const L = run.laps; L.push(+(now-run.go-L.reduce((a,b) => a+b,0)).toFixed(1)); const N = storeys[cur+1]; N.g.position.x = map.X(0); build(N,true); for (const e of squad) e.remove(); squad = []; cur++; view(); if (cur===3) { run.done = now; ph = 'done'; G.fx.quiet(false); G.fx.sfx('win',me()); G.fx.sfx('chest',me(),1); G.fx.sparks(me().pos.clone().setY(me().pos.y+1.5),0xffe27a,26,6); } else enter(); }
+    function arrive() { const L = run.laps; L.push(+(now-run.go-L.reduce((a,b) => a+b,0)).toFixed(1)); const N = storeys[cur+1]; N.g.position.x = map.X(0); build(N,true); for (const e of squad) e.remove(); squad = []; cur++; view(); if (cur===3) { run.done = now; ph = 'done'; if (room) { won = true; saved = 0; clear(); hand.visible = true; thanks = now+6; gift.open(); } else G.fx.quiet(false); G.fx.sfx('win',me()); G.fx.sfx('chest',me(),1); G.fx.sparks(me().pos.clone().setY(me().pos.y+1.5),0xffe27a,26,6); } else enter(); }
+    const bye = () => `おめかし かんりょう！ ${(run.done-run.go).toFixed(1)}びょう・みつかった ${run.seen}かい`;
+    // 遊んでいない間（room）：近くにいると人形がおどる（音は出さない。BGM と重なるため）。前から中へ入ると始まる
+    function idle(p, dt) {
+      const P = me(), u = p.x-map.X(0), v = p.z-map.Z(0), h = p.y-Y0, d = Math.hypot(Math.max(0,-u,u-W),Math.max(0,v-E,-E-v)); if (won && P.ground) gift.chest.check(p);
+      if (near && h<FH*3) for (const S of storeys) if (S.F) { S.doll.spin.rotation.y += dt*(won ? 5 : 1.8); S.doll.spin.position.y = .7+(won ? Math.abs(Math.sin(now*6+S.k))*.12 : 0); }
+      if (now<thanks) return bye(); if (won || !P.alive) return '';
+      if (!d && v<E-.6 && h<FH*3-.3 && P.ground && !G.carry.active) { start(); return ''; }
+      return v>E && d<room.hint && h<2 ? saved ? `おにんぎょうの いえ：つづきは ${saved+1}かいから` : 'おにんぎょうの いえに はいってみよう' : '';
+    }
     const REST = new Set(['idle','guard','stun','dead']);
     function update(p) {
       const dt = Math.min(.05,Math.max(0,G.clock-now)); now = G.clock; const P = me(), hu = hand.userData.up;
       for (const n of notes) if (n.m.visible) { const k = (now-n.t)/1.3; if (k>1) { n.m.visible = false; continue; } n.m.position.y = n.from+k*2.1; n.m.rotation.y = n.a+k*2; n.m.scale.setScalar(Math.min(1,k*6)*(k>.7 ? (1-k)/.3 : 1)*1.5+.001); }
       if (!trip && hand.visible) { const k = clamp((now-hu)/.5,0,1); hand.position.y += dt*22*k; if (k===1) hand.visible = false; }
-      if (!live) return '';
+      if (!live) return room ? idle(p,dt) : '';
       if (!P.alive) { if (trip) { trip = null; hand.visible = false; } return ''; }
       for (const e of squad) e.data.asleep = ph!=='play' && ph!=='warn';
-      if (ph==='done') { if (p.y<Y0+8) clear(); return `おめかし かんりょう！ ${(run.done-run.go).toFixed(1)}びょう・みつかった ${run.seen}かい`; }
+      if (ph==='done') { if (p.y<Y0+8) clear(); return bye(); }
       run.t = now-run.go; if (trip) { travel(dt); return ph==='trip' ? (trip && trip.kind==='up' ? 'つぎの かいへ！' : 'もういちど！') : ''; }
       const S = storeys[cur], F = S.F, D = S.doll, u = p.x-map.X(0), v = p.z-map.Z(0), h = p.y-S.y0;
-      if (cur ? h<-1.3 : (h>-1 && (v>E+6 || v<-E-6 || u<-6 || u>W+6))) { if (!cur) { clear(); return ''; } run.fall++; lose(); G.fx.puff(p,0xffffff,12); G.fx.sfx('equip',P); G.fx.toast('おっと！ もどってきた'); home(); }
+      const off = room ? 1.6 : 6;
+      if (cur ? h<-1.3 : (h>-1 && (v>E+off || v<-E-off || u<-off || u>W+off))) { if (room && (!cur || v>E+.05)) { leave(); return ''; } if (!cur) { clear(); return ''; } run.fall++; lose(); G.fx.puff(p,0xffffff,12); G.fx.sfx('equip',P); G.fx.toast('おっと！ もどってきた'); home(); }
       // 道具：近づくとひろって頭の上に持つ（いくつでも）→ 人形のそばへ運ぶと、飛んでいって着く。st：0 落ちている・1 持っている・2 人形へ・3 着けた・4 元の場所へもどる
       const left = S.goods.filter(q => q.st!==3).length, near = Math.hypot(F.doll[0]-u,F.doll[1]-v)<C.give;
       for (const q of S.goods) {
@@ -7483,7 +7534,14 @@
       return ph==='glad' ? 'おめかし できた！ ありがとう！' : ph==='look' ? 'うごくな！（青い ゆかは 見られない）' : ph==='warn' ? 'とまれ！' : `${count}　${held ? 'おにんぎょうに とどけよう' : 'ひかる どうぐを ひろおう'}`;
     }
     clear();
-    const E0 = C.floors[0].start; return { group, start, update, clear, entry:{ x:map.X(E0[0]), y:Y0+.05, z:map.Z(E0[1]), yaw:face(storeys[0]) }, map, storeys, sees, hand, get trip() { return trip; }, get squad() { return squad; }, get phase() { return ph; }, get left() { return end-now; }, get since() { return now-t0; }, get cur() { return cur; }, get stats() { return run; }, get live() { return live; } };
+    const E0 = C.floors[0].start; return { group, start, update, clear, entry:{ x:map.X(E0[0]), y:Y0+.05, z:map.Z(E0[1]), yaw:face(storeys[0]) }, map, storeys, sees, hand, get trip() { return trip; }, get squad() { return squad; }, get phase() { return ph; }, get left() { return end-now; }, get since() { return now-t0; }, get cur() { return cur; }, get stats() { return run; }, get live() { return live; }, get won() { return won; }, get fine() { return fine; }, get saved() { return saved; }, gift,
+      show(p, reach) {
+        // くわしい形は、遊んでいる間・中にいるとき・近くて前の口が見える所（カメラはペンペンから約10m まで）にいるときだけ
+        const sx = Math.max(0,Math.abs(p.x-at.x)-W/2), sz = Math.max(0,Math.abs(p.z-at.z)-E), d = Math.hypot(sx,sz);
+        const open = p.z+10.2-at.z-E > sx*.2, on = live || (!d && p.y<Y0+FH*3-.3) || (open && d<room.detail);
+        group.visible = d<=reach; fine = group.visible && d<room.trim; farG.children[0].count = skin.length+(open || fine ? trim.length : 0)+(open ? deep.length : 0);
+        if (on!==near) { near = on; view(); } sharpen(live ? trip && trip.next ? -1 : cur : near && d<room.sharp ? Math.floor((p.y-Y0+.5)/FH) : -1);
+      } };
   }
 
   function init(G) {
