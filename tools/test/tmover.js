@@ -168,7 +168,7 @@ const SP = __dirname + '/out';
   await p.waitForFunction(c => __dbg.clock > c, c0 + 2.5, { timeout: 60000 });
   const a1 = await at();
   r = { n: a0.length, moved: a0.filter((q, i) => a1[i] && (q[0] !== a1[i][0] || q[1] !== a1[i][1] || q[2] !== a1[i][2])).length, slide: await ev(() => PenGame.col.list.filter(c => c.slide).length) };
-  ok(r.n === 4 && r.moved === 4 && r.slide > 200, 'ためしの部屋にリフトと列車（3両）が動いていて、らせんスライダーがある ' + JSON.stringify(r));
+  ok(r.n >= 4 && r.moved === 4 && r.slide > 200, 'ためしの部屋にリフトと列車（3両）が動いていて、らせんスライダーがある ' + JSON.stringify(r));
   // 9 高いらせん（30m）：台に乗ると、その周の数に作りなおして塔の上へ。前へ倒したまま下まで滑る（外へ出ない・止まらない・秒）
   await ev(() => __dbg.freeze(true));
   for (const [i, n] of [[0, 1.5], [1, 2], [2, 3], [3, 4]]) {

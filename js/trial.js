@@ -21,6 +21,8 @@
   const MARBLE = { x: 4.4, z: 2.4, r: .8, at: { x: 38, z: 18 } };
   // 区間2「クレーンゲーム」の動く見本（2026-12-28。js/solo.js の buildCrane）。ビー玉の台の左のピンクの台。-x の奥の、高いらせんの向こう
   const CRANE = { x: 7, z: 2.4, r: .8, at: { x: -38, y: .06, z: 18 } };
+  // 区間3「はぐるま」の動く見本（2026-12-28。js/solo.js の buildCogs）。クレーンの台の左の緑の台。ビー玉の坂の向こう（+z）
+  const COGS = { x: 9.6, z: 2.4, r: .8, at: { x: 38, y: .06, z: 56 } };
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
@@ -36,7 +38,7 @@
     const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root;
     const wood = U.M(0xb98a5a), floor = U.M(0xc99b6b), wall = U.M(0x8f6a45), ruler = U.M(0xf2c94c), pad = U.M(0x4f9fd0), crate = U.M(0xc49a62);
     const box = (o, m) => { U.add(new THREE.Mesh(U.BX(o.w, o.h - (o.y0 || 0), o.d), m), o.x, (o.h + (o.y0 || 0)) / 2, o.z, root); return C.box(o); };
-    U.add(new THREE.Mesh(U.BX(104, .1, 96), floor), 2, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）・-x は高いらせんとクレーンゲームのために x -50 まで・+x はビー玉の塔のために x 54 まで                                   // 床（見た目だけ。当たりは高さ 0）
+    U.add(new THREE.Mesh(U.BX(104, .1, 104), floor), 2, -.05, 20, root);   // ボスのためにうしろへのばした（z -32〜72。奥は はぐるまのため）・-x は高いらせんとクレーンゲームのために x -50 まで・+x はビー玉の塔のために x 54 まで                                   // 床（見た目だけ。当たりは高さ 0）
     box({ x: -(LANE + .3), z: 41, w: .6, d: 22, h: 1.1 }, wall);            // 道の両わきの低い壁。左はスタートから z 30 まで開けて、高いらせんの広場へ出られる
     box({ x: LANE + .3, z: 32, w: .6, d: 40, h: 1.1 }, wall);               // 右はスタートの近くを開けて、広場（リフト・スライダー・列車）へ出られる
     // 1 はしご → 滑り台（定規の坂。お腹で滑る）
@@ -65,7 +67,7 @@
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(BOSS.r, BOSS.r, .06, 24), U.M(0xd04a3a)), BOSS.x, .03, BOSS.z, root);
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
     guardMake(G);
-    marbleMake(G); craneMake(G);
+    marbleMake(G); craneMake(G); cogsMake(G);
     moving(G);
     big(G);
   }
@@ -129,7 +131,29 @@
       P.pos.set(e.x, e.y, e.z); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = e.yaw; if (G.heal) G.heal(999); crane.start();
     }
     const say = crane.update(P.pos); if (say) G.solo.top = say;
-    crane.group.visible = Math.abs(P.pos.x - CRANE.at.x) < 34; if (marble) marble.group.visible = Math.abs(P.pos.x - MARBLE.at.x) < 45;
+  }
+  // 12 はぐるまの見本
+  let cogs = null;
+  function cogsMake(G) {
+    cogs = null; if (!window.PenGuard || !window.PenGuard.cogs) return;
+    G.util.add(new G.THREE.Mesh(new G.THREE.CylinderGeometry(COGS.r, COGS.r, .06, 24), G.util.M(0x2f9a57)), COGS.x, .03, COGS.z, G.solo.root);
+    sign(G, 'はぐるま', COGS.z + 1.1, .7, COGS.x, .4);
+    cogs = window.PenGuard.cogs(G, COGS.at);
+  }
+  function cogsTick(G, run) {
+    const P = G.player; if (!cogs) return;
+    const d = Math.hypot(P.pos.x - COGS.x, P.pos.z - COGS.z);
+    if (d > COGS.r + .7) run.cogsOk = true;
+    else if (d < COGS.r && run.cogsOk && P.ground) {
+      run.cogsOk = false; const e = cogs.entry;
+      P.pos.set(e.x, e.y, e.z); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = e.yaw; if (G.heal) G.heal(999); cogs.start();
+    }
+    const say = cogs.update(P.pos); if (say) G.solo.top = say;
+  }
+  // 塔の見本3つは、遠いとき・ほかの見本で遊んでいるときは描かない
+  function towerShow(G) {
+    const p = G.player.pos, busy = [marble, crane, cogs].find(m => m && m.live), on = (m, at, far) => { if (m) m.group.visible = busy ? m === busy : Math.hypot(p.x - at.x, p.z - at.z) < far; };
+    on(marble, MARBLE.at, 45); on(crane, CRANE.at, 34); on(cogs, COGS.at, 34);
   }
   // 8 高いらせんスライダー（30m）。周の数を台で選ぶ
   let bigSl = null, bigMesh = null, bigMat = null, bigN = 0;
@@ -253,11 +277,11 @@
   function makeRun() {
     return {
       fly: true, sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
-      onEnd() { if (guard) guard.dispose(); if (marble) marble.dispose(); if (crane) crane.dispose(); guard = foe = marble = crane = null; },
+      onEnd() { if (guard) guard.dispose(); if (marble) marble.dispose(); if (crane) crane.dispose(); if (cogs) cogs.dispose(); guard = foe = marble = crane = cogs = null; },
       update(dt, G) {
         tick(G);
         const P = G.player;
-        if (P) { bigPads(G, this); guardTick(G, this); marbleTick(G, this); craneTick(G, this); } else G.solo.top = 'ためしの部屋';
+        if (P) { bigPads(G, this); guardTick(G, this); marbleTick(G, this); craneTick(G, this); cogsTick(G, this); towerShow(G); } else G.solo.top = 'ためしの部屋';
         if (P && P.pos.z > END && P.pos.y < .5 && Math.abs(P.pos.x) < 6) { P.pos.set(0, 0, 0); P.yaw = 0; }
         // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
         if (!P || !G.cine) return;

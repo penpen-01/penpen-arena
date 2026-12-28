@@ -6330,6 +6330,28 @@
     }
   }
 
+  // ビー玉3色と鉄の玉を、1枚の模様にまとめる（区間1と区間3で使う）。ball(n,m) は4種類の玉の形（3 が鉄）
+  function marbleSkin(G, tex) {
+    const T = G.THREE, { M } = G.util;
+    const IRON = 3, hue = [0x2f7fd6,0x2f9a57,0xe0762a,0x59616d], css = n => '#'+n.toString(16).padStart(6,'0');
+    const swirl = tex(256,256,c => hue.forEach((color,i) => {
+      c.save(); c.beginPath(); c.rect(0,i*64,256,64); c.clip(); c.fillStyle = css(color); c.fillRect(0,i*64,256,64);
+      if (i===IRON) {   // 鉄の玉：明るい帯と、びょう
+        c.fillStyle = '#3d434d'; c.fillRect(0,i*64+22,256,20); c.fillStyle = '#c9a24a'; c.fillRect(0,i*64+20,256,3); c.fillRect(0,i*64+41,256,3);
+        c.fillStyle = '#aeb6c2'; for (let x=16; x<256; x+=32) { c.beginPath(); c.ellipse(x,i*64+32,4.5,6,0,0,2*PI); c.fill(); }
+        c.restore(); return;
+      }
+      for (const [y,h,a,n,col] of [[14,15,7,2,'rgba(255,255,255,.75)'],[24,7,8,2,'rgba(20,20,50,.4)'],[44,13,8,1,'rgba(255,244,205,.85)'],[53,5,7,1,'rgba(20,20,50,.35)']]) {
+        c.fillStyle = col; c.beginPath();
+        for (let x=0; x<=256; x+=8) c.lineTo(x,i*64+y+a*Math.sin(x/256*2*PI*n));
+        for (let x=256; x>=0; x-=8) c.lineTo(x,i*64+y+h+a*Math.sin(x/256*2*PI*n+.7));
+        c.fill();
+      }
+      c.restore();
+    }));
+    const glass = M(0xffffff,{ map:swirl, roughness:.1 }), ball = (n,m) => hue.map((_,i) => { const g = new T.SphereGeometry(1,n,m), uv = g.attributes.uv; for (let k=0; k<uv.count; k++) uv.setY(k,1-(i+.03+.94*(1-uv.getY(k)))/4); return g; });
+    return { IRON, hue, glass, ball };
+  }
   // ----- ビー玉の塔（2026-12-28 Claude。docs/next.md の D）。今は区間1「ビー玉の坂」だけの動く見本で、ためしの部屋に置く -----
   // 図面は今の本棚と同じ 14×44m：u は西の壁から東へ（0〜14。東のくぼみだけ外へ出る）、v は まん中から南へ。入口は北東の床。
   // 坂3本を折り返して 10.2m 上がる。西の坂ほど高いので、落ちても1本下の坂（か床）で止まる。大玉は同じ道を上から下まで転がる。
@@ -6460,24 +6482,7 @@
     const boss = captain.clone(); boss.visible = true; boss.scale.setScalar(2.1); boss.rotation.y = PI; boss.position.set(hu,yC+hy+.27,E-1.5); group.add(boss);
     const wings = [1,-1].map(s => boss.getObjectByName('wing'+s)), flash = boss.getObjectByName('flash'); if (flash) flash.visible = false;
 
-    // ----- ビー玉3色と鉄の玉を、1枚の模様にまとめる -----
-    const IRON = 3, hue = [0x2f7fd6,0x2f9a57,0xe0762a,0x59616d], css = n => '#'+n.toString(16).padStart(6,'0');
-    const swirl = tex(256,256,c => hue.forEach((color,i) => {
-      c.save(); c.beginPath(); c.rect(0,i*64,256,64); c.clip(); c.fillStyle = css(color); c.fillRect(0,i*64,256,64);
-      if (i===IRON) {   // 鉄の玉：明るい帯と、びょう
-        c.fillStyle = '#3d434d'; c.fillRect(0,i*64+22,256,20); c.fillStyle = '#c9a24a'; c.fillRect(0,i*64+20,256,3); c.fillRect(0,i*64+41,256,3);
-        c.fillStyle = '#aeb6c2'; for (let x=16; x<256; x+=32) { c.beginPath(); c.ellipse(x,i*64+32,4.5,6,0,0,2*PI); c.fill(); }
-        c.restore(); return;
-      }
-      for (const [y,h,a,n,col] of [[14,15,7,2,'rgba(255,255,255,.75)'],[24,7,8,2,'rgba(20,20,50,.4)'],[44,13,8,1,'rgba(255,244,205,.85)'],[53,5,7,1,'rgba(20,20,50,.35)']]) {
-        c.fillStyle = col; c.beginPath();
-        for (let x=0; x<=256; x+=8) c.lineTo(x,i*64+y+a*Math.sin(x/256*2*PI*n));
-        for (let x=256; x>=0; x-=8) c.lineTo(x,i*64+y+h+a*Math.sin(x/256*2*PI*n+.7));
-        c.fill();
-      }
-      c.restore();
-    }));
-    const glass = M(0xffffff,{ map:swirl, roughness:.1 }), ball = (n,m) => hue.map((_,i) => { const g = new T.SphereGeometry(1,n,m), uv = g.attributes.uv; for (let k=0; k<uv.count; k++) uv.setY(k,1-(i+.03+.94*(1-uv.getY(k)))/4); return g; });
+    const { IRON, hue, glass, ball } = marbleSkin(G,tex);
     const bigs = ball(26,18), smalls = ball(14,10), red = markPaint(G,0xff1829,.46), lane = new T.PlaneGeometry(C.big.r*2,1).rotateX(-PI/2).translate(0,0,.5);
 
     let marbles = [], pool = [], live = false, mercy = 0, clang = 0, born = 0, count = 0, now = G.clock, jam = 0, squad = [], run = null, lift = 0;
@@ -6803,6 +6808,252 @@
     return { group, start, update, clear, entry:{ x:map.X(7), y:Y0, z:map.Z(E-3), yaw:PI }, map, arms, stars, get squad() { return squad; }, get stats() { return run; }, get live() { return live; } };
   }
 
+  // ===== ビー玉の塔・区間3「はぐるま」（2026-12-28。見本は ためしの部屋の台「はぐるま」）=====
+  // 自分でビー玉をたたいて流すと、しかけが動く。入口は北西。北から南へ3段の舞台で、カメラはずっと南向きでよい
+  // 1段目 玉が大きい歯車の おさらに落ちて、歯車が回る → 乗って上へ／2段目 2つのおさらに1つずつ入れると、はね橋がおりる（やじるしで行き先を変える）／3段目 玉が走っている間だけ階段が出る（玉と競走）
+  // 塔の東の外がわ（今の着き場とテラスの所。x -32〜-20・z 34〜58・高さ 22→30m）に入る大きさ。u：西→東、v：-北→+南
+  const COGS = { w:12, d:24, y:[0,2.7,5.4,8], edge:[-4,3.2,8.4], r:.68, reach:18,
+    // 大きい歯車：u・v・まん中の高さ・腕の長さ・台の大きさ・玉1つで回る角（度）・秒。台は 30°ずらして止まる（下の台は 0.6m、よこの台は 2.75m）。東がわが上がる
+    wheel:{ u:4.8, v:-5.25, y:2.75, R:2.5, size:1.7, thick:.22, step:120, time:6.4 }, balcony:[8.35,10.5,-6.1,-4],
+    // 玉を置く台 [u, v]（段の順）・パイプの u・v・上の高さ（玉のまん中）
+    tee:[[2.2,-9.6],[7,-1.5],[1.9,5.3]], pipe:[[2.2,-6.95,6],[7,2.15,5.3],[1.9,7.62,9.2]],
+    // shot 打ち上げの速さ・top パイプの出口の速さ・rail レールの速さ・race 3段目のレールの速さ・again つぎの玉が出るまで
+    shot:12, top:4.5, rail:3.2, race:1.5, again:.7,
+    cups:[[9.5,2.15],[4.5,2.15]], cupY:[4.3,3.45], lever:[3.3,-1.4], bridge:{ u:1.7, w:2, foot:-2.4, up:1.75, half:.75 },
+    lifts:{ u:[4.6,7.2,9.8], v:7.4, size:1.7, h:[.9,1.75,2.6], rise:.5, fall:1.1 }, finish:8.6, railV:8.62,
+    foes:[[10,-9.8,0],[9.7,-1.2,1],[4.6,-2.6,1],[8.6,4.8,2]] };
+  function buildCogs(G, at, { soldier, tex, rand }) {
+    const T = G.THREE, C = COGS, { clamp, ease, toonMat } = G.util, Y0 = at.y || 0, [, y1, y2, y3] = C.y, [e1,e2,e3] = C.edge, E = C.d/2, W = C.w, r = C.r, S = C.wheel, D = PI/180;
+    const map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d), group = map.group(G,'cog-works',Y0), kit = boxes(G,group), { box, plain } = kit, pole = boxes(G,group,new T.CylinderGeometry(.5,.5,1,14)), rings = boxes(G,group,new T.TorusGeometry(.84,.075,6,20));
+    const { hue, glass, ball } = marbleSkin(G,tex), balls3 = ball(22,16);
+    const wood = [0xc9975c,0xbd8a50,0xd3a468,0xc4914f], accent = [0x3b78b8,0xc94f3a,0xdc9c34,0x4f9a62], red = 0xd8452f, blue = 0x2e6fc4, gold = 0xf2b32c, green = 0x2f9a57, dark = 0x3a2415;
+    const solid = (u0,u1,v0,v1,a,b,o) => map.box(G,{ x:(u0+u1)/2, z:(v0+v1)/2, w:u1-u0, d:v1-v0, y0:Y0+a, h:Y0+b, ...o });
+    const fill = (u0,u1,v0,v1,a,b,color,shadow = true) => box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,plain,shadow);
+    const block = (u0,u1,v0,v1,a,b,color,o) => { solid(u0,u1,v0,v1,a,b,o); fill(u0,u1,v0,v1,a,b,color); };
+    let seed = 5; const next = n => (seed = (seed*7+5)%97)%n, tone = () => next(5) ? wood[next(4)] : accent[next(4)];
+    const deck = (u0,u1,v0,v1,y) => { const n = Math.max(1,Math.round((v1-v0)/1.1)); for (let i=0; i<n; i++) box((u0+u1)/2,y-.09,v0+(v1-v0)*(i+.5)/n,u1-u0,.18,(v1-v0)/n-.05,wood[(i*3+1)%4]); };
+    // 積み木の壁の面：北の面（v）と東の面（u=W）
+    function front(u0,u1,v,a,b) { const n = Math.round((u1-u0)/1.7), m = Math.max(1,Math.round((b-a)/.92)), w = (u1-u0)/n, h = (b-a)/m; for (let j=0; j<m; j++) for (let i=0; i<n; i++) box(u0+w*(i+.5),a+h*(j+.5),v,w-.05,h-.05,.16+.05*next(2),tone(),0,plain,true); }
+    function side(v0,v1,a,b) { const n = Math.round((v1-v0)/1.7), m = Math.max(1,Math.round((b-a)/.92)), w = (v1-v0)/n, h = (b-a)/m; for (let j=0; j<m; j++) for (let i=0; i<n; i++) box(W-.02,a+h*(j+.5),v0+w*(i+.5),.16,h-.05,w-.05,tone(),0,plain,true); }
+    // 低い柵（1.1m）
+    function fence(u0,u1,v0,v1,y,color,h = 1.1) {
+      solid(u0,u1,v0,v1,y,y+h,{ see:true }); const long = u1-u0>v1-v0, L = long ? u1-u0 : v1-v0, n = Math.max(1,Math.round(L/1.5)), cu = (u0+u1)/2, cv = (v0+v1)/2;
+      for (const k of [.45,.92]) box(cu,y+h*k,cv,long ? L : .12,.16,long ? .12 : L,color,0,plain,true);
+      for (let i=0; i<=n; i++) { const t = (i/n-.5)*(L-.2); box(cu+(long ? t : 0),y+h/2,cv+(long ? 0 : t),.2,h,.2,gold,0,plain,true); }
+    }
+
+    // ----- 舞台：床と3段 -----
+    block(0,W,-E,e1,-.3,-.18,0x6d4526); solid(0,W,-E,e1,-.3,0); deck(0,W,-E,e1,0);
+    for (const [a,b,h] of [[e1,e2,y1],[e2,e3,y2],[e3,E,y3]]) { solid(0,W,a,b,0,h); fill(0,W-.1,a+.08,b,0,h-.18,0x7d5430); deck(0,W,a,b,h); fill(0,W,a-.12,a+.06,h-.2,h+.02,gold,false); side(a,b,0,h-.2); }
+    front(0,W,e1+.02,0,y1-.2); front(0,W,e2+.02,y1,y2-.2); front(0,W,e3+.02,y2,y3-.2);
+    // 柵：北と東。西は塔の壁（北の6mだけ あいている＝クレーンゲームの てっぺんから来る所）
+    fence(0,W,-E,-E+.2,0,blue,.75); fence(W-.2,W,-E+.2,e1,0,blue); fence(W-.2,W,e1,e2,y1,red); fence(W-.2,W,e2,e3,y2,green); fence(W-.2,W,e3,E,y3,blue);
+    solid(-.3,0,-6.4,E,0,11,{ see:true }); fill(-.3,0,-6.4,E,0,11,0x2b7a78); fill(-.36,.04,-6.55,-6.3,0,11,gold); fill(-.36,.04,-6.5,E,10.9,11.2,gold);
+    for (let i=0; i<46; i++) { const v = -5.6+(i*3.7)%17, y = .9+(i*2.3)%9.4; if (y>(v<e1 ? 0 : v<e2 ? y1 : v<e3 ? y2 : y3)+.7) { rings.box(.05,y,v,.42,.42,.6,accent[i%4],PI/2); } }
+    // 3段目の上のふち：玉との競走で、とちゅうの台から よじ登れないように高い柵（東の台の前だけ あける）
+    const gate = C.lifts.u[2]-C.lifts.size/2-.05; solid(0,gate,e3,e3+.2,y3,y3+1.35); for (let u=.3; u<gate; u+=.55) box(u,y3+.67,e3+.1,.4,1.34,.16,accent[Math.round(u/.55)%4],0,plain,true); for (const k of [.4,1.05]) fill(0,gate,e3+.18,e3+.26,y3+k-.07,y3+k+.07,wood[1]);
+    // 1段目の、歯車から おりる台（東）
+    const [b0,b1,b2,b3] = C.balcony; solid(b0,b1,b2,b3,0,y1); fill(b0+.05,b1-.05,b2+.05,b3,0,y1-.18,0x7d5430); deck(b0,b1,b2,b3,y1); fill(b0,b1,b2-.04,b2+.1,y1-.2,y1+.02,gold,false); fill(b0-.04,b0+.1,b2,b3,y1-.2,y1+.02,gold,false); front(b0,b1,b2,0,y1-.2); fence(b1-.18,b1,b2,b3,y1,red); fence(b0,b1-.18,b2,b2+.18,y1,red);
+    for (let i=0; i<3; i++) for (const u of [b0,b1]) box(u,.45+i*.8,(b2+b3)/2,.1,.6,1.7,tone(),0,plain,true);
+
+    // ----- 玉の道：点（玉のまん中）をなめらかにつなぐ -----
+    const V = (u,y,v) => new T.Vector3(u,y,v), tmp = V(0,0,0), tan = V(0,0,0);
+    function route(points, tube = 0) {
+      const c = new T.CatmullRomCurve3(points.map(p => V(...p)),false,'centripetal'); c.arcLengthDivisions = 240; const len = c.getLength();
+      return { c, len, tube:tube ? tube(len,c) : 0, at:(s,out) => c.getPointAt(clamp(s/len,0,1),out), dir:(s,out) => c.getTangentAt(clamp(s/len,0,1),out) };
+    }
+    // パイプの終わり：高さ y を初めてこえた所
+    const over = y => (len,c) => { for (let i=0; i<=200; i++) if (c.getPointAt(i/200).y>y) return len*i/200; return len; };
+    const rise = ([u,v,top],y,tv) => [[u,y+r,tv],[u,y+r,(tv+v-1)/2],[u,y+r,v-1],[u,y+r+.32,v-.34],[u,y+r+1,v],[u,(y+top)/2+.4,v],[u,top-.9,v]];
+    const [p1,p2,p3] = C.pipe, [t1,t2,t3] = C.tee, a210 = [S.u-S.R/2,S.y+S.R*Math.cos(30*D)+r];
+    const R1 = route([...rise(p1,0,t1[1]),[p1[0]+.12,p1[2]-.2,p1[1]+.25],[p1[0]+.6,p1[2]+.12,p1[1]+.95],[a210[0]-.06,p1[2]-.1,S.v]],over(p1[2]-.15));
+    const R2 = C.cups.map(([u,v]) => { const s = Math.sign(u-p2[0]); return route([...rise(p2,y1,t2[1]),[p2[0]+s*.12,p2[2]-.2,p2[1]],[p2[0]+s*.75,p2[2]+.15,v],[u-s*.75,p2[2]-.1,v],[u-s*.12,p2[2]-.22,v]],over(p2[2]-.15)); });
+    const rv = C.railV, ry = p3[2]+.72, R3 = route([...rise(p3,y2,t3[1]),[p3[0]+.04,p3[2]-.1,p3[1]+.15],[p3[0]+.35,p3[2]+.45,p3[1]+.6],[p3[0]+1.2,ry,rv],[(p3[0]+C.finish)/2,ry-.03,rv],[C.finish-.6,ry-.15,rv],[C.finish,ry-.2,rv]],over(p3[2]));
+    const home = route([[a210[0],S.y-S.R*Math.cos(30*D)+r,S.v],[3.65,r+.3,-6.3],[3.7,r,-7.2],[3.65,r,-8.9],[3,r,-9.55],[t1[0],r,t1[1]]]);
+
+    // とうめいなパイプ（輪つき）と、2本のレール
+    const pipeMat = new T.MeshBasicMaterial({ color:0xa8ecff, transparent:true, opacity:.24, side:T.DoubleSide, depthWrite:false }), vmat = toonMat(0xffffff,{ vcol:true, shade:0x8d7a68 });
+    // 歯車と1本目のパイプの色（本体の「透かす」が効く材質）。上の段にいる間は、カメラの前をふさぐので うすくする
+    const wmat = G.util.M(0xffffff,{ vertexColors:true }), rmat = G.util.M(0xffffff), pipe1 = pipeMat.clone(); let thin = 0;
+    const rods = [], rods1 = [];
+    function pipe(R, from, color, mat = pipeMat, ringMat = plain) {
+      const pts = []; for (let i=0; i<=26; i++) pts.push(R.at(from+(R.tube-from)*i/26,V(0,0,0)));
+      part(G,group,'pipe',new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'centripetal'),40,.8,16),mat,0,0,0);
+      const n = Math.round((R.tube-from)/1.05); for (let i=0; i<=n; i++) { const s = from+(R.tube-from)*i/n; R.at(s,tmp); R.dir(s,tan); rings.box(tmp.x,tmp.y,tmp.z,1,1,i && i<n ? .9 : 2,i && i<n ? color : gold,Math.atan2(tan.x,tan.z),ringMat,true,-Math.asin(clamp(tan.y,-1,1))); }
+    }
+    function rail(R, from, to, color, list = rods, mat = plain) {
+      const side2 = s => { R.dir(s,tan); const l = Math.hypot(tan.x,tan.z) || 1; return [tan.z/l,-tan.x/l]; }, n = Math.max(4,Math.round((to-from)/.35));
+      for (const q of [-1,1]) { const pts = []; for (let i=0; i<=n; i++) { const s = from+(to-from)*i/n, [a,b] = side2(s); R.at(s,tmp); pts.push(V(tmp.x+q*a*.44,tmp.y-r*.78,tmp.z+q*b*.44)); } list.push([new T.TubeGeometry(new T.CatmullRomCurve3(pts),n*2,.07,6),color,0,0,0]); }
+      for (let s=from+.25; s<to; s+=.7) { const [a,b] = side2(s); R.at(s,tmp); box(tmp.x,tmp.y-r*.78-.09,tmp.z,1.1,.09,.18,gold,Math.atan2(-b,a),mat,true); }
+    }
+    pipe(R1,1.75,red,pipe1,rmat); rail(R1,R1.tube,R1.len,red,rods1,rmat); part(G,group,'rails',painted(T,rods1,'color'),wmat,0,0,0).castShadow = true; pipe(R2[0],2.65,blue); for (const R of R2) rail(R,R.tube+.35,R.len,blue); pipe(R3,1.35,green); rail(R3,R3.tube,R3.len,green);
+    part(G,group,'rails',painted(T,rods),vmat,0,0,0).castShadow = true;
+    // パイプの当たり（たての所）と、レールを支える柱
+    C.pipe.forEach(([u,v,top],i) => { solid(u-.72,u+.72,v-.72,v+.72,C.y[i],top-.3,{ see:true }); fill(u-.95,u+.95,v-.95,v+.75,C.y[i],C.y[i]+.05,dark,false); });
+    for (let u=3.6; u<=C.finish; u+=1.65) pole.box(u,(y3+1.3+ry-.62)/2,rv,.14,ry-.62-y3-1.3,.14,gold,0,plain,true);
+    for (const [u,v] of C.cups) box(u,p2[2]-1.05,(v+e2)/2+.3,.14,.14,1.5,gold);
+
+    // ----- 歯車 -----
+    // 歯のある輪。n 歯の数・hole まん中の穴の半径（0 で なし）
+    function cog(R, n, depth, hole = 0) {
+      const sh = new T.Shape(), th = Math.min(.36,R*.24); for (let i=0; i<n; i++) for (const [k,q] of [[-.32,0],[-.2,1],[.2,1],[.32,0]]) { const a = (i+k)*2*PI/n, d = R-th*.5+q*th; (i || k>-.32 ? sh.lineTo : sh.moveTo).call(sh,d*Math.sin(a),d*Math.cos(a)); }
+      sh.closePath(); if (hole) { const h = new T.Path(); h.absarc(0,0,hole,0,2*PI,true); sh.holes.push(h); }
+      return new T.ExtrudeGeometry(sh,{ depth, bevelEnabled:false, curveSegments:14 }).translate(0,0,-depth/2);
+    }
+    const hub = (R,d) => new T.CylinderGeometry(R,R,d,16).rotateX(PI/2);
+    function gear(R, n, color, u, y, v) { const holes = Array.from({ length:4 },(_,i) => [hub(R*.17,.27),dark,R*.52*Math.cos(i*PI/2+.4),R*.52*Math.sin(i*PI/2+.4),0]), m = part(G,group,'cog',painted(T,[[cog(R,n,.22),color,0,0,0],[hub(R*.26,.4),gold,0,0,0],...holes]),vmat,u,y,v); m.castShadow = true; m.userData.n = n; return m; }
+    // 大きい歯車：輪・腕6本（先に台がつく）
+    const arm = Array.from({ length:6 },(_,i) => { const g = new T.BoxGeometry(.3,S.R,.16).translate(0,-S.R/2,0).rotateZ((30+60*i)*D); return [g,i%2 ? red : gold,0,0,.02]; });
+    const big = part(G,group,'big-cog',painted(T,[[cog(2.05,18,.24,1.5),0x3b78b8,0,0,0],...arm,[hub(.55,.5),red,0,0,0],[hub(.28,.62),gold,0,0,0]],'color'),wmat,S.u,S.y,e1-.24); solid(S.u-1.9,S.u+1.9,e1-.36,e1-.12,.7,4.8,{ see:true }); big.castShadow = true;
+    const traySize = S.size, trayGeo = painted(T,[[new T.BoxGeometry(traySize,S.thick,traySize),0xd3a468,0,-S.thick/2,0],[new T.BoxGeometry(.12,.3,traySize),red,-traySize/2+.06,0,0],[new T.BoxGeometry(.12,.3,traySize),red,traySize/2-.06,0,0],[new T.BoxGeometry(traySize,.26,.1),gold,0,-.02,traySize/2-.05],[new T.CylinderGeometry(.5,.5,.02,20),0xf0c46a,0,.01,0]],'color');
+    const trays = Array.from({ length:6 },(_,i) => ({ a:30+60*i, mesh:part(G,group,'tray',trayGeo,wmat,0,0,0), mv:G.col.mover({ x:map.X(S.u), y:Y0, z:map.Z(S.v), yaw:0, parts:[{ w:traySize, d:traySize, h:S.thick, see:true }] }) })); trays.forEach(t => { t.mesh.castShadow = t.mesh.receiveShadow = true; });
+    // 歯車の前の柵（乗る所と、玉が帰る所だけ あける）と、ふみ台
+    for (const [a,b] of [[7,b0],[4.4,5.05]]) fence(a,b,-6.35,-6.17,0,gold,.95); block(5.1,6.95,-7.1,-6.12,0,.3,green); fill(5.25,6.8,-7,-6.2,.3,.315,0xffe08a,false);
+    // 2段目：かざりの歯車（おさらが下がると回る）。3段目：階段のうしろの歯車
+    const small = [gear(.78,12,red,6.05,y1+1.2,e2-.2),gear(.62,10,green,4.95-.1,y1+.72,e2-.2),gear(.78,12,gold,8,y1+1.25,e2-.2),gear(.62,10,blue,3.3,y1+1.25,e2-.2)], drive = C.lifts.u.map((u,i) => gear(.95,14,[red,gold,blue][i],u+1.3,y2+1.05,e3-.2));
+
+    // ----- 玉を置く台：穴のあいた金の輪と、パイプへの矢印 -----
+    const glow = markPaint(G,0xfff07a,.85), hoop = new T.RingGeometry(.8,1.02,36).rotateX(-PI/2);
+    const tees = C.tee.map(([u,v],i) => { const y = C.y[i], end = C.pipe[i][1]-1.15; pole.box(u,y+.03,v,1.9,.06,1.9,gold); pole.box(u,y+.05,v,1.3,.04,1.3,0x1c1028); const g = part(G,group,'tee-glow',hoop,glow,u,y+.075,v); for (let a=v+1.05; a<end; a+=.5) for (const s of [-1,1]) box(u+s*.17,y+.012,a,.46,.024,.15,red,s*.75); return g; });
+
+    // ----- 2段目：おさら2つ・行き先のやじるし・はね橋 -----
+    const cupGeo = (() => { const pts = [[.05,-.62],[.5,-.58],[.86,-.3],[.98,.06],[.9,.06],[.78,-.24],[.44,-.48],[.05,-.5]].map(([x,y]) => new T.Vector2(x,y)); return painted(T,[[new T.LatheGeometry(pts,24),0xe9b41f,0,0,0]]); })(), cupMat = toonMat(0xffffff,{ vcol:true, shade:0xa5772a, side:T.DoubleSide }), chain = new T.CylinderGeometry(.035,.035,1,5).translate(0,.5,0), rope = G.util.M(0x57606e);
+    const cups = C.cups.map(([u,v],i) => { const g = new T.Group(); g.position.set(u,C.cupY[0],v); group.add(g); part(G,g,'cup',cupGeo,cupMat,0,0,0).castShadow = true; const b = part(G,g,'cup-ball',balls3[i],glass,0,.2,0); b.scale.setScalar(r); b.castShadow = true; const ropes = [-.92,.92].map(x => part(G,g,'rope',chain,rope,x,0,0)); return { g, b, ropes, u, v, full:false, k:0, vk:0 }; });
+    for (const [u,v] of C.cups) { box(u,y2+1.25,v+.5,2.3,.2,.2,wood[1],0,plain,true); for (const s of [-1,1]) box(u+s*1.05,y2+.62,v+1.2,.2,1.28,.2,wood[1],0,plain,true); for (const s of [-1,1]) box(u+s*1.05,y2+1.2,v+.85,.2,.16,.9,wood[1]); }
+    // やじるし：たたくと行き先が変わる。パイプの上のやじるしも同じ向き
+    const arrowGeo = c => painted(T,[[cut(T,[[-.95,.24],[.1,.24],[.1,.62],[1,0],[.1,-.62],[.1,-.24],[-.95,-.24]],.24),c,0,0,0]]), [lu,lv] = C.lever, sign = part(G,group,'arrow',arrowGeo(red),vmat,lu,y1+1.55,lv), above = part(G,group,'arrow',arrowGeo(red),vmat,p2[0],p2[2]+1.5,p2[1]); sign.castShadow = above.castShadow = true; above.scale.setScalar(1.1);
+    pole.box(lu,y1+.6,lv,.2,1.2,.2,gold,0,plain,true); pole.box(lu,y1+.08,lv,1.1,.16,1.1,blue,0,plain,true); pole.box(lu,y1+1.2,lv,.34,.12,.34,red);
+    // はね橋：e2 のふちを軸に、北へたおれて坂になる
+    const B = C.bridge, run2 = e2-B.foot, long = Math.hypot(run2,y2-y1), low = -Math.atan2(y2-y1,run2), bridge = new T.Group(); bridge.name = 'bridge'; bridge.position.set(B.u,y2,e2); group.add(bridge);
+    { const items = [[new T.BoxGeometry(B.w,.2,long),0x9b6233,0,-.13,-long/2]]; for (let i=0; i<9; i++) items.push([new T.BoxGeometry(B.w-.06,.06,long/9-.07),wood[i%4],0,-.02,-long*(i+.5)/9]); for (const s of [-1,1]) items.push([new T.BoxGeometry(.14,.3,long),red,s*(B.w/2-.07),.06,-long/2]);
+      items.push([cut(T,[[-.22,-1],[-.22,.2],[-.6,.2],[0,1],[.6,.2],[.22,.2],[.22,-1]],.05).rotateX(PI/2),0xffe08a,0,-.24,-long*.55]); const m = part(G,bridge,'bridge-board',painted(T,items),vmat,0,0,0); m.castShadow = m.receiveShadow = true; }
+    pole.box(B.u-B.w/2-.05,y2+.05,e2,.3,.4,.3,gold); pole.box(B.u+B.w/2+.1,y2+.05,e2,.3,.4,.3,gold);
+    const slope = G.col.mover({ x:map.X(B.u), y:Y0-90, z:map.Z((e2+B.foot)/2), yaw:0, parts:[{ w:B.w, d:run2, h:y1, h1:y2, thick:.28 }] });
+
+    // ----- 3段目：出たり引っこんだりする階段 -----
+    const L = C.lifts, steps = L.u.map((u,i) => { const h = L.h[i], q = L.size; const m = part(G,group,'step',painted(T,[[new T.BoxGeometry(q,h,q),[red,gold,blue][i],0,-h/2,0],[new T.BoxGeometry(q+.06,.14,q+.06),0xffe08a,0,-.05,0],...[.3,.62].map(k => [new T.BoxGeometry(q+.04,.08,q+.04),wood[1],0,-h*k-.12,0])]),vmat,u,y2,L.v); m.castShadow = m.receiveShadow = true; fill(u-q/2-.12,u+q/2+.12,L.v-q/2-.12,L.v+q/2+.12,y2,y2+.015,dark,false); return { u, h, m, k:0, mv:G.col.mover({ x:map.X(u), y:Y0+y2-h+.03, z:map.Z(L.v), yaw:0, parts:[{ w:q, d:q, h }] }) }; });
+    // おわりのしるし（かね）と、ゴールの丸
+    const bell = part(G,group,'bell',painted(T,[[new T.CylinderGeometry(.2,.52,.6,16,1,true),gold,0,0,0],[new T.SphereGeometry(.2,12,8),gold,0,.3,0],[new T.SphereGeometry(.13,10,6),red,0,-.34,0]]),cupMat,C.finish+.3,ry-1,rv); pole.box(5.4,y3+.03,10.7,2.2,.06,2.2,red); pole.box(5.4,y3+.06,10.7,1.7,.06,1.7,0xffd75e);
+    kit.finish(); pole.finish(); rings.finish();
+
+    // ----- 動き -----
+    const world = (u,y,v) => new T.Vector3(map.X(u),Y0+y,map.Z(v)), me = () => G.player, spot = (u,y,v) => ({ pos:{ x:map.X(u), y:Y0+y, z:map.Z(v) } }), turnQ = new T.Quaternion(), axis = V(0,0,0);
+    let live = false, now = G.clock, run = null, squad = [], say = '', dir = 0, lever = null, wheel = null, bridgeOn = null, show = 0, clock = 0;
+    // 玉：state … up 穴から出る・tee 待つ・run 道を走る・fall 落ちる・ride 歯車に乗る・home 台へ帰る・roll 床を転がる・off なし
+    const balls = C.tee.map(([u,v],i) => { const mesh = part(G,group,'marble',balls3[i],glass,u,C.y[i]+r,v); mesh.castShadow = mesh.receiveShadow = true; mesh.scale.setScalar(r); return { i, u, v, y:C.y[i], mesh, color:hue[i], state:'off', t:0, s:0, spd:0, vy:0, foe:null, next:0 }; });
+    const set = (b,state) => { b.state = state; b.t = now; };
+    function spin(b, dx, dz, ds) { const l = Math.hypot(dx,dz); if (l>1e-4) b.mesh.quaternion.premultiply(turnQ.setFromAxisAngle(axis.set(dz/l,0,-dx/l),ds/r)); }
+    function hitBall(b, h) {
+      if (h.silent || !h.by || b.state!=='tee') return; if (b.i===0 && wheel.on) return;
+      set(b,'run'); b.s = 0; b.spd = 5; if (run) run.hit++; const p = world(b.u,b.y+r,b.v); G.fx.sfx('marble',b.foe,1); G.fx.sfx('pierce',b.foe,.5); G.fx.impact(p,b.color,true); G.fx.sparks(p.clone(),0xffe27a,16,7); G.fx.shake(.12);
+      if (b.i===2 && run) run.race++;
+    }
+    function turn(h) { if (h.silent || !h.by || now-lever.data.t<.35) return; lever.data.t = now; dir = 1-dir; if (run) run.lever++; G.fx.sfx('guard',lever,.9); G.fx.sparks(lever.pos.clone().setY(lever.pos.y+1.5),0xffe27a,10,5); }
+    const thing = (o,onHit) => G.enemy.add({ name:'しかけ', y:0, hp:1e6, weight:1000, armor:true, grab:false, fly:true, lock:false, bar:false, map:false, pose:false, onHit, ...o });
+    function placeWheel(a, warp) {   // a：回った角（度）
+      wheel.a = a; big.rotation.z = a*D; for (const t of trays) { const q = (t.a+a)*D, u = S.u+S.R*Math.sin(q), y = S.y-S.R*Math.cos(q); t.u = u; t.y = y; t.mesh.position.set(u,y,S.v); t.mv.set(map.X(u),Y0+y-S.thick,map.Z(S.v),0,warp); }
+    }
+    const glide = (q,a = .12) => { const v = 1/(1-a); return q<a ? v*q*q/(2*a) : q>1-a ? 1-v*(1-q)*(1-q)/(2*a) : v*(q-a/2); };
+    function placeStep(s, k, warp) { s.k = k; const y = y2+s.h*k+.03; s.m.position.y = y; s.mv.set(map.X(s.u),Y0+y-s.h,map.Z(L.v),0,warp); }
+    function reset() {
+      wheel = { on:false, a:0, from:0, t:0, b:null, tick:0 }; placeWheel(0,true); dir = 0; show = 0; bridgeOn = { state:'up', a:B.up, v:0 }; slope.set(slope.x,Y0-90,slope.z,0,true);
+      for (const c of cups) Object.assign(c,{ full:false, k:0, vk:0 }); for (const s of steps) placeStep(s,0,true); for (const b of balls) { set(b,'up'); b.mesh.visible = true; }
+      clock = 0;
+    }
+    function clear() { for (const e of squad) e.remove(); squad = []; for (const b of balls) if (b.foe) { b.foe.remove(); b.foe = null; } if (lever) { lever.remove(); lever = null; } live = false; }
+    function start() {
+      clear(); live = true; now = G.clock; reset(); run = { t:0, go:now, hit:0, lever:0, turn:0, cup:0, spill:0, bowl:0, race:0, done:0 };
+      for (const b of balls) b.foe = thing({ x:map.X(b.u), y:Y0+b.y, z:map.Z(b.v), r, h:2*r, data:{ marble:b } },h => hitBall(b,h));
+      lever = thing({ x:map.X(lu), y:Y0+y1, z:map.Z(lv), r:.5, h:1.9, data:{ t:-9 } },turn);
+      for (const [u,v,f] of C.foes) squad.push(addDanboru(G,soldier,map.X(u),map.Z(v),rand,squad,undefined,Y0+C.y[f]));
+    }
+    // 穴から新しい玉が出る
+    function again(b, wait = C.again) { set(b,'off'); b.next = now+wait; b.mesh.visible = false; }
+    function land(b) {   // 道の終わり
+      if (b.i===0) { b.tray = trays.reduce((m,t) => Math.abs(((t.a+wheel.a)%360+360)%360-210)<Math.abs(((m.a+wheel.a)%360+360)%360-210) ? t : m); set(b,'fall'); b.vy = 0; }
+      else if (b.i===1) { set(b,'fall'); b.vy = 0; }
+      else { G.fx.sfx('iron',b.foe,.8); G.fx.sparks(world(C.finish,ry-.5,rv),0xffe27a,12,5); bell.userData.t = now; again(b,L.fall); }
+    }
+    function moveBall(b, dt) {
+      const m = b.mesh.position;
+      if (b.state==='off') { if (b.next && now>=b.next) { b.next = 0; if (b.i===1 && cups.every(c => c.full)) return; set(b,'up'); } else return; }
+      if (b.state==='up') { const k = ease(Math.min(1,(now-b.t)/.45)); b.mesh.visible = true; m.set(b.u,b.y-r+2*r*k+.25*Math.sin(k*PI),b.v); if (k>=1) { set(b,'tee'); G.fx.sfx('step',b.foe,.8); } }
+      else if (b.state==='tee') m.set(b.u,b.y+r,b.v);
+      else if (b.state==='run' || b.state==='home') {
+        const R = b.state==='home' ? home : b.i===0 ? R1 : b.i===2 ? R3 : b.s<R2[0].tube ? R2[dir] : R2[b.way]; if (b.i===1 && b.s<R.tube) b.way = dir;
+        const want = b.state==='home' ? 4 : b.s<R.tube ? Math.max(C.top,C.shot-b.s*.9) : b.i===2 ? C.race : C.rail; b.spd += clamp(want-b.spd,-26*dt,40*dt); const ds = b.spd*dt; b.s += ds; R.dir(b.s,tan); spin(b,tan.x || tan.y,tan.z,ds); R.at(b.s,m);
+        if (now>=(b.snd || 0)) { b.snd = now+.17; if (R!==home || b.s>1) G.fx.sfx('roll',b.foe,b.i===2 ? 1 : .7); }
+        if (b.s>=R.len) { if (b.state==='home') set(b,'tee'); else land(b); }
+      } else if (b.state==='fall') {
+        b.vy -= 24*dt; m.y += b.vy*dt; const c = b.i===1 && cups[b.way], floor = c ? c.g.position.y+.2 : b.tray.y+r;
+        if (c) { m.x += (c.u-m.x)*Math.min(1,dt*10); m.z += (c.v-m.z)*Math.min(1,dt*10); } else { m.x += (b.tray.u-m.x)*Math.min(1,dt*12); m.z += (S.v-m.z)*Math.min(1,dt*12); }
+        if (c && c.full) { if (m.y<=floor+2*r-.1) { set(b,'roll'); b.vy = 4.5; b.spd = 3.4; if (run) run.spill++; G.fx.sfx('marble',b.foe,.9); G.fx.toast('この おさらは もう いっぱい！ やじるしを たたこう'); } }
+        else if (m.y<=floor) {
+          G.fx.sfx('bash',b.foe,1); G.fx.shake(.12); G.fx.sparks(world(m.x,m.y,m.z),0xffe27a,10,4);
+          if (c) { c.full = true; c.vk = 3; if (run) run.cup++; again(b,.9); const n = cups.filter(q => q.full).length; G.fx.toast(n>1 ? 'はしが おりる！' : 'あと 1つ！ やじるしを たたいて はんたいの おさらへ'); if (n>1) bridgeOn.wait = now+.5; }
+          else { m.y = floor; set(b,'ride'); Object.assign(wheel,{ on:true, from:wheel.a, t:now, b }); if (run) run.turn++; G.fx.sfx('iron',b.foe,.7); }
+        }
+      } else if (b.state==='ride') m.set(b.tray.u,b.tray.y+r,S.v);
+      else if (b.state==='roll') {   // おさらから あふれた玉：北へ転がって、兵をはねて、ふちで割れる
+        b.vy -= 24*dt; m.y += b.vy*dt; if (m.y<y1+r) { m.y = y1+r; b.vy = Math.abs(b.vy)>2 ? -b.vy*.35 : 0; } b.spd = Math.min(7,b.spd+4*dt); m.z -= b.spd*dt; spin(b,0,-1,b.spd*dt);
+        const w = world(m.x,m.y,m.z); for (const e of squad) if (e.alive && Math.hypot(e.pos.x-w.x,e.pos.z-w.z)<r+e.r+.1 && Math.abs(e.pos.y+.6-w.y)<1.4 && !(e.data.bowlT>now)) { e.data.bowlT = now+1; e.kb.set(0,0,-9); e.vy = 9; e.ground = false; e.stun = 1.2; e.knock = true; G.fx.impact(w,0xffe08a,true); G.fx.sfx('hit',e); e.damage(40,me()); if (run) run.bowl++; G.fx.toast('ストライク！'); }
+        if (m.z<e1+.5) { G.fx.impact(w,b.color,true); G.fx.sparks(w.clone(),b.color,22,8); G.fx.sfx('glass',b.foe,.8); again(b); }
+      }
+      if (b.foe) { const f = b.foe.pos; f.set(map.X(m.x),Y0+m.y-r,map.Z(m.z)); b.foe.vy = 0; b.foe.burnT = 0; b.foe.hp = b.foe.max; b.foe.solid = b.state==='tee' || b.state==='up'; }
+    }
+    // 回る台と壁の間に入った者を、北へぽんと出す
+    const bodies = () => [me(),...squad].filter(q => q && q.alive);
+    function pit(q) { const u = q.pos.x-map.X(0), v = q.pos.z-map.Z(0), y = q.pos.y-Y0; if (v<-6.15 || v>e1 || u>b0 || y>2 || trays.some(t => t.mv.has(q))) return; const side = u>6.95 || u<4.3; if (!side) return; q.kb.set(0,0,-11); q.vy = Math.max(q.vy,6); q.ground = false; }
+    function moveWheel() {
+      if (!wheel.on) return; const k = Math.min(1,(now-wheel.t)/S.time); placeWheel(wheel.from+S.step*glide(k)); bodies().forEach(pit);
+      const n = Math.floor(wheel.a/10); if (n!==wheel.tick) { wheel.tick = n; G.fx.sfx('tick',spot(S.u,S.y,S.v),.7); }
+      if (k>=1) { wheel.on = false; wheel.a = (wheel.from+S.step)%360; placeWheel(wheel.a); const b = wheel.b; if (b) { set(b,'home'); b.s = 0; b.spd = 1; wheel.b = null; } }
+    }
+    function moveBridge(dt) {
+      const b = bridgeOn, n = cups.filter(c => c.full).length;
+      if (b.state==='up' && n) b.state = 'half';
+      if (b.state==='half') { b.a += (B.half-b.a)*Math.min(1,dt*2.6); if (n>1 && now>=(b.wait || 0) && b.a<1.2) { b.state = 'fall'; b.v = 0; } }
+      else if (b.state==='fall') {
+        b.v -= 5.5*Math.cos(b.a)*dt+.6*dt; b.a += b.v*dt; if (b.a<=low) {
+          b.a = low; b.state = 'down'; b.v = 0; b.t = now; slope.set(slope.x,Y0,slope.z,0,true); G.fx.sfx('slam',spot(B.u,y1,B.foot),1); G.fx.shake(.3); for (const u of [.9,1.7,2.5]) G.fx.puff({ x:map.X(u), y:Y0+y1, z:map.Z(B.foot) },0xd9b98a,8);
+          // 橋の下にいた者は、橋の上へ
+          for (const q of bodies()) { const u = q.pos.x-map.X(0), v = q.pos.z-map.Z(0), y = q.pos.y-Y0; if (Math.abs(u-B.u)>B.w/2+.5 || v<B.foot-.5 || v>e2 || y>y2) continue; const top = y1+(y2-y1)*clamp((v-B.foot)/run2,0,1); if (y<top) { q.pos.y = Y0+top+.05; q.vy = 5; q.ground = false; } }
+        }
+      }
+      bridge.rotation.x = b.a+(b.state==='down' && now-b.t<.5 ? .05*Math.abs(Math.sin((now-b.t)*14))*(1-(now-b.t)*2) : 0);
+    }
+    function moveSteps(dt) {
+      const b = balls[2], on = b.state==='run' && b.s>1.2; steps.forEach((s,i) => { const k = clamp(s.k+(on ? dt/L.rise : -dt/L.fall)*(on && b.s<1.2+i*.9 ? 0 : 1),0,1); if (on && !s.k && k) G.fx.sfx('step',spot(s.u,y2,L.v),1); if (k!==s.k || s.moving) { s.moving = k!==s.k; placeStep(s,k); } });
+      const left = on ? (R3.len-b.s)/C.race : 9; if (on && left<2 && now>=(b.warn || 0)) { b.warn = now+.25; G.fx.sfx('tick',spot(7,y2,L.v),1); } for (const s of steps) s.m.position.x = s.u+(on && left<1.6 ? .03*Math.sin(now*60) : 0);
+      for (const d of drive) d.rotation.z += (on ? 1.5 : 0)*dt*(d===drive[1] ? -1 : 1);
+    }
+    function drawCups(dt) {
+      cups.forEach(c => { c.vk += ((c.full ? 1 : 0)-c.k)*60*dt-c.vk*7*dt; const was = c.k; c.k += c.vk*dt; const y = C.cupY[0]+(C.cupY[1]-C.cupY[0])*c.k; c.g.position.y = y; c.b.visible = c.full; for (const q of c.ropes) q.scale.y = y2+1.2-y; const d = (c.k-was)*5; small.forEach((g,i) => { g.rotation.z += d*(i%2 ? 1.25 : -1); }); });
+      show += ((dir ? 1 : 0)-show)*Math.min(1,dt*14); const a = show*PI; sign.rotation.y = above.rotation.y = a; const hot = 1+.05*Math.sin(now*6); above.scale.setScalar(1.1*hot);
+      const ring = 1+.08*Math.sin(now*7); tees.forEach((g,i) => { g.visible = balls[i].state==='tee'; g.scale.setScalar(ring); });
+      const bt = now-(bell.userData.t ?? -9); bell.rotation.x = bt<2 ? .5*Math.exp(-bt*2)*Math.sin(bt*16) : 0;
+    }
+    function hint(p) {
+      const y = p.y-Y0, v = p.z-map.Z(0), P = me(); if (!run.done) run.t = now-run.go;
+      if (!run.done && P.ground && y>y3-.05 && v>e3+.3) { run.done = now; G.fx.sfx('chest',P); G.fx.toast('のぼりきった！'); for (const c of [0xffe27a,0xf26d91,0x5fffd2]) G.fx.sparks(p.clone().setY(p.y+1.2),c,20,8); }
+      if (run.done) return `のぼりきった！ ${run.t.toFixed(1)}びょう・ビー玉 ${run.hit}かい`;
+      if (y<y1-.2 && v<e1) return wheel.on ? '歯車に のって 上へ！' : 'ビー玉を たたいて パイプへ → 歯車が まわる';
+      if (y<y2-.2 && v<e2) return bridgeOn.state==='down' ? 'はしを わたろう' : cups.some(c => c.full) ? 'やじるしを たたくと、玉の 行き先が かわる' : 'ビー玉を 2つの おさらに 1つずつ 入れよう';
+      return 'ビー玉が 走っている 間だけ かいだんが 出る！';
+    }
+    function update(p) {
+      const dt = Math.min(.05,G.clock-now); now = G.clock; if (!live || dt<=0) return live ? say : undefined;
+      if (!map.near(p,C.reach) || p.y<Y0-3) { clear(); return; }
+      moveWheel(); const n = Math.ceil(dt/.017); for (let i=0; i<n; i++) for (const b of balls) moveBall(b,dt/n); moveBridge(dt); moveSteps(dt); drawCups(dt);
+      if (lever) { lever.pos.set(map.X(lu),Y0+y1,map.Z(lv)); lever.vy = 0; lever.burnT = 0; lever.hp = lever.max; }
+      const up = p.y-Y0>y1-.1 && p.z-map.Z(0)>e1-.3 ? 1 : 0; thin += (up-thin)*Math.min(1,dt*6); if (Math.abs(up-thin)<.01) thin = up;
+      for (const m of [wmat,rmat,pipe1]) { m.opacity = (m===pipe1 ? .24 : 1)*(1-.86*thin); if (m!==pipe1) { m.transparent = thin>0; m.depthWrite = thin<.5; } }
+      return say = hint(p);
+    }
+    wheel = { on:false, a:0 }; reset();
+    return { group, start, update, clear, entry:{ x:map.X(4.4), y:Y0, z:map.Z(-11), yaw:0 }, map, balls, cups, trays, steps, get wheel() { return wheel; }, get bridge() { return bridgeOn; }, get dir() { return dir; }, get squad() { return squad; }, get stats() { return run; }, get live() { return live; } };
+  }
+
   function init(G) {
     G.solo.register({
       card(el) {
@@ -6831,6 +7082,11 @@
     crane(G, at) {
       const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; }, soldier = makeDanboru(G,tex,enemyPrints(tex)); soldier.visible = false; G.solo.root.add(soldier);
       return Object.assign(buildCrane(G,at,{ soldier, tex, rand:random(0xc4a2) }),{ dispose() { for (const t of maps) t.dispose(); } });
+    },
+    // 区間3「はぐるま」の見本
+    cogs(G, at) {
+      const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; }, soldier = makeDanboru(G,tex,enemyPrints(tex)); soldier.visible = false; G.solo.root.add(soldier);
+      return Object.assign(buildCogs(G,at,{ soldier, tex, rand:random(0x6ea2) }),{ dispose() { for (const t of maps) t.dispose(); } });
     },
   };
   if (window.PenGame) init(window.PenGame);
