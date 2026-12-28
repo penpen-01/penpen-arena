@@ -2209,7 +2209,7 @@
   }
 
   // 直線の接点と角の二等分線から円弧を求める。車両・線路・警笛は同じ道を使う。
-  function railway(G,box) {
+  function railway(G,group) {
     const { route } = MAP.track, pts = [];
     const bends = route.map(([x,z,r],i) => {
       const [u,v] = route[(i+route.length-1)%route.length], [a,b] = route[(i+1)%route.length];
@@ -2219,12 +2219,19 @@
       return { from,turn,r, x0:x-trim*Math.sin(from), z0:z-trim*Math.cos(from),
         x1:x+trim*Math.sin(to), z1:z+trim*Math.cos(to) };
     });
+    // 床に向いた底面と、つながったレールの切り口を省く。レールとまくら木を各1回で描く。
+    function strip(ends) {
+      const g = G.util.BX(1,1,1), normal = g.attributes.normal;
+      g.setIndex(Array.from(g.index.array).filter(i => normal.getY(i)>=0 && (ends || !normal.getZ(i))));
+      return boxes(G,group,g);
+    }
+    const rails=strip(false), sleepers=strip(true);
     function rail(x,z,yaw,d) {
-      box(x,.22,z,.19,.16,d,0xe0aa54,yaw);
+      rails.box(x,.22,z,.19,.16,d+.03,0xe0aa54,yaw);
       G.col.box({ x,z,yaw,w:.19,d,h:.3,y0:.14 });
     }
     function tie(x,z,yaw) {
-      box(x,.07,z,2.8,.14,.47,0x51372e,yaw);
+      sleepers.box(x,.07,z,2.8,.14,.47,0x51372e,yaw);
       G.col.box({ x,z,yaw,w:2.8,d:.47,h:.14 });
     }
     bends.forEach(({x1:x,z1:z},i) => {
@@ -2246,6 +2253,7 @@
         }
       }
     });
+    rails.finish(); sleepers.finish();
     const path = G.col.path(pts,{loop:true});
     // 曲がり角の先も線路に沿って測る。50cm ごとの短い線分に投影する。
     const n = Math.ceil(path.len*2), step = path.len/n;
@@ -2269,8 +2277,14 @@
     const T = G.THREE, { box,solid } = kit, { blocks,colors } = materials;
     const { train,crossings } = MAP.track, { speed,warning,swing,d,pitch } = train;
     const parts = [], yellow = 0xffc32d, black = 0x273549;
-    for (const y of [0,1.1]) for (let j=0; j<6; j++)
-      parts.push([G.util.BX(.23,.24,1),j%2 ? yellow : black,0,y,.5+j]);
+    // しま模様の境目で箱同士が接する面を省き、両端だけふさぐ。
+    const stripe = G.util.BX(.23,.24,1);
+    stripe.setIndex(Array.from(stripe.index.array).filter(i => !stripe.attributes.normal.getZ(i)));
+    for (const y of [0,1.1]) {
+      for (let j=0; j<6; j++) parts.push([stripe,j%2 ? yellow : black,0,y,.5+j]);
+      parts.push([new T.PlaneGeometry(.23,.24).rotateY(PI),black,0,y,0],
+        [new T.PlaneGeometry(.23,.24),yellow,0,y,6]);
+    }
     for (const z of [.15,3,5.85]) parts.push([G.util.BX(.18,.92,.17),black,0,.55,z]);
     const arms = new T.InstancedMesh(painted(T,parts,'color'),G.util.M(0xffffff,{vertexColors:true}),8);
     const lights = new T.InstancedMesh(new T.SphereGeometry(.27,6,4),new T.MeshBasicMaterial({color:0xffed38}),8);
@@ -2405,7 +2419,7 @@
     const { station,parked,train,chair } = MAP.track;
     const layout = plan(MAP.track,23,32,38,68), group = layout.group(G,'track');
     const kit = terrain(G,group,layout,materials), {box,solid} = kit, {blocks} = materials;
-    const road = railway(G,box), models = trainModels(G);
+    const road = railway(G,group), models = trainModels(G);
     const move = runTrain(G,models,road,crossings(G,group,kit,materials,road));
     // 北東は城の大きい塔が立っている。
     for (const [x,z] of [[9.6,33.6],[9.6,60.4],[36.4,60.4]]) {
