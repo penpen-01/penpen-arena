@@ -37,10 +37,10 @@ const { chromium } = require('playwright'), fs = require('fs'), out = __dirname 
     await save('face', 1120, 1280, -8, 3, 2.75, 2.3);
     for (const n in POSE) { await stand(POSE[n]); await save(n, 1120, 1280, n === 'roll' ? -38 : -26, 8, 1.95, 4.8); }
     await stand();
-    // 大きさ：ペンペン・今の隊長・ダンボール大将
+    // 大きさ：ペンペン・隊長・ダンボール大将
     await page.evaluate(() => {
       const G = PenGame, R = G.solo.root; window.__cmp = [];
-      for (const [m, x, r] of [[R.getObjectByName('captain'), 3.4, .9], [R.getObjectByName('taisho'), 7, 1.25]]) { const c = m.clone(); c.visible = true; c.traverse(o => o.visible = !/warning|stars|open\d|cover/.test(o.name)); c.position.set(x, 0, 0); c.rotation.y = 0; __S.add(c); __cmp.push(c, __blob(x, 0, r)); }
+      for (const [m, x, r] of [[R.getObjectByName('taisho'), 4.6, 1.25]]) { const c = m.clone(); c.visible = true; c.traverse(o => o.visible = !/warning|stars|open\d|cover/.test(o.name)); c.position.set(x, 0, 0); c.rotation.y = 0; __S.add(c); __cmp.push(c, __blob(x, 0, r)); }
       const P = G.player.p.root; window.__home = [P.parent]; __S.add(P); P.position.set(-3, 0, .3); P.rotation.y = 0; P.visible = true; __cmp.push(__blob(-3, .3, .55)); });
     await save('size', 2352, 700, 0, 5, 1.95, 4.9, [2, 1.95, 0]);
     // 試合の画面：城の見晴らし台（11.4m）。自分のうしろから
