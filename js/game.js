@@ -2389,6 +2389,9 @@ const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFa
 // 止まっているとき：rest 両方のヒレをつく所（幅・前へ）・hu 頭をもう少し起こす角・br 息（1秒の回数〔ラジアン〕・体がふくらむ割合）
 const CRW = { sh: [.5, .65, .12], lean: 1.35, sq: [1.2, .43, 1.08], dsq: -.06, bd: [-.35, -.65], stride: 2, duty: .6, w: .95, zf: 1, st: 2.4, ty: 0, lift: .16, arc: .1, fb: .4,
   roll: .07, yaw: .12, surge: .04, kick: .8, eye: [.6, 1.5, .015], rest: [.75, .9], hu: -.1, br: [2.4, .03] };
+// つるされる（クレーンのアームなどにつかまれて運ばれる。1人用。2026-12-28）の数字：in 形へ寄せる秒・az/amp/fq ヒレの開き（ラジアン）・ばたつきの大きさ・速さ・ft/fk/ff 足のさがり（- は体の方へ）・けりの大きさ・速さ・str 体ののび
+//   cam：カメラを引く長さ・見下ろす角の足し分・向き（view）へ回す速さと上限（1秒のラジアン）・手で回したあと待つ秒・入る/もどる速さ
+const HNG = { in: .16, az: 1.25, amp: .5, fq: 15, ft: -.07, fk: .55, ff: 11, str: .07, cam: { dist: 2.6, pitch: .16, turn: 2.6, vmax: 2.8, wait: 1.2, rate: 3 } };
 const BNC = { minV: 8, flip: .6, c: .75 };
 // bd 胸と頭の骨を起こす角（- で背中の方へそらす。頭だけ少し起こして前を向く）
 // お餅のつぶれ（2026-12-19 作り直し。作者「超斜めに不自然に落ちているようにしか見えない」→ Gemini の案「お餅のように平たくつぶれて滑る」）：
@@ -2567,7 +2570,8 @@ class Fighter {
     for (const o of hitList()) if (o.heldBy === this) o.heldT = 0;   // つかんでいた相手を放す
     for (let i = projs.length - 1; i >= 0; i--) if (projs[i].fist && projs[i].owner === this) { scene.remove(projs[i].g); projs.splice(i, 1); }   // 飛んでいるロケットパンチ（もどる手がなくなるため）
     Object.assign(this, { state: 'idle', st: 0, buf: 0, sBuf: 0, spBuf: 0, swapT: 0, swBuf: 0, rkBuf: 0, hs: 0, mkT: 0, slideT: 0, heldT: 0, dash: false, stepK: false, chargeFull: false, rushTo: null, held: null, blitzA: undefined, rpN: null,
-      crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldT: 0 });
+      crawl: false, clb: null, lad: null, hng: null, sld: null, sldV: 0, sldT: 0 });
+    if (this.hgOn) this.hangEnd(true);
     if (this.slOn) this.slideEnd(true);
     if (this.clOn) this.climbEnd(true);
     if (this.ldOn) this.ladderEnd(true);
@@ -2654,6 +2658,7 @@ class Fighter {
     const tgt = inp.face && inp.face.alive ? inp.face : null, tgtDir = tgt ? tgt.pos.clone().sub(this.pos).setY(0) : null;
     const act = WT[this.wt].act;
     this.inMv = ml > .1 ? mv : null; this.inAim = tgtDir; this.faceF = tgt;
+    if (this.hng) { this.hangMove(dt, inp); this.anim(dt, 0); this.sync(); return; }   // つるされている：場所は動かす側（PenGame.carry）が決める
     if (this.clb || this.lad) { this.terrMove(dt, inp); this.anim(dt, 0); this.sync(); return; }   // よじ登り・はしご：技は出せない
     // 先に押された技は少しの間おぼえておき、いまの動きが終わったら出す
     if (inp.attack) this.buf = .3;
@@ -2955,6 +2960,12 @@ class Fighter {
     if (this.pos.y >= c.h - TERR.ladTop) { this.lad = null; this.climbTo(this.pos.x + c.s * (TERR.over + .45 + 2 * c.hd), c.h, this.pos.z + c.c * (TERR.over + .45 + 2 * c.hd), .45 + 2 * c.hd); this.clb.ld = 2 * c.hd; return; }   // ld：縁の手前の はしごの奥行き（体は はしごの面に合わせる）
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y);
     if (this.pos.y <= g) { this.pos.y = g; this.lad = null; this.ground = true; }
+  }
+  // つるされている間：スティックとジャンプを hng に入れるだけ（どう動くかは、動かす側〔PenGame.carry〕が決める）。技・回避は出せない
+  hangMove(dt, inp) {
+    const H = this.hng, mv = inp.move; H.t += dt; H.mx = mv.x; H.mz = mv.z; if (inp.jump) H.jump = true;
+    this.vel.set(0, 0, 0); this.kb.set(0, 0, 0); this.cv.set(0, 0, 0); this.vy = 0; this.ground = false; this.gc = null; this.dash = false; this.crawl = false; this.state = 'idle'; this.st = 0;
+    this.buf = this.sBuf = this.spBuf = this.swBuf = this.rkBuf = 0; this.calm(dt);
   }
   // いまの技のデータ（mv を渡すとその技）
   mvD(mv) { return moveOf(this.wt, mv || this.mv); }
@@ -3316,7 +3327,7 @@ class Fighter {
     if (effect === 'burn' && GIM.noBurn(this)) effect = null;   // レスキュー：やけどしない
     const tk = GIM.take(this, dmg, src, silent, kbv, effect, x); dmg = tk.dmg; kbv = tk.kbv;   // 装備の特殊能力（tk.arm：ふんばってひるまない・ダウンしない）
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12; if (!silent) this.sqv -= dmg >= 12 ? 4 : 2.8;
-    if (!silent) this.clb = this.lad = null;   // よじ登り・はしごの途中で当たると落ちる
+    if (!silent) this.clb = this.lad = null; if (!silent || this.hp <= 0) this.hng = null;   // よじ登り・はしご・つるされている途中で当たると落ちる
     if (src && src !== this) { src.dealt += dmg; this.lastBy = src; this.lastByT = clock; this.hits.push([src, clock, dmg]); if (this.hits.length > 40) this.hits.shift(); }   // hits：アシストを決めるための、受けた攻撃の記録
     dmgText(this, tk.box ? 'ガード' : dmg, tk.box ? '#ffcf8a' : silent ? '#ffae5c' : (this.isPlayer ? '#ff8f80' : '#ffffff'));   // tk.box：ダンボール甲冑の箱が ぜんぶ受けた
     if (silent) sfx('burn', this, .7);
@@ -3383,7 +3394,7 @@ class Fighter {
     Object.assign(this, { alive: true, hp: this.max, state: 'idle', st: 0, vy: 0, burnT: 0, slowT: 0, shockT: 0, blindT: 0, flash: 0, iT: re ? 0 : 1.2, combo: 0, dodgeCd: 0, sta: this.staMax,
       gauge: re ? GAUGE.start : Math.max(this.gauge, GAUGE.start), ammo: WT[this.wt].mag || 0, ammoBy: {}, swapT: 0, swBuf: 0, spawnT: re ? RULE_N.safe : 0, hs: 0, mkT: 0, dash: false, rushTo: null, lastBy: null, hits: [],
       crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldT: 0, gc: null });
-    this.kb.set(0, 0, 0); this.cv.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw; GIM.reset(this);
+    this.kb.set(0, 0, 0); this.cv.set(0, 0, 0); this.pos.copy(this.home); this.yaw = this.homeYaw; GIM.reset(this); this.hng = null;
     if (this.slOn) this.slideEnd(true);
     if (this.clOn) this.climbEnd(true);
     if (this.ldOn) this.ladderEnd(true);
@@ -3601,8 +3612,9 @@ class Fighter {
   }
   anim(dt, spd) {
     unbend(this.p);   // 骨は毎コマ 0 にもどす（曲げるのは地形の動きのモーションだけ。武器のモーション・勝利画面は曲げない）
-    if (this.cerA || this.clb || this.lad || this.sld || this.crawl || this.heldT > 0) GIM.unskate(this);   // ローラー・浮き輪の姿勢をやめる
+    if (this.cerA || this.clb || this.lad || this.hng || this.sld || this.crawl || this.heldT > 0) GIM.unskate(this);   // ローラー・浮き輪の姿勢をやめる
     if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
+    if (this.hangAnim(dt)) return;   // つるされている（武器はしまってある）
     if (this.climbAnim(dt)) return;   // よじ登り（武器はしまってある）
     if (this.ladderAnim(dt)) return;   // はしご（武器はしまってある）
     if (this.slideAnim(dt, spd)) return;   // お腹で滑る（武器はしまってある）
@@ -4104,10 +4116,32 @@ class Fighter {
   }
   // はしごから下りた（下に着いた・ジャンプや回避で手をはなした・当たって落ちた）：元の形にもどして武器を持ち直す（ポン。quiet なら音とポンなし）
   ladderEnd(quiet) { this.ldOn = false; this.ldS = null; this.restPose(quiet); }
+  // つるされている（数字は HNG）：体はアームのゆれ（hng の ax・az。世界の向き）といっしょにかたむき、ヒレをばたばた、足をじたばた。武器はしまい、はなされたらポンと出す。
+  hangAnim(dt) {
+    const H = this.hng;
+    if (!H || !this.alive) { if (this.hgOn) this.hangEnd(); return false; }
+    const p = this.p, m = p.model, K = HNG;
+    if (!this.hgOn) {
+      if (this.slOn) this.slideEnd(true); if (this.clOn) this.climbEnd(true); if (this.ldOn) this.ladderEnd(true);
+      this.flA = this.flZ = 0; this.flipT = -1; this.restPose(true); setTwo(p, false); p.lf.children[0].rotation.z = p.flips[0].spread; this.hgOn = true; this.sqv += 2.4;
+    }
+    for (const w of [p.wpn, p.off, p.cell, p.barrier, p.clip]) if (w) w.visible = false;
+    const k = ease(clamp(H.t / K.in, 0, 1)), L = Math.hypot(H.ax, H.az), hard = Math.min(1, .55 + L * 1.2), a = clock * K.fq, b = clock * K.ff;
+    // かたむき：ゆれの軸（世界）を自分の向きの座標へ。足もとを中心に回す（場所は動かす側が、アームの付け根から決めている）
+    if (L > 1e-4) { const x = -H.az / L, z = H.ax / L, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); m.quaternion.setFromAxisAngle(_sv.set(x * cy - z * sy, 0, x * sy + z * cy), L); } else m.quaternion.identity();
+    m.position.set(0, 0, 0); this.squash(dt, K.str + .02 * Math.sin(a * .5));
+    const f0 = (K.az + K.amp * hard * Math.sin(a)) * k, f1 = (K.az + K.amp * hard * Math.sin(a + 1.1)) * k;
+    p.arm.rotation.set(-.2 * k, 0, f0 * p.ws); p.lf.rotation.set(-.2 * k, 0, f1);
+    p.feet.forEach((f, i) => { const s = i ? 1 : -1, q = Math.sin(b + (i ? Math.PI : 0)); f.position.set(.24 * s, -K.ft * k + .05 * q * k, .12 + .16 * q * k); f.rotation.set((.35 - K.fk * q * hard) * k, .3 * s, 0); });
+    bendBody(p, -.08 * k, (-.12 + .05 * Math.sin(b * .5)) * k);
+    this.tint(dt); return true;
+  }
+  hangEnd(quiet) { this.hgOn = false; this.restPose(quiet); }
   // 勝利画面：武器と盾をしまう（見えなくする）。演出は全部の武器で同じ（武器が増えても作りなおさない。2026-12-17 作者）。
   // 両手持ち（大剣）のヒレの付け根と、左のヒレの開きを元にもどして右とそろえる（演出のヒレは左右の鏡うつしで動かす）
   stow() {
     const p = this.p;
+    if (this.hgOn) this.hangEnd(true);
     if (this.slOn) this.slideEnd(true);
     if (this.clOn) this.climbEnd(true);
     if (this.ldOn) this.ladderEnd(true);
@@ -5018,6 +5052,9 @@ function updateCamera(dt) {
   }
   // ほふくの間（ck 0〜1 でなめらかに）：見る高さを天井より下へ・見下ろす角を小さく（CAM_CRAWL）。スティックで決めた角（cam.pitch）は変えない
   cam.ck = (cam.ck || 0) + ((me.crawl && me.alive ? 1 : 0) - (cam.ck || 0)) * Math.min(1, dt * 4);
+  // つるされている間（hk 0〜1。はなれてから着地するまで）：少し引いて、下が見えるように見下ろす。手で回していなければ、行く先（view）の方へ回す（HNG.cam）
+  { const H = me.hng, Q = HNG.cam; if (camDX || camDY) cam.hw = Q.wait; cam.hw = Math.max(0, (cam.hw || 0) - dt); if (H) cam.hv = true; else if (me.ground || !me.alive) cam.hv = false;
+    cam.hk = (cam.hk || 0) + ((cam.hv ? 1 : 0) - (cam.hk || 0)) * Math.min(1, dt * Q.rate); if (H && H.view != null && !lockT && !cam.hw) { const m = Q.vmax * dt * Math.min(1, .15 + H.t * 2.5); cam.yaw += clamp(angDiff(cam.yaw, H.view) * Math.min(1, dt * Q.turn), -m, m); } }
   const head = me.pos.clone().add(V3(0, 1.5 + (CAM_CRAWL.h - 1.5) * cam.ck, 0)), bk0 = cam.bk || 0, bk = bossCam(dt, me); let want = head;
   if (!lockT && bk < bk0) cam.pitch = Math.max(C.pmin, cam.pitch - (BCAM.pitch - C.lockP) * (bk0 - bk));   // ロックが外れたら、見下ろす角も元へ
   if (bk) setFov(C.fov + BCAM.fov * bk);
@@ -5029,8 +5066,8 @@ function updateCamera(dt) {
   }
   cam.look.lerp(want, Math.min(1, dt * 10));
   // 切りかえたときに急に飛ばないよう、距離と横のずれはなめらかに寄せる
-  const k = Math.min(1, dt * 6); cam.dist += (C.dist + (BCAM.dist - C.dist) * bk - cam.dist) * k; cam.side += (camSide(C.side) - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
-  const pt = cam.pitch + (Math.min(cam.pitch, CAM_CRAWL.p) - cam.pitch) * cam.ck;
+  const k = Math.min(1, dt * 6); cam.dist += (C.dist + (BCAM.dist - C.dist) * bk + HNG.cam.dist * cam.hk - cam.dist) * k; cam.side += (camSide(C.side) - cam.side) * k; cam.up = (cam.up || 0) + (C.up - (cam.up || 0)) * k; cam.fwd = (cam.fwd || 0) + (C.fwd - (cam.fwd || 0)) * k;
+  const pt = Math.min(C.pmax, cam.pitch + (Math.min(cam.pitch, CAM_CRAWL.p) - cam.pitch) * cam.ck + HNG.cam.pitch * cam.hk);
   const right = V3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), fw = V3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
   // 見る点：頭の上を少し上げて、肩ごしでは前へ出す。カメラは見る点から、うしろ（dir）と右（side）へ離す。壁があれば手前に寄せる（CAMW。急に動かさない）
   const base = cam.look.clone().add(V3(0, cam.up, 0)), at = p => V3(-Math.sin(cam.yaw) * Math.cos(p), Math.sin(p), -Math.cos(cam.yaw) * Math.cos(p)).multiplyScalar(cam.dist).addScaledVector(right, cam.side);
@@ -7235,7 +7272,7 @@ function foeSeparate() {
   for (const e of foes) {
     if (!e.alive || !e.solid || e.heldT > 0) continue;
     for (const f of fighters) {
-      if (!f.alive || !f.owned || f.heldT > 0) continue;
+      if (!f.alive || !f.owned || f.heldT > 0 || f.hng) continue;
       const dx = f.pos.x - e.pos.x, dz = f.pos.z - e.pos.z, R = e.r + .5;
       if (Math.abs(dx) >= R || Math.abs(dz) >= R || f.pos.y > e.pos.y + e.h - .2 || f.pos.y + 1.4 < e.pos.y) continue;
       const d = Math.hypot(dx, dz); if (d >= R) continue;
@@ -7576,7 +7613,7 @@ class Mover {
     // ① 乗っている者を集める（動かす前の床で調べる）
     const R = this.riders; R.length = 0;
     if (!warp && SOLO.run) {
-      for (const f of fighters) if (f.owned && !f.clb && !f.lad && !(f.heldT > 0) && (f.ground || f.vy <= 0) && this.ride(f, f.ground ? f.gc : null)) R.push(f);
+      for (const f of fighters) if (f.owned && !f.clb && !f.lad && !f.hng && !(f.heldT > 0) && (f.ground || f.vy <= 0) && this.ride(f, f.ground ? f.gc : null)) R.push(f);
       for (const e of foes) if (e.g && !e.fly && !(e.heldT > 0) && this.ride(e, null)) R.push(e);
     }
     // よじ登っている途中で、登る先がこの床の上（動いている列車に登る）：始めと登る先も床といっしょに動かす
@@ -7607,7 +7644,7 @@ class Mover {
       let x0b = Infinity, z0b = Infinity, x1b = -Infinity, z1b = -Infinity;
       for (const k of this.cols) { x0b = Math.min(x0b, k.x0); z0b = Math.min(z0b, k.z0); x1b = Math.max(x1b, k.x1); z1b = Math.max(z1b, k.z1); }
       const near = (p, r) => p.x > x0b - r && p.x < x1b + r && p.z > z0b - r && p.z < z1b + r;
-      for (const f of fighters) if (f.owned && !R.includes(f) && !CL.includes(f) && !f.clb && !f.lad && near(f.pos, .5)) { pushOut(f.pos, .5, f.pos.y); f.sync(); }
+      for (const f of fighters) if (f.owned && !R.includes(f) && !CL.includes(f) && !f.clb && !f.lad && !f.hng && near(f.pos, .5)) { pushOut(f.pos, .5, f.pos.y); f.sync(); }
       for (const e of foes) if (e.g && !R.includes(e) && !(e.heldT > 0) && near(e.pos, e.r)) { pushOut(e.pos, e.r, e.pos.y, e.h); e.sync(); }
     }
     if (dt > 1e-4) this.t = clock;
@@ -7793,7 +7830,7 @@ function cineStop(skipped, quiet) {
   const f = o.face, P = player;
   if (f && numOk(f.x) && numOk(f.z)) {
     const a = Math.atan2(f.x - P.pos.x, f.z - P.pos.z); cam.yaw = a;
-    if (P.alive && P.state === 'idle' && !P.crawl && !P.clb && !P.lad && !P.sld) P.yaw = a;   // 地形の動きの途中は向きを変えない
+    if (P.alive && P.state === 'idle' && !P.crawl && !P.clb && !P.lad && !P.hng && !P.sld) P.yaw = a;   // 地形の動きの途中は向きを変えない
   }
   cam.look.copy(P.pos).add(V3(0, 1.5, 0));
   CINE.back = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, t: 0 };
@@ -7878,8 +7915,25 @@ function bossTick(dt) {
     if (BOSS.deadT > BOSS_BAR.fade) bossHide();
   }
 }
+// ---------- つるす（v9。2026-12-28）：自分のペンペンをアームなどでつかんで運ぶ ----------
+// take で つるす → 毎コマ set で場所とかたむきを決める → drop で はなす（速さを引きつぐ）。敵の攻撃が当たると、ひとりでに外れる（active が false になる）
+const CARRY = {
+  take(o) {
+    const P = player; if (!P || !P.alive || CINE.on || P.hng) return false;
+    Object.assign(P, { state: 'idle', st: 0, clb: null, lad: null, sld: null, sldT: 0, heldT: 0, dash: false, stepK: false, chargeFull: false, held: null, rushTo: null }); P.kb.set(0, 0, 0); P.vy = 0; P.ground = false; if (lockT) setLock(null);
+    P.hng = { t: 0, mx: 0, mz: 0, jump: false, ax: 0, az: 0, view: o && numOk(o.view) ? o.view : null }; return true;
+  },
+  set(o) {
+    const P = player, H = P && P.hng; if (!H || !o || ![o.x, o.y, o.z].every(numOk)) return false;
+    P.pos.set(o.x, o.y, o.z); if (numOk(o.yaw)) P.yaw = o.yaw; H.ax = numOk(o.ax) ? clamp(o.ax, -1.2, 1.2) : 0; H.az = numOk(o.az) ? clamp(o.az, -1.2, 1.2) : 0; if (o.view !== undefined) H.view = numOk(o.view) ? o.view : null; P.sync(); return true;
+  },
+  drop(v) {
+    const P = player; if (!P || !P.hng) return false; P.hng = null; v = v || {}; const n = q => numOk(q) ? clamp(q, -MOVER.vmax, MOVER.vmax) : 0;
+    P.vy = n(v.y); P.cv.set(n(v.x), 0, n(v.z)); P.cvT = clock; P.ground = false; if (P.vy > 3) { P.sqv += 2.2; sfx('jump', P, .8); } return true;
+  },
+};
 const PenGame = {
-  v: 8,
+  v: 9,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -7917,6 +7971,11 @@ const PenGame = {
     set: soloOnly(o => powSet(o, false), '強さの倍率を変えられません'), add: soloOnly(o => powSet(o, true), '強さの倍率を変えられません'),
     clear: soloOnly(() => powSet({}, false), '強さの倍率を変えられません'), get: () => Object.assign(powZero(), SOLO.pw),
     KEYS: JSON.parse(JSON.stringify(POW)), DMG: POW_DMG.slice(),
+  },
+  // つるす（クレーンのアームなど。v9）：take({ view }) 自分をつるす・set({ x, y, z, yaw, ax, az, view }) 毎コマの場所とかたむき・drop({ x, y, z }) はなす（その速さで飛ぶ）・active・input スティック { x, z } と jump（押したか。読むと消える）
+  carry: {
+    take: soloOnly(o => CARRY.take(o), 'つるせません'), set: o => CARRY.set(o), drop: v => CARRY.drop(v), get active() { return !!(player && player.hng); },
+    get input() { const H = player && player.hng; if (!H) return { x: 0, z: 0, jump: false }; const j = H.jump; H.jump = false; return { x: H.mx, z: H.mz, jump: j }; },
   },
   // ムービー（ボス戦の紹介など。1人用の回の中だけ。v4）：start(o) 始める（操作を止める・無敵・HUD を隠す）・shot(o) カメラのカット・title(名前, 上の文字, 秒)・end() 終わる・active ムービー中か
   cine: {

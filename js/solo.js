@@ -6594,6 +6594,215 @@
     return { group, start, update, clear, entry:{ x:map.X(11.9), z:map.Z(-E-3), yaw:0 }, level, map, where, total, get marbles() { return marbles; }, get squad() { return squad; }, get stats() { return run; }, get live() { return live; } };
   }
 
+  // ===== ビー玉の塔・区間2「クレーンゲーム」（2026-12-28。見本は ためしの部屋の台「クレーン」）=====
+  // 自分が景品になる：床のまるい影（アームの真下）に立つと、つかまれて上へ運ばれる。ジャンプで はなれて棚へ。はなれないと、落とし口に落ちて始めから。
+  // A 真下の棚へおりる → B スティックでゆれて つるしたほしをよけ、よこの棚へ飛ぶ → C 空中で、左右に動く D のアームへ乗りつぐ → てっぺん。敵も影に入るとつかまれる
+  // 図面は区間1と同じ 14×44m（u：西→東、v：-北→+南）。y[1..3] は棚の高さ。数字は全部 Claude の仮
+  const CRANE = { w:14, d:44, y:[0,2.8,5.6,8.4], roof:14, reach:16, hand:2.45,
+    // アーム：u 走る列・spots 影が止まる v・on どの棚か・lift 運ぶ高さ（足もと）・end おわりの v・mode おわりに 落とす／待つ／置く。D は v の線の上を u0〜u1 で行き来する
+    arms:[{ id:'A', color:0xe8478a, u:5.5, spots:[16.5,12,7.5], on:0, lift:4.2, end:-14, mode:'drop' }, { id:'B', color:0x1fa9c9, u:2.5, spots:[-6,-10], on:1, lift:6.9, end:19.5, mode:'drop' },
+      { id:'C', color:0xf0832a, u:10.5, spots:[17.5,13], on:2, lift:6.9, end:-1, mode:'hang' }, { id:'D', color:0xe9b41f, v:-5.5, u0:7.4, u1:12.4, period:4.6, on:2, hold:6.9, lift:9.9, end:-18.8, mode:'exit' }],
+    // seek 影が動く速さ・go 運ぶ速さ・foe 敵を運ぶ速さ・back もどる速さ・accel・rise 上げる速さ・fall おろす速さ・stay 影が止まる秒・fill 影に入ってからおりるまでの秒・r つかめる広さ・hover 待つ高さ・hang C が待つ秒
+    seek:4, go:4.5, foe:9, back:11, accel:7, rise:6, fall:8, stay:2.4, fill:.45, r:1.35, hover:2.3, hang:6,
+    // ゆれ：len ふりこの長さ・push スティックの強さ・damp・max いちばん大きいゆれ（m）。はなれるとき：up 上へ・fling ゆれと運ぶ速さの上限
+    swing:{ len:3.1, push:15, damp:1, max:2.4, tilt:3.4 }, up:7, fling:9,
+    // つるしたほし [u, v, 高さ]。r 当たる遠さ・v はねかえる速さ・dmg。2回目で落ちる
+    stars:[[1.5,0,7.7],[3.55,4.8,7.7]], bump:{ r:1.42, v:6, dmg:4 }, leap:{ r:1.8, lo:2, hi:1.8 },
+    hole:[4,7,-15.5,-12.5], out:[2.6,19.4], shelf2:[7,14,8,20], shelf3:-16, first:-2, foes:[[8.2,3,0],[9.5,-6,1],[10.5,-11,1],[12,11,2]] };
+  function buildCrane(G, at, { soldier, tex, rand }) {
+    const T = G.THREE, C = CRANE, { M, clamp, ease } = G.util, Y0 = at.y || 0, [, y1, y2, y3] = C.y, E = C.d/2, W = C.w, { roof, hand } = C;
+    const map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d), group = map.group(G,'crane-game',Y0), kit = boxes(G,group), { box, plain } = kit, pole = boxes(G,group,new T.CylinderGeometry(.5,.5,1,12)), ball = boxes(G,group,new T.SphereGeometry(.5,14,8));
+    const cupLo = boxes(G,group,new T.SphereGeometry(.5,14,6,0,2*PI,PI/2,PI/2)), cupHi = boxes(G,group,new T.SphereGeometry(.5,14,6,0,2*PI,0,PI/2));
+    const pink = 0xe8478a, cyan = 0x1fa9c9, gold = 0xf2b32c, ink = 0x35224f, gifts = [0xd8433f,0x2f73c4,0x3a9a5b,0x8a4fb5,0xe0812b,0x1f9fb0], bows = [0xffd35a,0xffc13d,0xf26d91,0xffd35a,0x3f6fd0,0xffb347];
+    const solid = (u0,u1,v0,v1,a,b,o) => map.box(G,{ x:(u0+u1)/2, z:(v0+v1)/2, w:u1-u0, d:v1-v0, y0:Y0+a, h:Y0+b, ...o });
+    const fill = (u0,u1,v0,v1,a,b,color,shadow = true,mat = plain) => box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color,0,mat,shadow);
+    const block = (u0,u1,v0,v1,a,b,color,o) => { solid(u0,u1,v0,v1,a,b,o); fill(u0,u1,v0,v1,a,b,color); };
+    // 景品の箱（リボンを十字にかける）
+    let seed = 3; const next = n => (seed = (seed*7+5)%97)%n;
+    function gift(u0,u1,v0,v1,a,b) {
+      const k = next(6), u = (u0+u1)/2, v = (v0+v1)/2, r = Math.min(.5,(u1-u0)*.18), g = .04;
+      fill(u0+g,u1-g,v0+g,v1-g,a+.02,b-.02,gifts[k]); fill(u-r/2,u+r/2,v0,v1,a+.01,b,bows[k],false); fill(u0,u1,v-r/2,v+r/2,a+.01,b,bows[k],false); fill(u0+.01,u1-.01,v0+.01,v1-.01,a+(b-a)*.62,a+(b-a)*.62+.1,bows[k],false);
+    }
+    const capsule = (u,y,v,r) => { const k = next(6); cupLo.box(u,y,v,r*2,r*2,r*2,gifts[k],0,plain,true); cupHi.box(u,y+.01,v,r*2,r*2,r*2,bows[(k+1)%6]); };
+
+    // ----- 床・台（棚1〜3）-----
+    solid(0,W,-E,E,-.3,0); for (let i=0; i<7; i++) for (let j=0; j<12; j++) box(i*2+1,-.15,-2+j*2+1,2,.3,2,(i+j)%2 ? 0x2d5f7c : 0x36708f);
+    const [h0,h1,k0,k1] = C.hole, F = C.first;
+    for (const [a,b,c,d] of [[0,h0,-E,F],[h1,W,-E,F],[h0,h1,-E,k0],[h0,h1,k1,F]]) { solid(a,b,c,d,0,y1); fill(a,b,c,d,.02,y1-.2,ink,false); fill(a,b,c,d,y1-.2,y1,0x2c8f6d); }
+    for (let i=0; i<5; i++) gift(i*2.8,i*2.8+2.8,F-.6,F+.14,0,y1-.2); for (let j=0; j<7; j++) gift(W-.6,W+.14,-E+j*2.8,-E+j*2.8+2.8,0,y1-.2);
+    fill(0,W,F-.02,F+.22,y1-.2,y1+.02,gold,false); fill(W-.02,W+.2,-E,F,y1-.2,y1+.02,gold,false);
+    // 棚1の床のしま（B の影が走る列が分かるように、列にそって点）
+    for (const a of C.arms) if (a.spots) { const y = C.y[a.on], v0 = Math.min(...a.spots)-1.6, v1 = Math.max(...a.spots)+1.6; for (let v=v0; v<=v1; v+=.8) box(a.u,y+.012,v,.2,.03,.42,a.color); }
+    // 落とし口：黄色と黒のふち。落ちると、とりだし口（out）へ
+    fill(h0,h1,k0,k1,.02,.06,0x120a1c,false); for (const [a,b,c,d] of [[h0-.02,h0+.1,k0,k1],[h1-.1,h1+.02,k0,k1],[h0,h1,k0-.02,k0+.1],[h0,h1,k1-.1,k1+.02]]) fill(a,b,c,d,.05,y1-.1,0x22132f,false);
+    for (let i=0; i<6; i++) { const w = (h1-h0+.6)/6, c = i%2 ? 0x2a2230 : gold, u = h0-.3+w*(i+.5), v = k0-.3+w*(i+.5); for (const s of [k0-.15,k1+.15]) box(u,y1+.3,s,w,.6,.3,c,0,plain,true); for (const s of [h0-.15,h1+.15]) box(s,y1+.3,v,.3,.6,w,c,0,plain,true); }
+    for (const [a,b,c,d] of [[h0-.3,h1+.3,k0-.3,k0],[h0-.3,h1+.3,k1,k1+.3],[h0-.3,h0,k0,k1],[h1,h1+.3,k0,k1]]) solid(a,b,c,d,y1,y1+.6);
+    // 棚2（東の南）：大きい箱2つの上
+    const [s0,s1,t0,t1] = C.shelf2; solid(s0,s1,t0,t1,y2-.6,y2); solid(9.4,s1,t0+.2,t1,0,y2-.6); gift(9.4,s1,t0+.2,14,0,y2-.6); gift(9.4,s1,14,t1,0,y2-.6);
+    fill(s0,s1,t0,t1,y2-.6,y2-.2,0x9c3f6b); fill(s0,s1,t0,t1,y2-.2,y2,0x3b6fb0); for (let i=0; i<8; i++) for (const u of [s0+.14]) box(u,y2-.08,t0+(i+.5)*1.5,.3,.2,.75,i%2 ? gold : 0xf26d91);
+    fill(s0-.02,s1,t0-.12,t0+.1,y2-.2,y2+.02,gold,false); fill(s0,s1,t1-.2,t1,y2,y2+.7,gold); solid(s0,s1,t1-.2,t1,y2,y2+.7);
+    // 棚3（北のてっぺん）：金の柱4本で持ち上げる
+    const N = C.shelf3; solid(0,W,-E,N,y3-.6,y3); fill(0,W,-E,N,y3-.6,y3-.2,pink); fill(0,W,-E,N,y3-.2,y3,0xb9713a); fill(0,W,N-.1,N+.12,y3-.42,y3+.02,0xfff0b0,false);
+    for (const u of [.6,W-.6]) for (const v of [N-.6,-E+.7]) { pole.box(u,(y1+y3-.6)/2,v,.7,y3-.6-y1,.7,gold,0,plain,true); solid(u-.35,u+.35,v-.35,v+.35,y1,y3-.6); }
+    pole.box(7,y3+.03,-19,3.2,.06,3.2,pink); pole.box(7,y3+.06,-19,2.6,.06,2.6,0xffd75e);
+    // カプセルの山（西と東のはし）。中には入れない
+    for (const [a,b,c,d,o] of [[0,1.1,F+.2,E-.4,1],[12.8,W,F+.2,t0,-1]]) {
+      solid(a,b,c,d,0,1.3); const e = o>0 ? b : a; fill(e-.08,e+.08,c,d,0,.42,pink);
+      for (let v=c+.5, i=0; v<d-.3; v+=.98, i++) { capsule((a+b)/2-.02*o,.5,v,.5); if (i%3) capsule((a+b)/2-o*.16,1.24,v+.46,.44); }
+    }
+
+    // ----- 箱の外がわ：西は板、ほかはガラス。上にレール -----
+    block(-.3,0,-E,E,0,roof,0x5b3b8f); for (let i=0; i<40; i++) { const v = -E+1.2+(i*5.3)%(C.d-2.4), y = 1+(i*3.7)%(roof-2); if (y>(v<F ? y1 : 0)+.8) box(.03,y,v,.05,.62,.62,[0x7a55b5,0x8f6acb,0xc9579a][i%3],0,plain); }
+    const glass = new T.MeshBasicMaterial({ color:0xc4eeff, transparent:true, opacity:.12, side:T.DoubleSide, depthWrite:false }), pane = (w,h,u,y,v,ry) => { const m = part(G,group,'glass',new T.PlaneGeometry(w,h),glass,u,y,v); m.rotation.y = ry; return m; };
+    pane(C.d,roof,W,roof/2,0,PI/2); pane(W,roof,W/2,roof/2,-E,0); pane(5,roof,2.5,roof/2,E,0); pane(5,roof,11.5,roof/2,E,0); pane(4,roof-3,7,(roof+3)/2,E,0);
+    const see = { see:true }; solid(W,W+.3,-E,E,0,roof+4,see); solid(0,W,-E-.3,-E,0,roof+4,see); solid(0,5,E,E+.3,0,roof+4,see); solid(9,W,E,E+.3,0,roof+4,see); solid(5,9,E,E+.3,3,roof+4,see);
+    for (const v of [-E,-7.4,7.4,E]) fill(W-.05,W+.45,v-.25,v+.25,0,roof,pink); for (const u of [0,5,9]) fill(u-.2,u+.2,E-.05,E+.4,0,roof,pink); fill(-.2,.2,-E-.4,-E+.05,0,roof,pink); fill(5,9,E-.05,E+.4,2.9,3.3,gold);
+    fill(W-.05,W+.45,-E,E,-.3,.35,pink); fill(W-.1,W+.5,-E-.3,E+.4,roof,roof+1.7,0x7d2f86); fill(-.3,W+.5,E-.1,E+.5,roof,roof+1.7,0x7d2f86); fill(-.3,W+.5,-E-.5,-E+.1,roof,roof+1.7,0x7d2f86);
+    // 光る玉（2組が かわりばんこ）
+    const lampA = new T.MeshBasicMaterial({ color:0xffe27a }), lampB = new T.MeshBasicMaterial({ color:0xffe27a });
+    for (let i=0; i<40; i++) for (const y of [roof+.14,roof+1.56]) ball.box(W+.52,y,-E+.55+i*1.1,.24,.24,.24,0xffffff,0,i%2 ? lampA : lampB); for (let i=0; i<13; i++) for (const y of [roof+.14,roof+1.56]) ball.box(.5+i*1.1,y,E+.52,.24,.24,.24,0xffffff,0,i%2 ? lampA : lampB);
+    const board = (text,w,h,k = 100,back = '#7d2f86',fore = '#ffe27a') => { const t = tex(1024,Math.round(1024*h/w),(c,a,b) => { c.fillStyle = back; c.fillRect(0,0,a,b); c.fillStyle = fore; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${k}px ${FONT}`; c.fillText(text,a/2,b*.54); }); return new T.MeshBasicMaterial({ map:t }); };
+    const name = board('★ クレーンゲーム ★',12,1.1,84); for (const v of [-11,11]) part(G,group,'name',new T.PlaneGeometry(12,1.1),name,W+.52,roof+.85,v).rotation.y = PI/2; part(G,group,'name',new T.PlaneGeometry(12,1.1),name,7,roof+.85,E+.52);
+    const down = board('おとしぐち',2.6,.6,150,'#f2b32c','#35224f'), sign2 = part(G,group,'hole-sign',new T.PlaneGeometry(2.6,.6),down,5.5,y1+1.25,k1+.32); sign2.name = 'hole-sign'; for (const u of [4.4,6.6]) pole.box(u,y1+.7,k1+.28,.1,1.4,.1,ink);
+    // とりだし口（南の かべ）
+    const [ou,ov] = C.out; fill(ou-1.2,ou+1.2,E-.5,E-.1,0,2.5,gold); fill(ou-.95,ou+.95,E-.56,E-.4,0,2.2,0x1c1028,false); solid(ou-1.2,ou+1.2,E-.5,E,0,2.5); part(G,group,'out-sign',new T.PlaneGeometry(2.4,.55),board('とりだしぐち',2.4,.55,130,'#f2b32c','#35224f'),ou,2.85,E-.45).rotation.y = PI;
+    // レール（A・B・C は まっすぐ1列、D は 2本の間を はりが動く）と、わたしの はり
+    const over = new T.Group(), sky = boxes(G,over), beam = (u0,u1,v0,v1,a,b,color) => sky.box((u0+u1)/2,(a+b)/2,(v0+v1)/2,u1-u0,b-a,v1-v0,color); group.add(over);   // over：D に乗って高く上がる間は かくす（カメラの前を横切るため）
+    const rail = (u,v0,v1,y = roof-.35) => { for (const s of [-.5,.5]) beam(u+s-.09,u+s+.09,v0,v1,y,y+.22,0x8fa0b5); };
+    rail(C.arms[0].u,-15.5,18.2); rail(C.arms[1].u,-12,21); rail(C.arms[2].u,-2.6,19.2); for (const u of [6.4,13.4]) beam(u-.12,u+.12,-20.4,-3.9,roof-.35,roof-.1,0x8fa0b5);
+    for (const v of [-20.4,-12,-3.6,3.8,11.2,18.6]) beam(0,W,v-.16,v+.16,roof-.12,roof+.2,ink); sky.finish();
+
+    // ----- つるした ほし（顔つき）-----
+    const starPts = r => Array.from({ length:10 },(_,i) => { const a = i*PI/5, q = i%2 ? r*.62 : r; return [q*Math.sin(a),q*Math.cos(a)]; }), starMat = G.util.toonMat(0xffc93a,{ shade:0xe08a2a }), black = new T.MeshBasicMaterial({ color:0x33200c }), cheek = new T.MeshBasicMaterial({ color:0xf0705a }), starGeo = cut(T,starPts(1.12),.55), dot = new T.CircleGeometry(1,14);
+    const stars = C.stars.map(([u,v,y]) => {
+      const g = new T.Group(); g.position.set(u,roof,v); group.add(g); part(G,g,'star',starGeo,starMat,0,y-roof,0,true); const L = roof-y-.9; part(G,g,'rope',new T.CylinderGeometry(.04,.04,L,6),black,0,-L/2,0);
+      for (const f of [1,-1]) for (const s of [-1,1]) { const e = part(G,g,'eye',dot,black,s*.26,y-roof+.08,f*.285); e.scale.set(.09,.14,1); const c = part(G,g,'cheek',dot,cheek,s*.46,y-roof-.13,f*.285); c.scale.set(.12,.08,1); if (f<0) e.rotation.y = c.rotation.y = PI; }
+      return { g, u, v, y:y-.0, hit:-9, dir:0 };
+    });
+    kit.finish(); pole.finish(); ball.finish(); cupLo.finish(); cupHi.finish();
+
+    // ----- アーム4つ：台車・ひも・手（3本の爪）・床の影 -----
+    const steel = 0xb9c4d2, vmat = G.util.toonMat(0xffffff,{ vcol:true, shade:0x8d8fb0 }), rope = M(0x57606e), cable = new T.CylinderGeometry(.045,.045,1,6).translate(0,.5,0), prong = (() => { const bar = [[-.06,.05],[.2,.07],[1.02,-.78],[1.08,-1.62],[.4,-2.2],[.3,-2.02],[.86,-1.5],[.82,-.82],[.02,-.08]], tip = [[1.09,-1.5],[.4,-2.24],[.27,-1.98],[.83,-1.42]]; return c => painted(T,[[cut(T,bar,.15),steel,0,0,0],[cut(T,tip,.24),c,0,0,0]]); })();
+    const paint = (color,opacity) => markPaint(G,color,opacity), disc = new T.CircleGeometry(1,36).rotateX(-PI/2), hoop = new T.RingGeometry(.86,1,40).rotateX(-PI/2), up = new T.Vector3(0,1,0), dirv = new T.Vector3(), axis = new T.Vector3();
+    const arms = C.arms.map(o => {
+      const a = { ...o, du:0, dv:0, vu:0, vv:0 }, claw = new T.Group(); group.add(claw); a.claw = claw;
+      part(G,claw,'hub',painted(T,[[new T.CylinderGeometry(.42,.56,.32,16),o.color,0,0,0],[new T.CylinderGeometry(.24,.42,.24,16),0x3b3350,0,.28,0],[new T.CylinderGeometry(.6,.6,.09,16),0xffd75e,0,-.16,0]]),vmat,0,0,0,true);
+      const geo = prong(o.color); const back = o.id==='B' ? PI/6 : -PI/6;   // 爪は、カメラのある うしろのまん中に来ないように
+      a.prongs = [0,1,2].map(i => { const q = i*2*PI/3+back, m = part(G,claw,'prong',geo,vmat,.3*Math.cos(q),-.12,-.3*Math.sin(q)); m.castShadow = true; m.rotation.order = 'YXZ'; m.rotation.y = q; return m; });
+      a.rope = part(G,group,'rope',cable,rope,0,0,0); a.cart = part(G,group,'cart',painted(T,[[new T.BoxGeometry(1.3,.34,1),o.color,0,0,0],[new T.BoxGeometry(.6,.3,.6),0x3b3350,0,-.28,0]]),vmat,0,roof-.02,0,true);
+      if (o.spots) { const g = a.mark = new T.Group(); group.add(g); part(G,g,'shade',disc,paint(0x140a24,.42),0,.045,0).scale.set(C.r*.86,1,C.r*.86); a.full = part(G,g,'fill',disc,paint(o.color,.55),0,.06,0); a.hoop = part(G,g,'hoop',hoop,paint(0xfff1c4,.95),0,.075,0); a.hoop.scale.set(C.r,1,C.r); }
+      else { a.beam = part(G,group,'beam',new T.BoxGeometry(7.4,.26,.5),M(0xe9b41f),9.9,roof-.2,0); a.halo = part(G,group,'halo',new T.TorusGeometry(1.25,.05,6,36).rotateX(PI/2),paint(0xfff07a,.9),0,0,0); }
+      return a;
+    });
+    // おりる所のしるし（つかまれている間だけ）
+    const land = part(G,group,'land',hoop,paint(0x5fffd2,.95),0,0,0); land.visible = false;
+
+    let live = false, now = G.clock, squad = [], run = null, on = 0;
+    const floorY = a => C.y[a.on], me = () => G.player, U = p => p.x-map.X(0), V = p => p.z-map.Z(0), H = p => p.y-Y0;
+    function reset(a) { Object.assign(a,{ du:0, dv:0, vu:0, vv:0, open:1, held:null, foe:null, i:0, k:0, spd:0, loose:0, t:now, gone:-9, phase:a.spots ? 'seek' : 'swing', y:a.spots ? floorY(a)+C.hover : a.hold }); if (a.spots) a.v = a.spots[0]; else { a.u = (a.u0+a.u1)/2; a.v = C.arms[3].v; } }
+    arms.forEach(reset);
+    // 影の中にいる者：ペンペンが先。敵は、ペンペンが同じ棚の近くにいないときだけ
+    function inRing(a, R = C.r) {
+      const P = me(), y = floorY(a), near = q => Math.hypot(U(q)-a.u,V(q)-a.v); if (P.alive && P.ground && !G.carry.active && Math.abs(H(P.pos)-y)<.4 && near(P.pos)<R) return P;
+      return squad.find(e => e.alive && e.ground && !e.data.lifted && Math.abs(H(e.pos)-y)<.4 && near(e.pos)<R) || null;
+    }
+    const heading = a => a.id==='B' ? 0 : PI;
+    function grab(a, who) {
+      const q = who.pos; a.du = U(q)-a.u; a.dv = V(q)-a.v; a.vu = a.vv = 0; a.open = 0; a.loose = 0; a.phase = 'lift'; a.t = now; a.spd = 0;
+      if (who===me()) { if (!G.carry.take({ view:heading(a) })) { a.phase = 'up'; return; } a.held = 'me'; if (run) run.grab++; G.fx.sfx('guard',G.player,.8); G.fx.sparks(q.clone().setY(q.y+1.2),0xffe27a,14,4); }
+      else { a.held = 'foe'; a.foe = who; who.data.lifted = true; G.fx.sfx('guard',who,.6); }
+    }
+    // はなす。jump：自分ではなれた（ゆれと運ぶ速さで飛ぶ）
+    function letGo(a, jump) {
+      a.open = 1; a.k = 0; a.gone = now; a.phase = 'back'; a.t = now;
+      if (a.held==='me' && G.carry.active) { let x = a.vu, z = a.vv+(a.id==='B' ? 1 : -1)*a.spd; const l = Math.hypot(x,z); if (l>C.fling) { x *= C.fling/l; z *= C.fling/l; } G.carry.drop(jump ? { x, y:C.up, z } : {}); }
+      if (a.foe) { const e = a.foe; e.data.lifted = false; e.stun = .5; a.foe = null; }
+      a.held = null; a.spd = 0;
+    }
+    const slide = (x,to,step) => x<to ? Math.min(to,x+step) : Math.max(to,x-step);
+    function tick(a, dt) {
+      const P = me(), F = floorY(a); let av = 0, mine = a.held==='me';
+      if (mine && (!G.carry.active || !P.alive)) letGo(a);   // 当たって落ちた
+      if (a.foe && !a.foe.alive) letGo(a);
+      if (a.phase==='seek') { a.y = slide(a.y,F+C.hover,C.fall*dt); a.v = slide(a.v,a.spots[a.i],C.seek*dt); if (a.v===a.spots[a.i] && a.y===F+C.hover) { a.phase = 'stay'; a.t = now; a.k = 0; } }
+      else if (a.phase==='stay') { a.k = inRing(a) ? a.k+dt/C.fill : Math.max(0,a.k-dt*3); if (a.k>=1) { a.phase = 'down'; G.fx.sfx('swing',{ pos:{ x:map.X(a.u), y:Y0+a.y, z:map.Z(a.v) } },.6); } else if (now-a.t>C.stay && !a.k) { a.i = (a.i+1)%a.spots.length; a.phase = 'seek'; } }
+      else if (a.phase==='down') { a.y = slide(a.y,F,C.fall*dt); if (a.y===F) { const who = inRing(a,C.r+.3); if (who) grab(a,who); else { a.phase = 'up'; a.open = .2; } } }
+      else if (a.phase==='up') { a.k = 0; a.y = slide(a.y,F+C.hover,C.rise*dt); if (a.y===F+C.hover) { a.open = 1; a.phase = 'seek'; } }
+      else if (a.phase==='lift') { a.y = slide(a.y,a.lift,C.rise*Math.min(1,.25+(now-a.t)*2.5)*dt); if (a.y===a.lift) { a.phase = 'go'; } }
+      else if (a.phase==='go') { const top = a.held==='foe' ? C.foe : C.go, d = Math.sign(a.end-a.v) || 1, was = a.spd, left = Math.abs(a.end-a.v); a.spd = Math.min(top,a.spd+C.accel*dt,Math.sqrt(2*C.accel*left)+.4); av = d*(a.spd-was)/dt; a.v = slide(a.v,a.end,a.spd*dt); if (a.v===a.end) { a.phase = 'end'; a.t = now; a.spd = 0; } }
+      else if (a.phase==='end') {
+        if (a.mode==='exit') { a.y = slide(a.y,y3+.15,3*dt); if (a.y<y3+.2) letGo(a); }
+        else if (now-a.t>(a.mode==='hang' && mine ? C.hang : .45)) { if (mine) G.fx.toast(a.mode==='hang' ? 'アームが ひらいた…' : a.id==='A' ? 'おとしぐちへ…' : 'はじめに もどった…'); letGo(a); }
+      } else if (a.phase==='back') {
+        if (now-a.t>.4) { a.y = slide(a.y,a.lift,C.rise*dt); const v = a.spots ? a.spots[0] : C.arms[3].v; a.v = slide(a.v,v,C.back*dt); if (!a.spots) a.y = slide(a.y,a.v===v ? a.hold : a.lift,2*C.rise*dt); if (a.v===v && (a.spots || a.y===a.hold)) { a.phase = a.spots ? 'seek' : 'swing'; a.i = 0; } }
+      } else if (a.phase==='swing') {   // D：左右に行き来。空中のペンペンが近くに来ると つかむ
+        const mid = (a.u0+a.u1)/2, amp = (a.u1-a.u0)/2, u = mid+amp*Math.sin(now*2*PI/a.period); a.u = slide(a.u,u,9*dt);
+        const p = P.pos, dy = H(p)-a.y; if (P.alive && !P.ground && !G.carry.active && now-a.gone>.8 && Math.hypot(U(p)-a.u,V(p)-a.v)<C.leap.r && dy>-C.leap.lo && dy<C.leap.hi) { a.y += clamp(dy,-1.2,1.2); grab(a,P); if (a.held && run) { run.catch++; G.fx.toast('ナイスキャッチ！'); G.fx.sfx('chest',P,.7); G.fx.shake(.12); } }
+      }
+      // ゆれ（ふりこ）。つかまれている間はスティックでこぐ
+      mine = a.held==='me'; const S = C.swing, inp = mine ? G.carry.input : null, w2 = 26/S.len, damp = a.held ? S.damp : 4;
+      a.vu += (-w2*a.du-damp*a.vu+(inp ? inp.x*S.push : 0))*dt; a.vv += (-w2*a.dv-damp*a.vv+(inp ? inp.z*S.push : 0)-av*.55)*dt; a.du += a.vu*dt; a.dv += a.vv*dt;
+      const L = Math.hypot(a.du,a.dv); if (L>S.max) { const x = a.du/L, z = a.dv/L, out = a.vu*x+a.vv*z; a.du = x*S.max; a.dv = z*S.max; if (out>0) { a.vu -= x*out; a.vv -= z*out; } }
+      a.du = clamp(a.du,.75-a.u,W-.75-a.u);
+      if (a.held) {
+        const yaw = heading(a)+.35*Math.sin(now*1.6), u = a.u+a.du, v = a.v+a.dv, y = a.y+L*L/(2.6*S.len);
+        if (mine) {
+          G.carry.set({ x:map.X(u), y:Y0+y, z:map.Z(v), yaw, ax:a.du/S.tilt, az:a.dv/S.tilt, view:heading(a) });
+          if (a.id==='B') for (const s of stars) if (now-s.hit>.9 && Math.abs(y+.8-s.y)<1.9 && Math.hypot(u-s.u,v-s.v)<C.bump.r) {
+            const x = Math.sign(u-s.u) || 1; s.hit = now; s.dir = -x; a.vu = x*C.bump.v; a.loose++; if (run) run.bump++; G.fx.impact(me().pos.clone().setY(me().pos.y+1),0xffd75e,true); G.fx.sfx('slam',me(),.7); G.fx.shake(.18);
+            if (a.loose>1) { G.fx.toast('アームが はずれた！'); letGo(a); return; } a.open = .3; G.fx.toast('ゆるんだ！ つぎは おちる！');
+          }
+          if (inp.jump && now-a.t>.12 && a.phase!=='end' || inp.jump && a.phase==='end' && a.mode!=='exit') { letGo(a,true); if (run) run.jump++; }
+        } else { const e = a.foe; e.pos.set(map.X(u),Y0+y,map.Z(v)); e.vy = 0; e.ground = false; e.stun = .3; e.kb.set(0,0,0); e.yaw = yaw; }
+      }
+    }
+    // 見た目：台車・ひも・手・影
+    function draw(a, dt) {
+      const S = C.swing, L = Math.hypot(a.du,a.dv), th = L/S.tilt, u = a.u+a.du, v = a.v+a.dv, y = a.y+(a.held ? L*L/(2.6*S.len) : 0), c = a.claw, s = L ? Math.sin(th)/L : 0;
+      const hang = a.phase==='end' && a.mode==='hang' && now-a.t>C.hang-1.8 ? .05*Math.sin(now*40) : 0;
+      c.position.set(u-hand*s*a.du+hang,y+hand*Math.cos(th),v-hand*s*a.dv); if (L>1e-4) c.quaternion.setFromAxisAngle(axis.set(-a.dv/L,0,a.du/L),th); else c.quaternion.identity();
+      a.jaw = (a.jaw ?? 1)+(a.open-(a.jaw ?? 1))*Math.min(1,dt*(a.open ? 14 : 22)); for (const m of a.prongs) m.rotation.z = .02+.5*a.jaw;
+      a.cart.position.set(a.u,roof-.02-(a.beam ? .3 : 0),a.v); if (a.beam) { a.beam.position.z = a.v; a.halo.position.set(a.u+a.du,a.y+.95,a.v+a.dv); const hot = arms[2].held==='me'; a.halo.visible = a.phase==='swing' && hot; a.halo.scale.setScalar(1+.12*Math.sin(now*9)); }
+      dirv.set(a.u-c.position.x,roof-.4-c.position.y-.4,a.v-c.position.z); const len = dirv.length(); a.rope.position.set(c.position.x,c.position.y+.38,c.position.z); a.rope.scale.y = len; a.rope.quaternion.setFromUnitVectors(up,dirv.divideScalar(len));
+      if (a.mark) { const show = /seek|stay|down/.test(a.phase); a.mark.visible = show; if (show) { a.mark.position.set(a.u,floorY(a),a.v); const k = a.phase==='down' ? 1 : clamp(a.k,0,1); a.full.visible = k>0; a.full.scale.set(C.r*k+.01,1,C.r*k+.01); a.hoop.material.opacity = a.phase==='seek' ? .5 : .65+.35*Math.sin(now*11); } }
+    }
+    function clear() { for (const e of squad) e.remove(); squad = []; if (live && G.carry.active) G.carry.drop(); live = false; land.visible = false; arms.forEach(reset); }
+    function start() {
+      clear(); live = true; now = G.clock; arms.forEach(reset); run = { t:0, go:now, grab:0, jump:0, catch:0, bump:0, hole:0, got:0, done:0 };
+      for (const [u,v,f] of C.foes) squad.push(addDanboru(G,soldier,map.X(u),map.Z(v),rand,squad,undefined,Y0+C.y[f]));
+    }
+    // おりる所：いま はなれたら（スティックを使わずに）どこへ着くか
+    function aim() {
+      const a = arms.find(a => a.held==='me'); land.visible = false; if (!a || a.mode==='exit') return;
+      let x = me().pos.x, y = me().pos.y, z = me().pos.z, vy = C.up; const vz = a.vv+(a.id==='B' ? 1 : -1)*a.spd, dt = .04;
+      for (let i=0; i<40; i++) { vy -= 26*dt; const g = G.col.groundAt(x,z,y); y += vy*dt; if (y<=g && vy<0) { y = g; break; } x = clamp(x+a.vu*dt,map.X(.5),map.X(W-.5)); z += vz*dt; }
+      land.visible = true; land.position.set(x-map.X(0),y-Y0+.09,z-map.Z(0)); const good = y-Y0>C.y[a.on]+1; land.material.color.set(good ? 0x5fffd2 : 0xffffff); land.material.opacity = good ? .95 : .4; land.scale.setScalar((good ? .85 : .6)+.06*Math.sin(now*10));
+    }
+    function update(p) {
+      const dt = Math.min(.05,G.clock-now); now = G.clock; if (!live || dt<=0) return live ? say : undefined;
+      if (!map.near(p,C.reach) || p.y<Y0-3) { clear(); return; }
+      const n = Math.ceil(dt/.017); for (let i=0; i<n; i++) for (const a of arms) tick(a,dt/n);
+      for (const a of arms) draw(a,dt); aim(); over.visible = arms[3].held!=='me';
+      const blink = Math.floor(now*2.5)%2; lampA.color.set(blink ? 0xffe27a : 0xb0508a); lampB.color.set(blink ? 0xb0508a : 0xffe27a);
+      for (const s of stars) { const t = now-s.hit; s.g.rotation.z = .05*Math.sin(now*1.3+s.v)+(t<2.5 ? s.dir*.22*Math.exp(-t*1.6)*Math.sin(t*5) : 0); s.g.rotation.x = .04*Math.sin(now*1.1+s.u); }
+      // 落とし口：ペンペンは とりだし口へ・敵は おしまい
+      const inHole = q => U(q)>h0 && U(q)<h1 && V(q)>k0 && V(q)<k1 && H(q)<1.2, P = me();
+      if (P.alive && !G.carry.active && inHole(p)) { p.set(map.X(ou),Y0+.4,map.Z(ov)); P.vy = 4; P.kb.set(0,0,0); P.yaw = PI; run.hole++; G.fx.sfx('jump',P); G.fx.puff(p,0xffd75e,14); G.fx.toast('ガコン！ とりだしぐちに でた'); }
+      for (const e of squad) if (e.alive && !e.data.lifted && inHole(e.pos)) { e.damage(e.hp,P); run.got++; G.fx.sfx('chest',P,.6); G.fx.toast('ダンボール兵を ゲット！'); }
+      return say = hint(p,P);
+    }
+    let say = '';
+    function hint(p, P) {
+      const y = H(p); if (!run.done) run.t = now-run.go;
+      if (!run.done && P.ground && y>y3-.05 && V(p)<N) { run.done = now; G.fx.sfx('chest',P); G.fx.toast('けいひん ゲット！'); for (const c of [0xffe27a,0xf26d91,0x5fffd2]) G.fx.sparks(p.clone().setY(p.y+1.2),c,20,8); }
+      if (run.done) return `けいひん ゲット！ ${run.t.toFixed(1)}びょう・つかまれた ${run.grab}かい・おとしぐち ${run.hole}かい`;
+      const a = arms.find(a => a.held==='me');
+      if (a) return a.id==='A' ? 'たなの 上で ジャンプ！ はなれないと おとしぐち' : a.id==='B' ? 'スティックで ゆれて ほしをよけよう → よこの たなへ ジャンプ' : a.id==='C' ? 'きいろい アームへ とびうつれ！' : 'てっぺんへ！';
+      return y<y1-.3 ? 'まるい かげの 中に 立つと アームに つかまれる' : y<y2-.3 ? 'つぎは 水いろの アーム' : 'オレンジの アームで てっぺんへ';
+    }
+    return { group, start, update, clear, entry:{ x:map.X(7), y:Y0, z:map.Z(E-3), yaw:PI }, map, arms, stars, get squad() { return squad; }, get stats() { return run; }, get live() { return live; } };
+  }
+
   function init(G) {
     G.solo.register({
       card(el) {
@@ -6617,6 +6826,11 @@
       const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; };
       const soldier = makeDanboru(G,tex,enemyPrints(tex)), captain = makeKeshigomu(G,tex); soldier.visible = captain.visible = false; G.solo.root.add(soldier,captain);
       return Object.assign(buildMarbleRun(G,at,{ soldier, captain, tex, rand:random(0xb1da) }),{ dispose() { for (const t of maps) t.dispose(); } });
+    },
+    // 区間2「クレーンゲーム」の見本
+    crane(G, at) {
+      const maps = [], tex = (...a) => { const t = G.util.canvasTex(...a); maps.push(t); return t; }, soldier = makeDanboru(G,tex,enemyPrints(tex)); soldier.visible = false; G.solo.root.add(soldier);
+      return Object.assign(buildCrane(G,at,{ soldier, tex, rand:random(0xc4a2) }),{ dispose() { for (const t of maps) t.dispose(); } });
     },
   };
   if (window.PenGame) init(window.PenGame);

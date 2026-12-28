@@ -19,6 +19,8 @@
   const GUARD = { x: -4.4, z: 2.4, r: .8, area: { x: -14, z: -16, w: 18, d: 24 }, from: 7, at: -6 };
   // ビー玉の塔・区間1「ビー玉の坂」の動く見本（2026-12-28。形と動きは js/solo.js の buildMarbleRun）。スタートのいちばん左の青い台に乗ると、+x の奥の塔の入口へワープして始まる
   const MARBLE = { x: 4.4, z: 2.4, r: .8, at: { x: 38, z: 18 } };
+  // 区間2「クレーンゲーム」の動く見本（2026-12-28。js/solo.js の buildCrane）。ビー玉の台の左のピンクの台。-x の奥の、高いらせんの向こう
+  const CRANE = { x: 7, z: 2.4, r: .8, at: { x: -38, y: .06, z: 18 } };
   // 看板：道の上に出す字の板（-z から来る自分の方を向く）。x 横の位置・k 大きさ（1 で 3.2×0.8）
   function sign(G, text, z, y, x = 0, k = 1) {
     const U = G.util, THREE = G.THREE;
@@ -34,7 +36,7 @@
     const C = G.col, U = G.util, THREE = G.THREE, root = G.solo.root;
     const wood = U.M(0xb98a5a), floor = U.M(0xc99b6b), wall = U.M(0x8f6a45), ruler = U.M(0xf2c94c), pad = U.M(0x4f9fd0), crate = U.M(0xc49a62);
     const box = (o, m) => { U.add(new THREE.Mesh(U.BX(o.w, o.h - (o.y0 || 0), o.d), m), o.x, (o.h + (o.y0 || 0)) / 2, o.z, root); return C.box(o); };
-    U.add(new THREE.Mesh(U.BX(82, .1, 96), floor), 13, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）・左は高いらせんのために x -28 まで・+x はビー玉の塔のために x 54 まで                                   // 床（見た目だけ。当たりは高さ 0）
+    U.add(new THREE.Mesh(U.BX(104, .1, 96), floor), 2, -.05, 16, root);   // ボスのためにうしろへのばした（z -32〜64）・-x は高いらせんとクレーンゲームのために x -50 まで・+x はビー玉の塔のために x 54 まで                                   // 床（見た目だけ。当たりは高さ 0）
     box({ x: -(LANE + .3), z: 41, w: .6, d: 22, h: 1.1 }, wall);            // 道の両わきの低い壁。左はスタートから z 30 まで開けて、高いらせんの広場へ出られる
     box({ x: LANE + .3, z: 32, w: .6, d: 40, h: 1.1 }, wall);               // 右はスタートの近くを開けて、広場（リフト・スライダー・列車）へ出られる
     // 1 はしご → 滑り台（定規の坂。お腹で滑る）
@@ -63,7 +65,7 @@
     U.add(new THREE.Mesh(new THREE.CylinderGeometry(BOSS.r, BOSS.r, .06, 24), U.M(0xd04a3a)), BOSS.x, .03, BOSS.z, root);
     sign(G, 'ボス', BOSS.z + 1.1, .7, BOSS.x, .4);
     guardMake(G);
-    marbleMake(G);
+    marbleMake(G); craneMake(G);
     moving(G);
     big(G);
   }
@@ -109,6 +111,25 @@
       P.pos.set(e.x, 0, e.z); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = e.yaw; if (G.heal) G.heal(999); marble.start();
     }
     const say = marble.update(P.pos); if (say) G.solo.top = say;
+  }
+  // 11 クレーンゲームの見本。遠いときは描かない（ビー玉の坂も）
+  let crane = null;
+  function craneMake(G) {
+    crane = null; if (!window.PenGuard || !window.PenGuard.crane) return;
+    G.util.add(new G.THREE.Mesh(new G.THREE.CylinderGeometry(CRANE.r, CRANE.r, .06, 24), G.util.M(0xe8478a)), CRANE.x, .03, CRANE.z, G.solo.root);
+    sign(G, 'クレーン', CRANE.z + 1.1, .7, CRANE.x, .4);
+    crane = window.PenGuard.crane(G, CRANE.at);
+  }
+  function craneTick(G, run) {
+    const P = G.player; if (!crane) return;
+    const d = Math.hypot(P.pos.x - CRANE.x, P.pos.z - CRANE.z);
+    if (d > CRANE.r + .7) run.craneOk = true;
+    else if (d < CRANE.r && run.craneOk && P.ground) {
+      run.craneOk = false; const e = crane.entry;
+      P.pos.set(e.x, e.y, e.z); P.vy = 0; if (P.vel) P.vel.set(0, 0, 0); P.yaw = e.yaw; if (G.heal) G.heal(999); crane.start();
+    }
+    const say = crane.update(P.pos); if (say) G.solo.top = say;
+    crane.group.visible = Math.abs(P.pos.x - CRANE.at.x) < 34; if (marble) marble.group.visible = Math.abs(P.pos.x - MARBLE.at.x) < 45;
   }
   // 8 高いらせんスライダー（30m）。周の数を台で選ぶ
   let bigSl = null, bigMesh = null, bigMat = null, bigN = 0;
@@ -232,11 +253,11 @@
   function makeRun() {
     return {
       fly: true, sky: 0xe6d6b8, map: 24, spawn: { x: 0, z: 0, yaw: 0 }, build,
-      onEnd() { if (guard) guard.dispose(); if (marble) marble.dispose(); guard = foe = marble = null; },
+      onEnd() { if (guard) guard.dispose(); if (marble) marble.dispose(); if (crane) crane.dispose(); guard = foe = marble = crane = null; },
       update(dt, G) {
         tick(G);
         const P = G.player;
-        if (P) { bigPads(G, this); guardTick(G, this); marbleTick(G, this); } else G.solo.top = 'ためしの部屋';
+        if (P) { bigPads(G, this); guardTick(G, this); marbleTick(G, this); craneTick(G, this); } else G.solo.top = 'ためしの部屋';
         if (P && P.pos.z > END && P.pos.y < .5 && Math.abs(P.pos.x) < 6) { P.pos.set(0, 0, 0); P.yaw = 0; }
         // ムービーの台：乗るとムービー（降りてからまた乗ると、もう一度）。カメラが部屋の上を飛んで、名前を出し、ペンペンのうしろへもどる
         if (!P || !G.cine) return;
