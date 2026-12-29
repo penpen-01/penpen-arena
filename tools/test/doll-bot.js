@@ -17,7 +17,11 @@ module.exports = () => {
       const [u, v] = uv(P.pos), got = S.goods.map(q => q.st).join('') + M.cur; if (!path || at !== got) { path = plan(S, u, v); at = got; } if (!path || !path.length) return none;
       while (path.length > 1 && Math.hypot(path[0][0] - u, path[0][1] - v) < .3) path.shift(); if (path.length === 1 && !path[0][2] && Math.hypot(path[0][0] - u, path[0][1] - v) < .2) { path = null; return none; }
       const [a, b, h] = path[0], L = Math.hypot(a - u, b - v) || 1, x = (a - u) / L, z = (b - v) / L, hid = !M.sees(S, u, 0, v) && !M.sees(S, u + x * .5, 0, v + z * .5);
-      const stop = mode === 'dash' ? false : mode === 'late' ? M.phase === 'look' && M.since > .25 : mode === 'slip' && (M.stats.look + M.stats.seen) % 3 === 2 ? M.phase === 'look' && M.since > .6 : (M.phase === 'warn' && M.left < .55) || M.phase === 'look';
+      // ネズミ：このまま進むとぶつかるなら待つ。立っていてもぶつかるなら とびこす。通り道の上では止まらない
+      const hit = (sx, sz) => (M.mice || []).some(m => [.1, .25, .4, .55].some(t => { const q = m.L.at(m.s + 3.1 * m.dir * t); return Math.hypot(q.u - (u + sx * 5 * t), q.v - (v + sz * 5 * t)) < 1.05; }));
+      const lane = (M.mice || []).some(m => { for (let s = 0; s < m.L.len; s += .5) { const q = m.L.at(s); if (Math.hypot(q.u - u, q.v - v) < .95) return true; } return false; });
+      if (P.ground && hit(x, z)) { if (!hit(0, 0)) return none; if (M.phase !== 'look') return { x, z, jump: true }; }
+      const stop = mode === 'dash' ? false : mode === 'late' ? M.phase === 'look' && M.since > .25 : mode === 'slip' && (M.stats.look + M.stats.seen) % 3 === 2 ? M.phase === 'look' && M.since > .6 : (M.phase === 'warn' && M.left < (lane ? .1 : .55)) || M.phase === 'look';
       if (stop && !hid) return none; if (h && P.ground && P.pos.y - S.y0 < h - .2 && L < 2.1) return stop || (M.phase === 'play' && M.left < .5) || M.phase === 'warn' ? none : { x, z, jump: true }; return { x, z };
     };
   };

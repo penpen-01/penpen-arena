@@ -7897,7 +7897,7 @@ function bossShow(e, o) {
     const m = document.createElement('span'); m.className = 'bm'; m.style.left = (v * 100) + '%'; bb.appendChild(m);
   }
   if (e.tag) e.tag.style.display = 'none';
-  bossEl.classList.remove('out', 'hit'); bossDraw();
+  bossEl.classList.remove('out', 'hit', 'time', 'warn'); bossDraw();
   document.body.removeAttribute('data-boss'); void bossEl.offsetWidth; document.body.setAttribute('data-boss', '');   // もう一度出すときも始めから
   return true;
 }
@@ -7906,10 +7906,28 @@ function bossHide() {
   BOSS.e = null; document.body.removeAttribute('data-boss'); bossEl.classList.remove('out', 'hit');
   return true;
 }
+// ゲージ（v12。2026-12-28。ドールハウスの「ぜんまい」＝残り時間）：ボスの棒と同じ場所と形で、金色。1つだけ出せる（ボスの棒とは入れかわる）
+// o：{ name 名前, get() 0〜1 の量, text() 名前の横の小さい文字, warn この割合より少なくなると赤く点めつ }
+function meterShow(o) {
+  if (!SOLO.run) { console.error('[solo.js] ゲージは1人用の回の中だけ出せます'); return false; }
+  if (!o || typeof o.get !== 'function') { console.error('[solo.js] ゲージには get（0〜1 を返す関数）がいります'); return false; }
+  Object.assign(BOSS, { e: { alive: true, max: 1, hp: 1, meter: o }, k: 1, trail: 1, hold: 0, deadT: 0, out: 0 });
+  bossEl.querySelector('b').textContent = String(o.name || ''); bossEl.querySelector('small').textContent = '';
+  for (const m of bossEl.querySelectorAll('.bm')) m.remove();
+  bossEl.classList.remove('out', 'hit', 'warn'); bossEl.classList.add('time'); meterTick(BOSS.e.meter);
+  document.body.setAttribute('data-boss', ''); return true;
+}
+function meterTick(o) {
+  const k = +o.get(); BOSS.k = BOSS.trail = clamp(isFinite(k) ? k : 0, 0, 1); bossDraw();
+  const el = bossEl.querySelector('small'), t = o.text ? String(o.text()) : ''; if (el.textContent !== t) el.textContent = t;
+  bossEl.classList.toggle('warn', BOSS.k < (o.warn || 0));
+}
+function meterHide() { return !!BOSS.e && !!BOSS.e.meter && bossHide(); }
 function bossDraw() { bossFill.style.width = (BOSS.k * 100) + '%'; bossTrail.style.width = (BOSS.trail * 100) + '%'; }
 // 毎コマ（updateLabels から）
 function bossTick(dt) {
   const e = BOSS.e; if (!e) return;
+  if (e.meter) { meterTick(e.meter); return; }
   if (!e.alive && e.hp > 0) { bossHide(); return; }   // 倒れずに消えた（e.remove()）
   const k = clamp(e.hp / e.max, 0, 1);
   if (k < BOSS.k - 1e-6) { BOSS.hold = BOSS_BAR.hold; bossEl.classList.remove('hit'); void bossEl.offsetWidth; bossEl.classList.add('hit'); }
@@ -7942,7 +7960,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 11,
+  v: 12,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -7993,7 +8011,9 @@ const PenGame = {
     get active() { return CINE.on; }, get left() { return CINE.on ? CINE.q.reduce((a, s) => a + s.t, CINE.cur ? Math.max(0, CINE.cur.t - CINE.t) : 0) : 0; },
   },
   // ボスの体力の棒（画面の上に名前と体力。1人用の回の中だけ。v5）：show(e, o) 出す・hide() 消す・enemy 出しているボス（なければ null）
-  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), get enemy() { return BOSS.e; } },
+  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), get enemy() { return BOSS.e && !BOSS.e.meter ? BOSS.e : null; } },
+  // ゲージ（残り時間など。ボスの棒と同じ場所。1人用の回の中だけ。v12）：show({ name, get() 0〜1, text() 横の文字, warn 赤くなる割合 })・hide()
+  meter: { show: soloOnly(o => meterShow(o), 'ゲージを出せません'), hide: () => meterHide() },
   // レーダーヘルメットがさがす物（鍵・宝箱など。v7）：add(mesh か {x, y, z})・remove(物)・clear()。visible が false の間はさがさない。root の子で名前が key で終わる物は、足さなくてもさがす
   radar: { add: soloOnly(o => { if (o && !RADAR.includes(o)) RADAR.push(o); return o; }, 'さがす物を足せません'), remove: o => { const i = RADAR.indexOf(o); if (i >= 0) RADAR.splice(i, 1); }, clear: () => { RADAR.length = 0; } },
   // 自分の HP を n 回復する（最大HPまで。紫の数字が出る。倒れているときは何もしない）。回復した量を返す（v3）
@@ -8059,7 +8079,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { SEE, CAMW, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ

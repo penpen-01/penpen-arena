@@ -458,6 +458,11 @@ body[data-boss] #boss{display:block;animation:bossin .5s ease-out both}
 #boss .bb i{position:absolute;left:0;top:0;bottom:0;width:100%}
 #boss .bt{background:#fff2c4}
 #boss .bf{background:linear-gradient(#ff8a5c,#d8322a 55%,#a81f1f)}
+#boss.time{box-sizing:border-box;padding:2px 8px 6px;border-radius:9px;background:#16244ed9;box-shadow:0 0 0 2px #f2b83c}#boss.time .bn{padding:0 2px 1px}#boss.time .bn small{font-size:13px}
+#boss.time .bf{background:linear-gradient(#ffe58a,#f2b83c 55%,#c98412)}
+#boss.warn .bf{background:linear-gradient(#ff8a5c,#d8322a 55%,#a81f1f)}
+#boss.warn .bn b,#boss.warn .bn small{animation:metwarn .5s steps(2,jump-none) infinite}
+@keyframes metwarn{from{color:#fff}to{color:#ff6a5a}}
 #boss .bm{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#000c}
 #boss.hit .bb{animation:bosshit .18s ease-out}
 @keyframes bosshit{from{border-color:#ffe36a;box-shadow:0 0 0 1px #000a,0 0 10px #ffe36a}}
