@@ -128,8 +128,9 @@ window.PenLoot = (() => {
 
     // ----- 宝箱 -----
     const geoN = chestGeo(T,false), geoG = chestGeo(T,true), cm = G.util.toonMat(0xffffff,{ vcol:true, shade:0x9a86b0, gloss:.55 });
-    const beamT = tex(8,64,(c,w,h) => { const g = c.createLinearGradient(0,0,0,h); g.addColorStop(0,'rgba(255,240,170,0)'); g.addColorStop(1,'rgba(255,240,170,.85)'); c.fillStyle = g; c.fillRect(0,0,w,h); });
-    const beam = new T.Mesh(new T.CylinderGeometry(1.25,.5,3.4,16,1,true),new T.MeshBasicMaterial({ map:beamT, transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending, fog:false })); beam.visible = false; root.add(beam);
+    // 光の柱：下が明るく、上へ消える（点の色。足し算の合成なので黒＝見えない。模様の絵は使わない）
+    const beamG = new T.CylinderGeometry(1.25,.5,3.4,16,4,true), bc = []; for (let i=0; i<beamG.attributes.position.count; i++) { const k = .85*(.5-beamG.attributes.position.getY(i)/3.4); bc.push(k,k*.93,k*.62); } beamG.setAttribute('color',new T.Float32BufferAttribute(bc,3));
+    const beam = new T.Mesh(beamG,new T.MeshBasicMaterial({ vertexColors:true, transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending, fog:false })); beam.visible = false; root.add(beam);
     const ice = new T.Group(), cube = new T.Mesh(new T.BoxGeometry(.9,.9,.9),M(0x9fe3ff,{ transparent:true, opacity:.42, roughness:.15, emissive:0x2a6f8f, depthWrite:false })), art = new T.Sprite(new T.SpriteMaterial({ transparent:true, depthWrite:false, fog:false })); art.renderOrder = 3; ice.add(cube,art); ice.visible = false; root.add(ice);
     const loader = new T.TextureLoader(), pics = {}; const pic = id => pics[id] || (texs.push(pics[id] = loader.load(L.img(id))),pics[id]);
     // o：{ x, y, z, yaw（前の向き。0 が +x）, gold, item（決まった冷凍アイテム）, min（いちばん下のレア度）, p（アイテムが出る割合）, peso, radius, hidden（reveal まで開かない）, name, say }

@@ -5204,16 +5204,16 @@ function seeSet(on) {
 // 透かす形も先に作っておく（初めて透けるときに止まらないように）
 function seeWarm() { seeSet(true); renderer.compile(scene, camera); seeSet(false); }
 function seeTick(dt, me) {
-  const c = me.pos.clone(); c.y += SEE.top; let hid = false;
+  const c = me.pos.clone(); c.y += SEE.top; let hid = false; const sk = cam.sk > .05 ? 1 : 0;   // 滑り台は、滑っている間だけ「かくす物」に数えない
   if (me.alive) {
     const rx = Math.cos(cam.yaw) * .3, rz = -Math.sin(cam.yaw) * .3;
     for (const [s, y] of [[0, 0], [0, .55], [0, -.45], [1, 0], [-1, 0]]) {
       const a = V3(c.x + rx * s, c.y + y, c.z + rz * s), d = camera.position.clone().sub(a), L = d.length();
-      if (L > .5 && segHit(a, d.divideScalar(L), L, 1) < L - .02) { hid = true; break; }
+      if (L > .5 && segHit(a, d.divideScalar(L), L, sk) < L - .02) { hid = true; break; }
     }
   }
   // ロックした敵も：自分からは見えるのに、カメラからは体のまん中も上も見えないとき、敵のまわりをぬく
-  const e = lockT, m = e && midOf(e, .9), hid2 = !!e && e.alive && me === player && !lockHid && lockHidden(e, camera.position);
+  const e = lockT, m = e && midOf(e, .9), hid2 = !!e && e.alive && me === player && !lockHid && lockHidden(e, camera.position, sk);
   if (e) SEE.q = V3(e.pos.x, m, e.pos.z);
   SEE.k = clamp(SEE.k + (hid ? SEE.in : -SEE.out) * dt, 0, 1); SEE.k2 = clamp((SEE.k2 || 0) + (hid2 ? SEE.in : -SEE.out) * dt, 0, 1); seeSet(SEE.k > 0 || SEE.k2 > 0); if (!SEE.on) return;
   camera.updateMatrixWorld(); const V = camera.matrixWorldInverse, U = SEE.u;
@@ -5250,9 +5250,9 @@ function slideCamera(dt, me, tgt) {
 // ④ それでも物にかくれたら、敵のまわりを透かす（SEE の2つ目の丸）
 // BCAM：big この高さから効き始めて、2つ目で全部効く（大将 3.2m は半分くらい）・dist うしろの距離・pitch 見下ろす角・fov 広げる画角・top/bot 敵のてっぺん/自分の足を、画角の半分のどこまでに入れるか・rate 入る/もどる速さ
 const BCAM = { big: [2.4, 4.2], dist: 8.2, pitch: .5, fov: 10, top: .6, bot: .54, rate: 2.5 };
-// LCAM：yaw 回りこむ角・cost 1ラジアン回りこむのは何m分の損か・hid 敵が見えないのは何m分の損か・keep 今の角のままなら得・move 今の角から1ラジアン動かすのは何m分の損か・flip 反対がわへ回りなおすのは何m分の損か（行ったり来たりすると酔うため）・every 考える間かく・hold 一度変えたら、もどすまで待つ秒・turn 回りこむ速さ（1秒に。ラジアン）
+// LCAM：lag 遅れてついてくる分を、この角まで数える・yaw 回りこむ角・cost 1ラジアン回りこむのは何m分の損か・hid 敵が見えないのは何m分の損か・keep 今の角のままなら得・move 今の角から1ラジアン動かすのは何m分の損か・flip 反対がわへ回りなおすのは何m分の損か（行ったり来たりすると酔うため）・every 考える間かく・hold 一度変えたら、もどすまで待つ秒・turn 回りこむ速さ（1秒に。ラジアン）
 //   top/bot/side 敵の上のはし・自分の足・左右を、画角の半分のどこまでに入れるか・rate 向きを変える速さ
-const LCAM = { yaw: [0, .4, -.4, .8, -.8, 1.15, -1.15], cost: 1.2, hid: 5, keep: 1, move: .8, flip: 2.5, every: .1, hold: 1, turn: 2.2, top: .66, bot: .8, side: .66, rate: 7 };
+const LCAM = { yaw: [0, .4, -.4, .8, -.8, 1.15, -1.15], cost: 1.2, hid: 5, keep: 1, move: .8, flip: 2.5, every: .1, hold: 1, turn: 2.2, top: .66, bot: .8, side: .66, rate: 7, lag: .5 };
 // 大きい敵にロックしている度合い（0〜1）
 function bossCam(dt, me) {
   const e = lockT, h = e && e.foe && e.alive && me === player && me.alive && mode === 'solo' ? e.h : 0, want = clamp((h - BCAM.big[0]) / (BCAM.big[1] - BCAM.big[0]), 0, 1);
@@ -5271,6 +5271,8 @@ function lockBehind(me, e, p) {
 function lockView(dt, me, base, pt) {
   if ((cam.lh = (cam.lh || 0) - dt) > 0 && cam.lv === lockT) return; cam.lh = LCAM.every; const fresh = cam.lv !== lockT; cam.lv = lockT;
   const e = lockT, Y = Math.atan2(e.pos.x - me.pos.x, e.pos.z - me.pos.z) + (CAM.lockYaw || 0), L = cam.dist;
+  // 敵のまわりを走っている間、カメラは狙いの向きに遅れてついてくる。その遅れ（lag）の分だけずれた所でも、自分の体が敵の前に来ないかを見る（2026-12-31。低い角のとき、体で敵がかくれ続けた）
+  const lag = clamp(angDiff(Y + (cam.lys || 0), cam.yaw), -LCAM.lag, LCAM.lag), late = (off) => { const c = Math.cos(lag), s = Math.sin(lag); return V3(base.x + off.x * c + off.z * s, base.y + off.y, base.z + off.z * c - off.x * s); };
   // min より点が高くなりえない角は、光線をとばさずに落とす（重さのため）
   const tryAt = (yo, po, min = -1e9) => {
     const y = Y + yo, p = clamp(pt + po, Math.min(pt, CAMW.pmin), Math.max(pt, CAM.pmax)), off = V3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)).multiplyScalar(L).add(V3(-Math.cos(y), 0, Math.sin(y)).multiplyScalar(cam.side)), ol = off.length();
@@ -5278,7 +5280,7 @@ function lockView(dt, me, base, pt) {
     const add = (now ? LCAM.keep : 0) - Math.abs(yo) * LCAM.cost - Math.abs(p - pt) * CAMW.cost - Math.abs(yo - (cam.ly || 0)) * LCAM.move - (yo * (cam.ly || cam.lp || 0) < 0 ? LCAM.flip : 0);
     if (ol + add + LCAM.hid <= min) return null;
     const room = Math.min(camRoom(base, off), ol); if (room + add + LCAM.hid <= min) return null;
-    const q = base.clone().addScaledVector(off, room / ol), see = !lockBehind(me, e, q) && !lockHidden(e, q, 2, room <= CAMW.min + .01 ? 1 : .05), close = Math.max(0, xr(e) + 2.5 - Math.hypot(q.x - e.pos.x, q.z - e.pos.z));
+    const q = base.clone().addScaledVector(off, room / ol), see = !lockBehind(me, e, q) && !lockBehind(me, e, late(off.multiplyScalar(room / ol))) && !lockHidden(e, q, 2, room <= CAMW.min + .01 ? 1 : .05), close = Math.max(0, xr(e) + 2.5 - Math.hypot(q.x - e.pos.x, q.z - e.pos.z));
     return { yo, po: p - pt, see, good: see && room >= CAMW.tight * L, s: room + add + (see ? LCAM.hid : 0) - close * 2 };
   };
   let b = tryAt(0, 0);

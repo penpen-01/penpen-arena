@@ -59,7 +59,7 @@ if (require.main === module) room(async (page, ok) => {
       // 区間3の外へ → 始めへもどる
       p.set(-18.5, 22.4, 45); __step(1); R.cogsLow = 99; wait(() => { R.cogsLow = Math.min(R.cogsLow, p.y); return P.ground; }); R.cogs = at(p); R.toast = document.querySelector('#toast')?.textContent;
       // 番人の戦いの前の屋上から → ふつうに床まで落ちる
-      P = __start(-26, 63, 30); T = __tower(); p = P.pos; wait(() => P.ground); __step(1); p.set(-14, 30, 66); __step(1); wait(() => P.ground); R.free = at(p);
+      P = __start(-26, 63, 30); T = __tower(); p = P.pos; wait(() => P.ground); __step(1); { const z = [52, 48, 56, 44, 60, 40].find(z => G.col.groundAt(-14, z, 30) < .1); p.set(-14, 30, z); } __step(1); wait(() => P.ground); R.free = at(p);
       // 戦いの間の屋上から → 屋上の口へ。戦いは続く
       P = __start(-26, 63, 30); T = __tower(); p = P.pos; wait(() => P.ground); p.set(-31, 30, 64); wait(() => T.busy); for (let i = 0; i < 5; i++) __step(1); R.fight = T.busy; T.boss.data.clear(); p.set(-19, 30, 72); __step(1); R.topLow = 99; wait(() => { R.topLow = Math.min(R.topLow, p.y); return P.ground; }); R.top = at(p); R.still = T.busy; R.boss = T.boss.alive;
       // 戦いの間は、ほかの敵が眠る・区間3は片づく

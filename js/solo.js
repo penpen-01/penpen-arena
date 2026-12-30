@@ -382,7 +382,7 @@
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
         farBodies(G, tex, [soldier, gear, gunner]);
-        rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
+        rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest], tex);
         keys = buildKeys(G);
         tower = buildTower(G, materials, { tex, soldier, rand: random(seed ^ 0x6c2) });
         calls = buildCalls(G, soldier, gear, gunner, random(seed ^ 0xca11), squads); camps = buildCamps(G, soldier, gear, gunner, random(seed ^ 0x51f0), squads); G.solo.root.userData.camps = camps;
@@ -1491,7 +1491,42 @@
       } };
   }
 
-  function buildHideouts(G,soldier,gear,gunner,rand,squads,outside) {
+  // ベッドの下の ひみつきち（2026-12-31。前は茶色い壁だけだった）：クレヨンの落書き・色の電球・懐中電灯・クッションと本。近くにいるときだけ描く
+  function denArt(G,toys,under,tex) {
+    const T = G.THREE, { x,w,north,h } = under, W = 1024, H = 420, { box } = toys, east = x+w;
+    const map = tex(W,H,c => {
+      c.clearRect(0,0,W,H); c.lineCap = c.lineJoin = 'round';
+      // クレヨン：同じ線を少しずらして3回かき、ざらっとさせる
+      const pen = (color,wide,draw) => { c.strokeStyle = c.fillStyle = color; for (let i=0; i<3; i++) { c.globalAlpha = .55; c.lineWidth = wide*(1-.22*i); c.save(); c.translate(Math.sin(i*2.1)*1.6,Math.cos(i*1.7)*1.6); c.beginPath(); draw(c); c.stroke(); c.restore(); } c.globalAlpha = 1; };
+      const line = (...p) => q => p.forEach(([u,v],i) => i ? q.lineTo(u,v) : q.moveTo(u,v)), ring = (u,v,r,k = 1) => q => { q.moveTo(u+r,v); q.ellipse(u,v,r,r*k,0,0,2*PI); };
+      // ペンペン：まるい体・ツノ2本・くちばし・おなかの王冠
+      const pen2 = (u,v,r,body) => { pen(body,7,ring(u,v,r,1.12)); pen('#ffd34d',7,line([u-r*.62,v-r*.95],[u-r*.95,v-r*1.75],[u-r*.2,v-r*1.12])); pen('#ffd34d',7,line([u+r*.62,v-r*.95],[u+r*.95,v-r*1.75],[u+r*.2,v-r*1.12])); for (const k of [-1,1]) pen('#ffffff',6,ring(u+k*r*.36,v-r*.35,3.5)); pen('#ff9c3a',6,line([u-r*.16,v-r*.12],[u,v+r*.1],[u+r*.16,v-r*.12],[u-r*.16,v-r*.12])); pen('#ffd34d',5,line([u-r*.3,v+r*.7],[u-r*.36,v+r*.38],[u-r*.12,v+r*.54],[u,v+r*.32],[u+r*.12,v+r*.54],[u+r*.36,v+r*.38],[u+r*.3,v+r*.7],[u-r*.3,v+r*.7])); pen('#ff9c3a',6,line([u-r*.5,v+r*1.3],[u-r*.3,v+r*1.12])); pen('#ff9c3a',6,line([u+r*.5,v+r*1.3],[u+r*.3,v+r*1.12])); };
+      pen2(170,290,58,'#fff3dc'); pen2(300,316,42,'#9fdcff'); pen2(388,330,32,'#ffb3c8');
+      pen('#ffe15a',8,ring(82,86,36)); for (let i=0; i<10; i++) { const a = i*PI/5; pen('#ffe15a',7,line([82+48*Math.cos(a),86+48*Math.sin(a)],[82+66*Math.cos(a),86+66*Math.sin(a)])); }
+      // おしろ・ロケット・ほし
+      pen('#ff8f6b',7,line([520,378],[520,268],[540,268],[540,286],[562,286],[562,268],[584,268],[584,286],[606,286],[606,268],[626,268],[626,378],[520,378])); pen('#7fe0a4',7,line([556,378],[556,340],[590,340],[590,378])); pen('#ff6b7d',7,line([573,266],[573,214],[610,228],[573,240]));
+      pen('#8fd0ff',7,line([736,300],[736,200],[762,150],[788,200],[788,300],[736,300])); pen('#ff6b7d',7,line([736,262],[706,310],[736,300])); pen('#ff6b7d',7,line([788,262],[818,310],[788,300])); pen('#ffffff',6,ring(762,222,13)); for (const [u,l] of [[746,34],[762,54],[778,34]]) pen('#ffb03a',7,line([u,312],[u,312+l]));
+      for (const [u,v,r,color] of [[440,84,24,'#ffe15a'],[660,120,18,'#9fdcff'],[880,96,26,'#ffb3c8'],[700,60,13,'#ffe15a'],[236,170,15,'#7fe0a4'],[850,214,16,'#ffe15a']]) pen(color,6,q => { for (let i=0; i<=10; i++) { const a = i*PI/5, s = i%2 ? r*.45 : r; q[i ? 'lineTo' : 'moveTo'](u+s*Math.sin(a),v-s*Math.cos(a)); } });
+      c.textAlign = 'center'; c.font = '900 74px '+FONT; c.lineWidth = 3; for (const [i,t] of [...'ひみつきち'].entries()) { c.save(); c.translate(214+i*74,108+7*Math.sin(i*1.9)); c.rotate(.09*Math.sin(i*2.3)); c.fillStyle = ['#ffd34d','#ff9c9c','#8fe8b0','#9fdcff','#ffc2e0'][i]; c.fillText(t,0,0); c.restore(); }
+      pen('#ffe15a',10,line([868,330],[976,330])); pen('#ffe15a',10,line([944,300],[978,330],[944,360]));   // 宝箱は右のおく
+    });
+    const art = new T.Mesh(new T.PlaneGeometry(w-.2,(w-.2)*H/W),new T.MeshBasicMaterial({ map, transparent:true, depthWrite:false, opacity:.92 })); art.name = 'den-art'; art.position.set(x+w/2,h/2+.02,north+.05); toys.group.add(art);
+    // 色の電球のひも：北と西の壁の上
+    const glow = new T.MeshBasicMaterial({ color:0xffffff }), COL = [0xffd75a,0xff7a6b,0x6be0a0,0x7cc4ff], wire = 0x20304a; let n = 0;
+    const string = (ax,az,bx,bz,k) => { const L = Math.hypot(bx-ax,bz-az)/k, yaw = Math.atan2(-(bz-az),bx-ax); for (let i=0; i<k; i++) for (let j=0; j<3; j++) { const t = (i+(j+.5)/3)/k, s = Math.sin(PI*(j+.5)/3), y = h-.22-.36*s, u = ax+(bx-ax)*t, v = az+(bz-az)*t; box(u,y,v,L/3+.03,.035,.035,wire,yaw); box(u,y-.17,v,.2,.26,.2,COL[n++%4],.6,glow); } };
+    string(x+.2,north+.16,east-.2,north+.16,5); string(x+.16,15.6,x+.16,north+.3,4);
+    // 懐中電灯：床に置いて、宝箱の方を照らす
+    const beam = new T.Mesh(new T.CylinderGeometry(1.5,.24,6.4,18,1,true).rotateZ(-PI/2).translate(3.2,0,0),new T.MeshBasicMaterial({ color:0xffe9a0, transparent:true, opacity:.13, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending })); beam.name = 'den-beam'; beam.position.set(63.35,.42,7); beam.rotation.set(0,-.02,.13); toys.group.add(beam);
+    const pool = new T.Mesh(new T.CircleGeometry(1.7,24).rotateX(-PI/2).scale(1.55,1,.8),new T.MeshBasicMaterial({ color:0xffe08a, transparent:true, opacity:.16, depthWrite:false, blending:T.AdditiveBlending })); pool.position.set(70.2,.05,7.3); toys.group.add(pool);
+    box(62.5,.36,7,1.3,.4,.4,0xe0503f,0,undefined,true,.1); box(63.2,.42,7,.3,.62,.62,0x2c3a5e,0,undefined,true,.1); box(63.36,.44,7,.06,.5,.5,0xfff3c0,0,glow,false,.1);
+    // ついたてに貼った紙
+    for (const [u,v,a,b,color,tilt] of [[69.6,1.9,1.1,1.4,0xfdf3d8,.06],[71.3,2.2,1.3,.95,0xffd98a,-.05],[72.9,1.7,1,1.3,0xbfe6ff,.04],[71.5,1,1.1,.8,0xffc2c8,.08]]) { box(u,v,12.03,a,b,.03,color,0,undefined,false,tilt); box(u,v+b/2,12.075,.36,.13,.05,0xc9a05a,0,undefined,false,tilt); for (let i=0; i<3; i++) box(u-.04*i,v+b*(.18-.2*i),12.055,a*(.66-.12*i),.05,.02,0x5b6a8c,0,undefined,false,tilt); }
+    // クッション・積んだ本・開いたまんが
+    box(70.2,.2,9.6,1.9,.4,1.7,0xd8505a,.3,undefined,true); box(70.2,.42,9.6,1.3,.12,1.1,0xf08a7a,.3); box(63,.2,10.6,1.8,.4,1.7,0x3f9fb0,-.35,undefined,true); box(63,.42,10.6,1.2,.12,1.1,0x7fd0cc,-.35);
+    for (const [i,color] of [0x2f7f6a,0xe0a63a,0x365fae].entries()) { box(62.2+.06*i,.17+.32*i,13.6,1.5,.3,1.05,color,.18*i-.1,undefined,!i); box(62.26+.06*i,.17+.32*i,13.62,1.44,.2,1.09,0xf6ead0,.18*i-.1); }
+    for (const k of [-1,1]) box(66.4+k*.44,.1,13.2,.86,.05,1.2,0xfdf6e4,0,undefined,false,k*.12); for (const [u,v,color] of [[-.44,-.3,0x9fd6ff],[-.44,.28,0xffd98a],[.44,-.02,0xffb6b0]]) box(66.4+u,.14,13.2+v,.62,.03,.44,color,0,undefined,false,Math.sign(u)*.12);
+  }
+  function buildHideouts(G,soldier,gear,gunner,rand,squads,outside,tex) {
     const T = G.THREE, { base,bed } = MAP, { under } = bed;
     function room(name,chest) {
       const group = new T.Group();
@@ -1521,6 +1556,7 @@
     for (let j=0; j<8; j++) box(3.46,4.4,-1.1,.05,.12,1.54,0xfbc233,0,undefined,false,j*PI/8);
     fort.finish();
 
+    denArt(G,toys,under,tex);
     // 片方の靴下、転がったビー玉、ほこりと積み木。
     const sock = [66.6,9.2];
     toys.box(sock[0],.046,sock[1]+.75,.9,.09,1.85,0x328cac);
