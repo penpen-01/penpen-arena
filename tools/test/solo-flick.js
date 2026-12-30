@@ -7,7 +7,7 @@ room(async (page, ok) => {
   const r = await page.evaluate(deep => {
     const G = PenGame, T = G.THREE; __start(64, 18); const root = G.solo.root; G.enemy.clear(); __step(3); __loot().items.length = 0; __step(1);
     // 近くだけ描く物も出す（遠くの形の代わりになる物は のぞく）
-    const skip = /^(doll-far|loot|coins|beam|marble|warning|.*-far)$/, foe = new Set(); for (const e of G.enemy.list) e.mesh?.traverse(m => foe.add(m)); for (const g of root.children) if (!/^$|loot/.test(g.name)) g.visible = true; G.player.p.root.traverse(m => foe.add(m));
+    const skip = /^(doll-far|loot|coins|beam|marble|warning|glint|.*-far)$/, foe = new Set(); for (const e of G.enemy.list) e.mesh?.traverse(m => foe.add(m)); for (const g of root.children) if (!/^$|loot/.test(g.name)) g.visible = true; G.player.p.root.traverse(m => foe.add(m));
     root.updateMatrixWorld(true); const V = [], N = [], C = [], D = [], M = [], X = new T.Matrix4(), Q = new T.Matrix4(), c = new T.Color(), a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3(), n = new T.Vector3(), u = new T.Vector3();
     root.traverse(m => {
       if (!m.isMesh || m.userData.ol || foe.has(m) || skip.test(m.name) || /laser|mark|glow|beam|wave/.test(m.name)) return; for (let q = m; q; q = q.parent) if (!q.visible || skip.test(q.name)) return;

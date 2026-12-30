@@ -7,7 +7,7 @@
     desk: { x: 0, z: 0, scale: 1, top: 12, fog: [62, 142], soldiersPerGroup: [2, 3] }, // 46×26 を等倍で伸縮、兵は2組
     spawn: { x: -15, z: 1, yaw: 1.64 }, // 天板の図面上
     ramp: { x: -16.5, w: 3.2, length: 22, thick: .32 }, // 机の前端から。length は水平距離
-    floor: { x: 22, z: 43, w: 136, d: 114, fog: [56, 136], gears: [2, 3], soldiers: [2, 3] },
+    floor: { x: 22, z: 43, w: 136, d: 114, fog: [56, 136] },
     // 床の図面。広場の中心と、[種類, 中心x, 中心z, 幅, 奥行き, 高さ, 回転(度)]。
     // 高さ 2.4〜3.2 の物にはよじ登れる縁を付ける。山だけ末尾に表紙の色。
     districts: {
@@ -87,7 +87,7 @@
         ['ダンプ',54.7,57.5,3,5,2,90], ['ブロック',49.5,62.5,3,6,4.1], ['ブロック',46.9,62.5,2.2,2.2,1.7],   // 大ボスの壁にくっつける（すき間を作らない）
       ] },
     },
-    maze: { gears: [2, 3], soldiers: [2, 3], gunners: [3, 3], active: 10, range: 45 },
+    maze: { active: 10, range: 45 },
     // ビー玉の塔（2026-12-28。本棚をやめて入れかえた。docs/next.md の D）。下から、区間1 ビー玉の坂（床〜10.2m）→ はしご → 区間2 クレーンゲーム（13.6〜22m）→
     // 区間3 はぐるま（塔の東の外がわ。22〜30m）→ 屋上（30m）の番人 けしごむ砲兵長 → かぎ。hole は区間2の床の穴 [u0,u1,v0,v1]（はしごの口）。
     // terrace・deck：屋上から東へ張り出す床（w は幅、z は始めと終わり）。wake より近いと玉が転がりはじめ、reach より遠いと止まる
@@ -97,11 +97,52 @@
       keeper:{ area:[-46,-28,60,78], at:[-38,73], door:[60.6,67.4], gate:[-41,-37], rail:1.15, reset:20 },
       // 砲兵長が玉を落とすパイプ（屋上 → 区間1の玉の家）。time は落ちる秒
       pipe:{ x:-42.45, z:80.05, r:1.42, top:31, low:11.65, time:1.2 } },
-    // 拾う物の置き場所（2026-12-31）。food は [種類, x, y, z]（heal 緑のハートグミ 20・big 大きいハートグミ 50・sta ラムネ・atk とうがらしグミ）
+    // たむろ（2026-12-31 作者「敵の数や床の道中の敵の配置強さ」）：床の敵は ばらばらに1体ずつではなく、組でいる。list は [種類, 右, 奥]（d ダンボール兵・D 大きいダンボール兵・z ゼンマイ・k けしごむ砲兵）。
+    // at は立つ所の候補（回ごとに1つ）。全員たおすと、prize なら宝箱が落ちてくる（buildChest の中身）、なければコイン。floor は床に下りたとき・maze は部屋のまん中へ進んだときに出る
+    camps: { pay: 25, fall: .55,
+      floor: [
+        { name:'grove', at:[[-11,49.6],[-11.4,50.4]], list:[['d',-1.2,0],['d',1.2,0],['z',0,2.4]] },   // 広場
+        { name:'tower', at:[[-27,35],[-27,32.4]], list:[['z',0,0],['d',1.8,.8]] },                      // 塔への道
+        { name:'pines', at:[[-14.6,60],[-1.4,51.4]], list:[['d',0,0],['z',-1.4,1]] },                    // 南の木立
+        { name:'gate', at:[[0,31.4],[-5,32]], list:[['z',0,0]] },                                        // 線路のそば
+        { name:'desk', at:[[-15.4,1.4]], list:[['D',0,0],['k',-2.6,-3.4],['k',2.6,-3.4]], prize:{ p:1, min:1, yaw:-Math.PI/2 } },   // 机の下のおく
+      ],
+      maze: [
+        { name:'town', at:[[47.6,9.6]], list:[['D',0,0],['d',-1.9,1.4],['d',1.9,1.4]], prize:{ p:.8, yaw:-Math.PI/2 } },
+        { name:'site', at:[[55,43],[55.6,42]], list:[['z',-1.4,0],['z',1.4,0],['k',0,2.8]] },
+        { name:'studio', at:[[31,84.6],[30.4,85.4]], list:[['z',-1.2,0],['d',1.2,0],['k',3.6,5]] },
+        { name:'books', at:[[-6,80.4]], list:[['D',0,0],['k',-2,2.8],['k',2.4,2.6]], prize:{ p:.8, yaw:-Math.PI/2 } },
+        { name:'front', at:[[42.4,86],[40,84.6]], list:[['d',0,-1.2],['d',0,1.2]] },
+        { name:'station', at:[[9,87],[4,77]], list:[['k',0,0],['d',-1.6,-1]] },
+        { name:'tent', at:[[-24,84],[-23,83]], list:[['z',0,0],['d',-1.6,.8]] },
+      ],
+      big: { name:'おおきい ダンボール兵', scale:1.5, r:.8, h:2.2, hp:90, weight:2.4, speed:2.5, tell:.75, hit:{ r:2.8, arc:55, dmg:14, kb:6.5 }, drop:{ peso:40, food:'heal' } } },
+    // 拾う物の置き場所（2026-12-31）。food は [種類, x, y, z]（heal 緑のハートグミ 20・big 大きいハートグミ 50・sta ラムネ・atk とうがらしグミ。y は床をさがし始める高さ）。
+    // コインは「行ってほしい所へ導く」パンくず。看板のかわり。やりすぎない：道は1本につき 4〜9枚、つづきは自分で見つけてもらう。銀貨は、少しこわい所・登った先
     loot: {
-      food: [['big',-25.3,30,66.7],['big',69,13,30.4],['big',49.8,0,89.1],['big',49.8,0,81.5]],
+      food: [['big',-25.3,30,66.7],['big',69,13,30.4],['big',49.8,0,89.1],['big',49.8,0,81.5],
+        ['heal',-18.5,2.2,47],['heal',-25.7,2.2,20],['heal',52.7,2.2,17],['heal',20.6,2.2,86],['heal',4,1.8,97.5],['heal',61.5,2,43],['heal',-40,17.5,14],['heal',14.4,6.5,48],
+        ['sta',-21,0,40],['sta',68.6,9.2,25],['atk',58.6,0,12.4],['atk',-31.6,0,83]],
       coins: [
-        L => L.row([[26.1,0,52.6],[26.1,0,45.9]],1.12,0),   // 中庭 → ひみつの部屋の のれんの下
+        L => L.row([[26.1,0,52.6],[26.1,0,45.9]],1.12,0),                                    // 中庭 → ひみつの部屋の のれんの下
+        L => L.row([[-16.5,13,16],[-16.5,13,32]],2),                                          // じょうぎの坂
+        L => L.row([[-20.4,0,36.6],[-27,0,37.6],[-32.6,0,33.4]],2.3),                         // → ビー玉の塔の入口
+        L => L.row([[-7.4,0,49.6],[-1.4,0,49.4],[1,0,46],[5.6,0,46]],2.1),                    // 広場 → お城の西の門
+        L => L.row([[-24,0,14],[-23.6,0,8],[-19.4,0,4.6]],2.4),                               // → 机の下のおく
+        L => L.row([[10.6,0,1.2],[5.4,0,2]],1.7),                                             // → 机の下の ひみつ基地
+        L => L.arc([45.9,0,20],[45.9,0,27.4],2.6,5),                                        // 車を跳びこえる
+        L => L.row([[61,0,23],[66.4,0,22],[66.4,0,16.5]],2.1),                                // → ベッドの下
+        L => L.row([[59.4,0,46],[65.6,0,45.6]],1.6),                                          // → タンスの ひきだし
+        L => L.row([[23,0,69.8],[23,0,79],[29,0,81.6]],2.4),                                  // 街 → 工場
+        L => L.row([[-20,0,94],[-24.8,0,92.4]],1.7),                                          // → テント
+        L => L.row([[-31.4,0,13.6],[-29.6,0,10.6]],1.6),                                      // → ドールハウスのドア
+        // 登った先：本の階段（2.7 → 4.9 → 7m）・積み木の階段（1.4 → 2.5 → 4.5m）
+        L => { L.coin(0,-16,3.2,89.8); L.coin(1,-16,5.4,86); L.coin(2,-15,7.5,81); L.coin(0,51,2,36.5); L.coin(0,48,3,40); for (const v of [-1,0,1]) L.coin(1,48,5,36.5+v); L.coin(1,2,3.6,82.4); },
+        // 塔：坂の くぼみ（かくれる所）に銀貨・はしごの下
+        L => { for (const [k,q,v] of [[0,1,0],[0,1,7.6],[1,-1,7.6],[2,1,0],[2,-1,7.6]]) { const u = MARBLE.x[k]+q*(MARBLE.road/2+MARBLE.niche.d*.5), h = MARBLE.rise*(k+((k===1 ? -v : v)+MARBLE.half)/(2*MARBLE.half)); L.coin(1,MAP.tower.x-MARBLE.w/2+u,h+.5,MAP.tower.z+v); } },
+        // タンス：北の乗り場・かざり棚の上・ベッドのトランポリン・お城の城壁
+        L => L.row([[69.4,9.2,24.6],[69.4,9.2,31]],1.6), L => L.row([[-42,17.4,13],[-42,17.4,15.6]],1.3), L => L.row([[-42,22.4,24],[-42,22.4,31]],1.7),
+        L => { for (const y of [12.2,13.6,15]) L.coin(1,80,y,3.5,{ ground:false }); }, L => L.row([[86.4,14.4,1.5],[86.4,14.4,6]],1.5), L => L.row([[16,6.4,42.4],[16,6.4,51.6]],2.3),
       ],
     },
     keys: [
@@ -112,7 +153,7 @@
     // 鍵を1本取るたびに、床へ来る敵の組（2026-12-31）。まだ取っていない鍵の入口（name ごと）へ first、2本目のあとは second、3本そろったら門の前（gate）へ last。
     // 組は [種類, 右, 奥]（種類：d ダンボール兵・z ゼンマイ・k けしごむ砲兵。奥＝入口に近い方）。far：自分がこれより近い間は出さない（目の前にわかない）
     calls: { far: 24, wait: 2.2, at: { tower: [-31.5,40,0], castle: [-6,51.5,1.57], dresser: [55,43,1.57], gate: [42,85,1.57] },
-      first: [['d',0,0],['k',.8,3]], second: [['d',-1.4,0],['d',1.4,0],['z',0,3]], last: [['d',-2,0],['d',2,0],['k',-3,3.4],['k',3,3.4]] },
+      first: [['d',0,0],['k',.8,3]], second: [['D',0,0],['d',0,2.6],['z',0,-2.4]], last: [['D',-2,0],['D',2,0],['k',-3,3.4],['k',3,3.4]] },
     cage: { size: 2.6, lift: .8 },   // かぎの鳥かご：大きさと、上がる秒
     // ドールハウス（2026-12-28。前は ただのピンクの箱「カラーボックス」。中の遊びは DOLLS と buildDollhouse）。屋上 12m へは、下のドアから入ってクリアしたときだけ着く（2026-12-30 作者。机からの橋と、始めからあるはしごはなくした）。
     // gaps：屋上の柵の切れ目（家の図面の座標。east は v＝はしご・south は u＝本の道への板）。gift：遊び終わると屋上に出る宝箱（u,v）。
@@ -275,7 +316,7 @@
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
     let tent, drums, left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
-    let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls;
+    let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls, camps;
     let nest, roster = [], shades = [];
     // 影は自分のまわり（本体の影の広さ 約30m）にしか出ない。それより遠い区画は、影を作る計算を休ませる
     const SHADE = 34;
@@ -318,7 +359,7 @@
         rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
         keys = buildKeys(G);
         tower = buildTower(G, materials, { tex, soldier, rand: random(seed ^ 0x6c2) });
-        calls = buildCalls(G, soldier, gear, gunner, random(seed ^ 0xca11), squads);
+        calls = buildCalls(G, soldier, gear, gunner, random(seed ^ 0xca11), squads); camps = buildCamps(G, soldier, gear, gunner, random(seed ^ 0x51f0), squads); G.solo.root.userData.camps = camps;
         doll = buildDollhouse(G, { x:MAP.cubby.x, z:MAP.cubby.z }, { rand: random(seed ^ 0xd011), room: MAP.cubby });
         doll.group.userData.doll = doll;   // テストから見る
         garrison = buildGarrison(G, castle, soldier, gunner, random(seed ^ 0x6c3));
@@ -391,13 +432,13 @@
           marker.visible = false;
           area = 'floor';
           keys.show();
-          floorEnemies(G, soldier, gear, random(seed ^ 0x51f0), squads);
+          camps.deploy('floor');
           G.solo.top = 'へやを たんけんしよう';
         }
         if (area === 'floor') {
           if (!deployed && (p.z >= FLOOR.Z(54) || p.x >= FLOOR.X(1))) {
             deployed = true;
-            mazeEnemies(G, soldier, gear, gunner, random(seed ^ 0x39ab), squads);
+            camps.deploy('maze'); castleEnemies(G, soldier, gear, gunner, random(seed ^ 0x39ab), squads);
           }
           if (!upWest && p.x <= MAP.cubby.x + MAP.cubby.w / 2 && p.y >= MAP.cubby.h) {
             upWest = true;
@@ -421,7 +462,7 @@
             p.set(GATE.x-4,0,GATE.z); G.player.vy = 0; G.fx.puff(p,0xffffff,12);
             G.fx.toast('かぎを あつめてから 入ろう');
           }
-          keys.collect(p,{ tower:tower.open, castle:garrison.open, dresser:keep.open }); calls(p,keys);
+          keys.collect(p,{ tower:tower.open, castle:garrison.open, dresser:keep.open }); calls(p,keys); camps.update();
           const atGate = p.y < 2 && Math.hypot(p.x - GATE.x, p.z - GATE.z) <= MAP.rug.goal;
           rug.arrow.visible = atGate && !keys.complete;
           if (rug.arrow.visible) keys.guide(p,rug.arrow);
@@ -4545,7 +4586,8 @@
         if (geo!==m.geometry) geo.dispose();
       }
       const g = new T.BufferGeometry(); for (const [k,a,n] of [['position',pos,3],['normal',nor,3],['uv',uvs,2]]) g.setAttribute(k,new T.Float32BufferAttribute(a,n));
-      model.far = { g, m:mat };
+      const few = pos.length/9>300 ? window.PenLoot.thin(T,g,.14) : g; if (few!==g) g.dispose();   // 21m より遠いので、細かい三角形はまとめる
+      model.far = { g:few, m:mat };
     });
   }
   // 小さく映る敵は輪郭と影を省く。攻撃の予告と本体の形は残す。もっと遠い（far）と、1つにまとめた動かない形。
@@ -4569,7 +4611,7 @@
     return mesh;
   }
 
-  const FIGHT = 24, FAR = 26;
+  const FIGHT = 24, FAR = 21;
   function showEnemy(e, dist, G, near = 20) {
     const m = e.mesh, range = Math.hypot(dist, e.pos.y - G.player.pos.y);
     m.visible = (!e.data.room || e.data.room.visible) && !e.data.hidden && range <= Math.min(MAP.maze.range + 10, G.scene.fog.far + 20);
@@ -4582,7 +4624,16 @@
     for (const part of m.shadows) part.castShadow = close;
   }
 
-  function addDanboru(G, model, x, z, rand, squad, onDie, y = 0) {
+  // 大きいダンボール兵：同じ形を大きくして、赤い羽かざりをつける。おそい・予告が長い・遠くまでとどく・つかめない（数字は MAP.camps.big）
+  function addBig(G, model, x, z, rand, squad, y = 0) {
+    const B = MAP.camps.big, { scale, speed, tell, hit, drop, ...body } = B, e = addDanboru(G,model,x,z,rand,squad,undefined,y,{ ...body, grab:false }), T = G.THREE;
+    e.mesh.scale.setScalar(scale); Object.assign(e.data,{ big:true, hit, speed, tell, drop });
+    addBig.plume ||= new T.SphereGeometry(.13,6,5).scale(.55,1.7,1).translate(0,.2,0); addBig.mat = addBig.mat && addBig.run===G.solo.root ? addBig.mat : G.util.toonMat(0xd8362c); addBig.run = G.solo.root;
+    const box = new T.Box3().setFromObject(e.data.head), top = e.data.head.worldToLocal(new T.Vector3((box.min.x+box.max.x)/2,box.max.y,(box.min.z+box.max.z)/2)); for (const k of [-1,0,1]) { const m = new T.Mesh(addBig.plume,addBig.mat); m.position.copy(top); m.position.y -= .04; m.position.z += k*.12-.03; m.rotation.x = k*.5; m.scale.setScalar(k ? .85 : 1.1); e.data.head.add(m); }
+    return e;
+  }
+
+  function addDanboru(G, model, x, z, rand, squad, onDie, y = 0, extra) {
     const mesh = enemyMesh(model);
     const data = { x, z, rand, squad, step: 0, wait: .4 + rand(), tx: x, tz: z, returning: false, detour: 0,
       shieldAt: 0, swing: 0, cool: 0, look: 0 };
@@ -4600,12 +4651,13 @@
         data.shieldAt = G.clock + 2.5;
         return strong;
       },
+      ...extra,
     });
   }
 
   const THRUST = { r: 1.9, arc: 50, dmg: 8, kb: 4 };
   function updateDanboru(dt, e, G) {
-    const p = G.player, d = e.data;
+    const p = G.player, d = e.data, T = d.hit || THRUST, v = d.speed || 3.2;
     const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, dist = Math.hypot(dx, dz);
     e.vel.set(0, 0, 0);
     showEnemy(e, dist, G);
@@ -4618,24 +4670,24 @@
       // 予告中は向きを固定。突いた後の戻りまで、ほかの兵に順番を渡さない。
       d.swing = Math.max(0, d.swing - dt);
       if (e.state === 'attack' && d.swing <= .4 + 1e-6) {
-        if (G.enemy.sees(e, p)) G.enemy.strike(e, THRUST);
+        if (G.enemy.sees(e, p)) G.enemy.strike(e, T);
         e.state = 'idle'; d.cool = .4 + 1.4;
       }
     } else {
       if (G.clock < d.trainUntil) {
         walk(e, e.pos.x+d.trainX, e.pos.z+d.trainZ, 3.2, dt);
-      } else if (!returnHome(e, dt, 3.2)) {
+      } else if (!returnHome(e, dt, v)) {
         if ((d.bed || (!d.give && dist <= 12)) && G.enemy.sees(e, p)) {
           let active = 0;
           for (const other of d.squad) if (other.alive && other.data.swing > 0) active++;
           const angle = e.face(p.pos.x, p.pos.z, 6, dt);
           if (active >= 2 || d.cool > 0) {
-            if (dist > 3.6) e.vel.set(dx * 3.2 / dist, 0, dz * 3.2 / dist);
-            else if (dist < 2.8 && dist > .01) e.vel.set(-dx * 1.2 / dist, 0, -dz * 1.2 / dist);
-          } else if (dist > THRUST.r) {
-            e.vel.set(dx * 3.2 / dist, 0, dz * 3.2 / dist);
+            if (dist > T.r + 1.7) e.vel.set(dx * v / dist, 0, dz * v / dist);
+            else if (dist < T.r + .9 && dist > .01) e.vel.set(-dx * 1.2 / dist, 0, -dz * 1.2 / dist);
+          } else if (dist > T.r) {
+            e.vel.set(dx * v / dist, 0, dz * v / dist);
           } else if (angle < .1) {
-            d.swing = .5 + .4; e.state = 'attack'; G.enemy.tell(e);
+            d.swing = (d.tell || .5) + .4; e.state = 'attack'; G.enemy.tell(e);
           }
         } else patrol(e, dt, 1.2);
       }
@@ -4735,7 +4787,7 @@
     const d = e.data, speed = e.vel.length();
     d.step += dt * speed * 5;
     const step = speed ? Math.sin(d.step) : 0;
-    const pull = e.state === 'attack' ? Math.min(1, (.9 - d.swing) * 5) : 0;
+    const pull = e.state === 'attack' ? Math.min(1, ((d.tell || .5) + .4 - d.swing) * 5) : 0;
     const stab = e.state === 'attack' ? 0 : Math.min(1, d.swing / .27);
     const open = Math.max(0, Math.min(1, shieldTime * 5, (2.5 - shieldTime) * 10));
     d.head.rotation.y = d.look;
@@ -5784,7 +5836,7 @@
     const C = MAP.tower, K = C.keeper, T = G.THREE, H = C.h, { M } = G.util, z0 = C.z-C.d/2, z1 = C.z+C.d/2, x0 = C.x-C.w/2, [ax0,ax1,az0,az1] = K.area, [tz0,tz1] = C.terrace.z;
     const skin = marbleSkin(G,tex), geos = [], make = skin.ball; skin.ball = (n,m) => { const g = make(n,m); geos.push(...g); return g; };
     const opt = { soldier, tex, rand, skin, tower:C }, run = buildMarbleRun(G,{ x:C.x, z:C.z },opt), crane = buildCrane(G,{ x:C.x, y:C.crane, z:C.z },opt), cogs = buildCogs(G,C.cogs,opt), parts = [run,crane,cogs];
-    const lods = [];   // [物, 近くの形, 遠くの形, 近いか]
+    const lods = [];   // [物, 近くの形, 遠くの形, 近いか, もっと遠くの形]
     // 遠い区間は、動く物・小さい飾りと影を描かない（far から見える大きい物だけ残す）。near：この区間をくわしく描く所
     const detail = [[run,[],p => p.y<C.crane && run.map.near(p,16)],[crane,['glass','name'],p => p.y>C.crane-4 && p.y<H-1 && crane.map.near(p,3)],[cogs,['pipe','rails','big-cog','bridge'],p => p.y>C.cogs.y-5 && cogs.map.near(p,9) && (p.y<H-.2 || p.z<tz0)]].map(([q,keep,near]) => {
       const fine = new T.Group(), shadows = []; if (q!==run) for (const m of q.group.children.slice()) if (!m.isInstancedMesh && !keep.includes(m.name)) fine.add(m);
@@ -5886,9 +5938,10 @@
       const k = 1-t/Q.time; ball.position.copy(curve.getPointAt(Math.min(1,k*k*.97+.03*k),at)); ball.rotation.x = -k*k*9;
     }
     // カメラが区間3か屋上の床の上にあると、下の区間1と、区間2のカプセルの山は床にかくれて見えない → 描かない
-    const under2 = crane.group.children.filter(m => m.isInstancedMesh && m.geometry.type==='SphereGeometry'), half = a => { const g = new T.SphereGeometry(.5,6,2,0,2*PI,a,PI/2); geos.push(g); return g; }, up = half(0), down = half(PI/2);
-    for (const m of under2) if (m.geometry.parameters.thetaLength<2) lods.push([m,m.geometry,m.geometry.parameters.thetaStart ? down : up,detail[1].near]);
+    const under2 = crane.group.children.filter(m => m.isInstancedMesh && m.geometry.type==='SphereGeometry'), half = (a,n,m) => { const g = new T.SphereGeometry(.5,n,m,0,2*PI,a,PI/2); geos.push(g); return g; }, up = [half(0,6,2),half(0,5,1)], down = [half(PI/2,6,2),half(PI/2,5,1)];   // 2つ目は 40m より遠く
+    for (const m of under2) if (m.geometry.parameters.thetaLength<2) { const [b,c] = m.geometry.parameters.thetaStart ? down : up; lods.push([m,m.geometry,b,detail[1].near,c]); }
     const hoop = new T.TorusGeometry(.84,.075,3,7); geos.push(hoop); for (const m of cogs.group.children) if (m.isInstancedMesh && m.geometry.type==='TorusGeometry') lods.push([m,m.geometry,hoop,detail[2].near]);
+    const slim = m => { const q = m.geometry.parameters, g = new T.TubeGeometry(q.path,Math.ceil(q.tubularSegments/2),q.radius,5,q.closed); geos.push(g); return g; }; for (const [list,near] of [[cogs.group.children.filter(m => m.name==='pipe'),detail[2].near],[group.children.filter(m => m.name==='marble-pipe'),p => Math.hypot(p.x-C.x,p.z-C.z)<26]]) for (const m of list) lods.push([m,m.geometry,slim(m),near]);
     const tubes = cogs.group.children.filter(m => m.name==='pipe');   // すけた管は、部屋の反対がわ（70m より先）からは見えないので描かない
     const covered = (c,p) => p.y>cy-.3 && p.z>z0 && c.y>cy+.3 && c.z>z0-6 && c.x<(c.z<tz0 ? cx+6.3 : c.z<tz1 ? FACE+C.terrace.w-.3 : FACE+C.deck.w-.3) && c.z<z1-6 && (c.y>H+.3 || c.z<tz0);
     return group.userData.tower = {   // userData：テストから中を見る
@@ -5896,8 +5949,8 @@
       get boss() { return boss; }, get open() { return post.open; }, get busy() { return post.phase==='fight'; }, get climbed() { return climbed; },
       show(p,far) {
         const near = TOWER.near(p,far); for (const q of [{ group },...parts]) q.group.visible = near;
-        const hide = near && covered(G.camera.position,p); if (hide) run.group.visible = false; for (const m of under2) m.visible = !hide; const thin = Math.hypot(p.x-C.x,p.z-C.z)<70; for (const m of tubes) m.visible = thin;
-        for (const [m,a,b,close] of lods) m.geometry = near && close(p) ? a : b;
+        const hide = near && covered(G.camera.position,p); if (hide) run.group.visible = false; for (const m of under2) m.visible = !hide; const away = Math.hypot(p.x-C.x,p.z-C.z); for (const m of tubes) m.visible = away<70;
+        for (const [m,a,b,close,c] of lods) m.geometry = near && close(p) ? a : c && away>40 ? c : b;
         for (const d of detail) { const on = near && d.near(p); if (on===d.on) continue; d.on = d.fine.visible = on; for (const m of d.shadows) m.castShadow = on; }
       },
       clear() { for (const q of parts) q.clear(); boss?.data.clear(); ball.visible = false; },
@@ -6179,11 +6232,34 @@
     }
   }
 
+  // 床の敵を1体出す：d ダンボール兵・D 大きいダンボール兵・z ゼンマイ・k けしごむ砲兵
+  function spawner(G, soldier, gear, gunner, rand, squads) {
+    const make = { d:[addDanboru,soldier,'soldiers'], D:[addBig,soldier,'soldiers'], z:[addZenmai,gear,'gears'], k:[addKeshigomu,gunner,'gunners'] };
+    return (k,x,z) => { const [add,model,key] = make[k], e = k==='k' ? add(G,model,x,z,rand,squads[key],0) : add(G,model,x,z,rand,squads[key]); squads[key].push(e); return e; };
+  }
+  // たむろ：組で立たせて、全員たおしたら ごほうび（宝箱は空から落ちてくる）。片づけ（remove）で消えた分は、たおしたことにしない
+  function buildCamps(G, soldier, gear, gunner, rand, squads) {
+    const C = MAP.camps, spawn = spawner(G,soldier,gear,gunner,rand,squads), live = [], drops = [], chests = [];
+    return {
+      live, chests,
+      deploy(part) { for (const c of C[part]) { const [x,z] = c.at[Math.floor(rand()*c.at.length)], X = FLOOR.X(x), Z = FLOOR.Z(z); live.push({ c, x:X, z:Z, foes:c.list.map(([k,u,v]) => spawn(k,X+u+.5*(rand()-.5),Z+v)) }); } },
+      update() {
+        for (let i=live.length-1; i>=0; i--) {
+          const q = live[i]; if (q.foes.some(e => e.alive || e.hp>0)) continue; live.splice(i,1);
+          if (!q.c.prize) { LOOT.pay(C.pay,q.x,1,q.z,{ max:7 }); continue; }
+          const chest = buildChest(G,G.solo.root,WORLD,{ x:q.x, z:q.z, ...q.c.prize, name:'camp-chest' },0); chest.c.g.position.y = 9; chests.push(chest); drops.push({ g:chest.c.g, at:G.clock, t:0 });
+          G.fx.toast('みんな たおした！ たからばこだ！'); G.fx.sfx('go',G.player,.7);
+        }
+        for (let i=drops.length-1; i>=0; i--) { const d = drops[i], t0 = d.t; d.t = G.clock-d.at; const k = Math.min(1,d.t/C.fall); d.g.position.y = 9*(1-k*k)+(k===1 ? Math.max(0,.5*Math.sin(Math.min(1,(d.t-C.fall)/.24)*PI)) : 0);
+          if (t0<C.fall && d.t>=C.fall) { G.fx.puff({ x:d.g.position.x, y:.2, z:d.g.position.z },0xe8d2ad,12); G.fx.shake(.12); G.fx.sfx('chest',d.g,.6); } if (d.t>C.fall+.3) { d.g.position.y = 0; drops.splice(i,1); } }
+      },
+    };
+  }
+
   // 鍵を1本取るたびに、床へ新しい敵の組が来る（MAP.calls）。行き先に立たせて、静かになった床を「帰り道」にしない。自分が近い組は、離れるまで待つ
   function buildCalls(G, soldier, gear, gunner, rand, squads) {
     const C = MAP.calls, wait = []; let seen = 0, say = 0;
-    const kinds = { d:(x,z) => addDanboru(G,soldier,x,z,rand,squads.soldiers), z:(x,z) => addZenmai(G,gear,x,z,rand,squads.gears), k:(x,z) => addKeshigomu(G,gunner,x,z,rand,squads.gunners,0) };
-    const add = { d:'soldiers', z:'gears', k:'gunners' };
+    const spawn = spawner(G,soldier,gear,gunner,rand,squads);
     return (p,keys) => {
       if (keys.taken>seen) {
         seen = keys.taken; say = G.clock+C.wait;
@@ -6194,54 +6270,12 @@
       for (let i=wait.length-1; i>=0; i--) {
         const [[x,z,yaw],list] = wait[i], X = FLOOR.X(x), Z = FLOOR.Z(z); if (Math.hypot(p.x-X,p.y,p.z-Z)<C.far) continue;
         wait.splice(i,1); const s = Math.sin(yaw), c = Math.cos(yaw);
-        for (const [k,u,v] of list) { const e = kinds[k](X+c*u+s*v,Z-s*u+c*v); squads[add[k]].push(e); G.fx.puff(e.pos,0xffffff,8); }
+        for (const [k,u,v] of list) { const e = spawn(k,X+c*u+s*v,Z-s*u+c*v); G.fx.puff(e.pos,0xffffff,8); }
       }
     };
   }
 
-  // 各組の候補から1つずつ取り、同じ種類で攻撃の順番を共有する。
-  function deployment(G, layout, area, rand, squads) {
-    return function deploy(groups, model, spawn, key) {
-      const squad = squads[key], n = Math.min(groups.length, count(rand, area[key]));
-      for (let i = 0; i < n; i++) {
-        const spots = groups[i];
-        const [x, z] = spots[Math.floor(rand() * spots.length)];
-        squad.push(spawn(G, model, layout.X(x), layout.Z(z), rand, squad));
-      }
-    };
-  }
-
-  // 各広場の先頭の組は必ず出る。広場の中で回ごとに立ち位置を変える。
-  function plaza({ plaza: [x,z] }, offset = 0) {
-    return [[x-1,z+offset],[x+1,z+offset]];
-  }
-
-  function floorEnemies(G, soldier, gear, rand, squads) {
-    const deploy = deployment(G, FLOOR, MAP.floor, rand, squads);
-    deploy([
-      plaza(MAP.districts.grove),
-      [[-27, 35], [-5, 32], [-27, 32]],
-      [[-24, 23], [-13.5, 23], [0, 31]],
-    ], gear, addZenmai, 'gears');
-    deploy([
-      [[-24, 46], [-23, 55], [-22, 49]],
-      [[-15, 60], [-2, 51], [-9, 54]],
-      [[-6, 23], [2, 16], [-20, 22]],
-    ], soldier, addDanboru, 'soldiers');
-  }
-
-  function mazeEnemies(G, soldier, gear, gunner, rand, squads) {
-    const deploy = deployment(G, FLOOR, MAP.maze, rand, squads);
-    const { town, books, studio, site } = MAP.districts;
-    deploy([
-      plaza(books,-1), plaza(town), [[44, 86], [39, 84]],
-    ], soldier, addDanboru, 'soldiers');
-    deploy([
-      plaza(studio), plaza(site), [[-19, 66], [-23, 83]],
-    ], gear, addZenmai, 'gears');
-    deploy([
-      plaza(books,2), [[9, 87], [4, 77]], [[35, 90], [31, 80]],
-    ], gunner, addKeshigomu, 'gunners');
+  function castleEnemies(G, soldier, gear, gunner, rand, squads) {
     // 城：中庭に兵2、南の城壁から見おろす砲兵、北の城壁の道にゼンマイ。
     const { soldiers, gear:patrol, gunner:lookout } = MAP.castle.guards;
     for (const [x,z] of soldiers) squads.soldiers.push(addDanboru(G, soldier, x + .8 * (rand() - .5), z, rand, squads.soldiers));

@@ -105,7 +105,7 @@ const out = __dirname + '/out/';
     });
     ok(ride.slide && !ride.arrow && ride.minSpeed >= 3 && ride.time < 3 && ride.end[1] === 0 &&
       Math.abs(ride.end[0] + 16.5) < 1.6 && Math.abs(ride.end[2] - 35) < .3, '手をはなしても止まらずに床へ滑り下りる（秒）', ride);
-    ok(!ride.early && ride.top === 'へやを たんけんしよう' && ride.layout.length === 6, '着地して初めて床の敵が出る');
+    ok(!ride.early && ride.top === 'へやを たんけんしよう' && ride.layout.length === 11, '着地して初めて床の敵が出る（たむろ5組・11体）', ride.layout.length);
     const stats = await ev(() => {
       const G = PenGame, e = G.enemy.list.find(__gear);
       let parts = 0, outlines = 0, shadows = 0, triangles = 0;
@@ -144,7 +144,7 @@ const out = __dirname + '/out/';
       return { cost, image };
     });
     save('solo-floor-map', plan.image);
-    ok(budget(plan.cost) && plan.cost.visible === 6, '床の全6体を映した重さ（影こみ）', plan.cost);
+    ok(budget(plan.cost) && plan.cost.visible >= 8, '床の敵を映した重さ（影こみ）', plan.cost);
 
     const hill = await ev(() => {
       PenGame.enemy.clear();
@@ -158,8 +158,8 @@ const out = __dirname + '/out/';
     ok(hill.maxY < 1 && hill.z > 34, '下から歩いて登れない', hill);
     const layouts = await ev(() => [__floor(-16.5, 36), __floor(-16.5, 36, 17)]);
     ok(JSON.stringify(layouts[0]) === JSON.stringify(ride.layout) && JSON.stringify(layouts[0]) !== JSON.stringify(layouts[1]), '同じ種なら同じ配置・別の種なら変わる', layouts);
-    ok(layouts.every(list => ['ゼンマイ歯車ペンギン', 'ダンボール兵'].every(name => [2, 3].includes(list.filter(e => e[0] === name).length)) &&
-      list.length <= 6 && list.every(([, x, y, z]) => y === 0 && Math.hypot(x - ride.end[0], z - ride.end[2]) >= 10)), '各2〜3体、着地点から10m以上');
+    ok(layouts.every(list => ['ゼンマイ歯車ペンギン', 'ダンボール兵'].every(name => list.filter(e => e[0] === name).length >= 2) && list.filter(e => e[0] === 'おおきい ダンボール兵').length === 1 &&
+      list.length === 11 && list.every(([, x, y, z]) => y === 0 && Math.hypot(x - ride.end[0], z - ride.end[2]) >= 8)), '2種が2体以上・大きい兵は1体・着地点から8m以上');
 
     const terrain = await ev(() => {
       const G = PenGame;
@@ -197,8 +197,8 @@ const out = __dirname + '/out/';
       E.strike = (...args) => { __hits.push(__dbg.clock); return strike(...args); };
       window.__duel = (z = 36, distance = 6) => {
         __floor(-16.5, z);
-        const [e, ...others] = E.list;
-        for (const other of others) other.remove();
+        const e = E.list.find(__gear);
+        for (const other of E.list.slice()) if (other !== e) other.remove();
         e.pos.set(-16.5 + distance, 0, z); e.yaw = -Math.PI / 2;
         e.data.x = e.pos.x; e.data.z = z; // 広場に帰ろうとしないよう、持ち場も合わせる。
         __tells.length = __hits.length = 0;
@@ -335,7 +335,8 @@ const out = __dirname + '/out/';
     ok(cancel, '予告中にひるむと中止して帯が消える');
     const crowd = await ev(() => {
       __floor(-16.5, 36);
-      const G = PenGame, list = G.enemy.list.filter(e => e.pos.x > -30);   // 塔の兵は数えない
+      const G = PenGame, near = G.enemy.list.filter(e => e.pos.x > -30), list = [...near.filter(__gear).slice(0, 3), ...near.filter(e => e.name === 'ダンボール兵').slice(0, 3)];   // 塔の兵は数えない
+      for (const e of near) if (!list.includes(e)) e.remove();
       list.forEach((e, i) => {
         const a = i % 3 * Math.PI * 2 / 3, dist = __gear(e) ? 5 : 1.6;
         const x = -16.5 - Math.sin(a) * dist, z = 36 - Math.cos(a) * dist;
@@ -357,7 +358,7 @@ const out = __dirname + '/out/';
       const G = PenGame;
       __floor(-13.5, 53);
       const first = G.enemy.list.slice();
-      for (let i = 0; i < 125; i++) __step(1, 0, 1);
+      for (let i = 0; i < 190; i++) __step(1, 0, 1);
       const z = G.player.pos.z, alive = first.every(e => e.alive);
       for (const e of G.enemy.list) e.damage(100);
       __step(150);

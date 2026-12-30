@@ -36,7 +36,7 @@ const { chromium } = require('playwright'), { prepare } = require('./solo-room.j
     const by = {}; for (const f of fell) by[f] = (by[f] || 0) + 1;
     return { all, fell: fell.length, by, out, names };
   });
-  ok(r.names.length === 3 && !Object.keys(r.out).length && r.fell === 0, `高い所の敵が自分から落ちた：${r.all}回のうち ${r.fell}回`, { by: r.by, out: r.out });
+  ok(r.names.length === 4 && !Object.keys(r.out).length && r.fell === 0, `高い所の敵が自分から落ちた：${r.all}回のうち ${r.fell}回`, { by: r.by, out: r.out });
   if (process.env.PORT) { await b.close(); return; }
   let q = await page.evaluate(() => {
     const G = PenGame; G.enemy.clear(); const e = __put('ダンボール兵', 22, 45.1, 11.4), at = [13.5, 11.8, 45.1]; let far = 0, back = 1e9, gave = false;

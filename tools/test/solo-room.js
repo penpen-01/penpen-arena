@@ -183,8 +183,8 @@ if (require.main === module) room(async (page, ok) => {
     const edges = await page.evaluate(() => {
       const G = PenGame;
       return [
-        [-28, 90, -1, 0, -45.5], [57, 12, 1, 0, 59.5], [16, 14.5, 0, -1, 12.7],
-        [29, -9, 0, -1, -13.5], [86, 58, 1, 0, 89.5],
+        [-28, 95, -1, 0, -45.5], [57, 12, 1, 0, 59.5], [16, 14.5, 0, -1, 12.7],
+        [29, -9, 0, -1, -13.5], [87, 17, 1, 0, 88.5],
         [16.5, 9, 0, 1, 11.5, 12], [-1, 98.8, 0, 1, 99.5], [-37, 95, 0, 1, 99.5],
       ].map(([x, z, dx, dz, boundary, y = 0]) => {
         const P = __start(x, z, y);
@@ -215,8 +215,8 @@ if (require.main === module) room(async (page, ok) => {
       const Q = __start(-26, 3.5);
       __walk(-16, 3.5);
       const under = Q.pos.toArray();
-      // 落ちたあとは奥の板の左端を回り込み、右の脚の間から外へ。
-      __walk(-21.7, 0); __walk(-21.7, -8.2); __walk(25, -8.2);
+      // 落ちたあとは、机の前（南）から外へ。うしろの せまい通路は本でふさいだ（2026-12-31）
+      __walk(-19.6, 4.6); __walk(-23.6, 8); __walk(-24, 13.4); __walk(-24, 15); __walk(-10, 15);
       return { seat, back: G.col.ceilAt(33, -2, 7.2), tunnel, track, inside, outside, under, exit: Q.pos.toArray() };
     });
     ok(furniture.tunnel[0] < 16.3 && furniture.tunnel[1] === .14 &&
@@ -225,7 +225,7 @@ if (require.main === module) room(async (page, ok) => {
     ok(furniture.seat === 5.7 && furniture.back === 10.2 && furniture.inside[0] === 19 &&
       furniture.inside[1] === 0 && furniture.outside[0] > 35.8 && furniture.outside[1] === 0,
       'いすの下をくぐり、右の脚の間から引き出しの横まで入って戻れる', furniture);
-    ok(furniture.under[1] === 0 && furniture.exit[0] > 24.8 && furniture.exit[1] === 0,
+    ok(furniture.under[1] === 0 && furniture.exit[2] > 14.8 && furniture.exit[1] === 0,
       'ドールハウスの前から机の下へ入っても歩いて出られる');
     // 机からドールハウスの屋上へは行けない（橋はなくした）。西のふちぎわのあちこちから、向き・ダッシュ・回避・三段ジャンプ（翼）を変えて跳ぶ
     const leap = await page.evaluate(() => {

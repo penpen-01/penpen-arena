@@ -26,7 +26,7 @@ room(async (page, ok) => {
   });
   for (const o of r.orders) {
     const a = o.log; ok(o.first === 'へやを たんけんしよう' || /とうを/.test(o.first), '始めの案内', o.first);
-    ok(a[0].all === 4 && a[1].all === 3 && a[2].all === 4, '敵の組は 4・3・4体 ' + a.map(v => v.n), a.map(v => v.at)); ok(a.every(v => v.near >= 23.5), '目の前にはわかない（いちばん近い m）', a.map(v => v.near));
+    ok(a[0].all === 4 && a[1].all === 3 && a[2].all === 4 && [0, 1, 2].every(i => (a[i].kinds.match(/おおきい/g) || []).length === i), '敵の組は 4・3・4体。2つ目から大きい兵がまざる ' + a.map(v => v.n), a.map(v => v.at)); ok(a.every(v => v.near >= 23.5), '目の前にはわかない（いちばん近い m）', a.map(v => v.near));
     ok(a.every(v => !v.bad.length), '床に立てて、壁にめりこんでいない', a.map(v => v.bad)); ok(a.every(v => v.awake <= 10), '同時に動くのは10体まで', a.map(v => v.awake)); ok(/^のこりの かぎ：/.test(a[0].top) && /^のこりの かぎ：[^・]+$/.test(a[1].top) && a[2].top === 'かぎが そろった！ ひかる もんへ', '取ったあとの案内', a.map(v => v.top));
   }
 ok(r.food.every(c => c[1] >= 88), '番人の手前の回復（HP 40 から）', r.food);

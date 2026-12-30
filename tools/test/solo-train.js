@@ -340,7 +340,7 @@ room(async (page,ok) => {
     for (const where of ['広場','真下','線路']) {
       window.__t0=G.clock;
       // 街の兵を残し、同じ高さの道を挟んで向かい合う。
-      const P=__start(48,10), soldier=G.enemy.list.find(e=>e.name==='ダンボール兵' && e.data.z===9.5);
+      const P=__start(48,10), soldier=G.enemy.list.find(e=>e.name==='ダンボール兵' && e.data.x>44 && e.data.x<48 && e.data.z>8 && e.data.z<13);
       if (!soldier) throw Error('街の兵がいない');
       const starts=G.enemy.list.filter(e=>e.pos.y<3).map(e=>[e.pos.x,e.pos.z]);
       for (const e of G.enemy.list) if (e!==soldier) e.damage(10000);

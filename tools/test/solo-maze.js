@@ -116,10 +116,10 @@ const out = __dirname + '/out/';
     ok(JSON.stringify(layouts[0]) === JSON.stringify(layouts[1]) && JSON.stringify(layouts[0]) !== JSON.stringify(layouts[2]) &&
       layouts.every(list => {
         const deep = list.filter(e => e[3] > 62 || (e[1] > 36 && e[1] < 65));
-        return deep.length >= 7 && new Set(deep.map(e => e[0])).size === 3 &&
+        return deep.length >= 15 && new Set(deep.map(e => e[0])).size === 4 && deep.filter(e => e[0] === 'おおきい ダンボール兵').length === 2 &&
           list.some(e => e[0] === 'けしごむ砲兵' && e[1] >= 12 && e[1] <= 34 && e[2] >= 6) &&
           list.some(e => e[1] >= 67 && e[2] > 10);
-      }), '奥の3種・城とタンスの砲兵・種で配置を再現', layouts[0]);
+      }), '奥の4種（大きい兵は2体）・城とタンスの砲兵・種で配置を再現', layouts[0]);
     const arrival = await ev(() => {
       __start(11, 62); __dbg.freeze(false); return __dbg.clock;
     });
@@ -324,7 +324,7 @@ const out = __dirname + '/out/';
       '鍵なしでは門が開かず矢印が出る（開錠とクリアは solo-boss.js）', goal);
     await open(true);
     const shifted = await measure();
-    ok(original[0] === -12 && original[1] === -12 && original.length === 8 && original.every((x, i) => shifted[i] === x + 2),
+    ok(original[0] === -12 && original[1] === -12 && original.length === 13 && original.every((x, i) => shifted[i] === x + 2),
       '表の床の中心を+2mで森の木の形・当たり・敵の配置が一緒に移る', [original, shifted]);
     ok(errors.length === 0, '最後までエラーなし', errors);
     console.log(ng.length ? 'NG ' + ng.length + '件' : 'ぜんぶOK');
