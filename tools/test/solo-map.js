@@ -444,11 +444,11 @@ room(async (page, ok) => {
     const door = G.solo.root.getObjectByName('rug-door');
     __step(65);
     const locked = door.visible && !door.position.y && G.solo.top==='かぎが たりない 1/3';
-    const path = [[50.55,55],[57.95,55],[57.95,46],[65.8,46]];
+    const path = [[50.2,68],[44.3,67.6],[44.3,58.3],[50.95,58.3],[50.95,55],[57.95,55],[57.95,46],[65.8,46]];
     for (const point of path) __walk(...point);
     __dresser();
     const both = document.querySelector('#solo-key').textContent;
-    for (const point of [[73.4,26.4],[70,26.4],[65.6,28],[65.8,38],...path.slice(0,4).reverse(),[50.4,86]]) __walk(...point);
+    for (const point of [[73.4,26.4],[70,26.4],[65.6,28],[65.8,38],...path.slice().reverse(),[50.4,86]]) __walk(...point);
     // 城へ。帰りは見晴らし台の落とし口から中庭へ下りて、南の門から出る。
     for (const point of [[42,86],[31,85],[30,79],[23,79],[23,71],[23,57],[23,53],[17.6,52.6]]) __walk(...point);
     __castle();

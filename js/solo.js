@@ -84,7 +84,7 @@
         ['クレーン',61.5,37,3,3,9,-90], ['ブロック',61.5,40,3,3,3], ['ブロック',61.5,43,3,3,1.6],
         ['ダンプ',62,49,3.6,7,3.1,85], ['ブロック',63,54,5,5,4.2],
         ['ブロック',52,51,4,4,4.5], ['ブロック',48,51,4,4,2.9], ['ブロック',48,55,4,4,1.4],
-        ['ダンプ',54.7,57.5,3,5,2,90], ['ブロック',48,62.5,3,6,4.1], ['ブロック',45.4,62.5,2.2,2.2,1.7],
+        ['ダンプ',54.7,57.5,3,5,2,90], ['ブロック',49.5,62.5,3,6,4.1], ['ブロック',46.9,62.5,2.2,2.2,1.7],   // 大ボスの壁にくっつける（すき間を作らない）
       ] },
     },
     maze: { gears: [2, 3], soldiers: [2, 3], gunners: [3, 3], active: 10, range: 45 },
@@ -153,7 +153,15 @@
       // screen は宝箱をかくす ついたて。side はタンスとの細いすき間をふさぐ、たたんだ毛布。
       under:{ x:61, w:14, north:5, south:20, h:5.8, door:[62.2,71.6], clear:3.7, screen:{ x:68.4, z:11.8, h:3.2 },
         soldier:[65,14.5], gunner:[64.5,8], chest:{ x:72.6, z:7.4, yaw:Math.PI, radius:2.1, gold:true } },
-      side:{ x:72.2, z:21, d:2, h:6 } },
+      side:{ x:72.2, z:21, d:2, h:9.6 } },
+    // 狭くて見えにくい すき間をふさぐ物（2026-12-31 作者「ベッドの後ろや机の後ろや本当に狭いような見にくい場所は閉じましょう」）：[種類, x0, x1, z0, z1, 高さ]。card 段ボール箱・book 横に積んだ本・wood 机の板
+    plugs: [
+      ['card',66.4,90,56,59,6],['card',60.5,66.4,56.5,59,2.8],['card',65.5,66.4,51.5,56.5,2.8],   // タンスと大ボスの壁の間
+      ['wood',-20.5,-20,-9.75,-6.5,10.8],['wood',20,20.5,-9.75,-6.5,10.8],                          // 机のうしろの通路の両はし
+      ['card',-46,-38,9.2,11,11],['card',-46,-38,33,34,6.8],['card',-46,-44.7,82.2,92.4,2.6],       // 西の壁ぎわ
+      ['card',36.2,42,-14,-11.4,4.2],['card',49.6,60,-14,-11.6,3.6],['book',57.6,60,4.2,7.8,4.2],  // 北の壁ぎわ・ベッドの前
+      ['card',49.5,51,90,100,4.2],['card',13.8,21,99,100,4],['book',29.6,34.5,69.5,72,2.7],   // 大ボスの壁ぎわ・南の壁ぎわ・街
+    ],
     dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, pull: 5.6,
       // タンスの道（2026-12-31 に作り直し。作者「絶対に登れるし、落ちてもデメリットないし、縦のギミックしかなくて他に比べると劣ってる」）。1段の高さは h/6：
       // ①引き出しの階段（床 → 1段目 → 北の乗り場 8.7m）②回るハンガー（loop。外がわを南へ、上がりながら 13m へ。はたき bars を跳ぶ。外の ぼうしかけ hat に宝箱）
@@ -287,13 +295,13 @@
           maps.push(t);
           return t;
         }
-        LOOT = window.PenLoot.build(G);
+        FLAT = []; LOOT = window.PenLoot.build(G);
         const built = buildDesk(G, tex);
         ({ desk, gate, marker } = built);
         buildRoom(G, tex, built.print);
         const materials = floorMaterials(G, tex);
         floor = buildFloor(G, materials);
-        west = buildWest(G, materials);
+        buildPlugs(G); west = buildWest(G, materials);
         lift = buildLift(G);
         slider = buildSlider(G, materials); tent = buildTent(G);
         bed = buildBed(G, materials);
@@ -325,7 +333,7 @@
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
-        placeLoot(LOOT); LOOT.show();
+        placeLoot(LOOT); LOOT.show(); settle(G);
         left = deskEnemies(G, soldier, random(seed), onDie);
         if (left) G.solo.top = 'のこり ' + left;
         else clearAt = G.clock;
@@ -483,7 +491,7 @@
     function box(x, y, z, w, h, d, color, yaw = 0, mat = plain, shadow = false, tilt = 0) {
       if (!batches.has(mat)) batches.set(mat, [[], []]);
       stamp.position.set(x, y, z); stamp.scale.set(w, h, d); stamp.rotation.set(tilt, yaw, 0, 'YXZ'); stamp.updateMatrix();
-      batches.get(mat)[+shadow].push([stamp.matrix.clone(), new T.Color(color)]);
+      const item = [stamp.matrix.clone(), new T.Color(color)]; batches.get(mat)[+shadow].push(item); return item;
     }
     function finish() {
       for (const [mat, sets] of batches) sets.forEach((items, shadow) => {
@@ -491,10 +499,41 @@
         const m = new T.InstancedMesh(cube, mat, items.length);
         m.castShadow = !!shadow; m.receiveShadow = true;
         items.forEach(([matrix, color], i) => { m.setMatrixAt(i, matrix); m.setColorAt(i, color); });
-        parent.add(m);
+        parent.add(m); FLAT?.push([m, items]);
       });
     }
     return { box, plain, finish };
+  }
+
+  // 重なってちらつく所をなくす（2026-12-31 作者「置物や表示が重なってバグってる場所があった」）：積み木（boxes）の面で、同じ所・同じ高さに色のちがう面がある組をさがし、
+  // 小さい方を 3mm ずつ外へふくらませる（見た目では分からない大きさ）。部屋を作り終わったら1回だけ。テストは solo-flick.js
+  let FLAT = null;
+  function settle(G) {
+    const T = G.THREE, W = new T.Matrix4(), planes = new Map(), E = [0,1,2].map(() => new T.Vector3()), C = new T.Vector3(), STEP = .003; G.solo.root.updateMatrixWorld(true);
+    for (const [m,items] of FLAT) {
+      // この形の、平らな面のある向き（単位の箱の6面のうち）
+      const { position:p, normal:n } = m.geometry.attributes, dirs = []; for (let k=0; k<3; k++) for (const s of [1,-1]) for (let i=0; i<n.count; i++) if (n.getComponent ? n.getComponent(i,k)*s>.999 : n.array[i*3+k]*s>.999) if (Math.abs(p.array[i*3+k]*s-.5)<1e-3) { dirs.push([k,s]); break; }
+      if (!dirs.length) continue;
+      items.forEach((item,i) => {
+        W.multiplyMatrices(m.matrixWorld,item[0]); W.extractBasis(...E); C.setFromMatrixPosition(W); const L = E.map(e => e.length()); E.forEach((e,k) => e.divideScalar(L[k] || 1)); const q = { m, i, item, L, lv:[0,0,0], c:item[1], mat:m.material };
+        for (const [k,s] of dirs) {
+          const a = (k+1)%3, b = (k+2)%3, nx = E[k].x*s, ny = E[k].y*s, nz = E[k].z*s, d = nx*C.x+ny*C.y+nz*C.z+L[k]/2, size = L[a]*L[b]; if ((ny<-.9 && d>-.02) || size<.004) continue;   // 床についた底は見えない
+          const f = { q, k, size, d, x:C.x, y:C.y, z:C.z, a:[E[a].x,E[a].y,E[a].z,L[a]/2], b:[E[b].x,E[b].y,E[b].z,L[b]/2] }, key = Math.round(nx*50)+','+Math.round(ny*50)+','+Math.round(nz*50)+':', h = Math.floor(d/.02);
+          for (const o of [0,1]) { const t = key+(h+o); let list = planes.get(t); if (!list) planes.set(t,list = []); list.push(f); }
+        }
+      });
+    }
+    const dot = (u,v) => u[0]*v[0]+u[1]*v[1]+u[2]*v[2], gap = (f,g,u) => { const r = (f.x-g.x)*u[0]+(f.y-g.y)*u[1]+(f.z-g.z)*u[2]; let e = .012; for (const v of [f.a,f.b,g.a,g.b]) e -= Math.abs(dot(v,u))*v[3]; return Math.abs(r)+e>0; };
+    const all = new Set(); let n = 0;
+    for (const list of planes.values()) if (list.length>1) for (const f of list) all.add(f);
+    // 大きい面から順に決める：同じ所にある、自分より大きい面より1段 前へ
+    const near = new Map(); for (const list of planes.values()) for (let i=0; i<list.length; i++) for (let j=i+1; j<list.length; j++) {
+      const f = list[i], g = list[j]; if (f.q===g.q || Math.abs(f.d-g.d)>.0025 || (f.q.mat===g.q.mat && Math.abs(f.q.c.r-g.q.c.r)+Math.abs(f.q.c.g-g.q.c.g)+Math.abs(f.q.c.b-g.q.c.b)<.02)) continue;
+      if (gap(f,g,f.a) || gap(f,g,f.b) || gap(f,g,g.a) || gap(f,g,g.b)) continue; const [big,small] = f.size>=g.size ? [f,g] : [g,f]; let e = near.get(small); if (!e) near.set(small,e = new Set()); e.add(big);
+    }
+    const order = [...near.keys()].sort((a,b) => b.size-a.size); for (let pass=0; pass<5; pass++) for (const f of order) f.q.lv[f.k] = Math.min(6,Math.max(f.q.lv[f.k],...[...near.get(f)].map(g => g.q.lv[g.k]+1)));
+    const X = new T.Vector3(), done = new Set(); for (const f of near.keys()) { const q = f.q; if (done.has(q)) continue; done.add(q); n++; X.set(...q.lv.map((v,k) => 1+2*STEP*v/(q.L[k] || 1))); q.item.grow = X.clone(); q.m.setMatrixAt(q.i,W.copy(q.item[0]).scale(X)); q.m.instanceMatrix.needsUpdate = true; }
+    FLAT = null; return n;
   }
 
   // まとめた模様（よこ 448）の x0〜x1 だけを貼る、うすい板
@@ -916,6 +955,26 @@
     return { box, plain, finish, solid };
   }
 
+  // 狭くて見えにくい すき間に置く、段ボール箱・本・板（数字は MAP.plugs）。まとめて1回で描く
+  function buildPlugs(G) {
+    const group = new G.THREE.Group(); group.name = 'plugs'; G.solo.root.add(group);
+    const { box, finish } = boxes(G, group), rnd = random(77), solid = (x,z,w,d,h,c,y0 = 0) => { box(x,(h+y0)/2,z,w,h-y0,d,c); WORLD.box(G,{ x, z, w, d, h, y0 }); },   // 影は落とさない（すき間なので見えない）
+      card = [0xc99a62,0xbd8b52,0xd2a771,0xb98a52], covers = [0xc4473d,0x2f6db5,0xe0a92e,0x3a8f5c];
+    for (const [kind,x0,x1,z0,z1,h] of MAP.plugs) {
+      const w = x1-x0, d = z1-z0, x = (x0+x1)/2, z = (z0+z1)/2;
+      if (kind==='wood') { solid(x,z,w,d,h,0x774429); continue; }
+      if (kind==='book') { const n = Math.max(2,Math.round(h/.9)), t = h/n; WORLD.box(G,{ x, z, w, d, h });   // 当たりは1つ
+        for (let i=0; i<n; i++) { const c = covers[(i+Math.round(x0))&3], k = i%2 ? .12 : 0; for (const y of [t*i+.06,t*(i+1)-.06]) box(x,y,z,w-k,.12,d-k,c); box(x,t*(i+.5),z,w-k-.24,t-.24,d-k-.24,0xefe0bd); box(x-(w-k)/2+.08,t*(i+.5),z,.16,t-.24,d-k,c); } continue; }
+      // 段ボール箱：長い方を 4.5m くらいずつ・高さは 4m くらいずつに分けて積む。上はガムテープ
+      const long = w>=d, n = Math.max(1,Math.round((long ? w : d)/4)), m = Math.max(1,Math.round(h/3.6)); let at = 0;
+      const cuts = [...Array(n)].map(() => .8+rnd()*.4), sum = cuts.reduce((a,b) => a+b,0);
+      for (let i=0; i<n; i++) { const l = cuts[i]/sum*(long ? w : d), u = at+l/2; at += l; const bx = long ? x0+u : x, bz = long ? z : z0+u, bw = long ? l : w, bd = long ? d : l;
+        for (let j=0; j<m; j++) { const y0 = h*j/m, y1 = h*(j+1)/m, c = card[(i+j*2+Math.floor(rnd()*2))&3]; solid(bx,bz,bw,bd,y1,c,y0);
+          const tw = Math.min(bw,bd)*.22, y = (y0+y1)/2; if (long) box(bx,y,bz,tw,y1-y0+.03,bd+.03,0xe8cf9b); else box(bx,y,bz,bw+.03,y1-y0+.03,tw,0xe8cf9b); } }
+    }
+    finish(); return group;
+  }
+
   // 物の中心からの距離 u,v を回して置く。形と当たりの向きは共通。
   // 地区をまたいでも箱・車輪・えんぴつの先など同じ形はまとめて描く。
   function buildFloor(G, { colors, blocks, road, pages }) {
@@ -1088,7 +1147,7 @@
                 collider(u,0,h*.8,h,a*p*.78,d*q*.78);
               } else collider(u,0,0,h,a*p*.93,d*q*.86);
             }
-            for (const y of [.16,.72]) part(u,0,h*y,a+.04,d+.04,.13,dark,undefined,round);
+            for (const y of [.16,.72]) part(u,0,h*y,a+.07,d+.07,.13,dark,undefined,round);
             if (wax) part(u,0,h*.44,a+.05,d+.05,h*.46,0xf08188,blocks,round);
           }
           break;
@@ -1694,7 +1753,7 @@
     function drawer(x,z,w,y,tall,reach,cycle,color,o = {}) {
       const long = reach+.5, mesh = new G.THREE.Group();
       mesh.name = 'dresser-drawer'; group.add(mesh);
-      put(mesh,'body',.1,tall/2-.02,0,long-.2,tall-.04,w-.16,0x9b562d); put(mesh,'trim',.1,tall-.03,0,long-.3,.06,w-.5,color);
+      put(mesh,'body',.1,tall/2-.01,0,long-.2,tall-.06,w-.16,0x9b562d); put(mesh,'trim',.1,tall-.037,0,long-.3,.06,w-.5,color);
       put(mesh,'face',-long/2+.14,tall/2,0,.28,tall,w-.02,o.push ? 0xd8602c : 0xe9b02c); put(mesh,'trim',-long/2-.08,tall/2,0,.2,Math.min(.34,tall*.4),w*.34,0x7a3b1c);
       if (o.arrow) for (const s of [-1,1]) put(mesh,'trim',s*.26,tall+.015,0,.16,.03,.85,teal,(o.arrow>0 ? -s : s)*.68);
       const mover = G.col.mover({ x:x+long/2, z, y:y-tall, mesh, parts:[{ w:long, d:w, h:tall, y0:0, ledge:o.ledge }] });
@@ -1889,7 +1948,7 @@
     let mesh;
     function draw(i, x, y, z, k, angle = 0) {
       const p = list[i];
-      matrix.compose(at.set(x,y,z),turn.setFromAxisAngle(axis,angle),size.set(p.w,p.h,p.d).multiplyScalar(k));
+      matrix.compose(at.set(x,y,z),turn.setFromAxisAngle(axis,angle),size.set(p.w,p.h,p.d).multiplyScalar(k)); if (p.item.grow) matrix.scale(p.item.grow);
       mesh.setMatrixAt(i,matrix); mesh.instanceMatrix.needsUpdate = true;
     }
     return {
@@ -1897,7 +1956,7 @@
       add(u0,u1,v0,v1,y0,y1,color,from = [0,0]) {
         const box = [u0,u1,v0,v1,y0,y1];
         const p = { x:MAP.castle.x+(u0+u1)/2, y:(y0+y1)/2, z:MAP.castle.z+(v0+v1)/2, w:u1-u0, h:y1-y0, d:v1-v0, box, from, out:1, col:solidAt(...box) };
-        kit.box(p.x,p.y,p.z,p.w,p.h,p.d,color,0,mat,true);
+        p.item = kit.box(p.x,p.y,p.z,p.w,p.h,p.d,color,0,mat,true);
         list.push(p);
       },
       finish() { kit.finish(); mesh = group.children[group.children.length-1]; },
@@ -2116,7 +2175,7 @@
     for (const [u,v,y] of [[-3.4,3.4,0],[.7,3.4,0],[5.5,3.4,0],[-3.4,-10,H1],[-.2,-10,H1],[3,-10,H1],[10,-3.2,H1],[10,.8,H1],[10,3.4,H1]]) {
       solid(u-.4,u+.4,v-.4,v+.4,y,y+1.2,C.blue); solid(u-.4,u+.4,v-.4,v+.4,y+1.2,under,C.w1);
     }
-    for (const [a,b,v] of [[-3,.3,3.4],[1.1,5.1,3.4],[5.9,10,3.4],[-3,-.6,-10],[.2,2.6,-10],[3.4,t0,-10]]) {
+    for (const [a,b,v] of [[-3,.3,3.4],[1.1,5.1,3.4],[5.9,10,3.4],[-3,-.6,-10],[.2,2.6,-10],[3.4,t0-.03,-10]]) {
       deco((a+b)/2,under-.6,v,b-a,1.2,.6,C.w3,0,{ shape:'arch' });
     }
     for (const [a,b] of [[s1,-3.6],[-2.8,.4]]) deco(10,under-.6,(a+b)/2,b-a,1.2,.6,C.w3,PI/2,{ shape:'arch' });
@@ -2125,7 +2184,7 @@
     for (const [u,v] of [[-3.4,A0],[1.2,A0],[5.8,A0],[B0,-4.4],[B0,3.4]]) {
       solid(u-.5,u+.5,v-.5,v+.5,0,1.2,C.blue); solid(u-.4,u+.4,v-.4,v+.4,1.2,under-1.2,C.w1); solid(u-.5,u+.5,v-.5,v+.5,under-1.2,under,C.w3);
     }
-    for (const [a,b] of [[-2.9,.7],[1.7,5.3],[6.3,t0]]) deco((a+b)/2,under-.6,A0,b-a,1.2,.6,C.w3,0,{ shape:'arch' });
+    for (const [a,b] of [[-2.9,.7],[1.7,5.3],[6.3,t0-.03]]) deco((a+b)/2,under-.6,A0,b-a,1.2,.6,C.w3,0,{ shape:'arch' });
     for (const [a,b] of [[s1,-4.9],[-3.9,2.9]]) deco(B0,under-.6,(a+b)/2,b-a,1.2,.6,C.w3,PI/2,{ shape:'arch' });
     // 大きい塔の足もと。城壁の道が通る角の塔の、外がわに立つ。
     [C.green,C.w1,C.w2,C.red,C.w1,C.w2].forEach((c,i) => { solid(t0,t1,s0,-11,1.5*i,1.5*(i+1),c); solid(11,t1,-11,s1,1.5*i,1.5*(i+1),c); });
@@ -2336,7 +2395,7 @@
         const z = engine ? mid : (i-1)*1.36;
         box(0,2.15,z,w-.15,.91,1.11,ink);
         box(0,2.15,z,w-.12,.74,.94,0x86c9dd);
-        box(0,2.38,z,w-.08,.09,.94,0xc0ebff);
+        box(0,2.38,z,w-.08,.09,.96,0xc0ebff);
       }
       if (engine) {
         // ボイラーの両脇に手すりと踏み板。運転席から煙突まで平らな屋根が続く。
@@ -2639,7 +2698,7 @@
         }
         if (i===3) {
           for (const [mid,len] of [[4.5,2.6],[13.2,2]]) {
-            solid(u,mid,.23,len,1.2,0x35638a);
+            solid(u,mid,.2,len,1.2,0x35638a);
             box(u,1.15,mid,.27,.14,len+.04,yellow); // 上と端の面を、青い板から 2cm 出す
           }
         }
@@ -7112,7 +7171,7 @@
     pole.box(lu,y1+.6,lv,.2,1.2,.2,gold,0,plain,true); pole.box(lu,y1+.08,lv,1.1,.16,1.1,blue,0,plain,true); pole.box(lu,y1+1.2,lv,.34,.12,.34,red);
     // はね橋：e2 のふちを軸に、北へたおれて坂になる
     const B = C.bridge, run2 = e2-B.foot, long = Math.hypot(run2,y2-y1), low = -Math.atan2(y2-y1,run2), bridge = new T.Group(); bridge.name = 'bridge'; bridge.position.set(B.u,y2,e2); group.add(bridge);
-    { const items = [[new T.BoxGeometry(B.w,.2,long),0x9b6233,0,-.13,-long/2]]; for (let i=0; i<9; i++) items.push([new T.BoxGeometry(B.w-.06,.06,long/9-.07),wood[i%4],0,-.02,-long*(i+.5)/9]); for (const s of [-1,1]) items.push([new T.BoxGeometry(.14,.3,long),red,s*(B.w/2-.07),.06,-long/2]);
+    { const items = [[new T.BoxGeometry(B.w,.2,long),0x9b6233,0,-.13,-long/2]]; for (let i=0; i<9; i++) items.push([new T.BoxGeometry(B.w-.06,.06,long/9-.07),wood[i%4],0,-.02,-long*(i+.5)/9]); for (const s of [-1,1]) items.push([new T.BoxGeometry(.14,.3,long),red,s*(B.w/2-.055),.06,-long/2]);
       items.push([cut(T,[[-.22,-1],[-.22,.2],[-.6,.2],[0,1],[.6,.2],[.22,.2],[.22,-1]],.05).rotateX(PI/2),0xffe08a,0,-.24,-long*.55]); const m = part(G,bridge,'bridge-board',painted(T,items),vmat,0,0,0); m.castShadow = m.receiveShadow = true; }
     pole.box(B.u-B.w/2-.05,y2+.05,e2,.3,.4,.3,gold); pole.box(B.u+B.w/2+.1,y2+.05,e2,.3,.4,.3,gold);
     const slope = G.col.mover({ x:map.X(B.u), y:Y0-90, z:map.Z((e2+B.foot)/2), yaw:0, parts:[{ w:B.w, d:run2, h:y1, h1:y2, thick:.28 }] });

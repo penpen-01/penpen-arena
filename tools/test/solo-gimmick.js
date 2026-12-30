@@ -92,8 +92,8 @@ room(async (page,ok) => {
     const top = G.solo.top, in_ = p.toArray();
     walk(65,8.5); walk(66,17); walk(67,24);
     const out = p.toArray(), heals = __opened();
-    // すき間：北の壁との間・タンスとの間へ歩き続ける。上から落ちる所もない。
-    const gaps = [[58.8,-13.5,1,0],[71.5,21.2,1,0]].map(([x,z,dx,dz]) => { __begin(x,z); for (let i=0; i<90; i++) __tick(1,dx,dz); return +G.player.pos.x.toFixed(1); });
+    // すき間：北の壁との間（いまは段ボール箱でふさいだ。箱の手前から）・タンスとの間へ歩き続ける。上から落ちる所もない。
+    const gaps = [[58.8,-11,1,0],[71.5,21.2,1,0]].map(([x,z,dx,dz]) => { __begin(x,z); for (let i=0; i<90; i++) __tick(1,dx,dz); return +G.player.pos.x.toFixed(1); });
     const holes = [];
     for (let x=61; x<90; x+=.5) for (const z of [-13.5,20.5,21.5]) if (x>72.7 || z<0) if (G.col.groundAt(x,z,30)<5.9) holes.push([x,z]);
     for (let z=-13.5; z<20; z+=.5) if (G.col.groundAt(89.5,z,30)<9.9) holes.push([89.5,z]);

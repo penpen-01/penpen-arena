@@ -26,7 +26,7 @@ G.enemy.clear(); for (let i = 0; i < 160; i++) __step(1, -1, 0, i % 40 === 0); R
       R.rail = [[-36, 0, 0, -1], [-30, 6, 0, 1], [-30, -9, 1, 0]].map(([x, z, a, b]) => { p.set(x, 12, z); P.vy = 0; for (let i = 0; i < 200; i++) __step(1, a, b); return +p.y.toFixed(2); });
       // 前に立つと案内 → ドアの外からは入れない → ドアから入ると、上の階を手が持ち上げるムービー → 始まる
       P = __start(-31, 14); M = __doll(); p = P.pos; G.enemy.clear(); __step(3); R.hint = G.solo.top; const cols = G.col.list.length, ours = () => G.col.list.filter(c => Math.abs(c.x + 35.8) < 10 && Math.abs(c.z + 2) < 11.5).length, own0 = ours(); R.idle = [seen(M), on(M)];
-      R.wall = [2.2, 9.5, 13.6, 18.4].map(u => { __put(M, u, 14, 0); __step(1, 0, -1, true); for (let i = 0; i < 150; i++) __step(1, 0, -1, i % 40 === 0); return [M.live, __uv(M)[2]]; });
+      R.wall = [8.5, 9.5, 13.6, 18.4].map(u => { __put(M, u, 14, 0); __step(1, 0, -1, true); for (let i = 0; i < 150; i++) __step(1, 0, -1, i % 40 === 0); return [M.live, __uv(M)[2]]; });
       R.in = __enter(M, true); __step(20); R.film = [M.phase, G.cine.active, seen(M), M.storeys[1].g.position.y]; __until(() => M.trip && M.trip.kind === 'show', 300); R.up = [seen(M), on(M)]; __until(() => M.phase === 'play', 300); __step(3); R.play = [seen(M), on(M), G.solo.top, document.querySelector('#toast').textContent, G.cine.active]; R.where = __uv(M);
       __until(() => M.phase === 'look', 900); let s = M.stats.seen; __put(M, 9.6, 2.6, .05); __until(() => M.trip, 90, () => [1, 0]); __until(() => !M.trip && P.ground, 300); R.caught = [M.stats.seen - s, __uv(M), P.hp];
       // ドアから出ると終わって、元どおり。入りなおすと、ムービーなしで始まる
