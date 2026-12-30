@@ -100,7 +100,9 @@
     // 拾う物の置き場所（2026-12-31）。food は [種類, x, y, z]（heal 緑のハートグミ 20・big 大きいハートグミ 50・sta ラムネ・atk とうがらしグミ）
     loot: {
       food: [['big',-25.3,30,66.7],['big',69,13,30.4],['big',49.8,0,89.1],['big',49.8,0,81.5]],
-      coins: [],
+      coins: [
+        L => L.row([[26.1,0,52.6],[26.1,0,45.9]],1.12,0),   // 中庭 → ひみつの部屋の のれんの下
+      ],
     },
     keys: [
       { name: 'tower', say: 'とう', x: -39, z: 47, h: 30, radius: 1.5, entry: { x: -34.1, z: 31 } },
@@ -184,6 +186,9 @@
         rush: { tell: .9, again: .55, len: 15, speed: 13, dmg: 10, kb: 7.5, rest: .9 },
         spin: { near: 3, tell: .75, r: 3, dmg: 8, kb: 7.5, rest: .8 }, dizzy: { t: 2.4, mul: 1.5 },
         gunners: [[20.9,35.5],[34.7,49.3]], call: [[24.4,38.4],[31.4,45.4]] } },
+    // 城のひみつの部屋「たいこの まねっこ」（2026-12-31）：天守の1階。お手本の順に4つのたいこをたたく。r 並べる半径・turn 向き・rounds 数・beat お手本の間・hit まちがえた時のダメージ・idle 手が止まるとお手本をもう一度
+    drums: { x:26.1, z:44.7, r:3, turn:[-1.45,-.7,.7,1.45], door:[26.1,47.1], inside:[22.4,29.8,40.2,46.8], stage:41.15,
+      rounds:[3,4,5], beat:[.62,.54,.46], hit:12, kb:8, idle:8, chest:{ gold:true, min:1, peso:400, radius:2.1 } },
     track: { x:23, z:32, w:38, d:68,
       // 出発点、続いて時計回りに [角の x, z, 半径]。
       route:[[42,30,0],[42,66,7],[4,66,7],[4,30,14],[7,19,14],[7,-2,7],[42,-2,7]],
@@ -261,7 +266,7 @@
     const seed = window.__soloSeed ?? Math.random() * 4294967296;
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
-    let tent, left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
+    let tent, drums, left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
     let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls;
     let nest, roster = [], shades = [];
     // 影は自分のまわり（本体の影の広さ 約30m）にしか出ない。それより遠い区画は、影を作る計算を休ませる
@@ -292,7 +297,7 @@
         lift = buildLift(G);
         slider = buildSlider(G, materials); tent = buildTent(G);
         bed = buildBed(G, materials);
-        castle = buildCastle(G, tex);
+        castle = buildCastle(G, tex); drums = buildDrumRoom(G); drums.group.userData.room = drums;
         dresser = buildDresser(G, materials);
         track = buildTrack(G, materials);
         rug = buildRug(G, materials);
@@ -395,7 +400,8 @@
           }
           const shortcut = west.update(p, doll.won, tower.climbed) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
           const climb = tower.update(p, deployed, doll.live), message = nest.update(p), play = doll.update(p), battle = nest.active || tower.busy || doll.live || fort || top;
-          rooms.check(p); const treasure = boxed && (boxed.o.gold ? '金の たからばこ！' : 'たからばこを あけた！');
+          const secret = drums.update(p); rooms.check(p); if (drums.inside) for (const g of [desk,dresser.group,track.group,rug.group,bed.group,slider.group,west.group,doll.group,tower.group,tower.run.group,tower.crane.group,tower.cogs.group]) g.visible = false;   // 窓のない部屋の中：外は中庭だけ描く
+          const treasure = boxed && (boxed.o.gold ? '金の たからばこ！' : 'たからばこを あけた！');
           if (battle) {
             for (const e of roster) e.data.asleep = true;
           } else selectEnemies(roster, p);
@@ -422,6 +428,7 @@
           } else if (atGate) G.solo.top = 'かぎが たりない ' + keys.count;
           else if (riding) G.solo.top = riding;
           else if (doll.live) G.solo.top = play;
+          else if (secret) G.solo.top = secret;
           else if (treasure && !battle) G.solo.top = treasure;
           else if (message || fort || top || shortcut) G.solo.top = message || fort || top || shortcut;
           else if (drawer || treasure) G.solo.top = drawer || treasure;
@@ -2175,6 +2182,124 @@
     crown.finish(); steps.finish();
     steps.list.forEach((_,i) => steps.set(i,0));
     return { group,crown,steps,chest:treasure, deck:{ x0:CX+D.u0, x1:CX+D.u1, z0:CZ+D.v0, z1:CZ+D.v1 } };
+  }
+
+  // 城のひみつの部屋「たいこの まねっこ」（2026-12-31 作者の頼み「城の秘密の部屋を作成」。たいこ隊の れんしゅう部屋）。
+  // 空とぶ ばちが、4つの たいこを順にたたく → 同じ順にたたく。3回できると、おりが上がって金の宝箱。まちがえると、たいこから びっくりパンチ。
+  function buildDrumRoom(G) {
+    const T = G.THREE, D = MAP.drums, { clamp, toonMat } = G.util, group = new T.Group(); group.name = 'drum-room'; G.solo.root.add(group);
+    const COL = [0xe8453a,0xf6c12b,0x35a85a,0x3a7fd8], mat = toonMat(0xffffff,{ vcol:true, shade:0x9b7f86, gloss:.35 }), cyl = (a,b,h,n = 16,open = false) => new T.CylinderGeometry(a,b,h,n,1,open), Rd = .52, Hd = .78;
+    const put = (parent,name,geo,m,x = 0,y = 0,z = 0,line) => { const o = new T.Mesh(geo,m); o.name = name; o.position.set(x,y,z); parent.add(o); if (line) G.util.addOutline(o); return o; };
+    const spots = D.turn.map(a => ({ x:D.x+Math.sin(a)*D.r, z:D.z-Math.cos(a)*D.r, a }));
+    // ----- 部屋のかざり（1つの形）：じゅうたん・金の台・たからの山・たれ幕・ランプ -----
+    const P = [], add = (g,c,x,y,z) => P.push([g,c,x-D.x,y,z-D.z]), bx = (x,y,z,w,h,d,c) => add(new T.BoxGeometry(w,h,d),c,x,y,z);
+    add(cyl(3.05,3.05,.02,36),0xf2b83c,26.1,.012,D.z-.35); add(cyl(2.88,2.88,.03,36),0xb8323f,26.1,.02,D.z-.35); add(new T.RingGeometry(2.2,2.34,36).rotateX(-PI/2),0xffd98a,26.1,.045,D.z-.35);
+    bx(26.1,.07,D.stage-.05,2.5,.14,1.7,0xf2b83c); bx(26.1,.09,D.stage-.05,2.34,.16,1.6,0x6b2740);
+    for (const [x,z,r,n] of [[23.2,40.95,.62,5],[29,40.95,.66,6],[22.95,46.1,.42,3],[29.25,46.1,.45,3]]) {   // 金貨の山と、宝石
+      add(new T.ConeGeometry(r*1.25,r*.95,11,1,true),0xf0b62e,x,r*.47,z);
+      for (let i=0; i<n*4; i++) { const a = i*2.4, k = .2+.95*((i*.37)%1), y = r*.95*(1-k/1.2)+.05; add(cyl(.11,.11,.035,9).rotateX(.5*Math.sin(i*3)).rotateZ(.5*Math.cos(i*5)),i%3 ? 0xffd34d : 0xe9a21f,x+Math.sin(a)*r*k,Math.max(.03,y),z+Math.cos(a)*r*k); }
+      [0x3fd0ff,0xff5f8d,0x6be36a].slice(0,n>3 ? 3 : 1).forEach((c,i) => { const a = 1+i*2.1; add(new T.OctahedronGeometry(.15),c,x+Math.sin(a)*r*.7,r*.62,z+Math.cos(a)*r*.7); });
+    }
+    for (const x of [23.6,28.6]) {   // うしろの壁の たれ幕（たいこのしるし）
+      bx(x,3.5,40.32,1.7,.12,.14,0xf2b83c); bx(x,2.55,40.28,1.45,1.8,.07,0x3558a8); bx(x,1.62,40.28,1.45,.14,.09,0xf2b83c);
+      add(cyl(.42,.42,.05,18).rotateX(PI/2),0xfff3dc,x,2.65,40.33); add(new T.RingGeometry(.36,.44,18),0xe8453a,x,2.65,40.37); for (const q of [-1,1]) add(new T.BoxGeometry(.09,1,.05).rotateZ(q*.7),0xc98a4a,x,2.65,40.4);
+    }
+    for (const [x,z] of [[22.62,43.2],[29.58,43.2]]) { const q = x<26 ? 1 : -1; bx(x,2.55,z,.3,.1,.1,0xd18f2b); bx(x+q*.18,2.38,z,.06,.3,.06,0xd18f2b); add(cyl(.2,.26,.08,8),0xd18f2b,x+q*.18,2.24,z); add(cyl(.26,.14,.06,8),0xd18f2b,x+q*.18,1.82,z); }
+    put(group,'drum-deco',painted(T,P),mat,D.x,0,D.z);
+    const lamp = new T.MeshBasicMaterial({ color:0xffe9a8, fog:false }), glow = new T.MeshBasicMaterial({ color:0xffcf6a, transparent:true, opacity:.2, depthWrite:false, blending:T.AdditiveBlending, fog:false });
+    for (const x of [22.8,29.4]) { put(group,'drum-lamp',new T.SphereGeometry(.17,10,8),lamp,x,2.03,43.2); put(group,'drum-glow',new T.SphereGeometry(.55,12,8),glow,x,2.03,43.2); }
+    // 入口の のれん（外から見える、たいこのしるし）
+    const flap = []; for (let i=0; i<4; i++) flap.push([new T.BoxGeometry(.47,.5-.04*(i%2),.04),i%2 ? 0xd23c3c : 0xe8574d,(i-1.5)*.5,-.25+.02*(i%2),0]); flap.push([new T.BoxGeometry(2.1,.08,.1),0xf2b83c,0,.02,0],[cyl(.17,.17,.02,14).rotateX(PI/2),0xfff3dc,0,-.24,.035]);
+    const noren = put(G.solo.root,'drum-noren',painted(T,flap),mat,D.door[0],1.16,47.68);
+    // ----- たいこ：色の胴・金のわ・白い皮。皮のしるしは まる・さんかく・しかく・ほし -----
+    const mark = [() => new T.CircleGeometry(.24,18),() => new T.CircleGeometry(.3,3,PI/2),() => new T.PlaneGeometry(.42,.42),() => { const q = new T.Shape(); for (let i=0; i<10; i++) { const a = i*PI/5, r = i%2 ? .13 : .3; q[i ? 'lineTo' : 'moveTo'](Math.sin(a)*r,Math.cos(a)*r); } return new T.ShapeGeometry(q); }];
+    const drums = spots.map((at,i) => {
+      const parts = [[cyl(Rd,Rd*.94,Hd-.1,18,true),COL[i],0,Hd/2,0],[cyl(Rd*.98,Rd*.98,.02,18),0xfff6e4,0,Hd+.005,0]]; for (const y of [.07,Hd-.05]) parts.push([cyl(Rd+.045,Rd+.045,.12,18),0xf2b83c,0,y,0]);
+      for (let k=0; k<8; k++) { const a = k*PI/4, m = new T.BoxGeometry(.045,.56,.03).rotateZ(k%2 ? .36 : -.36).translate(0,0,Rd+.01).rotateY(a); parts.push([m,0xfff3dc,0,Hd/2,0]); }
+      parts.push([mark[i]().rotateX(-PI/2).rotateY(PI),COL[i],0,Hd+.03,0]);
+      const g = new T.Group(); g.position.set(at.x,0,at.z); g.rotation.y = -at.a; group.add(g); const body = put(g,'drum',painted(T,parts),mat,0,0,0,true); body.castShadow = false;
+      const beam = put(g,'drum-beam',cyl(Rd*1.25,Rd*.95,2.6,16,true).translate(0,1.3,0),new T.MeshBasicMaterial({ color:COL[i], transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending, fog:false }),0,Hd,0); beam.visible = false;
+      const wave = put(g,'drum-wave',new T.RingGeometry(.82,1,24).rotateX(-PI/2),new T.MeshBasicMaterial({ color:COL[i], transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide, fog:false }),0,Hd+.05,0); wave.visible = false;
+      return { i, at, g, body, beam, wave, t:9, foe:null, pos:new T.Vector3(at.x,Hd,at.z) };
+    });
+    // 空とぶ ばち
+    const stick = put(group,'drum-stick',painted(T,[[cyl(.05,.065,.95,8).translate(0,.42,0),0xe0a45c,0,0,0],[new T.SphereGeometry(.17,12,9).translate(0,-.08,0),0xfff3dc,0,0,0],[cyl(.1,.1,.06,8).translate(0,.9,0),0xe8453a,0,0,0]]),mat,D.x,2,D.z-1,true);
+    // びっくりパンチ：ばねの先のグローブ
+    const punch = new T.Group(), coil = put(punch,'drum-coil',new T.CylinderGeometry(.13,.13,1,8,5,true).rotateX(PI/2).translate(0,0,.5),toonMat(0xc9d2dc,{ shade:0x7c8796, gloss:.6 })), fist = put(punch,'drum-fist',painted(T,[[new T.SphereGeometry(.34,14,10).scale(1,.92,1.05),0xe8453a,0,0,0],[new T.SphereGeometry(.15,10,8).scale(1,.9,1.3),0xc7352c,-.3,.05,.02],[cyl(.24,.27,.2,14).rotateX(PI/2),0xfff3dc,0,0,-.36]]),mat,0,0,1,true); punch.visible = false; group.add(punch);
+    // おり：宝箱をかこむ。3回できると天井へ上がる
+    const bars = []; for (const a of [-1,1]) for (let i=-3; i<=3; i++) { bars.push([cyl(.05,.05,1.9,6),0xf5b938,i*.36,.95,a*.78]); if (Math.abs(i)<3) bars.push([cyl(.05,.05,1.9,6),0xf5b938,a*1.08,.95,i*.26]); }
+    for (const y of [.12,1.9]) bars.push([new T.BoxGeometry(2.3,.1,.12),0xd98427,0,y,.78],[new T.BoxGeometry(2.3,.1,.12),0xd98427,0,y,-.78],[new T.BoxGeometry(.12,.1,1.6),0xd98427,1.08,y,0],[new T.BoxGeometry(.12,.1,1.6),0xd98427,-1.08,y,0]); bars.push([new T.BoxGeometry(2.3,.06,1.7),0xf5b938,0,1.98,0],[new T.BoxGeometry(.6,.62,.1),0xe8453a,0,1,.86],[new T.BoxGeometry(.12,.24,.04),0x3a2618,0,.98,.92]);
+    const cage = put(group,'drum-cage',painted(T,bars),mat,D.x,.14,D.stage-.05), gate = G.col.box({ x:D.x, z:D.stage-.05, w:2.3, d:1.7, h:2.1, see:true });
+    const chest = buildChest(G,group,WORLD,{ ...D.chest, x:D.x, z:D.stage-.05, yaw:-PI/2 },.17,true);
+
+    // ----- 遊び -----
+    let phase = 'sleep', at = 0, round = 0, seq = [], k = 0, last = null, lastT = 0, hits = [], met = false, foes = false, won = false, call = 0, from = new T.Vector3(D.x,2,D.z-1), now = G.clock, blow = null, say = '';
+    const to = new T.Vector3(), [x0,x1,z0,z1] = D.inside, go = q => { phase = q; at = G.clock; };
+    const isIn = p => p.y<3.5 && p.x>x0 && p.x<x1 && p.z>z0 && p.z<z1;
+    function boom(d,vol = 1) { d.t = 0; G.fx.sfx('drum'+d.i,{ pos:d.pos },vol); }
+    function fresh() { seq = []; while (seq.length<D.rounds[round]) { const n = Math.floor(Math.random()*4); if (n!==seq[seq.length-1]) seq.push(n); } }
+    function demo() { from.copy(stick.position); k = 0; last = null; hits = []; go('show'); say = 'おてほんを よく みて…（'+(round+1)+'/'+D.rounds.length+'）'; }
+    function wake() { if (foes) return; foes = true; for (const d of drums) d.foe = G.enemy.add({ name:'たいこ', x:d.at.x, z:d.at.z, y:0, r:Rd+.05, h:1.9, hp:1e6, weight:1000, armor:true, grab:false, fly:true, solid:true, bar:false, map:false, pose:false, data:{ noLoot:true, drum:d.i },
+      onHit(h) { if (h.player && !h.silent && phase==='copy') hits.push(d); else if (h.player && !h.silent && d.t>.25) boom(d,.6); h.dmg = 1; } }); }
+    function sleep() { if (!foes) return; foes = false; for (const d of drums) { d.foe.remove(); d.foe = null; } }
+    function wrong(d) {
+      const p = G.player.pos; go('wrong'); say = 'ちがう！'; G.fx.sfx('iron',{ pos:d.pos },1); G.fx.shake(.12); blow = { d, hit:false, yaw:Math.atan2(p.x-d.at.x,p.z-d.at.z), len:clamp(Math.hypot(p.x-d.at.x,p.z-d.at.z)+.3,.9,3.4) };
+      punch.position.set(d.at.x,Hd-.05,d.at.z); punch.rotation.y = blow.yaw; punch.visible = true;
+    }
+    function open() {
+      go('open'); won = true; say = 'ぜんぶ できた！'; G.fx.sfx('powerup',G.player); G.col.remove(gate); sleep(); for (const d of drums) G.col.box({ x:d.at.x, z:d.at.z, w:Rd*1.72, d:Rd*1.72, yaw:-d.at.a, h:Hd, see:true });   // 遊んでいる間は的（敵の体）が ふさぐ。箱だと、近くで撃った弾が箱の中で消える
+      if (G.cine.start({ face:{ x:D.x, z:D.stage } })) G.cine.shot({ from:{ x:D.x+1.7,y:1.5,z:46.2 }, to:{ x:D.x+.7,y:1.35,z:45 }, look:{ x:D.x,y:1.2,z:D.stage }, lookTo:{ x:D.x,y:.9,z:D.stage }, t:2.1 });
+    }
+    // たたいた たいこ：当たったら、いちばん正面にある たいこを たたいたことにする（広くふる武器や、銃のねらいの助けで となりに当たっても、ねらった方が鳴る）
+    function judge(p) {
+      const f = [Math.sin(G.player.yaw),Math.cos(G.player.yaw)], score = d => { const x = d.at.x-p.x, z = d.at.z-p.z, l = Math.hypot(x,z) || 1; return (x*f[0]+z*f[1])/l-l*.12; };
+      const d = drums.slice().sort((a,b) => score(b)-score(a))[0]; hits = []; if (d===last || G.clock-lastT<.2) return;
+      last = d; lastT = at = G.clock; boom(d); G.fx.sparks({ x:d.at.x, y:Hd+.3, z:d.at.z },COL[d.i],8,3);
+      if (d.i!==seq[k]) { wrong(d); return; }
+      if (++k<seq.length) { say = 'おなじ じゅんに たたこう！ あと '+(seq.length-k); return; }
+      if (++round<D.rounds.length) { go('clap'); say = 'じょうず！ つぎは '+D.rounds[round]+'つ'; G.fx.sfx('getice',G.player,.6); } else open();
+    }
+    function draw(dt) {
+      for (const d of drums) { d.t += dt; const q = clamp(1-d.t/.5,0,1), s = d.t<.32 ? Math.sin(d.t/.32*PI)*(1-d.t/.32) : 0; d.g.scale.set(1+.1*s,1-.26*s,1+.1*s); d.beam.visible = d.wave.visible = q>0; if (q>0) { d.beam.material.opacity = q*.75; d.wave.material.opacity = q*.9; const w = Rd*(1+(1-q)*1.5); d.wave.scale.set(w,1,w); } }
+      noren.rotation.x = .05*Math.sin(G.clock*1.6);
+    }
+    return { group, noren, chest, drums, get phase() { return phase; }, get seq() { return seq; }, get step() { return k; }, get round() { return round; }, get won() { return won; }, get inside() { return isIn(G.player.pos); },
+      retire() { sleep(); },
+      update(p) {
+        const dt = clamp(G.clock-now,0,.1), door = Math.hypot(p.x-D.door[0],p.z-D.door[1]), inside = isIn(p), t = G.clock-at; now = G.clock;
+        noren.visible = p.y<7 && door<34; group.visible = p.y<5 && (inside || door<11); if (!group.visible && phase==='sleep') { sleep(); return ''; }
+        draw(dt); const near = !G.cine.active;
+        // 外にいる間は、ときどき中から たいこの音（ひみつの部屋の手がかり）
+        if (!won && !inside && door<12 && G.clock>call) { call = G.clock+4.6; const n = Math.floor(Math.random()*4); [0,.22,.44].forEach((s,i) => LOOT.after(s,() => { if (phase==='sleep') boom(drums[(n+i)%4],.5); })); }
+        if (phase==='open' || phase==='won') {
+          const e = clamp((t-.35)/1.1,0,1); cage.position.y = .14+4.2*e*e*(3-2*e); cage.visible = e<1; stick.position.y = 2+t*1.6; stick.visible = t<1.4; if (phase==='open' && t>1.5) { phase = 'won'; chest.reveal(); G.fx.toast('おりが あいた！'); }
+          return t<4 && inside ? say : '';
+        }
+        if (!inside) { if (phase!=='sleep' && t>2.5) { round = 0; phase = 'sleep'; punch.visible = false; sleep(); } else if (phase==='sleep' && door>7) sleep(); hover(dt); return ''; }
+        wake();
+        if (phase==='sleep') {
+          go('greet'); round = 0; fresh(); say = 'たいこの れんしゅう部屋だ！';
+          if (!met) { met = true; if (G.cine.start({ face:{ x:D.x, z:D.stage } })) { G.cine.shot({ from:{ x:D.x-2.9,y:2.7,z:46.2 }, to:{ x:D.x-1.2,y:2.3,z:46.3 }, look:{ x:D.x+.6,y:.8,z:42 }, lookTo:{ x:D.x,y:.9,z:D.stage }, t:2.4 }); G.cine.title('たいこの まねっこ','ひみつの へや',2.2); } }
+        }
+        if (phase==='greet' || phase==='clap') { hover(dt); if (phase==='greet' && Math.floor(t/.3)<4 && Math.floor((t-dt)/.3)!==Math.floor(t/.3)) boom(drums[Math.floor(t/.3)],.7); if (near && t>(phase==='greet' ? 1.6 : 1.1)) { if (phase==='clap') fresh(); demo(); } }
+        else if (phase==='show') {
+          const B = D.beat[round], lead = .5, u = (t-lead)/B, n = Math.floor(u);
+          if (t<lead) { to.copy(drums[seq[0]].pos); to.y += 1.1; stick.position.lerpVectors(from,to,t/lead); stick.rotation.set(0,0,.5); }
+          else if (n>=seq.length) { go('copy'); say = 'おなじ じゅんに たたこう！ あと '+seq.length; G.fx.sfx('go',G.player,.5); }
+          else {
+            const a = drums[seq[n]].pos, b = drums[seq[Math.min(n+1,seq.length-1)]].pos, f = u-n, s = f<.18 ? f/.18 : 1; if (k<=n) { k = n+1; boom(drums[seq[n]]); }
+            to.copy(a); if (f>.35) to.lerp(b,(f-.35)/.65); stick.position.copy(to); stick.position.y = Hd+.2+(f<.35 ? .9*s*Math.min(1,f*3.4) : .9*(1-Math.pow(Math.max(0,(f-.72)/.28),2)*.95)); stick.rotation.set(0,0,.5-.5*Math.cos(f*2*PI));
+          }
+          if (phase==='copy') k = 0;
+        } else if (phase==='copy') { hover(dt); if (hits.length) judge(p); if (phase==='copy' && t>D.idle) demo(); }
+        else if (phase==='wrong') {
+          const o = blow, e = t<.14 ? t/.14 : t<.45 ? 1 : clamp(1-(t-.45)/.3,0,1), l = Math.max(.05,e*o.len); coil.scale.set(1,1,l); fist.position.z = l+.2; punch.visible = e>0; hover(dt);
+          if (!o.hit && t>.1) { o.hit = true; const x = o.d.at.x+Math.sin(o.yaw)*o.len, z = o.d.at.z+Math.cos(o.yaw)*o.len; G.enemy.area({ x, y:p.y, z },1.2,{ dmg:D.hit, kb:D.kb, ub:true }); }
+          if (t>1.5) { fresh(); demo(); }
+        }
+        return say;
+      } };
+    function hover(dt) { to.set(D.x+Math.sin(G.clock*1.3)*.5,2.35+Math.sin(G.clock*2.6)*.12,D.z-2.3); stick.position.lerp(to,Math.min(1,dt*4)); stick.rotation.set(0,0,.35+.12*Math.sin(G.clock*3)); }
   }
 
   // 車体は丸い車輪やボイラーを含めて1両1回で描く。留置車も客車の形を共用。

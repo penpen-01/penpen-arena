@@ -153,6 +153,8 @@ window.Snd = (() => {
     tick: (d, t) => { osc(d, t, { type: 'square', f: 880, dur: .09, vol: .18, lp: 3000 }); return .1; },
     go: (d, t) => { osc(d, t, { type: 'square', f: 1320, dur: .38, vol: .12, lp: 3500 }); osc(d, t, { type: 'triangle', f: 660, dur: .38, vol: .2 }); return .4; },
   };
+  // たいこ（城のひみつの部屋。左から drum0〜drum3：低い ドン → 高い ポン。色と音を合わせて覚えられるように、はっきり変える）
+  [48, 55, 60, 67].forEach((m, i) => { SE['drum' + i] = (d, t) => { osc(d, t, { f: mtof(m) * 1.5, f2: mtof(m), dur: .34, vol: .8, a: .002 }); osc(d, t, { type: 'triangle', f: mtof(m + 12), dur: .2, vol: .3, a: .002 }); noise(d, t, { type: 'lowpass', f: 900 + i * 350, f2: 200, dur: .06, vol: .5, a: .002 }); return .36; }; });
   // オルゴール（ソの音から始まる明るい音階。高い音ほど短い）
   for (let i = 0; i < 6; i++) { const m = 83 + [0, 2, 4, 7, 9, 12][i]; SE['coin' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .07, vol: .2, a: .002 }); osc(d, t + .055, { type: 'triangle', f: mtof(m + 5), dur: .26, vol: .22, a: .002 }); return .32; }; }   // コイン：続けて取ると高くなる
   [79, 81, 83, 86, 88, 91, 93, 95].forEach((m, i) => { SE['box' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .55, vol: .34, a: .002 }); osc(d, t, { f: mtof(m + 12), dur: .3, vol: .13, a: .002 }); osc(d, t, { f: mtof(m + 31), dur: .06, vol: .06, a: .001 }); return .56; }; });

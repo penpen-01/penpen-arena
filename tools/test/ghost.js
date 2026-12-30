@@ -32,6 +32,7 @@ const OUT = .6, IN = .45, STEP = .5, RATIO = .25, AREA = .5;
       const fake = G.col.box({ x: -15, z: -6, w: 2, d: 2, h: 13.5, y0: 12 });
       // 塔の中の小さい部品は、近くにいるときだけ描く。ここでは全部出して調べる
       for (const n of ['crane-game','cog-works']) for (const g of root.getObjectByName(n)?.children || []) if (g.type === 'Group') g.visible = true;
+      const drums = root.getObjectByName('drum-room'); if (drums) drums.visible = true;   // 城のひみつの部屋も、近くにいるときだけ描く
       // ドールハウスは、近くにいるときだけ くわしい形を描く。遠い形は当たりより粗いので、くわしい形で調べる
       for (const g of root.getObjectByName('dollhouse')?.children || []) { if (g.name === 'storey' || g.name === 'doll-shell') g.visible = true; if (g.name === 'doll-far') g.visible = false; }
       root.updateMatrixWorld(true);
