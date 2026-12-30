@@ -13,7 +13,7 @@ async function prepare(page) {
 async function room(checks, video) {   // video：録画を入れるフォルダー（あれば試合の画面を録る）
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const size = { width: 844, height: 390 }, page = await browser.newPage({ viewport: size, hasTouch: true, ...(video ? { recordVideo: { dir: video, size } } : {}) });
+    const size = { width: 844, height: 390 }, page = await browser.newPage({ viewport: size, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true, ...(video ? { recordVideo: { dir: video, size } } : {}) });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' || m.text().includes('[solo.js]')) errors.push(m.text()); });
