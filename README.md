@@ -125,7 +125,9 @@ Three.js（r128）で動きます。公開ページ：https://penpen-01.github.i
 - `js/gear2.js`：2回目の装備15種の形
 - `js/gimmick.js`：装備の効果（体＝ホバリング・紙ひこうき・ペイントなどの能力、頭＝数字の強化）
 - `js/net.js`：Firebase（Realtime Database と匿名ログイン）とのやりとり
-- `js/solo.js`：1人用（ダンジョン）。GPT（Codex）が作る（いまは空のひな形）。本体とは `js/game.js` の `window.PenGame`（1人用の接続口）だけでつながる。説明は `docs/solo.md`。GPT は `solo` の枝で作って PR を出す
+- `js/cooler.js`：1人用のクーラーボックス（冷凍アイテム16この表・箱の画面・保存・効き目）
+- `js/loot.js`：1人用で拾う物（ペソ・回復・宝箱の形と動き）
+- `js/solo.js`：1人用（ダンジョン）。子供部屋のマップ・敵・番人・大ボス。GPT（Codex）と Claude が作る。本体とは `js/game.js` の `window.PenGame`（1人用の接続口）だけでつながる。説明は `docs/solo.md`。GPT は `solo` の枝で作って PR を出す
 - `docs/design.md`：企画書 第2版（決まったこと・未定のこと・作る順番）
 - `AGENTS.md`：GPT（Codex）への決まり（さわってよいファイル・枝と PR・見た目の決まり〔色・材質・重さ・大きさ〕・テスト）
 - `docs/solo.md`・`docs/solo-requests.md`：1人用を作る GPT への説明（窓口・地形の当たり・敵の土台・強さの倍率・今の仕事）と、窓口のおねがい
