@@ -446,6 +446,7 @@ body[data-cine] #cine{display:block}
 #cine-skip{position:absolute;right:calc(14px + var(--sr));bottom:calc(11% + 8px);pointer-events:auto;border:2px solid #fff9;background:#000a;color:#fff;border-radius:999px;padding:3px 14px;font-size:13px;font-weight:900;min-height:32px}
 body[data-cine] #hp,body[data-cine] #top,body[data-cine] #score,body[data-cine] #joy,body[data-cine] .btn,body[data-cine] #slots,body[data-cine] #map,body[data-cine] #pausebtn,body[data-cine] #labels,body[data-cine] #scope,body[data-cine] #boss{display:none!important}
 /* 1人用のボスの体力の棒（2026-12-19）：画面の上のまん中に名前と体力。減った分は白く残ってから少しおくれて減る（ボスの頭の上の札は出さない） */
+#fpsv{right:calc(var(--sr,0px) + 8px);bottom:1px;font:600 9px/1.3 var(--uf);color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;pointer-events:none;white-space:nowrap}   /* せってい「コマ数を出す」 */
 #boss{left:50%;top:46px;transform:translateX(-50%);width:min(46vw,480px);display:none;pointer-events:none;font-family:var(--uf)}
 body[data-boss] #boss{display:block;animation:bossin .5s ease-out both}
 #boss.out{animation:bossout .6s ease-in both}

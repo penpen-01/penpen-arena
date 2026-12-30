@@ -142,7 +142,7 @@ const out = __dirname + '/out/';
       let parts = 0, outlines = 0, shadows = 0, triangles = 0;
       const e = G.enemy.list.find(__gun);
       e.mesh.traverse(m => {
-        if (!m.isMesh) return;
+        if (!m.isMesh || m.name === 'far') return;   // far：遠くで代わりに描く1つの形
         if (m.userData.ol) outlines++; else parts++;
         if (m.castShadow) shadows++;
         triangles += (m.geometry.index || m.geometry.attributes.position).count / 3;

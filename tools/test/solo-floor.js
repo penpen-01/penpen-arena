@@ -110,7 +110,7 @@ const out = __dirname + '/out/';
       const G = PenGame, e = G.enemy.list.find(__gear);
       let parts = 0, outlines = 0, shadows = 0, triangles = 0;
       e.mesh.traverse(m => {
-        if (!m.isMesh) return;
+        if (!m.isMesh || m.name === 'far') return;   // far：遠くで代わりに描く1つの形
         if (m.userData.ol) outlines++; else parts++;
         if (m.castShadow) shadows++;
         triangles += (m.geometry.index || m.geometry.attributes.position).count / 3;

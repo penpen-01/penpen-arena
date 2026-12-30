@@ -284,11 +284,11 @@ async function cost(page,ok) {
     },{name,at,from,to});
     fs.writeFileSync(__dirname+'/out/solo-climb-'+name+'.png',Buffer.from(view.image.split(',')[1],'base64'));
     delete view.image;
-    ok(view.calls>0 && view.calls<=450 && view.triangles>0 && view.triangles<=150000,name+' 影込みの描画',view);
+    ok(view.calls>0 && view.calls<=400 && view.triangles>0 && view.triangles<=150000,name+' 影込みの描画',view);
   }
 
-  // 床・奥・高所の敵を倒さず往復したあと、部屋全体を真上から映した重さ。ゲームにはないカメラなので、上限はゲームのカメラ（450回・15万）より少しゆるい
-  const TOP = ([c,t]) => c>0 && c<=470 && t>0 && t<=160000;
+  // 床・奥・高所の敵を倒さず往復したあと、部屋全体を真上から映した重さ。ゲームにはないカメラなので、上限はゲームのカメラ（400回・15万）より少しゆるい
+  const TOP = ([c,t]) => c>0 && c<=430 && t>0 && t<=160000;
   const whole = await page.evaluate(() => {
     const G = PenGame, { renderer,scene,THREE } = G, P = __start(-26,63,30);
     const cam = new THREE.OrthographicCamera(-70,70,59,-59,.1,180);
@@ -328,6 +328,6 @@ async function cost(page,ok) {
         return {name,above:cost(above),directions};
       });
   });
-  for (const v of views) ok(TOP(v.above) && v.directions.every(([c,t]) => c>0 && c<=450 && t>0 && t<=150000),
+  for (const v of views) ok(TOP(v.above) && v.directions.every(([c,t]) => c>0 && c<=400 && t>0 && t<=150000),
     v.name+' 真上とゲームのカメラ8方向（影込み）',v);
 }

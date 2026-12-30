@@ -163,7 +163,7 @@ room(async (page,ok) => {
     });
   });
   // 真上から部屋全体を映すカメラはゲームにないので、少しゆるくする（solo-climb.js と同じ）
-  for (const v of costs) ok(v.above[0]<=470 && v.above[1]<=160000 && v.views.every(([c,t]) => c>0 && c<=450 && t>0 && t<=150000),
+  for (const v of costs) ok(v.above[0]<=430 && v.above[1]<=160000 && v.views.every(([c,t]) => c>0 && c<=400 && t>0 && t<=150000),
     v.name+' 真上とゲームのカメラ8方向（影込み）',v);
 
   for (const [name,spawn,from,to,frames=3] of [

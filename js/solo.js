@@ -277,6 +277,7 @@
         soldier = makeDanboru(G, tex, prints);
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
+        farBodies(G, tex, [soldier, gear, gunner]);
         rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
         keys = buildKeys(G);
         tower = buildTower(G, materials, { tex, soldier, rand: random(seed ^ 0x6c2) });
@@ -4246,11 +4247,39 @@
     return squad.length;
   }
 
-  // 小さく映る敵は輪郭と影を省く。攻撃の予告と本体の形は残す。
+  // 遠くの敵の形：動かない1つの形にまとめる（敵1体は9〜12個の部品なので、そのままだと敵だけで100回描く）。模様と材質は、全種類で1つ。色だけの部品は、模様のすみの1色の四角を見る
+  function farBodies(G, tex, models) {
+    const T = G.THREE, cells = [], v = new T.Vector3(), n3 = new T.Matrix3(), inv = new T.Matrix4();
+    const list = models.map(model => { const parts = []; model.updateMatrixWorld(true); model.traverse(m => { if (m.isMesh && m.visible && !m.userData.ol && m.material.uniforms && !m.material.transparent && !['beak','neck','tail'].includes(m.name)) parts.push(m); }); return parts; });
+    for (const m of list.flat()) { if (cells.some(c => c.m===m.material)) continue; const u = m.material.uniforms, img = u.tMap.value && u.tMap.value.image; cells.push({ m:m.material, img, w:img ? img.width : 8, h:img ? img.height : 8, color:u.uColor.value.getStyle() }); }
+    // 大きい模様から、左から右へ、入らなければ次の段へ
+    const W = 512; let x0 = 0, y0 = 0, row = 0; for (const c of [...cells].sort((a,b) => b.h-a.h)) { if (x0+c.w>W) { x0 = 0; y0 += row; row = 0; } c.x = x0; c.y = y0; x0 += c.w; row = Math.max(row,c.h); }
+    const H = y0+row, map = tex(W, H, g => { for (const c of cells) { g.fillStyle = c.color; g.fillRect(c.x,c.y,c.w,c.h); if (c.img) { g.globalCompositeOperation = 'multiply'; g.drawImage(c.img,c.x,c.y); g.globalCompositeOperation = 'source-over'; } } });
+    const mat = G.util.toonMat(0xffffff,{ map, shade:'#'+list[0][0].material.uniforms.uShade.value.getHexString() });
+    models.forEach((model,k) => {
+      const pos = [], nor = [], uvs = []; inv.copy(model.matrixWorld).invert();
+      for (const m of list[k]) {
+        const c = cells.find(c => c.m===m.material), geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, { position,normal,uv } = geo.attributes, x = new T.Matrix4().multiplyMatrices(inv,m.matrixWorld); n3.getNormalMatrix(x);
+        for (let i=0; i<position.count; i++) {
+          v.fromBufferAttribute(position,i).applyMatrix4(x); pos.push(v.x,v.y,v.z); v.fromBufferAttribute(normal,i).applyMatrix3(n3).normalize(); nor.push(v.x,v.y,v.z);
+          const a = c.img && uv ? Math.min(1,Math.max(0,uv.getX(i))) : .5, b = c.img && uv ? Math.min(1,Math.max(0,uv.getY(i))) : .5; uvs.push((c.x+.5+a*(c.w-1))/W,1-(c.y+.5+(1-b)*(c.h-1))/H);
+        }
+        if (geo!==m.geometry) geo.dispose();
+      }
+      const g = new T.BufferGeometry(); for (const [k,a,n] of [['position',pos,3],['normal',nor,3],['uv',uvs,2]]) g.setAttribute(k,new T.Float32BufferAttribute(a,n));
+      model.far = { g, m:mat };
+    });
+  }
+  // 小さく映る敵は輪郭と影を省く。攻撃の予告と本体の形は残す。もっと遠い（far）と、1つにまとめた動かない形。
   function enemyMesh(model) {
-    const mesh = model.clone();
-    mesh.visible = true;
-    return layers(mesh);
+    const mesh = model.clone(), Group = model.constructor;
+    mesh.visible = true; layers(mesh);
+    if (model.far) {
+      const near = new Group(); let Mesh; mesh.traverse(m => { if (m.isMesh) Mesh = m.constructor; });
+      for (const m of [...mesh.children]) if (!['stars','warning'].includes(m.name)) near.add(m);
+      const far = new Mesh(model.far.g,model.far.m); far.name = 'far'; far.visible = false; near.name = 'near'; mesh.add(near,far); mesh.near = near; mesh.far = far;
+    }
+    return mesh;
   }
   function layers(mesh) {
     // close のときだけ描く物：輪郭線と、遠くでは見えない小さい部品（くちばし・首・しっぽ）
@@ -4262,12 +4291,13 @@
     return mesh;
   }
 
-  const FIGHT = 24;
+  const FIGHT = 24, FAR = 26;
   function showEnemy(e, dist, G, near = 20) {
     const m = e.mesh, range = Math.hypot(dist, e.pos.y - G.player.pos.y);
     m.visible = (!e.data.room || e.data.room.visible) && !e.data.hidden && range <= Math.min(MAP.maze.range + 10, G.scene.fog.far + 20);
     // 列車と番人が一緒に見える全景でも、近くの敵に影や輪郭線を使う余裕を残す。番人は、戦っている間だけ闘技場の角から角まで（FIGHT）。
     const close = range < near && !e.data.quiet;
+    if (m.far) { const plain = range > FAR; if (m.far.visible!==plain) { m.far.visible = plain; m.near.visible = !plain; } }
     if (m.close === close) return;
     m.close = close;
     for (const outline of m.outlines) outline.visible = close;

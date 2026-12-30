@@ -23,6 +23,11 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const w = await ev(() => { const r = document.querySelector('#b-atk').getBoundingClientRect(); return [Math.round(r.width), r.right <= innerWidth && r.bottom <= innerHeight]; }); ok(w[0] > 88 && w[1], 'ボタン 大 ' + w);
   await p.tap('#pausebtn'); await p.tap('#pz-set'); await p.tap('#st-scr'); await p.waitForTimeout(250); await shot('pause'); ok(!(await p.$('#st-data')), 'ポーズでは データ を出さない');
   await p.tap('#pz-b'); await p.tap('#pz-home'); await p.tap('#h-set'); await p.waitForSelector('#sets'); await p.tap('#set-rs'); const r = await opt(); ok(r.bgm === 2 && !r.mute && r.sh && r.fps && r.btn === 1 && !r.ix, 'リセット');
+  // 重いとき：遅いコマが続くと1段ずつ粗く → 下げても速くならなければ元にもどして、もう下げない。設定を OFF にすると すぐ元どおり。コマ数の表示
+  const res = await ev(() => { const D = __dbg, R = D.RES, o = D.save.opt, feed = (ms, n = 1) => { for (let k = 0; k < n; k++) for (let t = 0; t <= 2500; t += ms) D.resTick(ms); }, px = () => +(D.renderer.getPixelRatio()).toFixed(3), out = {}, base = px(); D.freeze(true); R.sum = R.n = 0;
+    feed(30); out.mock = px() === base; R.off = false; feed(16); out.fast = px() === base; feed(30); out.one = +(px() / base).toFixed(2); feed(24); out.two = [R.i, R.was]; feed(20); out.three = [R.i]; feed(17); feed(17); out.keep = R.i;
+    R.i = 0; R.was = 0; R.off = false; D.save.opt.auto = 1; feed(33); feed(33); out.eco = [R.i, R.off]; feed(33, 3); out.stay = R.i; R.off = false; R.was = 0; feed(33); out.down = R.i; o.fpsv = 1; feed(20); const e = document.querySelector('#fpsv'); out.text = e && e.textContent; o.fpsv = 0; R.i = 0; R.was = 0; R.off = true; D.freeze(false); return out; });
+  ok(res.mock && res.fast && res.one === .85 && res.three[0] === 2 && res.keep === 2, '重いとき：続けて遅いと1段ずつ粗く、速ければそのまま ' + JSON.stringify(res)); ok(res.eco[0] === 0 && res.eco[1] && res.stay === 0, '下げても速くならなければ元にもどす'); ok(/^50コマ　描く \d+回・[\d.]+万　細かさ \d+%$/.test(res.text), 'コマ数の表示 ' + res.text);
   // 写す → 消す → 読みこむ
   await ev(() => { localStorage.setItem('penpen-name', 'テスト'); __dbg.save.wins.cpu = 7; navigator.clipboard.writeText = async t => { window.name = t; }; });
   await p.tap('#st-data'); await p.tap('#dt-out'); const code = await ev(() => window.name);

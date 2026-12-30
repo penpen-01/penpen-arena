@@ -67,7 +67,7 @@ G.enemy.clear(); for (let i = 0; i < 160; i++) __step(1, -1, 0, i % 40 === 0); R
       }
       return { won: M.won, sec: +(G.clock - t0).toFixed(1), seen: M.stats.seen, rest: M.stats.rest, bad, by };
     });
-    ok(r.won && !r.bad.length, 'ロボットが床から屋上まで', { sec: r.sec, seen: r.seen, rest: r.rest, bad: r.bad }); r.by.forEach((s, i) => ok(s.near / s.n < .1 && !s.jump && s.calls <= 450 && s.tri <= 150000, `${i + 1}階のカメラ：近すぎ ${Math.round(s.near / s.n * 100)}%（いちばん近い ${s.min}m）・急な動き ${s.jump}回（最大 ${s.max.toFixed(2)}m）・描く回数 ${s.calls}・三角形 ${s.tri}`, [s.at, s.atT]));
+    ok(r.won && !r.bad.length, 'ロボットが床から屋上まで', { sec: r.sec, seen: r.seen, rest: r.rest, bad: r.bad }); r.by.forEach((s, i) => ok(s.near / s.n < .1 && !s.jump && s.calls <= 400 && s.tri <= 150000, `${i + 1}階のカメラ：近すぎ ${Math.round(s.near / s.n * 100)}%（いちばん近い ${s.min}m）・急な動き ${s.jump}回（最大 ${s.max.toFixed(2)}m）・描く回数 ${s.calls}・三角形 ${s.tri}`, [s.at, s.atT]));
   }
   // 同じ平らな面に、色のちがう面が重なっている所（見る角度で ちらつく）。家ぜんぶ（遊んでいない時の形・遊んでいる時の形）と、家のまわりの部屋の壁・床
   if (run('flick')) {

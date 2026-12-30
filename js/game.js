@@ -713,7 +713,7 @@ function lookName(o) { const a = [HEADS[o.head], BODIES[o.body]].filter(x => x &
 const BETA = true;   // ベータ版の間は、まだ手に入れていない装備も全部使える
 const SAVE_KEY = 'penpen-save';
 // せってい の始めの値（リセットでもどる）。bgm・se：0 なし・1 小・2 中・3 大、mute 消音、q 画質（QUAL の番号）、sh 影、fps 1なら60・0なら30、shk 画面のゆれ、dmg ダメージの数字、camSpd カメラの速さ（CAM_SPD の番号）、ix・iy カメラの反転、btn ボタンの大きさ（BTNZ の番号）
-const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1, lab: 1 };
+const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1, lab: 1, auto: 1, fpsv: 0 };   // auto：重いとき自動で軽くする（RES）、fpsv：コマ数を出す
 const save = (() => {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   if (!s || typeof s !== 'object') s = {};
@@ -777,6 +777,23 @@ const SHARED = new WeakSet();
 const SHC = .05; let SHD = false;
 const shRender = renderer.shadowMap.render;
 renderer.shadowMap.render = function (...a) { SHD = true; try { return shRender.apply(this, a); } finally { SHD = false; } };
+// まとめて描く形（InstancedMesh）は、three.js r128 だと画面の外でも必ず描く（1つ1つの置き場所を知らないため）。置き場所をぜんぶ囲む箱を持たせて、
+// カメラにも影の範囲にも入らないときは描かない（1人用の部屋。2026-12-31）。置き場所が毎コマ変わる形（玉・音符など）は、3回変わったらあきらめて、いつも描く。
+// 箱は形ごとに覚える（近い・遠いで形を入れかえる物と、影だけ軽い形〔lite〕があるため。入れかえは「変わった」に数えない）
+const boxOf = new THREE.Box3(), inFrustum = THREE.Frustum.prototype.intersectsObject;
+THREE.Frustum.prototype.intersectsObject = function (o) {
+  const c = o.userData.cull; if (!c) return inFrustum.call(this, o);
+  const v = o.instanceMatrix.version, n = o.count; if (!n) return false;
+  if (c.v !== v || c.n !== n) { if (c.box.size && ++c.moved > 3) { o.userData.cull = null; o.frustumCulled = false; return true; } c.box.clear(); c.v = v; c.n = n; }
+  const g = o.geometry; let b = c.box.get(g); if (!b) c.box.set(g, b = instBox(o, g));
+  return this.intersectsBox(boxOf.copy(b).applyMatrix4(o.matrixWorld));
+};
+function instBox(o, g) {
+  const m = new THREE.Matrix4(), b = new THREE.Box3(), all = new THREE.Box3(); if (!g.boundingBox) g.computeBoundingBox();
+  for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); all.union(b.copy(g.boundingBox).applyMatrix4(m)); }
+  return all;
+}
+function cullAll(root) { root.traverse(o => { if (o.isInstancedMesh && o.userData.cull === undefined) { o.userData.cull = { moved: 0, v: -1, n: 0, box: new Map() }; o.frustumCulled = true; } }); }
 // 近い点（SHC のマス）を1つにまとめて、つぶれた面と重なった面を捨てた、点の番号の並び
 function thin(geo, cell) {
   const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, at = i => I ? I.getX(i) : i, map = new Map(), rep = new Int32Array(P.count).fill(-1), out = [], seen = new Set(), q = v => Math.round(v / cell) + 512;
@@ -6374,7 +6391,7 @@ document.addEventListener('click', e => {
 const VOL = ['なし', '小', '中', '大'], QUAL = [1, 1.5, 2], BTNZ = [.87, 1, 1.15];
 const SETS = {
   snd: ['おと', [['BGM', 'seg', 'bgm', VOL], ['効果音', 'seg', 'se', VOL], ['ぜんぶ消す', 'tog', [['mute', '']]]], '<path class="f" d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'],
-  scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['画面のゆれ', 'tog', [['shk', '']]], ['ダメージの数字', 'tog', [['dmg', '']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
+  scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['えんしゅつ', 'tog', [['shk', '画面のゆれ'], ['dmg', 'ダメージの数字']]], ['重いとき', 'tog', [['auto', '自動で軽く'], ['fpsv', 'コマ数を出す']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
   ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']], ['ボタンの文字', 'tog', [['lab', '']]], ['ボタンの配置', 'btn', 'lay-go', '動かす']], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
   data: ['データ', null, '<path d="M3 3h14l4 4v14H3z"/><path class="f" d="M7 3h8v5H7zM7 13h10v8H7z"/>'],
 };
@@ -6382,10 +6399,23 @@ const HELPT = {
   ctl: ['そうさ', SETS.ctl[2]], wpn: ['武器', '<path class="f" d="M20 3l-1 5L9.500 17.500l-3-3L16 5z"/><path d="M4 13l7 7M6.500 17.500L3 21"/>'],
   elem: ['ぞくせい', '<path class="f" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-7C10.500 8 12 6 12 2z"/>'], rule: ['ルール', '<path d="M5 22V3"/><path class="f" d="M5 3h14l-4 5 4 5H5z"/>'],
 };
+// 重いとき（2026-12-31）：試合中に遅いコマが続いたら、描く細かさ（解像度）を1段ずつ下げる。下げても速くならなければ（電池の節約モードなど、描く量のせいではないとき）元にもどして、もう下げない。
+// テスト（?mock）では絵が変わらないように止めておく（?mock&auto で動かす）
+const RES = { step: [1, .85, .72], i: 0, sum: 0, n: 0, was: 0, off: Net.mock && !/[?&]auto\b/.test(location.search), el: null, ms: 16 };
+function resApply() { const k = RES.step[RES.i]; renderer.setPixelRatio(Math.min(devicePixelRatio, QUAL[save.opt.q] || 1.5) * k); }
+function resTick(ms) {
+  if (ms > 250) { RES.sum = RES.n = 0; return; }   // ほかのアプリから戻ったときなど
+  RES.sum += ms; RES.n++; if (RES.sum < 2500) return;
+  const a = RES.ms = RES.sum / RES.n, slow = a > (save.opt.fps ? 21 : 39); RES.sum = RES.n = 0;
+  if (save.opt.fpsv) { if (!RES.el) { RES.el = document.createElement('div'); RES.el.id = 'fpsv'; RES.el.className = 'ui hud'; $('#hp').after(RES.el); } const I = renderer.info.render; RES.el.textContent = `${Math.round(1000 / a)}コマ　描く ${I.calls}回・${(I.triangles / 1e4).toFixed(1)}万　細かさ ${Math.round(RES.step[RES.i] * 100)}%`; }
+  if (RES.off || !save.opt.auto) return;
+  if (RES.was && a > RES.was * .93) { RES.i--; RES.off = true; RES.was = 0; resApply(); return; }
+  RES.was = 0; if (slow && RES.i < RES.step.length - 1) { RES.was = a; RES.i++; resApply(); }
+}
 function applyOpt() {
   const o = save.opt;
   for (const k of ['bgm', 'se']) Snd.setVol(k, o.mute ? 0 : o[k]);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, QUAL[o.q] || 1.5)); sun.castShadow = !!o.sh;
+  if (!o.auto) RES.i = 0; resApply(); sun.castShadow = !!o.sh; if (!o.fpsv && RES.el) RES.el.textContent = '';
   document.documentElement.style.setProperty('--bz', BTNZ[o.btn] || 1); document.documentElement.classList.toggle('nolab', !o.lab);
   layApply();
 }
@@ -7447,7 +7477,7 @@ function soloStart(run) {
   const sp = run.spawn || {}, it = run.items || {};
   spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
-  SEE.list = []; seeAdd(SOLO.root, SEE.list); seeWarm();
+  SEE.list = []; seeAdd(SOLO.root, SEE.list); seeWarm(); cullAll(SOLO.root);
   beginCam(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   return true;
@@ -8032,6 +8062,7 @@ function frame(now) {
   if (!save.opt.fps && now - last < 30) return;   // せってい：30コマ（電池がもつ）
   if (dbgFreeze) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // テスト用：時間を止めて、その瞬間を撮る
   if (paused) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // ポーズ：試合もゲームの時計も止める
+  if (gs === 'play') resTick(now - last);
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (gs === 'count') {
     const n = Math.ceil((match.startAt - Net.now()) / 1000);
@@ -8079,7 +8110,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { RES, resTick, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
