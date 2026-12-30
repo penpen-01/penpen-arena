@@ -30,18 +30,46 @@ function paths() {
   };
   // タンス：引き出しを登る → 天板（大将は倒したことにして、かごが開くのを待つ）→ 鍵
   window.__drawers = (step = (x,z,j) => __step(1,x,z,j)) => {
-    const G = PenGame, P = G.player, p = P.pos, rise = 26/6, deep = [5.6,5.3,5,4.7,4.4], pair = [[6.2,1/3],[2.4,2/3]], big = [[2.7,1/2]], log = [];
+    const G = PenGame, P = G.player, p = P.pos, rise = 26/6, deep = [5.6,4.1,4.7,4.7,4.4], pair = [[6.2,1/3],[2.4,2/3]], big = [[2.7,1/2]], log = [];
     const all = []; G.solo.root.traverse(o => { if (o.name==='dresser-drawer') all.push(o); });
     const go = (x,z,near = .15,n = 500) => { for (let i=0; i<n; i++) { const dx = x-p.x, dz = z-p.z, l = Math.hypot(dx,dz); if (l<near) return; step(dx/l*Math.min(1,l*2),dz/l*Math.min(1,l*2),false); } throw Error('引き出しの道で進めない '+[x,z]+' いま '+p.toArray()); };
     const hop = (x,z,y) => { let jump = true; for (let i=0; i<110; i++) { const dx = x-p.x, dz = z-p.z, l = Math.hypot(dx,dz), k = l>.12 ? 1 : 0; step(k*dx/(l||1),k*dz/(l||1),jump); jump = false; if (P.ground && !P.clb && Math.abs(p.y-y)<.03 && l<.6) return true; } return false; };
-    [pair,pair,big,pair,big,pair].forEach((list,i) => {
+    // ② 回るハンガー（はたきを跳ぶ）→ ③ 波の引き出し
+    const ride = () => {
+      const H = []; G.solo.root.traverse(o => { if (o.name==='dresser-hanger') H.push(o); });
+      for (let tries=1; tries<=6; tries++) {
+        go(68.7,32.7); let h = null;
+        for (let i=0; i<900 && !h; i++) { step(0,0,false); h = H.find(o => Math.abs(o.position.x-66.6)<.01 && o.position.z<33.5 && o.position.z>32.6 && Math.abs(o.position.y+.22-8.667)<.1); }
+        let hit = false; for (let i=0; i<1200; i++) {
+          const m = h.position, dx = m.x-p.x, dz = m.z-p.z, l = Math.hypot(dx,dz), outer = Math.abs(m.x-61)<.01, bar = outer && [33.9,38.1].some(b => b-m.z>1.15 && b-m.z<1.35);
+          if (i>120 && Math.abs(m.x-66.6)<.05 && m.y>12.7 && m.z<41) break;
+          step(l>.15 ? dx/l*Math.min(1,l*1.5) : 0,l>.15 ? dz/l*Math.min(1,l*1.5) : 0,bar && P.ground); if (p.y<m.y-2) { hit = true; break; }
+        }
+        if (!hit) { hop(69.6,41.6,13); if (Math.abs(p.y-13)<.1) return tries; }
+        throw Error('ハンガーから落ちた '+p.toArray());
+      }
+    };
+    const wave = () => {
+      const W = [38.7,37.25,35.8,34.35,32.9].map(z => all.find(o => Math.abs(o.position.z-z)<.1 && o.position.y>11 && o.position.y<13));
+      go(70.4,40.3); let was = 0; for (let i=0; i<700; i++) { const x = W[0].position.x; if (was>71.3 && x<was && x<71.4) break; was = x; step(0,0,false); }
+      for (let i=0; i<200 && p.z>31; i++) step(p.x>70 ? -.12 : 0,-1,false);
+      if (Math.abs(p.y-13)>.1) throw Error('波の引き出しから落ちた '+p.toArray());
+    };
+    [pair,pair,null,big,big,pair].forEach((list,i) => {
+      if (!list) { const t0 = G.clock, n = ride(), t1 = G.clock; wave(); log.push([+(t1-t0).toFixed(1),n,+(G.clock-t1).toFixed(1)]); return; }
       const south = i%2===0, edge = south ? 36 : 30, dir = south ? 1 : -1, floor = i*rise, lane = i ? 72-deep[i-1]+.34+.7 : 68.4, t0 = G.clock;
       const steps = list.map(([u,up]) => { const z = edge+dir*u, y = floor+rise*up, m = all.find(o => Math.abs(o.position.z-z)<.1 && o.position.y<y && o.position.y>y-1.6); return { z, y, m }; });
       if (i && steps.some(s => !s.m)) throw Error('引き出しがない '+i);
       let tries = 0;
       for (;;) {
         if (++tries>12) throw Error((i+1)+'段目へ上がれない '+p.toArray());
-        go(lane,steps[0].z);
+        // 押す引き出しの前（柵がない）は、引っこんだすぐあとに通る
+        for (const [z,w] of i===4 ? [[33.6,3.4]] : i===5 ? [[33.6,2.4],[30,2.4]] : []) {
+          const d = Math.sign(steps[0].z-p.z), m = all.find(o => Math.abs(o.position.z-z)<.1 && Math.abs(o.position.y-floor)<.2); if ((z-p.z)*d<-w/2) continue;
+          go(lane,z-d*(w/2+.75)); let out = false; for (let k=0; k<600; k++) { step(0,0,false); if (m.position.x<71) out = true; else if (out && m.position.x>71.7) break; }
+          go(lane,z+d*(w/2+.65));
+        }
+        go(lane,i===1 ? 25.8 : steps[0].z);
         // 出きったばかりの引き出しをねらう
         const ready = m => { if (!m) return; let last = m.position.x, moved = false; for (let k=0; k<600; k++) { step(0,0,false); const x = m.position.x; if (x<last-1e-4) moved = true; else if (moved && x===last && x<71.2) return; else if (x>last) moved = false; last = x; } throw Error('引き出しが出てこない'); };
         let ok = true;
@@ -230,8 +258,8 @@ async function path(page,ok) {
       const time = G.clock-t; __step(35);
       return { entry, time:+time.toFixed(2), slow:+slow.toFixed(2), far:+far.toFixed(1), len:+S.len.toFixed(1), after:p.toArray() };
     },[x,z]);
-    ok(slide.entry[1]>=29.9 && slide.time<18 && slide.far>slide.len-1.5 && slide.slow>6 && !slide.after[1] && Math.hypot(slide.after[0]-48,slide.after[2]-87)<6,
-      'テラスから終わりまで落ちず止まらず滑り、門の前に着く（'+name+'）',slide);
+    ok(slide.entry[1]>=29.9 && slide.time<18 && slide.far>slide.len-1.5 && slide.slow>6 && slide.after[1]<.25 && Math.hypot(slide.after[0]-22,slide.after[2]-60.5)<6,
+      'テラスから終わりまで落ちず止まらず滑り、まん中の大通りに着く（'+name+'）',slide);
   }
 }
 

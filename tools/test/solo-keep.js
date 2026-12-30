@@ -50,12 +50,23 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
 
   if (run('climb')) {
     await page.evaluate(require('./solo-climb.js'));
-    const c = await page.evaluate(() => { const P = __go(66, 44); let low = 1e9, squeeze = 0; const step = (x, z, jump) => { P.hp = 100; __tick({ move: { x, z }, jump }); if (P.pos.x > 72.05 && P.pos.y < 25.5 || P.pos.x < 66.3 && P.pos.y > .5) squeeze++; }; const t0 = PenGame.clock, log = __drawers(step); return { log, t: +(PenGame.clock - t0).toFixed(1), at: __at(), squeeze }; });
+    const c = await page.evaluate(() => { const P = __go(66, 44); let low = 1e9, squeeze = 0; const step = (x, z, jump) => { P.hp = 100; __tick({ move: { x, z }, jump }); if (P.pos.x > 72.05 && P.pos.y < 25.5 || P.pos.x < 66.3 && P.pos.y > .5 && !(P.pos.y > 8.4 && P.pos.y < 15)) squeeze++; }; const t0 = PenGame.clock, log = __drawers(step); return { log, t: +(PenGame.clock - t0).toFixed(1), at: __at(), squeeze }; });
     ok(c.at[1] === H && !c.squeeze, '引き出しの道を上がりきる（段ごとの 秒・やり直し）', c);
-    // 押す引き出し・引っこむ引き出しの上に立ちっぱなし：壁にめりこまない・下の段で止まる
+    // 出入りする引き出しの上に立ちっぱなし：タンスの中にめりこまない・壁の中で止まらない（下の段か床まで落ちる）
     const s = await page.evaluate(() => { const P = __go(66, 44), R = []; const all = []; PenGame.solo.root.traverse(o => { if (o.name === 'dresser-drawer') all.push(o); });
-      for (const m of all) { const y = m.position.y, tier = Math.floor((y + 1.2) / (26 / 6)); let in0 = 0, lowest = 1e9; __until(() => m.position.x < 71, 900); __tick({}, 5); P.pos.set(71.2, y + 1.6, m.position.z); P.vy = 0; for (let i = 0; i < 420; i++) { __tick(); lowest = Math.min(lowest, P.pos.y); if (P.pos.x > 72.05) in0++; } __until(() => m.position.x > 73.2, 900); P.pos.set(70.9, tier * 26 / 6 + .1, m.position.z); P.vy = 0; for (let i = 0; i < 420; i++) { __tick(); lowest = Math.min(lowest, P.pos.y); if (P.pos.x > 72.05) in0++; } R.push([+m.position.z.toFixed(1), +y.toFixed(1), tier, +lowest.toFixed(2), in0, +(P.pos.x).toFixed(2)]); } return R; });
-    ok(s.length === 12 && s.every(r => r[3] > r[2] * H / 6 - .05 && !r[4]), '上に立ちっぱなし・前に立ちっぱなしでも、めりこまず、その段で止まる', s);
+      for (const m of all) { const y = m.position.y; let in0 = 0; __until(() => m.position.x < 71, 900); __tick({}, 5); P.pos.set(71.2, y + 1.6, m.position.z); P.vy = 0; for (let i = 0; i < 420; i++) { P.hp = 100; __tick(); if (P.pos.x > 72.05) in0++; } R.push([+m.position.z.toFixed(1), +y.toFixed(1), +P.pos.y.toFixed(2), in0, +(P.pos.x).toFixed(2)]); } return R; });
+    ok(s.length === 14 && s.every(r => r[2] <= r[1] + 1.6 && !r[3]), '引っこむ引き出しに立ちっぱなしでも、めりこまない', s);
+    // 横のしかけ：はたきに当たると落ちる・外の宝箱へ行ってもどれる・落ちると痛い・はしご・柵のこわれた所で押されると下まで落ちる
+    const g = await page.evaluate(() => {
+      const G = PenGame, P = __go(66, 30), p = P.pos, H = [], all = [], o = {}; G.solo.root.traverse(q => { if (q.name === 'dresser-hanger') H.push(q); if (q.name === 'dresser-drawer') all.push(q); }); const at = () => p.toArray().map(v => +v.toFixed(1));
+      const wait = (f, n = 900) => { let i = 0; for (; i < n && !f(); i++) __tick(); return i < n; }, board = () => { P.hp = 100; p.set(68.6, 8.7, 32.7); P.vy = 0; __tick({}, 3); let h; wait(() => h = H.find(q => Math.abs(q.position.x - 66.6) < .01 && q.position.z < 33 && q.position.z > 32.4 && q.position.y < 8.6)); p.set(h.position.x, h.position.y + .24, h.position.z); P.vy = 0; __tick({}, 2); return h; };
+      let h = board(); wait(() => p.y < h.position.y - 3, 700); wait(() => P.ground, 200); __tick({}, 20); o.bar = [...at(), P.hp];
+      h = board(); for (let i = 0; i < 900; i++) { const q = h.position, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), out = Math.abs(q.x - 61) < .01, b = 33.9 - q.z; if (out && q.z > 35.4) break; __tick({ move: { x: l > .15 ? dx / l * Math.min(1, l * 1.5) : 0, z: l > .15 ? dz / l * Math.min(1, l * 1.5) : 0 }, jump: out && b > 1.15 && b < 1.35 && P.ground }); }
+      for (let i = 0; i < 60; i++) __tick({ move: { x: p.x > 57.9 ? -1 : 0, z: 0 }, jump: !i }); o.hat = at(); __tick({}, 200); wait(() => H.some(q => Math.abs(q.position.x - 61) < .01 && Math.abs(q.position.z - 35.6) < .1)); p.set(58.2, p.y, 36); for (let i = 0; i < 60; i++) __tick({ move: { x: p.x < 61 ? 1 : 0, z: 0 }, jump: !i }); o.back = at();
+      P.hp = 100; p.set(69.6, 13, 24.6); P.vy = 0; __tick({}, 90); p.set(64.5, 0, 23.4); P.vy = 0; __tick({}, 60); for (let i = 0; i < 700 && !(p.y >= 12.99 && P.ground); i++) __tick({ move: { x: 1, z: 0 } }); o.ladder = at();
+      o.push = [[52 / 3, 33.6, 4.7], [65 / 3, 33.6, 4.4], [65 / 3, 30, 4.4]].map(([y, z, d]) => { const m = all.find(q => Math.abs(q.position.z - z) < .1 && Math.abs(q.position.y - y) < .2); wait(() => m.position.x > 73.2); P.hp = 100; p.set(72 - d + 1.2, y + .05, z); P.vy = 0; wait(() => p.y < y - 3, 400); wait(() => P.ground, 200); __tick({}, 10); return [+(y - p.y).toFixed(1), P.hp]; }); return o; });
+    ok(g.bar[1] < 3 && g.bar[3] < 100, 'ハンガー：跳ばないと はたきに当たって落ちる・痛い', g.bar); ok(g.hat[1] > 10.5 && g.back[1] > 10.5, '外の ぼうしかけ（宝箱）へ跳び移って、もどれる', [g.hat, g.back]);
+    ok(g.ladder[1] === 13, '踊り場に着くと はしごが下りて、床から 13m へもどれる', g.ladder); ok(g.push.every(q => q[0] > 7 && q[1] < 100), '柵のこわれた所で押されると、下まで落ちて痛い', g.push);
     const guard = await page.evaluate(() => { const P = __go(66, 44), R = []; for (const [x, z] of [[60, 70], [85, 62], [70, 95]]) { P.pos.set(x, 6, z); P.vy = 0; __tick({}, 60); R.push([P.pos.x < 52, P.pos.y]); } P.pos.set(66, 0, 50); P.vy = 0; __tick({}, 5); R.push([P.pos.x > 60, 0]); return R; }); ok(guard.every(g => g[0]), '鍵なしで闘技場に飛びこむと、門の前へもどる', guard);
   }
 

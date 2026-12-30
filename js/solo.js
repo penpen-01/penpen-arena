@@ -99,7 +99,7 @@
       pipe:{ x:-42.45, z:80.05, r:1.42, top:31, low:11.65, time:1.2 } },
     // 拾う物の置き場所（2026-12-31）。food は [種類, x, y, z]（heal 緑のハートグミ 20・big 大きいハートグミ 50・sta ラムネ・atk とうがらしグミ）
     loot: {
-      food: [['big',-25.3,30,66.7],['big',68,13,32.5],['big',49.8,0,89.1],['big',49.8,0,81.5]],
+      food: [['big',-25.3,30,66.7],['big',69,13,30.4],['big',49.8,0,89.1],['big',49.8,0,81.5]],
       coins: [],
     },
     keys: [
@@ -124,14 +124,16 @@
       chest: { x: -44, z: 30, yaw: 0, p: 1 } },
     // 高所リフトは一方通行（テラス → 城壁）。board は乗って動きだすまで、leave は人が降りて空でもどるまでの秒。
     lift: { castle: [10.8,51], terrace: [-22.2,63], size: 3, rail: 1.1, thick: .36, board: .8, leave: 1.5, speed: 2.5 },
-    // にじの すべり台（2026-12-31 に作り直し。作者「楽しくないし、景色も良くない。端っこに行きやすい」）：塔のテラスから、森・机の前・お城の角の塔・線路の上を回って、門の前に着く。
+    // プレイテント：open は入口の向き・wall うしろの布の高さ・eave 屋根の下・top 屋根の先
+    tent: { x:-28, z:89, r:3.9, open:2.1, wall:2.1, eave:3.3, top:7.8, chest:{ p:.8 } },
+    // にじの すべり台（2026-12-31 に作り直し。作者「楽しくないし、景色も良くない。端っこに行きやすい」）：塔のテラスから、森・机の前・お城の角の塔・線路の上を回って、まん中の大通り（南の踏切の北）に着く（道・線路・門の前をふさがない）。
     // 本体の「ガイドつき」（まん中に吸いつき、スティックで左右に寄る）。pts 道の点・deck 乗り場の始めと終わり（z）・gaps 飛びこえる切れ目（道の距離）・rings 加速する金の輪 [道の距離, 左 -1／右 1]（まん中のままでは くぐれない）・posts 支えのえんぴつ（道の距離・色・よこへずらす量。ずらした分は横木でつなぐ）・
     // coins [始め, 終わり, 列（-1 0 1、w はうねる、a はジャンプの弧）, 種類]
     slider: { w: 4, wall: .75, x: -26, deck: [68,73], rail: 1.1,
-      pts: [[-26,30,73],[-26,29.5,76],[-24.2,27.9,80],[-19.6,25.2,82.3],[-14.6,22.4,80.4],[-12.4,19.6,75.4],[-12.4,17.6,69],[-12.8,16.4,62],[-12.6,16.1,54],[-11.3,16.6,46],[-10.9,15,38],[-9.2,14.7,30.5],[-4.6,14.7,24.4],[3,14.6,21.6],[11,14.4,21.4],[19,12.2,22.6],[27,11.9,23],[35,11.7,25],[41,11.4,29.4],[43.6,10.4,36],[43.9,8,44],[43.6,7.5,52],[43,7.2,59],[40.4,6.2,66],[37.4,5.1,72],[36.6,2.9,78],[38.2,1.4,83.4],[41.6,.6,86],[45.2,.3,86.7]],
-      gaps: [[97,106],[150,159]], rings: [[27,-1],[60,1],[122,1],[172,-1]],
-      posts: [[24,0xf2c12e],[36,0xe2574c],[48,0x3f9bd8],[62,0x58b368],[72,0xf2c12e],[96,0xe2574c],[116,0x3f9bd8],[124,0x58b368],[144,0xf2c12e,3.8],[154,0xe2574c,-4.2],[170,0x3f9bd8]],
-      coins: [[8,18,0],[20,25,-1],[33,44,-1],[49,58,1],[64,77,'w'],[81,92,-1],[95,109,'a',1],[112,120,1],[127,139,-1],[148.5,162,'a',1],[165,170,-1],[176,186,'w'],[117,117,-1,2]] },
+      pts: [[-26,30,73],[-26,29.5,76],[-24.2,27.9,80],[-19.6,25.2,82.3],[-14.6,22.4,80.4],[-12.4,19.6,75.4],[-12.4,17.6,69],[-12.8,16.4,62],[-12.6,16.1,54],[-11.3,16.6,46],[-10.9,15,38],[-9.2,14.7,30.5],[-4.6,14.7,24.4],[3,14.6,21.6],[11,14.4,21.4],[19,12.2,22.6],[27,11.9,23],[35,11.7,25],[41,11.4,29.4],[43.6,10.4,36],[43.9,8,44],[43.6,7.5,52],[42.4,7.3,56.8],[39.4,6.7,59.9],[35,5.2,60.8],[30.8,3,60.6],[27.6,1.1,60.5],[25.4,.25,60.5]],
+      gaps: [[97,106],[150,159]], rings: [[27,-1],[60,1],[122,1],[167,-1]],
+      posts: [[24,0xf2c12e],[43,0x3f9bd8],[62,0x58b368],[72,0xf2c12e],[96,0xe2574c],[116,0x3f9bd8],[124,0x58b368],[144,0xf2c12e,3.8],[154,0xe2574c,-4.9]],
+      coins: [[8,18,0],[20,25,-1],[33,44,-1],[49,58,1],[64,77,'w'],[81,92,-1],[95,109,'a',1],[112,120,1],[127,139,-1],[148.5,162,'a',1],[166,175,'w'],[117,117,-1,2]] },
     base: { x:-10, z:2, north:-5.5, south:9.7, h:4, door:1.2, guards:[[-3,-2],[-2,6]],
       chest:{ x:1.8, z:2, yaw:Math.PI } },
     bed: { x:74.5, z:3.5, w:29, d:33, h:10,
@@ -151,20 +153,26 @@
         soldier:[65,14.5], gunner:[64.5,8], chest:{ x:72.6, z:7.4, yaw:Math.PI, radius:2.1, gold:true } },
       side:{ x:72.2, z:21, d:2, h:6 } },
     dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, pull: 5.6,
-      // 引き出しの道：開いた引き出し（deep の5段。中を歩く。前板 lip がふちの柵）が左右交互に付き、すき間 bay を 出入りする引き出し で上がる。
-      // 落ちても1つ下の開いた引き出しで止まる。z0〜z1 は道の幅。
-      // steps[i]：i 段目へ上がる足場。u 上の引き出しのはしからの距離・w 幅・up 高さ（1段の何分のいくつ）・cycle [周期, 出ている秒, ずれ]（なし＝動かない）
+      // タンスの道（2026-12-31 に作り直し。作者「絶対に登れるし、落ちてもデメリットないし、縦のギミックしかなくて他に比べると劣ってる」）。1段の高さは h/6：
+      // ①引き出しの階段（床 → 1段目 → 北の乗り場 8.7m）②回るハンガー（loop。外がわを南へ、上がりながら 13m へ。はたき bars を跳ぶ。外の ぼうしかけ hat に宝箱）
+      // ③波の引き出し（wave。順に出て すぐ引っこむ。南から北へ走る）→ 北の踊り場 13m（着くと はしご ladder が下りる＝ここから やりなおせる）④4・5段目：押す引き出し push の前だけ、ふちの柵がこわれている（押されると床まで落ちる）→ 天板。
+      // 高い所から落ちると痛い（hurt：高さ・ダメージ）。z0〜z1 は道の幅・deep は段の奥行き・lip はふちの柵。
+      // steps[i]：i 段目へ上がる足場。u 上の引き出しのはしからの距離・w 幅・up 高さ（1段の何分のいくつ）・cycle [周期, 出ている秒, ずれ]（なし＝動かない）。null は ② と ③ で上がる
       // push[i]：i 段目の中で人を押す引き出し。z まん中・w 幅。
-      way: { z0: 22, z1: 44, bay: 8, deep: [5.6,5.3,5,4.7,4.4], thick: .35, lip: 1, out: 2.7,
+      way: { z0: 22, z1: 44, bay: 8, deep: [5.6,4.1,4.7,4.7,4.4], thick: .35, lip: 1, out: 2.7, hurt: [7,12],
         steps: [
           [{ u:6.2, w:3, up:1/3 }, { u:2.4, w:2.8, up:2/3 }],
           [{ u:6.2, w:3, up:1/3, cycle:[6,3.6,0] }, { u:2.4, w:2.8, up:2/3, cycle:[6,3.6,1.2] }],
-          [{ u:2.7, w:3.4, up:1/2, cycle:[5,2.6,0], ledge:true }],
-          [{ u:6.2, w:3, up:1/3, cycle:[5.2,2.6,0] }, { u:2.4, w:2.8, up:2/3, cycle:[5.2,2.6,1.4] }],
+          null,
+          [{ u:2.7, w:3.4, up:1/2, cycle:[5.2,2.8,0], ledge:true }],
           [{ u:2.7, w:3.4, up:1/2, cycle:[4.4,2,0], ledge:true }],
           [{ u:6.2, w:3, up:1/3, cycle:[4.4,2.1,0] }, { u:2.4, w:2.8, up:2/3, cycle:[4.4,2.1,1.2] }],
         ],
-        push: [[],[{ z:33, w:4, cycle:[5,1.4,0] }],[],[{ z:33, w:4, cycle:[4.4,1.2,0] }],[{ z:31.4, w:2.4, cycle:[4,.9,0] },{ z:34.6, w:2.4, cycle:[4,.9,2] }]] },
+        push: [[],[],[],[{ z:33.6, w:3.4, cycle:[4.2,1.2,0] }],[{ z:33.6, w:2.4, cycle:[4,.9,0] },{ z:30, w:2.4, cycle:[4,.9,2] }]],
+        loop: { x:[61,66.6], z:[31.3,40.4], n:8, speed:2.4, size:2, rail:3.5, bars:[33.9,38.1] },
+        dock: [30,34], south: [39.45,44], north: [22,32.1], ladder: 23.4, cutoff: 3,
+        wave: { z:[38.7,37.25,35.8,34.35,32.9], w:1.4, cycle:[5.2,1.15], lag:.25 },
+        hat: { x:56.9, z:36, r:1.75 } },
       // 天板の大将。area は戦う所（x0,x1,z0,z1）、at は立つ所、gate は登ってくる口の z、rail はふちの低い木わく、reset は天板を離れてはじめに戻るまでの秒。
       keeper: { area: [72.3,89.7,22.3,54.7], at: [81,41], gate: [23.4,29.4], rail: 1.15, reset: 45, cage: 2.6 } },
     castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, deck: 11.4, top: 19, out: 2.8,   // out は見晴らし台と塔が、北と東の城壁の外へ張り出す長さ
@@ -253,7 +261,7 @@
     const seed = window.__soloSeed ?? Math.random() * 4294967296;
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
-    let left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
+    let tent, left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
     let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls;
     let nest, roster = [], shades = [];
     // 影は自分のまわり（本体の影の広さ 約30m）にしか出ない。それより遠い区画は、影を作る計算を休ませる
@@ -282,7 +290,7 @@
         floor = buildFloor(G, materials);
         west = buildWest(G, materials);
         lift = buildLift(G);
-        slider = buildSlider(G, materials);
+        slider = buildSlider(G, materials); tent = buildTent(G);
         bed = buildBed(G, materials);
         castle = buildCastle(G, tex);
         dresser = buildDresser(G, materials);
@@ -308,7 +316,7 @@
         // 番人たちと床の物：番人は遠いと影を休ませる（ドールハウスで遊んでいる間は、家のほかの影をぜんぶ休ませる）
         shade(floor, () => true); for (const n of ['arena','king']) { const g = G.solo.root.getObjectByName(n); if (g) shade(g, () => true); }
         for (const g of G.solo.root.children) if (/^(hocho|captain|taisho)$/.test(g.name)) shade(g, p => Math.hypot(g.position.x - p.x, g.position.z - p.z) < SHADE);
-        shade(slider.group, p => slider.near(p,SHADE + 6)); shade(rug.group, p => Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) < SHADE + MAP.arena.w / 2);
+        shade(slider.group, p => slider.near(p,SHADE + 6)); shade(tent, p => Math.hypot(p.x-MAP.tent.x,p.z-MAP.tent.z)<SHADE); shade(rug.group, p => Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) < SHADE + MAP.arena.w / 2);
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
@@ -338,7 +346,7 @@
         for (const s of shades) { const on = (!doll || !doll.live || s.doll) && s.near(p); if (on !== s.on) { s.on = on; for (const m of s.list) m.castShadow = on; } }
         west.group.visible = p.x - MAP.west.corner.x <= far;
         west.porch.visible = doll.fine && !doll.live;
-        slider.group.visible = slider.near(p,far); const riding = slider.update();
+        slider.group.visible = slider.near(p,far); tent.visible = Math.hypot(p.x-MAP.tent.x,p.z-MAP.tent.z)<=far+MAP.tent.r; const riding = slider.update();
         const drawer = track.update(p);
         bed.update();
         dresser.update(p);
@@ -459,6 +467,8 @@
   // 同じ区画の箱（または指定した単位形）を模様と影の有無ごとにまとめる。
   // うしろ（-x）と底を張らない箱。壁につけて積む積み木に使う
   function openBox(G) { const g = G.util.BX(1,1,1).clone(), k = [...g.index.array]; g.setIndex([...k.slice(0,6),...k.slice(12,18),...k.slice(24)]); return g; }
+  // 丸い柱・ポッチの底は、いつも何かの上でかくれているので描かない（1つ 32 → 24三角形）
+  function noBase(g) { const n = g.parameters.radialSegments*9; g.setIndex([...g.index.array].slice(0,n)); g.clearGroups(); return g; }
   function boxes(G, parent, geometry) {
     const T = G.THREE, { M, BX } = G.util;
     const plain = M(0xffffff), cube = geometry || BX(1, 1, 1), batches = new Map();
@@ -905,10 +915,10 @@
     const group = FLOOR.group(G, 'floor'), T = G.THREE;
     group.userData.districts = MAP.districts;
     const wide = Math.cos(PI/8), narrow = Math.sin(PI/8), diagonal = wide/Math.SQRT2;
-    const cubes = boxes(G, group), round = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8));
-    const wheels = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateZ(PI/2));
+    const cubes = boxes(G, group), round = boxes(G, group, noBase(new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8)));
+    const wheels = boxes(G, group, noBase(new T.CylinderGeometry(.5,.5,1,8).rotateZ(PI/2)));   // 外がわの面だけ（右の車輪は半回転して置く）
     const roundLog = boxes(G, group, new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8).rotateX(PI/2).scale(1,1/wide,1));
-    const tips = boxes(G, group, new T.CylinderGeometry(.3,.5,1,8).rotateY(PI/8));
+    const tips = boxes(G, group, noBase(new T.CylinderGeometry(.3,.5,1,8).rotateY(PI/8)));
     // 切り口の座標がそのまま模様の座標になるよう、0〜1 で作ってから中央に寄せる。
     const ridge = boxes(G, group, cut(T, [[0,0],[.5,1],[1,0]], 1).translate(-.5,0,0).rotateY(PI/2));
     // 八角形の内側に、縦長・横長・正方形の3つを重ねる。直径に対する幅と厚みの比。
@@ -979,8 +989,7 @@
           for (const side of [-1,1]) {
             part(side*w*.31,d/2,h*.37,w*.2,.08,.14*h,0xffd579);
             for (const b of [-.31,.31]) {
-              part(side*w/2,d*b,r,.42,2*r,2*r,dark,undefined,wheels);
-              part(side*(w/2+.22),d*b,r,.06,r,r,paper,undefined,wheels);
+              for (const [u,a,q,color] of [[w/2,.42,2*r,dark],[w/2+.22,.06,r,paper]]) wheels.box(X(side*u,d*b),r,Z(side*u,d*b),a,q,q,color,yaw+(side>0 ? PI : 0));
             }
           }
           break;
@@ -1281,6 +1290,25 @@
     };
   }
 
+  // プレイテント（2026-12-31。前のらせんの跡地。部屋の北西のすみ）：6本の棒に しまの布をかけた、子どもの ひみつきち。うしろ半分は布の壁。中に宝箱
+  function buildTent(G) {
+    const T = G.THREE, { x, z, r, open, wall, eave, top, chest } = MAP.tent, group = new T.Group(); group.name = 'tent'; G.solo.root.add(group);
+    const { box, finish, plain } = boxes(G,group), rods = boxes(G,group,noBase(new T.CylinderGeometry(.5,.5,1,6))), at = (a,k = r) => [x+Math.sin(a)*k,z+Math.cos(a)*k], N = 6, side = 2*r*Math.sin(PI/N), mid = r*Math.cos(PI/N);
+    for (let i=0; i<N; i++) {
+      const a = open+(i+.5)*2*PI/N, [u,v] = at(a); rods.box(u,eave/2+.1,v,.44,eave+.2,.44,0xe9b56a,0,rods.plain,true); G.col.box({ x:u, z:v, w:.3, d:.3, yaw:0, h:eave });
+      if (!i) continue; const b = open+i*2*PI/N, [p,q] = at(b,mid); if (i===1 || i===N-1) continue;   // 入口の面と、その両どなりは開いている
+      G.col.box({ x:p, z:q, w:side-.3, d:.24, yaw:b, h:wall, see:true }); for (let k=0; k<4; k++) { const o = (k-1.5)*side/4.3; box(p+Math.cos(b)*o,wall/2,q-Math.sin(b)*o,side/4.3,wall,.16,k%2 ? 0xfff2dc : 0x3f9bd8,b,plain,true); } box(p,wall,q,side-.2,.14,.26,0xffcf35,b);
+    }
+    // 屋根：しまの円すい。当たりは3段の箱（カメラは寄らない）
+    const g = new T.ConeGeometry(r*1.16,top-eave,N*2,1,true).rotateY(open+PI/(N*2)).toNonIndexed(), P = g.attributes.position, C = [], c = new T.Color(), v = new T.Vector3(); for (let i=0; i<P.count; i+=3) { v.set(0,0,0); for (let k=0; k<3; k++) v.add(new T.Vector3().fromBufferAttribute(P,i+k)); const n = Math.round((Math.atan2(v.x,v.z)-open)/(PI/N)*1+100); c.set(n%2 ? 0xe2574c : 0xfff2dc); for (let k=0; k<3; k++) C.push(c.r,c.g,c.b); }
+    g.setAttribute('color',new T.Float32BufferAttribute(C,3)); g.computeVertexNormals(); part(G,group,'tent-roof',g,G.util.M(0xffffff,{ vertexColors:true, side:T.DoubleSide }),x,(top+eave)/2,z);
+    for (const k of [0,1,2]) { const y0 = eave+(top-eave)*k/3, w = r*1.16*(1-(k+.5)/3)*1.5; G.col.box({ x, z, w, d:w, yaw:open, y0:k ? y0 : y0+.02, h:y0+(top-eave)/3, see:true }); }
+    rods.box(x,top+.5,z,.16,1.4,.16,0xe9b56a); box(x+Math.sin(open+PI/2)*.5,top+.95,z+Math.cos(open+PI/2)*.5,1,.6,.05,0xffcf35,open); 
+    // 敷物と、ならべた星のかざり
+    box(x,.02,z,r*1.5,.04,r*1.5,0xf2b557,open); box(x,.045,z,r*1.32,.03,r*1.32,0x5aa7a0,open); for (const [k,color] of [[-1,0xe2574c],[1,0x58b368]]) { const [p,q] = at(open+PI+k*.75,r*.62); box(p,.3,q,1.3,.55,1.3,color,open+k*.5,plain,true); box(p,.6,q,1.05,.12,1.05,0xfff2dc,open+k*.5); G.col.box({ x:p, z:q, w:1.3, d:1.3, yaw:open+k*.5, h:.62 }); }
+    rods.finish(); const [p,q] = at(open+PI,r*.5); buildChest(G,group,WORLD,{ ...chest, x:p, z:q, yaw:open-PI/2 },.06); finish();
+    return group;
+  }
   function buildSlider(G, materials) {
     const S = MAP.slider, T = G.THREE, h = MAP.tower.h, { w, wall, rail } = S, [z0,z1] = S.deck, x = S.x;
     const group = new T.Group(); group.name = 'spiral'; G.solo.root.add(group);
@@ -1289,22 +1317,28 @@
     solid(x,(z0+z1)/2,w,z1-z0,h,0x17799c,plain,h-.4);
     for (const side of [-1,1]) { const u = x+side*(w/2+.1), a = side<0 ? z0 : 64.6; solid(u,(a+z1)/2,.2,z1-a,h+rail,0x368cb2,plain,h); box(u,h+rail-.07,(a+z1)/2,.24,.16,z1-a,0xf4b633); }
     for (let v = z0+1; v < z1; v += 2) arrow(x,h,v);
-    const slide = G.col.slider({ pts:S.pts, w, wall, guide:true, gaps:S.gaps, seg:1.35 }), len = slide.len, pts = slide.pts, n = pts.length-1, at = d => slide.at(d);
+    const slide = G.col.slider({ pts:S.pts, w, wall, guide:true, gaps:S.gaps, seg:1.6 }), len = slide.len, pts = slide.pts, n = pts.length-1, at = d => slide.at(d);
     const body = slide.mesh(G.util.M(0x8fd8ff,{ transparent:true, opacity:.42, depthWrite:false })); body.name = 'spiral-slide'; body.castShadow = body.receiveShadow = false; group.add(body);
     // 点ごとの右向き（曲がる所は前後の間）
     const right = pts.map((q,i) => { const a = pts[Math.max(0,i-1)], b = pts[Math.min(n,i+1)], dx = b[0]-a[0], dz = b[2]-a[2], l = Math.hypot(dx,dz); return [dz/l,-dx/l]; });
     // 帯を1枚の形に：[左, 右, 高さ, 色（道の番号から）]。切れ目の所は張らない
     const P = [], C = [], I = [], c = new T.Color();
     const band = (u0,u1,y,color) => { for (let i=0; i<n; i++) { if (slide.hole(i)) continue; const k = P.length/3; for (const j of [i,i+1]) for (const u of [u0,u1]) { const q = pts[j], r = right[j]; P.push(q[0]+r[0]*u,q[1]+y,q[2]+r[1]*u); color(j,i); C.push(c.r,c.g,c.b); } I.push(k,k+2,k+1,k+1,k+2,k+3); } };
-    const hw = w/2, hue = i => (i/31)%1;
+    const hw = w/2, hue = i => (i/26)%1;
     for (let k=0; k<5; k++) band(-hw+k*w/5,-hw+(k+1)*w/5,.02,(j,i) => c.setHSL((hue(j)+k*.045)%1,.78,(i%6<3 ? .66 : .6)));   // にじ色の床
     for (const s of [-1,1]) { band(s<0 ? -hw-.25 : hw,s<0 ? -hw : hw+.25,wall+.015,() => c.set(0xffcf35)); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(P,3)); geo.setAttribute('color',new T.Float32BufferAttribute(C,3)); geo.setIndex(I); geo.computeVertexNormals();
     const rainbow = part(G,group,'spiral-rim',geo,G.util.M(0xffffff,{ vertexColors:true, side:T.DoubleSide, roughness:.5 }),0,0,0); rainbow.receiveShadow = true;
+    // 長い形を3つに分ける：画面に入っている所だけ描かれるように（点は共通・面の番号だけ分ける）
+    for (const m of [body,rainbow]) {
+      const g = m.geometry, pos = g.attributes.position, idx = g.index.array, sets = [[],[],[]], v = new T.Vector3();
+      for (let i=0; i<idx.length; i+=3) sets[pos.getX(idx[i])>30 ? 2 : pos.getZ(idx[i])<40 ? 1 : 0].push(idx[i],idx[i+1],idx[i+2]);
+      sets.forEach((set,k) => { if (!set.length) return; const q = k ? new T.BufferGeometry() : g; if (k) for (const n in g.attributes) q.setAttribute(n,g.attributes[n]); q.setIndex(set); const b = new T.Box3(); for (const i of set) b.expandByPoint(v.fromBufferAttribute(pos,i)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new T.Sphere()); if (k) { const o = new T.Mesh(q,m.material); o.name = m.name; o.castShadow = false; o.receiveShadow = m.receiveShadow; group.add(o); } });
+    }
     // 切れ目の両はしと、始め・終わり：金のふちどり
     const yawAt = d => at(d).yaw; for (const d of [...S.gaps.flat().map((d,i) => slide.gaps[i>>1][i&1]),len-.1]) { const q = at(d), a = q.yaw; box(q.x,q.y+.03,q.z,w,.1,.45,0xffcf35,a); box(q.x,q.y-.2,q.z,w+.5,.3,.3,0xf28c28,a); }
     // 支え：えんぴつ（六角）。床の物をよけた所だけ
-    const kit = boxes(G,group,new T.CylinderGeometry(.5,.5,1,6)), cone = boxes(G,group,new T.CylinderGeometry(.5,.14,1,6));
+    const kit = boxes(G,group,noBase(new T.CylinderGeometry(.5,.5,1,6))), cone = boxes(G,group,new T.CylinderGeometry(.5,.14,1,6));
     for (const [d,color,u=0] of S.posts) { const g = at(d), y = g.y-.32-(u ? .3 : 0), q = { x:g.x+Math.cos(g.yaw)*u, z:g.z-Math.sin(g.yaw)*u }; if (u) box(g.x+Math.cos(g.yaw)*u*.6,y+.12,g.z-Math.sin(g.yaw)*u*.6,Math.abs(u)*.8+1.4,.3,.7,0xf28c28,g.yaw,plain,true); G.col.box({ x:q.x, z:q.z, w:1.1, d:1.1, h:y }); cone.box(q.x,.7,q.z,1.3,1.4,1.3,0xf0d2a0,0); kit.box(q.x,(1.4+y-.9)/2,q.z,1.3,y-.9-1.4,1.3,color,0,kit.plain,true); kit.box(q.x,y-.65,q.z,1.38,.5,1.38,0xc9d3dc,0); kit.box(q.x,y-.2,q.z,1.5,.4,1.5,0xf28ca0,0); }
     kit.finish(); cone.finish(); finish();
     // 金の輪：くぐると速くなって、銀貨
@@ -1648,21 +1682,32 @@
       box(72,y,z,.22,rise-.75,6.9,wood); box(71.86,y+.5,z,.22,.4,2.6,0x673c2b);
     }
     // 12個の引き出しは、箱を全部まとめて3回（body 影あり・trim・face 日かげでも明るい前板）で描く。
-    const pieces = { body:[], trim:[], face:[] }, put = (mesh,kind,x,y,z,w,tall,d,color,yaw = 0) => pieces[kind].push({ mesh, x, y, z, w, tall, d, color, yaw });
+    const pieces = { body:[], trim:[], face:[] }, put = (mesh,kind,x,y,z,w,tall,d,color,yaw = 0,tilt = 0) => pieces[kind].push({ mesh, x, y, z, w, tall, d, color, yaw, tilt });
     // 出入りする引き出し1つ。黄色い前板が目印。上は たたんだ布で平ら。y は上の面、reach は出きったときの長さ。
     function drawer(x,z,w,y,tall,reach,cycle,color,o = {}) {
       const long = reach+.5, mesh = new G.THREE.Group();
       mesh.name = 'dresser-drawer'; group.add(mesh);
       put(mesh,'body',.1,tall/2-.02,0,long-.2,tall-.04,w-.16,0x9b562d); put(mesh,'trim',.1,tall-.03,0,long-.3,.06,w-.5,color);
-      put(mesh,'face',-long/2+.14,tall/2,0,.28,tall,w,o.push ? 0xd8602c : 0xe9b02c); put(mesh,'trim',-long/2-.08,tall/2,0,.2,Math.min(.34,tall*.4),w*.34,0x7a3b1c);
+      put(mesh,'face',-long/2+.14,tall/2,0,.28,tall,w-.02,o.push ? 0xd8602c : 0xe9b02c); put(mesh,'trim',-long/2-.08,tall/2,0,.2,Math.min(.34,tall*.4),w*.34,0x7a3b1c);
       if (o.arrow) for (const s of [-1,1]) put(mesh,'trim',s*.26,tall+.015,0,.16,.03,.85,teal,(o.arrow>0 ? -s : s)*.68);
       const mover = G.col.mover({ x:x+long/2, z, y:y-tall, mesh, parts:[{ w:long, d:w, h:tall, y0:0, ledge:o.ledge }] });
-      drawers.push({ mover, mesh, x:x+long/2, y:y-tall, z, reach, slow:o.push ? .9 : .6, cycle });
+      drawers.push({ mover, mesh, x:x+long/2, y:y-tall, z, reach, slow:o.slow || (o.push ? .9 : .6), cycle });
     }
-    // 開いた引き出し5段。奇数の段は北がわ、偶数の段は南がわ。そのはしの上のすき間が、次の段への登り口。
+    // ふちの柵。holes（z の始めと終わり）の所はこわれている：割れた板と赤い帯
+    function fence(y,d,a,b,holes = [],color = wood) {
+      let from = a; for (const [p,q] of [...holes,[b,b]]) { if (p-from>.2) { const m = (from+p)/2, l = p-from; solid(72-d+.17,m,.34,l,y+lip,color,plain,y-.55); box(72-d+.17,y+lip,m,.44,.1,l,trim); } from = q; }
+      for (const [p,q] of holes) { box(72-d+.17,y-.28,(p+q)/2,.34,.54,q-p,color); box(72-d+.3,y+.03,(p+q)/2,.5,.04,q-p,0xd8432c); for (const [z,k] of [[p+.18,1],[q-.18,-1]]) { box(72-d+.17,y+.42,z,.3,.84,.3,0x8a5527,0,plain,false,k*.22); box(72-d+.17,y+.2,z+k*.3,.28,.4,.26,0x8a5527,0,plain,false,k*.4); } }
+    }
+    // 1段ぶんの床（開いた引き出し）
+    function tier(y,d,a,b,color,holes) {
+      const mid = (a+b)/2, len = b-a, x = 72-d/2;
+      solid(x,mid,d,len,y,0xc58a50,plain,y-thick,true); box(x+.1,y+.015,mid,d-.8,.03,len-.5,color);
+      if (holes) { fence(y,d,a,b,holes); for (const k of [-1,1]) box(72-d-.1,y-.25,mid+k*len*.27,.24,.3,1.5,trim); }
+      else { box(72-d+.08,y-.2,mid,.3,.5,len,wood); box(72-d+.2,y+.03,mid,.4,.04,len,0xffcf35); }
+    }
     for (let i=0; i<=5; i++) {
       const south = i%2===0, edge = south ? z1-bay : z0+bay, floor = i*rise, dir = south ? 1 : -1;
-      for (const s of way.steps[i]) {
+      for (const s of way.steps[i] || []) {
         const z = edge+dir*s.u, y = floor+rise*s.up;
         // つぎの足場（南の登り口では -z、北では +z）へ矢印。
         if (s.cycle) drawer(72,z,s.w,y,Math.min(1,rise*s.up-.3),out,s.cycle,cloth[Math.min(4,i)],{ arrow:-dir, ledge:s.ledge });
@@ -1673,15 +1718,65 @@
         }
       }
       if (i===5) break;
-      const y = floor+rise, d = deep[i], a = south ? z0 : z0+bay, b = south ? z1-bay : z1, mid = (a+b)/2, len = b-a, x = 72-d/2;
-      solid(x,mid,d,len,y,0xc58a50,plain,y-thick,true); box(x+.1,y+.015,mid,d-.8,.03,len-.5,cloth[i]);
-      // 前板と、北のはしの側板。中を歩く人が落ちない柵になる。
-      solid(72-d+.17,mid,.34,len,y+lip,wood,plain,y-.55); box(72-d+.17,y+lip,mid,.44,.1,len,trim);
-      for (const k of [-1,1]) box(72-d-.1,y+.2,mid+k*len*.27,.24,.4,1.5,trim);
-      if (south) { solid(x+.17,z0+.15,d-.34,.3,y+lip,0x9b562d,plain,y-.55); box(x,y+lip,z0+.15,d,.1,.4,trim); }
-      box(x,y+.02,edge-dir*.12,d,.06,.24,trim);
-      for (const s of way.push[i]) drawer(72,s.z,s.w,y+1.5,1.46,d-.34-1.4,s.cycle,0xe8c9a0,{ push:true });
+      const y = floor+rise, d = deep[i];
+      if (i===1) tier(y,d,...way.dock,cloth[1]);                       // ハンガーの乗り場
+      else if (i===2) { tier(y,4.1,...way.south,cloth[2]); const [a,b] = way.north, L = way.ladder; tier(y,d,a,b,cloth[2],[[L-1.1,L+1.1]]); }   // 13m：南の下り場と、北の踊り場（はしごの所だけ柵がない）
+      else {
+        const a = south ? z0+(i ? 0 : way.cutoff) : z0+bay, b = south ? z1-bay : z1, holes = way.push[i].map(q => [q.z-q.w/2-.25,q.z+q.w/2+.25]).sort((p,q) => p[0]-q[0]);
+        tier(y,d,a,b,cloth[i],holes); box(72-d/2,y+.02,edge-dir*.12,d,.06,.24,trim);
+        for (const q of way.push[i]) drawer(72,q.z,q.w,y+1.5,1.46,d-.3,q.cycle,0xe8c9a0,{ push:true });
+      }
     }
+    // 道の北は側板でふさぐ（ベッドから飛び移れない・タンスとベッドのすき間も見えない）
+    solid(72-3,z0-.35,6,.7,h,0x8f522d,plain,rise+.1); box(72-3,h-.2,z0-.35,6.1,.5,.86,0xd29a52);
+
+    // ③ 波の引き出し：南から北へ、順に出てくる
+    { const W = way.wave; W.z.forEach((z,i) => drawer(72,z,W.w,3*rise,.9,out+1,[...W.cycle,i*W.lag],cloth[i%5],{ slow:.35, arrow:-1 })); }
+
+    // ② 回るハンガー：競走場の形の道。乗り場（北・低い）→ 外がわを南へ上がる → 南の下り場（高い）→ 内がわを北へ下りる
+    const LP = way.loop, T3 = G.THREE, rad = (LP.x[1]-LP.x[0])/2, lcx = (LP.x[0]+LP.x[1])/2, run = LP.z[1]-LP.z[0], arcL = PI*rad, total = 2*(run+arcL), low = 2*rise, high = 3*rise;
+    function railAt(s) {
+      s = (s%total+total)%total; let x, z;
+      if (s<arcL) { const a = s/rad; x = lcx+Math.cos(a)*rad; z = LP.z[0]-Math.sin(a)*rad; }
+      else if (s<arcL+run) { x = LP.x[0]; z = LP.z[0]+s-arcL; }
+      else if (s<2*arcL+run) { const a = (s-arcL-run)/rad; x = lcx-Math.cos(a)*rad; z = LP.z[1]+Math.sin(a)*rad; }
+      else { x = LP.x[1]; z = LP.z[1]-(s-2*arcL-run); }
+      const up = 2*arcL+run, c = (v) => { v = Math.min(1,Math.max(0,v)); return v*v*(3-2*v); }, k = s<up ? c((s-1.5)/(up-4)) : 1-c((s-up-2.6)/(run-5.4));
+      return { x, y:low+(high-low)*k, z };
+    }
+    const hangers = Array.from({ length:LP.n },(_,i) => {
+      const mesh = new T3.Group(), S = LP.size, q = railAt(total*i/LP.n); mesh.name = 'dresser-hanger'; group.add(mesh);
+      put(mesh,'body',0,.11,0,S,.22,S,0xe9b56a); put(mesh,'trim',0,.225,0,S-.3,.03,S-.3,[0xe2574c,0x3f9bd8,0xf2c12e,0x58b368][i%4]);
+      for (const k of [-1,1]) { put(mesh,'trim',0,1.2,k*(S/2-.08),.09,1.98,.09,0xf4ead2); put(mesh,'trim',0,2.47,k*.52,.2,.17,1.2,0xc98a45,0,k*.42); }
+      put(mesh,'trim',0,3.02,0,.1,.86,.1,0xdfe6ec); put(mesh,'trim',0,3.42,.12,.1,.1,.34,0xdfe6ec);
+      return { s:total*i/LP.n, mover:G.col.mover({ x:q.x, y:q.y-.22, z:q.z, mesh, parts:[{ w:S, d:S, h:.22, y0:0, ledge:true }] }) };
+    });
+    {
+      const pts = Array.from({ length:44 },(_,i) => { const q = railAt(total*i/44); return new T3.Vector3(q.x,q.y+LP.rail-.05,q.z); });
+      const rail = part(G,group,'hanger-rail',new T3.TubeGeometry(new T3.CatmullRomCurve3(pts,true),44,.13,4,true),G.util.M(0xdfe6ec,{ roughness:.35 }),0,0,0); rail.castShadow = false;
+      // まん中の2本柱：両がわのレールをつる腕と、外がわへ のびる「はたき」（足もとの高さ。跳んでよける）
+      for (const z of LP.bars) {
+        const a = railAt(arcL+z-LP.z[0]).y, b = railAt(2*arcL+run+LP.z[1]-z).y, top = Math.max(a,b)+LP.rail+.5;
+        solid(lcx,z,.7,.7,top,0xf4ead2,plain); box(lcx,.25,z,1.7,.5,1.7,0x8f522d); box(lcx,top+.2,z,1,.4,1,0xffc93c);
+        box((lcx+LP.x[0])/2,a+LP.rail+.12,z,rad+.3,.2,.24,0xffc93c); box((lcx+LP.x[1])/2,b+LP.rail+.12,z,rad+.3,.2,.24,0xffc93c);
+        const x0 = LP.x[0]-1.5, x1 = lcx-.35; solid((x0+x1)/2,z,x1-x0,.34,a+.86,0xd8432c,plain,a+.42);
+        for (let i=0; i<4; i++) box(x0+.35+i*.72,a+.64,z,.34,.47,.37,i%2 ? 0xd8432c : 0xfff2dc); box(x0-.05,a+.64,z,.5,.9,.9,0xfff2dc); box(x0-.05,a+.64,z,.56,.5,.96,0xf28ca0);
+      }
+    }
+    // ぼうしかけ：外がわから跳び移ると宝箱
+    const hat = way.hat, hatY = railAt(arcL+hat.z-LP.z[0]).y;
+    {
+      const kit = boxes(G,group,new T3.CylinderGeometry(.5,.5,1,14)); for (const yaw of [0,PI/4]) G.col.box({ x:hat.x, z:hat.z, w:hat.r*1.42, d:hat.r*1.42, yaw, y0:hatY-.5, h:hatY, ledge:true }); G.col.box({ x:hat.x, z:hat.z, w:.7, d:.7, h:hatY-.5 });
+      kit.box(hat.x,.2,hat.z,2.4,.4,2.4,0x7a4522,0,kit.plain,true); kit.box(hat.x,hatY/2,hat.z,.7,hatY-.6,.7,0xa86a35,0,kit.plain,true); kit.box(hat.x,hatY-.25,hat.z,hat.r*2,.5,hat.r*2,0x2f5f8f,0,kit.plain,true); kit.box(hat.x,hatY-.02,hat.z,hat.r*1.86,.07,hat.r*1.86,0xf2c12e); kit.box(hat.x,hatY-.8,hat.z,1.5,.7,1.5,0x2f5f8f); kit.finish();
+      buildChest(G,group,WORLD,{ x:hat.x-.5, z:hat.z, yaw:0, p:.9, min:1 },hatY);
+    }
+    // コイン：はたきを跳ぶ弧・外がわの道・波の引き出しの上・柵のこわれた ふち
+    { const o = { ground:false, raise:0 }; for (const z of LP.bars) for (const k of [-1,0,1]) { const q = railAt(arcL+z-LP.z[0]+k*1.15); LOOT.coin(k ? 0 : 1,q.x,q.y+(k ? 1.7 : 2.3),q.z,o); }
+      for (const v of [.18,.36,.62,.8]) { const q = railAt(arcL*(v<.5 ? v*2 : 1)+(v<.5 ? 0 : run+arcL*(v-.5)*2)); LOOT.coin(0,q.x,q.y+.8,q.z,o); }
+      way.wave.z.forEach((z,i) => LOOT.coin(i===2 ? 1 : 0,70.4,high+.75,z,o)); for (const i of [3,4]) for (const q of way.push[i]) LOOT.coin(1,72-deep[i]+.75,(i+1)*rise+.75,q.z,o); }
+    // はしご：北の踊り場に着くと、巻いてあったのが床まで下りる
+    const ladX = 72-deep[2]-.12, hang = new T3.Group(), hung = climbingTools(G,hang,WORLD,materials); hang.name = 'dresser-ladder'; hang.position.y = high; hung.ladder(ladX-.25,way.ladder,-high,0,true,true); hung.finish(); group.add(hang); hang.scale.y = .05;
+    let fell = null, rope = null, climbs = false;
     // 道の南は、天板と同じ高さの出っぱりでふさぐ。
     solid(72-(pull-.6)/2,(z1+55)/2,pull-.6,55-z1,h,0x8f522d);
     // 天板と最後の数段から、鍵なしで闘技場に飛び移れないよう側板を立てる。
@@ -1700,7 +1795,7 @@
       box(x+.75,h+4.1,54.3,1.24,3.6,.06,0x2f8a63); box(x+.75,h+4.9,54.24,.8,.8,.06,0xf4e8c8); box(x+.75,h+3.2,54.24,.8,.16,.06,0xffc93c);
     }
     finish();
-    const T3 = G.THREE, stamp = new T3.Object3D(), sets = Object.entries(pieces).map(([kind,list]) => {
+    const stamp = new T3.Object3D(), sets = Object.entries(pieces).map(([kind,list]) => {
       const m = new T3.InstancedMesh(G.util.BX(1,1,1),kind==='face' ? new T3.MeshBasicMaterial({ color:0xffffff }) : plain,list.length);
       list.forEach((q,i) => m.setColorAt(i,new T3.Color(q.color)));
       m.castShadow = kind==='body'; m.receiveShadow = kind!=='face'; m.frustumCulled = false; group.add(m);
@@ -1710,7 +1805,7 @@
       for (const [m,list] of sets) {
         list.forEach((q,i) => {
           const o = q.mesh.position;
-          stamp.position.set(o.x+q.x,o.y+q.y,o.z+q.z+(q.mesh.userData.shake || 0)); stamp.rotation.y = q.yaw; stamp.scale.set(q.w,q.tall,q.d); stamp.updateMatrix();
+          stamp.position.set(o.x+q.x,o.y+q.y,o.z+q.z+(q.mesh.userData.shake || 0)); stamp.rotation.set(q.tilt,q.yaw,0); stamp.scale.set(q.w,q.tall,q.d); stamp.updateMatrix();
           m.setMatrixAt(i,stamp.matrix);
         });
         m.instanceMatrix.needsUpdate = true;
@@ -1730,7 +1825,14 @@
         d.mover.set(d.x-.2-(d.reach-.2)*k-.16*(soon ? Math.min(1,(t-T+poke)/.12) : k ? 1 : 0)*(1-k),d.y,d.z,0,!was);
         d.mesh.userData.shake = shake ? .06*Math.sin(G.clock*52) : 0;
       }
+      for (const a of hangers) { const q = railAt(a.s+G.clock*LP.speed); a.mover.set(q.x,q.y-.22,q.z,0,!was); }
       draw();
+      // 踊り場に着いた：はしごを下ろす
+      const P = G.player, [za,zb] = way.north;
+      if (rope===null && P.ground && Math.abs(p.y-high)<.1 && p.z>za && p.z<zb && p.x>72-deep[2]-.2) { rope = G.clock; G.fx.toast('はしごが おりた！'); G.fx.sfx('equip',P,.8); }
+      if (rope!==null && !climbs) { const t = Math.min(1,(G.clock-rope)/.9); hang.scale.y = Math.max(.05,t*t); if (t===1) { climbs = true; G.col.ladder({ x:ladX-.1, z:way.ladder, w:2, y0:0, h:high, yaw:PI/2 }); G.fx.sfx('bash',null,.5); } }
+      // 高い所から落ちると痛い
+      if (P.ground || P.lad || P.clb || P.hng) { if (fell!==null && P.ground && P.alive && fell-p.y>way.hurt[0] && p.x>54 && p.x<72 && p.z>20 && p.z<z1+2) { const d = Math.min(way.hurt[1],P.hp-1); if (d>0) G.enemy.area({ x:p.x, y:p.y, z:p.z },1,{ dmg:d, kb:0, ub:true }); G.fx.shake(.2); G.fx.toast(climbs ? 'おちた！ はしごで とちゅうから もどれる' : 'おちた！'); } fell = p.y; }
     } };
   }
 
@@ -5603,13 +5705,14 @@
     const under2 = crane.group.children.filter(m => m.isInstancedMesh && m.geometry.type==='SphereGeometry'), half = a => { const g = new T.SphereGeometry(.5,6,2,0,2*PI,a,PI/2); geos.push(g); return g; }, up = half(0), down = half(PI/2);
     for (const m of under2) if (m.geometry.parameters.thetaLength<2) lods.push([m,m.geometry,m.geometry.parameters.thetaStart ? down : up,detail[1].near]);
     const hoop = new T.TorusGeometry(.84,.075,3,7); geos.push(hoop); for (const m of cogs.group.children) if (m.isInstancedMesh && m.geometry.type==='TorusGeometry') lods.push([m,m.geometry,hoop,detail[2].near]);
+    const tubes = cogs.group.children.filter(m => m.name==='pipe');   // すけた管は、部屋の反対がわ（70m より先）からは見えないので描かない
     const covered = (c,p) => p.y>cy-.3 && p.z>z0 && c.y>cy+.3 && c.z>z0-6 && c.x<(c.z<tz0 ? cx+6.3 : c.z<tz1 ? FACE+C.terrace.w-.3 : FACE+C.deck.w-.3) && c.z<z1-6 && (c.y>H+.3 || c.z<tz0);
     return group.userData.tower = {   // userData：テストから中を見る
       group, run, crane, cogs, post, contains,
       get boss() { return boss; }, get open() { return post.open; }, get busy() { return post.phase==='fight'; }, get climbed() { return climbed; },
       show(p,far) {
         const near = TOWER.near(p,far); for (const q of [{ group },...parts]) q.group.visible = near;
-        const hide = near && covered(G.camera.position,p); if (hide) run.group.visible = false; for (const m of under2) m.visible = !hide;
+        const hide = near && covered(G.camera.position,p); if (hide) run.group.visible = false; for (const m of under2) m.visible = !hide; const thin = Math.hypot(p.x-C.x,p.z-C.z)<70; for (const m of tubes) m.visible = thin;
         for (const [m,a,b,close] of lods) m.geometry = near && close(p) ? a : b;
         for (const d of detail) { const on = near && d.near(p); if (on===d.on) continue; d.on = d.fine.visible = on; for (const m of d.shadows) m.castShadow = on; }
       },
@@ -6312,7 +6415,7 @@
   function buildMarbleRun(G, at, { soldier, captain, tex, rand, skin, tower }) {   // tower：本物の塔に積むとき（上に区間2の床があり、玉は屋上の砲兵長がパイプで落とす）
     const T = G.THREE, C = MARBLE, { M, clamp } = G.util, H = C.half, W = C.road/2, { niche:N, rail, slab } = C;
     const map = plan({ x:at.x, z:at.z, scale:1 },C.w/2,0,C.w,C.d), group = map.group(G,'marble-run');
-    const cube = boxes(G,group,tower ? openBox(G) : undefined), kit = boxes(G,group), { box, plain } = kit, round = boxes(G,group,new T.CylinderGeometry(.5,.5,1,16).rotateZ(PI/2)), pole = boxes(G,group,new T.CylinderGeometry(.5,.5,1,10));
+    const cube = boxes(G,group,tower ? openBox(G) : undefined), kit = boxes(G,group), { box, plain } = kit, round = boxes(G,group,new T.CylinderGeometry(.5,.5,1,16).rotateZ(PI/2)), pole = boxes(G,group,noBase(new T.CylinderGeometry(.5,.5,1,10)));
     const wood = [0xc9975c,0xbd8a50,0xd3a468,0xc4914f], accent = [0x3b78b8,0xc94f3a,0xdc9c34,0x4f9a62], rails = [0x2f9a57,0x2e63b8,0xc8442f], teal = 0x35cdb0;
     const lean = Math.atan2(C.rise,2*H), top = C.rise*3;
     // k 本目の坂の高さ。1・3本目は南へ、2本目は北へ上がる
@@ -6562,7 +6665,7 @@
     hole:[4,7,-15.5,-12.5], out:[2.6,19.4], shelf2:[7,14,8,20], shelf3:-16, first:-2, foes:[[8.2,3,0],[9.5,-6,1],[10.5,-11,1],[12,11,2]] };
   function buildCrane(G, at, { soldier, tex, rand, skin, tower }) {   // tower：本物の塔に積むとき（床にはしごの穴・てっぺんの東の口から区間3へ・屋上の床の下に収める）
     const T = G.THREE, C = CRANE, { M, clamp, ease } = G.util, Y0 = at.y || 0, [, y1, y2, y3] = C.y, E = C.d/2, W = C.w, { roof, hand } = C;
-    const map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d), group = map.group(G,'crane-game',Y0), kit = boxes(G,group), { box, plain } = kit, pole = boxes(G,group,new T.CylinderGeometry(.5,.5,1,12)), ball = boxes(G,group,new T.SphereGeometry(.5,6,3));
+    const map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d), group = map.group(G,'crane-game',Y0), kit = boxes(G,group), { box, plain } = kit, pole = boxes(G,group,noBase(new T.CylinderGeometry(.5,.5,1,12))), ball = boxes(G,group,new T.SphereGeometry(.5,6,3));
     const cupLo = boxes(G,group,new T.SphereGeometry(.5,10,3,0,2*PI,PI/2,PI/2)), cupHi = boxes(G,group,new T.SphereGeometry(.5,10,3,0,2*PI,0,PI/2));
     const pink = 0xe8478a, cyan = 0x1fa9c9, gold = 0xf2b32c, ink = 0x35224f, gifts = [0xd8433f,0x2f73c4,0x3a9a5b,0x8a4fb5,0xe0812b,0x1f9fb0], bows = [0xffd35a,0xffc13d,0xf26d91,0xffd35a,0x3f6fd0,0xffb347];
     const solid = (u0,u1,v0,v1,a,b,o) => map.box(G,{ x:(u0+u1)/2, z:(v0+v1)/2, w:u1-u0, d:v1-v0, y0:Y0+a, h:Y0+b, ...o });
@@ -6783,7 +6886,7 @@
     foes:[[10,-9.8,0],[9.7,-1.2,1],[4.6,-2.6,1],[8.6,4.8,2]] };
   function buildCogs(G, at, { soldier, tex, rand, skin, tower }) {   // tower：本物の塔に積むとき（北の柵に、西の道からの口をあける）
     const T = G.THREE, C = COGS, { clamp, ease, toonMat } = G.util, Y0 = at.y || 0, [, y1, y2, y3] = C.y, [e1,e2,e3] = C.edge, E = C.d/2, W = C.w, r = C.r, S = C.wheel, D = PI/180;
-    const map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d), group = map.group(G,'cog-works',Y0), kit = boxes(G,group), { box, plain } = kit, pole = boxes(G,group,new T.CylinderGeometry(.5,.5,1,10)), rings = boxes(G,group,new T.TorusGeometry(.84,.075,3,14));
+    const map = plan({ x:at.x, z:at.z, scale:1 },W/2,0,W,C.d), group = map.group(G,'cog-works',Y0), kit = boxes(G,group), { box, plain } = kit, pole = boxes(G,group,noBase(new T.CylinderGeometry(.5,.5,1,10))), rings = boxes(G,group,new T.TorusGeometry(.84,.075,3,14));
     const { hue, glass, ball } = skin || marbleSkin(G,tex), balls3 = ball(18,12);
     const wood = [0xc9975c,0xbd8a50,0xd3a468,0xc4914f], accent = [0x3b78b8,0xc94f3a,0xdc9c34,0x4f9a62], red = 0xd8452f, blue = 0x2e6fc4, gold = 0xf2b32c, green = 0x2f9a57, dark = 0x3a2415;
     const solid = (u0,u1,v0,v1,a,b,o) => map.box(G,{ x:(u0+u1)/2, z:(v0+v1)/2, w:u1-u0, d:v1-v0, y0:Y0+a, h:Y0+b, ...o });

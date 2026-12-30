@@ -433,15 +433,14 @@ room(async (page, ok) => {
     const b = document.querySelector('#solo-key')?.getBoundingClientRect();
     const badge = !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
     // 帰りはスライダーで床へ
-    for (const [x,z] of [[-39,61],[-30,64],[-24.4,65],[-24.4,70],[-23.5,72]]) __walk(x,z);
+    for (const [x,z] of [[-39,61],[-30,64],[-26,65],[-26,72]]) __walk(x,z);
     for (let i=0; i<160 && !P.sld; i++) __step(1,0,1);
     let slide = !!P.sld;
-    for (let i=0; i<950 && (P.sld || P.pos.y>.02); i++) __step(1);
+    for (let i=0; i<1200 && (P.sld || P.pos.y>.02); i++) __step(1);
     __step(35,0,1);
     const floor = P.pos.toArray();
     // 門の前で待っても戦闘にはならない。
-    for (const [x,z] of [[-7.5,91],[-7.5,86.5],[12.5,86],
-      [12.5,79],[30,79],[31,85],[42,86],[50.4,86]]) __walk(x,z);
+    for (const [x,z] of [[23,64],[23,79],[30,79],[31,85],[42,86],[50.4,86]]) __walk(x,z);
     const door = G.solo.root.getObjectByName('rug-door');
     __step(65);
     const locked = door.visible && !door.position.y && G.solo.top==='かぎが たりない 1/3';
@@ -449,7 +448,7 @@ room(async (page, ok) => {
     for (const point of path) __walk(...point);
     __dresser();
     const both = document.querySelector('#solo-key').textContent;
-    for (const point of [[73.4,26.4],[70,26.4],[70,38],[70,28],[70,38],[70,28],[70,38],[67.6,34],[65.8,38],...path.slice(0,4).reverse(),[50.4,86]]) __walk(...point);
+    for (const point of [[73.4,26.4],[70,26.4],[65.6,28],[65.8,38],...path.slice(0,4).reverse(),[50.4,86]]) __walk(...point);
     // 城へ。帰りは見晴らし台の落とし口から中庭へ下りて、南の門から出る。
     for (const point of [[42,86],[31,85],[30,79],[23,79],[23,71],[23,57],[23,53],[17.6,52.6]]) __walk(...point);
     __castle();

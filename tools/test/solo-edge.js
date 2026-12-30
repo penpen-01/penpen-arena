@@ -44,7 +44,7 @@ const { chromium } = require('playwright'), { prepare } = require('./solo-room.j
     return { far: +far.toFixed(2), gave, back: +back.toFixed(2), y: e.pos.y };
   });
   ok(q.y === 11.4 && q.gave && q.back < .5, '段差の向こうの相手は、少し待ってから追うのをやめて持ち場へもどる', q);
-  q = await page.evaluate(() => { const G = PenGame; G.enemy.clear(); const e = __put('ゼンマイ歯車ペンギン', 66, 13, 10); let rush = 0, teeter = 0, stars = false; __sim(6, [66, 10.4, 22], () => { if (e.armor) rush++; if (e.data.teeter > 0) { teeter++; stars = stars || e.data.stars.visible; } }); return { rush, teeter, stars, y: +e.pos.y.toFixed(2), z: +e.pos.z.toFixed(1) }; });
+  q = await page.evaluate(() => { const G = PenGame; G.enemy.clear(); const e = __put('ゼンマイ歯車ペンギン', 63.6, 13, 10); let rush = 0, teeter = 0, stars = false; __sim(6, [63.6, 10.4, 22], () => { if (e.armor) rush++; if (e.data.teeter > 0) { teeter++; stars = stars || e.data.stars.visible; } }); return { rush, teeter, stars, y: +e.pos.y.toFixed(2), z: +e.pos.z.toFixed(1) }; });
   ok(q.rush > 5 && q.teeter > 40 && q.stars && q.y > 9.9, 'ゼンマイの突進は、ふちで急に止まってよろける', q);
   q = await page.evaluate(() => { const G = PenGame; return Object.keys(__kinds).filter(n => !/たいちょう|大将|砲兵長/.test(n)).map(n => { G.enemy.clear(); const e = __put(n, 20.6, 45.1, 11.4), at = [23, 11.4, 45.1]; __sim(.2, at); for (let i = 0; i < 3; i++) { __dbg.applyHit(e, 1, G.player, G.util.V3(-14, 0, 0), null, 3); __sim(.5, at); } __sim(1.5, at); return +e.pos.y.toFixed(1); }); });
   ok(q.every(y => y < 9), 'ペンペンの攻撃でふっとばすと、今までどおり落ちる', q);

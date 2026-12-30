@@ -19,7 +19,7 @@ room(async (page, ok) => {
       return { first, log };
     });
     // 回復3つ（みどりのハートグミ。大きいのは +50）：近づくと吸いついて、HP がもどる
-    R.food = [['塔', -26.4, 65.7, 30], ['タンス', 69.6, 32.5, 13], ['門', 48.9, 88.6, 0]].map(([n, x, z, y]) => { const P = __start(-16.5, 35); __step(5); P.pos.set(x, y + .05, z); P.vy = 0; P.hp = 40; for (let i = 0; i < 40; i++) __step(1); return [n, Math.round(P.hp), +P.pos.y.toFixed(2)]; });
+    R.food = [['塔', -26.4, 65.7, 30], ['タンス', 69, 30.4, 13], ['門', 48.9, 88.6, 0]].map(([n, x, z, y]) => { const P = __start(-16.5, 35); __step(5); P.pos.set(x, y + .05, z); P.vy = 0; P.hp = 40; for (let i = 0; i < 40; i++) __step(1); return [n, Math.round(P.hp), +P.pos.y.toFixed(2)]; });
     // 案内：入口の前の言葉は、その鍵がまだのときだけ
     R.hints = {}; { __start(-16.5, 35); __step(5); const P = G.player, look = (x, z) => { P.pos.set(x, 0, z); return top(); }; R.hints.tower = look(-31, 27); R.hints.dresser = look(65, 41); R.hints.mid = look(20, 14); __towerKey(); __step(140); R.hints.after = look(-31, 27); R.hints.rest = look(20, 14); }
     return R;
