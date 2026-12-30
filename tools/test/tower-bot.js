@@ -42,7 +42,7 @@ module.exports = () => {
         if (phase('tee1')) return o; strike(2.2, -9.6); return o;
       }
       if (y < 5.3 && v < 3.2) {                                  // 2段目
-        if (M.bridge.state === 'down') { if (phase('bridge')) return o; if (y > 2.8 || (Math.abs(u - 1.7) < .5 && v < -2)) go(1.7, 4.4); else if (v > -2.8 && u < 3.2) go(1.7, -3.1); else go(1.7, -3.2); return o; }
+        if (M.bridge.state === 'down') { if (phase('bridge')) return o; if (y > 2.8 || (Math.abs(u - 1.7) < .5 && v < -2)) go(1.7, 4.4); else if (v > -2.8) { if (u < 3.2 && v > -2) go(4.2, v); else go(3.8, -3.3); } else go(1.7, -3.2); return o; }   // 橋の下に落ちたら、横へ出てから回りこむ
         const E = M.cups[0].full, w = M.cups[1].full;
         if (E && !w && M.dir === 0) { if (phase('lever')) return o; strike(3.3, -1.4); return o; }
         if (M.balls[1].state === 'tee') { if (phase('tee2')) return o; strike(7, -1.5); } return o;

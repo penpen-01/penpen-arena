@@ -5317,6 +5317,16 @@ const HIC = {
 HIC.face = '<circle cx="12" cy="12" r="9.500"/><path d="M7.500 14.500c2 3.500 7 3.500 9 0"/><circle class="f" cx="8.500" cy="9.500" r="1"/><circle class="f" cx="15.500" cy="9.500" r="1"/>';
 const hic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HIC[k]}</svg>`;
 document.querySelectorAll('.btn').forEach(b => b.insertAdjacentHTML('beforeend', hic(b.dataset.act === 'wpn' ? 'guard' : b.dataset.act)));
+// 1人用の案内の帯：小さい画面で長い文が体力の棒にかぶるときは、棒とポーズのボタンの間へずらす。それでも入らなければ字を縮める（2026-12-31）
+let topW = 0;
+function topFit() {
+  topEl.style.transform = topEl.style.fontSize = ''; if (!topEl.textContent) return;
+  const h = grect($('#hp')), p = grect($('#pausebtn')); let b = grect(topEl); if (!b.width) { topW = 0; return; }   // ムービーで隠れている間は、出てからもう一度
+  if (!h.width || b.top >= h.bottom || h.left >= b.right) return;
+  const L = h.right + 14, R = (p.width && p.top < b.bottom ? p.left : GW) - 12; if (b.left >= L) return;
+  if (b.width > R - L) { topEl.style.fontSize = Math.max(9, parseFloat(getComputedStyle(topEl).fontSize) * (R - L - 36) / (b.width - 36)).toFixed(1) + 'px'; b = grect(topEl); }
+  const x = Math.max(L - b.left, 0); topEl.style.transform = `translateX(calc(-50% + ${x.toFixed(1)}px))`;
+}
 function updateHud() {
   if (!player) return;
   // 体力：数字は出さない（読み上げ用の名前にだけ入れる）。3割を切ったら赤くなって光る
@@ -5339,7 +5349,7 @@ function updateHud() {
   const ws = slotsEl.firstChild, bs = slotsEl.lastChild, swp = player.swapT > 0, rkw = player.wt === 'rocket';
   if (ws.classList.contains('swapping') !== (swp && !rkw)) ws.classList.toggle('swapping', swp && !rkw);
   if (bs.classList.contains('swapping') !== (swp && rkw)) bs.classList.toggle('swapping', swp && rkw);
-  if (mode === 'solo') { if (topEl.textContent !== SOLO.top) topEl.textContent = SOLO.top; }   // 1人用：solo.js が決める（PenGame.solo.top）
+  if (mode === 'solo') { if (topEl.textContent !== SOLO.top || topW !== GW) { topEl.textContent = SOLO.top; topW = GW; topFit(); } }   // 1人用：solo.js が決める（PenGame.solo.top）
   else if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
     // 撃破数のルール：時間と、倒れている間は復活までの秒。下の帯に点数（チーム戦はチームの合計）
@@ -7507,6 +7517,7 @@ function soloResult(r) {
 }
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
 function soloTeardown() {
+  topEl.style.transform = topEl.style.fontSize = ''; topW = 0;
   const R = SOLO.run, why = SOLO.why || 'home'; SOLO.run = null; RADAR.length = 0;
   if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; bossHide();
