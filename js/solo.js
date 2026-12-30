@@ -103,14 +103,15 @@
       { name: 'castle', x: 34.5, z: 35.5, h: 19, radius: 1.5, entry: { x: 7.5, z: 46 } },
     ],
     cage: { size: 2.6, lift: .8 },   // かぎの鳥かご：大きさと、上がる秒
-    // ドールハウス（2026-12-28。前は ただのピンクの箱「カラーボックス」。中の遊びは DOLLS と buildDollhouse）。屋上 12m は 机 → 本の道 の通り道。
-    // gaps：屋上の柵の切れ目（家の図面の座標。east は v＝はしごと えんぴつの橋・south は u＝本の道への板）。gift：遊び終わると屋上に出る宝箱（u,v）。
+    // ドールハウス（2026-12-28。前は ただのピンクの箱「カラーボックス」。中の遊びは DOLLS と buildDollhouse）。屋上 12m へは、下のドアから入ってクリアしたときだけ着く（2026-12-30 作者。机からの橋と、始めからあるはしごはなくした）。
+    // gaps：屋上の柵の切れ目（家の図面の座標。east は v＝はしご・south は u＝本の道への板）。gift：遊び終わると屋上に出る宝箱（u,v）。
     // detail：これより近いと中の家具や人形までくわしく描く（輪郭線と影は sharp より近い、同じ高さの階だけ）。shade：影を作る近さ。trim：これより遠いと、窓の よろい戸・はしご・板を省く。hint：これより近いと案内の文字が出る
-    cubby: { x: -35.8, z: -2, w: 19, d: 22, h: 12, bridge: 3, bridgeZ: 3.5,
-      gaps: { east: [.8,7.2], south: [1.3,5.3] }, gift: { u: 9.5, v: .4, radius: 2 }, detail: 24, sharp: 12, shade: 28, trim: 70, hint: 13 },
+    cubby: { x: -35.8, z: -2, w: 19, d: 22, h: 12,
+      gaps: { east: [.8,3.2], south: [1.3,5.3] }, gift: { u: 9.5, v: .4, radius: 2 }, detail: 24, sharp: 12, shade: 28, trim: 70, hint: 13 },
     displays: [{ x: -42, z: 16.5, w: 8, d: 11, h: 17 }, { x: -42, z: 27.5, w: 8, d: 11, h: 22 }],
+    // 西の道（屋上 12m → 飾り棚A 17m → 本 → 飾り棚B 22m → 塔の区間3）。ドールハウスをクリアするまで閉じている。クリアして wait 秒たつと、板が2枚倒れて（at 始め・len 倒れる秒）、巻いてあった はしごが床まで下りる
     west: { ladderZ: 0, board: 4, books: [18.8,20.6], depth: 3, corner: { x: -26, z: 33.6, d: 5.5, h: 22 },
-      guard: [-42,26], open: 1, thick: .5,
+      guard: [-42,26], thick: .5, open: { wait: 2.2, roof: { at: .45, len: .6 }, corner: { at: 2, len: 1 }, ladder: { at: .3, len: .9 }, say: 9 },
       chest: { x: -44, z: 30, heal: 30, radius: 1.7 } },
     // 高所リフトは一方通行（テラス → 城壁）。board は乗って動きだすまで、leave は人が降りて空でもどるまでの秒。
     lift: { castle: [10.8,51], terrace: [-22.2,63], size: 3, rail: 1.1, thick: .36, board: .8, leave: 1.5, speed: 2.5 },
@@ -337,7 +338,6 @@
           if (t < 1) return;
           gate.mesh.visible = false;
           G.col.remove(gate.col);
-          gate.west.visible = false; G.col.remove(gate.stop);
           area = 'ramp';
           marker.visible = true;
           G.solo.top = 'じょうぎの坂へ';
@@ -345,7 +345,7 @@
         if (area === 'ramp') {
           marker.position.y = 2.8 + .24 * Math.sin(G.clock * 5);
           if (G.player.sld || p.y < TOP - .5) marker.visible = false;
-          // 鉛筆橋からも探索を始められる。机と橋の上ではまだ床の敵を出さない。
+          // 机の上では、まだ床の敵を出さない。
           const viaWest = p.x <= MAP.cubby.x + MAP.cubby.w / 2 || tower.contains(p);
           if (!G.player.ground || G.player.sld || (!viaWest && p.y >= TOP - .5)) return;
           marker.visible = false;
@@ -366,7 +366,7 @@
           if (roster.length !== squads.gears.length + squads.soldiers.length + squads.gunners.length) {
             roster = squads.gears.concat(squads.soldiers, squads.gunners);
           }
-          const shortcut = west.update(p) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
+          const shortcut = west.update(p, doll.won) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
           const climb = tower.update(p, deployed, doll.live), message = nest.update(p), play = doll.update(p), battle = nest.active || tower.busy || doll.live || fort || top;
           const treasure = rooms.check(p);
           if (battle) {
@@ -557,13 +557,6 @@
     box(33, 14.3 - TOP, -2, 1.08, .36, 10, 0xe2aa48);
     DESK.box(G, { x: 29, z: -2, w: 10, d: 10, y0: 5.7, h: 7.2 });
     DESK.box(G, { x: 33, z: -2, w: 1, d: 10, y0: 10.2, h: 14.5 });
-    // 床からのはしご（z=0）の真上を避けて、机の出口と鉛筆の橋をそろえる。
-    const gap = (DESK.X(-23) - (MAP.cubby.x + MAP.cubby.w / 2)) / DESK.sx;
-    const { bridge, bridgeZ } = MAP.cubby, width = bridge / 3;
-    for (let i = -1; i <= 1; i++) {
-      DESK.box(G, { x: -23 - gap / 2, z: bridgeZ + i * width, w: gap, d: width, h: TOP, y0: TOP - .8 });
-    }
-
     // 教科書の表紙（星と惑星の絵）と、部屋の壁の絵（時計とクレヨンの絵）。模様は全部で16枚までなので1枚にまとめる。
     const print = M(0xffffff, { map: tex(448, 256, c => {
       c.save(); c.translate(192, 0);
@@ -634,25 +627,21 @@
     rim(-4.5, -12.5, 13, 0);
     rim(7, -12.5, 10, 0, 0x347880);
     rim(17.5, -12.5, 11, 0, 0x28456a);
-    const sideLength = 12 - bridge / 2;
-    rim(-22.5, -12 + (sideLength + bridgeZ) / 2, sideLength + bridgeZ, PI / 2, 0x28456a);
-    rim(-22.5, 12 - (sideLength - bridgeZ) / 2, sideLength - bridgeZ, PI / 2);
+    rim(-22.5, -3.5, 17, PI / 2, 0x28456a);
+    rim(-22.5, 8.5, 7, PI / 2);
     rim(22.5, 4.5, 15, PI / 2, 0x347880);
-    // この定規だけは根元から倒せるよう、独立させる。両端の台は坂への案内に残す。
-    const ramp = MAP.ramp;
-    const gate = { mesh: new T.Group(), col: solid(-16.5, 12.5, 13, 3.8, 1) };
-    gate.stop = solid(-22.5, bridgeZ, 1, 3.8, bridge);
-    gate.west = place(BX(1, 3.8, bridge), M(0x28456a), -22.5, 1.9, bridgeZ);
-    desk.add(gate.mesh); gate.mesh.position.set(-16.5, 0, 12.5);
-    const upright = BX(13, 1.6, .28);
+    // この定規だけは根元から倒せるよう、独立させる。東の台は坂への案内に残す。
+    // 西の端は倒さない。低い台にすると、そこからドールハウスの屋上へ跳べてしまう（屋上はクリアしてから）。
+    const ramp = MAP.ramp, west = ramp.x - ramp.w / 2, wide = -10 - west, mid = west + wide / 2;
+    rim((west - 23) / 2, 12.5, west + 23, 0);
+    const gate = { mesh: new T.Group(), col: solid(mid, 12.5, wide, 3.8, 1) };
+    desk.add(gate.mesh); gate.mesh.position.set(mid, 0, 12.5);
+    const upright = BX(wide, 1.6, .28);
     for (const y of [1.4, 3]) add(new T.Mesh(upright, ruler), 0, y, 0, gate.mesh);
-    for (const sign of [-1, 1]) {
-      const side = 6.5 - ramp.w / 2 - sign * (ramp.x + 16.5);
-      const x = ramp.x + sign * (ramp.w + side) / 2;
-      box(x, .3, 12.5, side, .6, 1, 0x965235, 0, plain, true);
-      solid(x, 12.5, side, .6, 1);
-    }
-    add(new T.Mesh(BX(ramp.w, .6, 1), M(0x965235)), ramp.x + 16.5, .3, 0, gate.mesh);
+    const side = wide - ramp.w, stub = -10 - side / 2;
+    box(stub, .3, 12.5, side, .6, 1, 0x965235, 0, plain, true);
+    solid(stub, 12.5, side, .6, 1);
+    add(new T.Mesh(BX(ramp.w, .6, 1), M(0x965235)), ramp.x - mid, .3, 0, gate.mesh);
     rim(-4.5, 12.5, 11, 0, 0x28456a);
     rim(5.5, 12.5, 9, 0, 0x347880);       // 机の下への降り口
     // 見晴らし台。低い柵の上もふちと同じ高さまで落下を防ぐ。
@@ -700,14 +689,14 @@
     box(-11.61, .5, 4.17, 1.45, 1.02, 1.3, 0x2e63b8, -.38);
     box(-12.12, .5, 3.97, .13, 1.04, 1.32, 0x51b4ce, -.38);
 
-    // 六角の軸と削った木、芯、金具、消しゴムを共用。寝かせた1本・橋の3本・ペン立ての4本。
+    // 六角の軸と削った木、芯、金具、消しゴムを共用。寝かせた1本・ペン立ての4本。
     const shaft = new T.CylinderGeometry(.45, .45, 8.6, 6);
     const tip = new T.CylinderGeometry(.13, .45, .93, 6), lead = new T.ConeGeometry(.13, .37, 6);
     const ferrule = new T.CylinderGeometry(.46, .46, .5, 12), rubber = new T.CylinderGeometry(.45, .45, .6, 12);
     const pencils = [];
     for (const [geo, color, offset] of [[shaft, 0xffffff, 0], [tip, 0xe8c08a, 4.765],
       [lead, 0x282535, 5.415], [ferrule, 0x9eacb9, -4.55], [rubber, 0xe18184, -5.1]]) {
-      const mesh = new T.InstancedMesh(geo, M(color), 8);
+      const mesh = new T.InstancedMesh(geo, M(color), 5);
       mesh.castShadow = geo === shaft; mesh.receiveShadow = true;
       desk.add(mesh);
       pencils.push({ mesh, offset });
@@ -726,10 +715,6 @@
     }
     pencil(2, .45, -4.25, PI / 2, -.26, 0x2f9a57);
     solid(2, -4.25, 11, .9, .9, -.26);
-    const scale = gap / 11;
-    [0x2e63b8, 0xf2c230, 0x2f9a57].forEach((color, i) => {
-      pencil(-23 - 5.4 * scale, -.39, bridgeZ + (i - 1) * width, PI / 2, 0, color, scale, width);
-    });
     const cup = M(0x287993, { side: T.DoubleSide, roughness: .45 }), band = M(0xf2b744);
     // ふちの外に留めた読書灯。電球は明るい色だけで光源は足さない。
     box(-7, 6, 12.6, .5, 12, .55, 0x185365);
@@ -1104,10 +1089,14 @@
   // 棚と西の道で共用。金色のはしごは登り口、みどりの山形は次の足場を指す。
   function climbingTools(G, group, layout, materials) {
     const kit = terrain(G, group, layout, materials), { box, plain } = kit;
-    function ladder(x, z, low, high, west = true) {
-      const yaw = west ? -PI / 2 : 0;
+    // climb：登れる当たりだけ（あとから下りてくる はしごは、形を先に作って、下りきってから当たりを足す）
+    function climb(x, z, low, high, west = true) {
       G.col.ladder({ x: layout.X(x) + (west ? .1 : 0), z: layout.Z(z) - (west ? 0 : .1),
-        w: 2 * (west ? layout.sz : layout.sx), y0: low, h: high, yaw });
+        w: 2 * (west ? layout.sz : layout.sx), y0: low, h: high, yaw: west ? -PI / 2 : 0 });
+    }
+    function ladder(x, z, low, high, west = true, hung = false) {
+      const yaw = west ? -PI / 2 : 0;
+      if (!hung) climb(x, z, low, high, west);
       function bar(u, y, w, h) {
         box(x + (west ? .15 : u), y, z + (west ? u : -.15), w, h, .16, 0xf5bd43, yaw);
       }
@@ -1127,7 +1116,7 @@
       box(x-w/2+.08,y,z,.16,t,d,color);
       for (const sign of [-1,1]) box(x+w/2-.05,y,z+sign*d*.32,.08,t,.12,color);
     }
-    return { ...kit, ladder, arrow, book };
+    return { ...kit, ladder, climb, arrow, book };
   }
 
   function buildWest(G, materials) {
@@ -1146,11 +1135,6 @@
       }
     }
     const start = cubby.z + cubby.d/2, end = a.z - a.d/2, seam = b.z - b.d/2;
-    // ドールハウスの外がわ：床から屋上へのはしご（家の壁の厚みの分だけ外）と、本の道への板・やじるし
-    const out = climbingTools(G, porch, WORLD, materials);
-    out.ladder(cubby.x + cubby.w/2 + .42,west.ladderZ,0,cubby.h);
-    WORLD.box(G,{ x:a.x, z:(start+end)/2, w:west.board, d:end-start, y0:cubby.h-.45, h:cubby.h }); out.box(a.x,cubby.h-.225,(start+end)/2,west.board,.45,end-start,0xc48a49);
-    out.arrow(a.x,cubby.h,start-1); out.finish();
     ladder(a.x,end,cubby.h,a.h,false);
     for (let i = 0; i < west.books.length; i++) {
       const d = (west.books.length-i)*west.depth;
@@ -1159,55 +1143,68 @@
     const chest = buildChest(G,group,box,WORLD,west.chest,b.h);
     finish();
     const { corner:c, thick } = west, edge = b.x+b.w/2, { cogs } = MAP.tower;
-    // 北の長辺を軸に、南へ倒す。立てた板も倒した板も、厚みを含めて当たりを合わせる。
-    function plank(name,x,z,w,d,yaw) {
-      const pivot = new G.THREE.Group(), kit = climbingTools(G,pivot,WORLD,materials);
-      pivot.name = name; pivot.position.set(x,c.h,z); pivot.rotation.x = PI/2; group.add(pivot);
-      kit.box(0,-thick/2,-d/2,w,thick,d,0xa66035,0,kit.plain,true);
+    // z の辺を軸に倒す板（dir：-1＝北へ・1＝南へ）。立てた板も倒した板も、厚みを含めて当たりを合わせる。
+    function plank(parent,name,x,y,z,w,d,dir,arrows,when,shadow = true) {
+      const base = new G.THREE.Group(), pivot = new G.THREE.Group(), kit = climbingTools(G,pivot,WORLD,materials);
+      base.position.set(x,y,z); base.rotation.y = dir>0 ? PI : 0; parent.add(base);
+      pivot.name = name; pivot.rotation.x = PI/2; base.add(pivot);
+      // 金具は、木の端から少し引っこめる（同じ面に重なると ちらつく）
+      kit.box(0,-thick/2,-d/2,w,thick,d,0xa66035,0,kit.plain,shadow);
       for (const s of [-1,1]) {
-        kit.box(s*(w/2-.24),0,-d/2,.24,.05,d,0xffbc38);
+        kit.box(s*(w/2-.24),0,-d/2,.24,.05,d-.03,0xffbc38);
         // 立っている間に見える裏面にも、ちょうつがいと金の縁を付ける。
-        kit.box(0,-thick,-d/2+s*(d/2-.2),w,.06,.23,0xffbc38);
+        kit.box(0,-thick,-d/2+s*(d/2-.2),w-.03,.06,.23,0xffbc38);
         const u = s*w*.33;
-        kit.box(u,-thick,-d/2,.48,.08,d,0x294960);
+        kit.box(u,-thick,-d/2,.48,.08,d-.03,0x294960);
         for (const v of [-.45,.45-d]) kit.box(u,-thick-.05,v,.21,.05,.21,0xffbc38);
       }
-      for (let i=-1; i<=1; i++) kit.arrow(i*2*Math.sin(yaw),0,-d/2+i*Math.cos(yaw),yaw);
+      for (const [u,v,yaw] of arrows) kit.arrow(u,0,v,yaw);
       kit.finish();
-      const stop = G.col.box({x,z:z-thick/2,w,d:thick,y0:c.h,h:c.h+d});
-      return { pivot,stop,floor:{x,z:z-d/2,w,d,y0:c.h-thick,h:c.h} };
+      // see：立てた板のそばでカメラが寄らない（かくれる時は本体が透かす）
+      const stop = G.col.box({x,z:z+dir*thick/2,w,d:thick,y0:y,h:y+d,see:true});
+      return { pivot,stop,when,floor:{x,z:z+dir*d/2,w,d,y0:y-thick,h:y} };
     }
-    const boards = [plank('west-corner',(edge+c.x)/2,c.z,c.x-edge,c.d,PI/2)];
-    let since, open = false;
-    function update(p) {
+    const boards = [
+      plank(porch,'doll-board',a.x,cubby.h,start,west.board,end-start,1,[[0,(start-end)/2,PI]],west.open.roof,false),
+      plank(group,'west-corner',(edge+c.x)/2,c.h,c.z,c.x-edge,c.d,-1,[-2,0,2].map(u => [u,-c.d/2,PI/2]),west.open.corner),
+    ];
+    // 屋上のふちに巻いてある はしご。下りるときは、巻いた分がほどけながら床へ落ちる。
+    const lx = cubby.x+cubby.w/2+.42, hang = new G.THREE.Group(), roll = new G.THREE.Group(), hung = climbingTools(G,hang,WORLD,materials), coil = boxes(G,roll);
+    hang.name = 'doll-ladder'; hang.position.y = cubby.h; hung.ladder(lx,west.ladderZ,-cubby.h,0,true,true); hung.finish();
+    for (let i=0; i<9; i++) { const t = i*PI*2/9, m = i%3 ? .34 : .2; coil.box(Math.cos(t)*m,Math.sin(t)*m,0,.13,.13,1.9,i%3 ? 0xf5bd43 : 0xd99a26); }
+    for (const s of [-1,1]) for (let i=0; i<4; i++) coil.box(0,0,s,.86-.13*i,.36+.17*i,.15,0xf5bd43);
+    coil.finish(); roll.name = 'doll-ladder-roll'; porch.add(hang,roll);
+    function unroll(k) { hang.visible = k>0; hang.scale.y = Math.max(.045,k); roll.visible = k<1; roll.position.set(lx+.5,cubby.h-.4-(cubby.h-.75)*k,west.ladderZ); roll.rotation.z = -k*22; roll.scale.x = roll.scale.y = 1-.55*k; }
+    unroll(0);
+    let since, wonAt, climbs = false;
+    const part1 = o => Math.min(1,Math.max(0,(G.clock-since-o.at)/o.len));
+    // クリアしたごほうび：道が開く所を見せる短いムービー（ほかのムービーの途中などで始められなければ、開くだけ）
+    function open() {
+      if (since!==undefined) return; since = G.clock;
+      if (!G.cine.start({ face:{ x:a.x, z:end } })) return;
+      G.cine.shot({ from:{ x:-31,y:17.6,z:-8.5 }, to:{ x:-32.2,y:17,z:-6.5 }, look:{ x:-39.6,y:cubby.h+.4,z:start-2 }, lookTo:{ x:-40.2,y:cubby.h+1.3,z:start }, t:1.6 });
+      G.cine.shot({ from:{ x:-19,y:31,z:13 }, to:{ x:-20,y:30,z:15.5 }, look:{ x:-33,y:c.h,z:c.z-3 }, t:2 });
+    }
+    function update(p,won) {
       if (G.player.ground) chest.check(p);
-      if (since===undefined) {
-        if (G.player.ground && Math.abs(p.y-cogs.y)<.05 && p.x>=FACE && p.x<=cogs.x+6 && p.z>=cogs.z-12 && p.z<=cogs.z-2) {
-          since = G.clock;
-          for (const board of boards) G.col.remove(board.stop);
-        } else if (Math.abs(p.y-b.h)<2 && Math.abs(p.x-b.x)<=b.w/2+1 && Math.abs(p.z-b.z)<=b.d/2+1) {
-          return 'ちかみちは うえから ひらく';
-        }
+      if (won && since===undefined) { if (wonAt===undefined) wonAt = G.clock; if (G.clock-wonAt>west.open.wait) open(); }
+      if (since===undefined) return Math.abs(p.y-c.h)<2 && p.x>=edge-1 && p.x<=c.x+1 && p.z>=c.z-.2 && p.z<=c.z+2.2 ? 'おにんぎょうの いえを クリアすると ひらく' : undefined;
+      for (const board of boards) {
+        if (board.ready) continue;
+        const t = part1(board.when); if (!t) continue;
+        if (board.stop) { G.col.remove(board.stop); board.stop = null; G.fx.sfx('throw',null,.7); }
+        board.pivot.rotation.x = (1-t*t)*PI/2;
+        if (t<1) continue;
+        const f = board.floor;
+        if (!board.down) { board.down = true; G.fx.sfx('bash',null,1); G.fx.shake(.2); for (const u of [-.4,0,.4]) G.fx.puff({ x:f.x+u*f.w, y:f.h, z:f.z },0xfff3e6,6); }
+        // 倒れる途中に飛び降りて板を横切ったときだけ、体が抜けるまでその板の当たりを待つ。
+        if (p.y<f.h-.4 && p.y+1.6>f.y0 && Math.abs(p.x-f.x)<f.w/2+.5 && Math.abs(p.z-f.z)<f.d/2+.5) continue;
+        G.col.box(f); board.ready = true;
       }
-      if (since===undefined) return;
-      if (!open) {
-        const t = Math.min(1,(G.clock-since)/west.open);
-        open = t===1;
-        for (const board of boards) {
-          board.pivot.rotation.x = (1-t*t)*PI/2;
-          if (t<1 || board.ready) continue;
-          const f = board.floor;
-          // 倒れる途中に飛び降りて板を横切ったときだけ、体が抜けるまでその板の当たりを待つ。
-          if (p.y<f.h-.4 && p.y+1.6>f.y0 && Math.abs(p.x-f.x)<f.w/2+.5 && Math.abs(p.z-f.z)<f.d/2+.5) {
-            open = false;
-          } else {
-            G.col.box(f);
-            board.ready = true;
-          }
-        }
-      }
-      if (G.clock-since<2) return 'ちかみちが ひらいた！';
+      if (!climbs) { const t = part1(west.open.ladder); unroll(t*t); if (t===1) { climbs = true; hung.climb(lx,west.ladderZ,0,cubby.h); G.fx.sfx('equip',null,.8); } }
+      if (G.clock-since<west.open.say) return 'ちかみちが ひらいた！ ビー玉の とうへ いこう';
     }
+    group.userData.open = open;   // userData：テストから開ける
     return {group,porch,update};
   }
 
@@ -7775,7 +7772,7 @@
     function idle(p, dt) {
       const P = me(), u = p.x-map.X(0), v = p.z-map.Z(0), h = p.y-Y0, d = Math.hypot(Math.max(0,-u,u-W),Math.max(0,v-E,-E-v)); if (won && P.ground) gift.chest.check(p);
       if (near && h<FH*3) for (const S of storeys) if (S.F) { S.doll.spin.rotation.y += dt*(won ? 5 : 1.8); S.doll.spin.position.y = .7+(won ? Math.abs(Math.sin(now*6+S.k))*.12 : 0); S.doll.key.rotation.x += dt*2; act(S,'dance'); if (S.k===1) scurry(S,dt); }
-      if (now<thanks) return bye(); if (won || !P.alive) return '';
+      if (now<thanks) return bye(); if (!P.alive) return ''; if (won) return d && d<room.hint && h<2 ? 'つくえの よこの はしごで おくじょうへ もどれる' : '';
       if (!d && v<E-.5 && h<FH-.4 && P.ground && !G.carry.active && !G.cine.active) { start(); return ''; }
       return v>E && d<room.hint && h<2 ? 'おにんぎょうの いえに ドアから はいってみよう' : '';
     }

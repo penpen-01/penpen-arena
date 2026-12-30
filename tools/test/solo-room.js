@@ -224,11 +224,21 @@ if (require.main === module) room(async (page, ok) => {
       furniture.inside[1] === 0 && furniture.outside[0] > 35.8 && furniture.outside[1] === 0,
       'いすの下をくぐり、右の脚の間から引き出しの横まで入って戻れる', furniture);
     ok(furniture.under[1] === 0 && furniture.exit[0] > 24.8 && furniture.exit[1] === 0,
-      '鉛筆橋の下から机の下へ入っても歩いて出られる');
-    const bridge = await page.evaluate(() => {
-      const P = __start(-18, 3.5, 12);
-      __walk(-33, 3.5);
-      return [P.pos.toArray(), P.ground];
+      'ドールハウスの前から机の下へ入っても歩いて出られる');
+    // 机からドールハウスの屋上へは行けない（橋はなくした）。西のふちぎわのあちこちから、向き・ダッシュ・回避・三段ジャンプ（翼）を変えて跳ぶ
+    const leap = await page.evaluate(() => {
+      const G = PenGame, over = [], tries = []; let P;
+      for (const wings of [false, true]) {
+        P = __start(-18, 3.5, 12); G.enemy.clear(); __step(5); G.enemy.clear();
+        if (wings) { P.setGear('none', 'wings'); __step(2); }
+        let top = 0, n = 0;
+        for (const z of [-11, -6, 0, 3.5, 7, 11, 11.6]) for (const dodge of [-1, 8, 30]) {
+          P.pos.set(-19.5, 12, z); P.vy = 0; P.vel.set(0, 0, 0); P.sta = 100; __step(3); n++;
+          for (let i = 0; i < 150; i++) { P.sta = 100; __dbg.step(1, { move: { x: -1, z: 0 }, dash: true, jump: i === 12 || (wings && (i === 30 || i === 48)), dodge: i - 12 === dodge }, true); top = Math.max(top, P.pos.y); if (P.pos.x < -23.4) { over.push([wings, z, dodge, P.pos.toArray()]); break; } }
+        }
+        tries.push([wings, n, +top.toFixed(2)]);
+      }
+      return { tries, over };
     });
-    ok(bridge[0][1] === 12 && bridge[1], '机から鉛筆の橋を渡りカラーボックスに乗れる', bridge);
+    ok(!leap.over.length && leap.tries[1][2] > leap.tries[0][2] + .5, '机の西のふちを越えて ドールハウスの屋上へは跳べない（翼でも）[翼, 回数, いちばん高い所]', leap);
 }).catch(err => { console.error(err); process.exitCode = 1; });

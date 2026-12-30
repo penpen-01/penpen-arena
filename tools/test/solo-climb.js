@@ -82,7 +82,7 @@ async function path(page,ok) {
   const closed = await page.evaluate(() => {
     const G = PenGame, P = __start(-42,30,22), corner = G.solo.root.getObjectByName('west-corner');
     G.enemy.clear();
-    const hint = G.solo.top, before = G.col.groundAt(-29,30);
+    const before = G.col.groundAt(-29,30);
     const heal = G.heal, rewards = [];
     G.heal = n => { rewards.push(n); return heal(n); };
     try { __walk(-43,30); __walk(-41,30); __walk(-43,30); } finally { G.heal = heal; }
@@ -101,37 +101,37 @@ async function path(page,ok) {
         }
       }
     }
-    return {blocked,reached,hint,rewards,lid:G.solo.root.getObjectByName('west-lid').rotation.z};
+    return {blocked,reached,rewards,lid:G.solo.root.getObjectByName('west-lid').rotation.z};
   });
-  ok(closed.blocked && !closed.reached.length && closed.hint==='ちかみちは うえから ひらく' &&
+  ok(closed.blocked && !closed.reached.length &&
     closed.rewards.join()==='30' && closed.lid>1,'飾り棚Bは宝箱で一度だけ回復。跳び・ダッシュ・回避でも先に進めない',closed);
+  // ドールハウスをクリアするまで：塔の区間3から来ても板は立ったまま・床からの はしごも屋上への当たりもない
+  const shut = await page.evaluate(() => {
+    const G = PenGame, P = __start(-28,37,22), corner = G.solo.root.getObjectByName('west-corner'), hints = new Set();
+    G.enemy.clear(); __step(30);
+    for (const x of [-37,-34,-30,-27]) { P.pos.set(x===-37 || x===-34 ? -30 : x,22,36.5); P.vy = 0; for (let i=0; i<140; i++) { __step(1,x<-32 ? -.4 : 0,-1,i%45===0); hints.add(G.solo.top); } if (P.pos.z<33.5 && P.pos.y>21) return { through:P.pos.toArray() }; }
+    const stand = corner.rotation.x===Math.PI/2; P.pos.set(-24,0,0); P.vy = 0;
+    for (let i=0; i<200; i++) __step(1,-1,0,i%40===0);
+    return { stand, ground:P.pos.y, hints:[...hints], ladder:G.col.list.length && !!P.lad };
+  });
+  ok(shut.stand && shut.ground===0 && !shut.ladder && shut.hints.includes('おにんぎょうの いえを クリアすると ひらく'),'クリアするまでは、塔の側からも床からも屋上へ行けない',shut);
   const west = await page.evaluate(() => {
-    const G = PenGame, P = __start(-28,37,22), corner = G.solo.root.getObjectByName('west-corner');
-    const hint = G.solo.top;
-    G.enemy.clear();
-    __step(30);
-    const moving = corner.rotation.x>0 && corner.rotation.x<Math.PI/2 && G.col.groundAt(-29,30)<22;
-    __step(31);
-    const open = corner.rotation.x===0 && G.col.groundAt(-29,30)===22;
-    P.pos.set(-15,12,1);
-    const t = G.clock;
-    let low = Infinity;
-    const step = __step;
-    window.__step = (...args) => {
-      step(...args);
-      low = Math.min(low,P.pos.y);
-    };
+    const G = PenGame, P = __start(-37,3,12), find = n => G.solo.root.getObjectByName(n), corner = find('west-corner'), board = find('doll-board'), at = o => G.col.groundAt(...o);
+    G.enemy.clear(); __step(5);
+    const before = [corner.rotation.x,board.rotation.x,at([-42,10,12.5]),at([-29,30,22.5])];
+    find('west').userData.open(); __step(1); const film = G.cine.active, t0 = G.clock; let moving = false;
+    for (let i=0; i<400 && (G.cine.active || G.clock-t0<3.2); i++) { __step(1); __dbg.cineTick(1/60); moving = moving || (corner.rotation.x>0 && corner.rotation.x<Math.PI/2 && at([-29,30,22.5])<22); }
+    const hint = G.solo.top, open = corner.rotation.x===0 && board.rotation.x===0 && at([-29,30,22.5])===22 && at([-42,10,12.5])===12, sec = +(G.clock-t0).toFixed(1);
+    const t = G.clock; let low = Infinity; const step = __step;
+    window.__step = (...args) => { step(...args); low = Math.min(low,P.pos.y); };
     try {
       const stages = [];
-      for (const [x,z] of [[-15,3.5],[-42,3.5],[-42,14],[-42,30],[-30,30],[-30,36]]) {
-        __walk(x,z,true);
-        stages.push(P.pos.y);
-      }
-      return { stages, low, hint, moving, open, time:+(G.clock-t).toFixed(2) };
+      for (const [x,z] of [[-42,3.5],[-42,14],[-42,30],[-30,30],[-30,36]]) { __walk(x,z,true); stages.push(P.pos.y); }
+      return { before,film,sec,stages,low,hint,moving,open,time:+(G.clock-t).toFixed(2) };
     } finally { window.__step = step; }
   });
-  ok(west.hint==='ちかみちが ひらいた！' && west.moving && west.open &&
-    west.stages.join()==='12,12,17,22,22,22' && west.low===12,'区間3に着くと1秒かけて板が倒れ、机から床に降りずに渡れる',west);
+  ok(west.before[2]<12 && west.before[3]<22 && west.film && west.sec<5.5 && west.hint==='ちかみちが ひらいた！ ビー玉の とうへ いこう' && west.moving && west.open &&
+    west.stages.join()==='12,17,22,22,22' && west.low===12,'クリアすると板が2枚倒れ、屋上から塔の区間3まで床に下りずに行ける',west);
 
   for (const [width,height] of [[844,390],[667,375]]) {
     await page.setViewportSize({width,height});
@@ -159,13 +159,14 @@ async function path(page,ok) {
   const guards = await page.evaluate(() => {
     const G = PenGame, P = __start(-24,0);
     G.enemy.clear();
+    G.solo.root.getObjectByName('west').userData.open(); __step(1); G.cine.end();
+    for (let i=0; i<240; i++) __step(1);
     __walk(-29,0);
-    const cubby = P.pos.y;
+    const roof = P.pos.y;
     __walk(-25,0);
-    const down = P.pos.y;
-    return {cubby,down};
+    return {roof,down:P.pos.y};
   });
-  ok(guards.cubby===12 && guards.down===0,'カラーボックスのはしごを床から往復',guards);
+  ok(guards.roof===12 && guards.down===0,'クリアしたあとは、下りてきた はしごで床と屋上を往復できる（落ちても もどれる）',guards);
 
   // 一方通行（テラス → 城壁）。城から乗れないことは solo-castle.js。
   const ride = await page.evaluate(() => {
