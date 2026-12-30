@@ -262,7 +262,7 @@
         gunners: [[20.9,35.5],[34.7,49.3]], call: [[24.4,38.4],[31.4,45.4]] } },
     // 城のひみつの部屋「たいこの まねっこ」（2026-12-31）：天守の1階。お手本の順に4つのたいこをたたく。r 並べる半径・turn 向き・rounds 数・beat お手本の間・hit まちがえた時のダメージ・idle 手が止まるとお手本をもう一度
     drums: { x:26.1, z:44.7, r:3, turn:[-1.45,-.7,.7,1.45], door:[26.1,47.1], inside:[22.4,29.8,40.2,46.8], stage:41.15,
-      rounds:[3,4,5], beat:[.62,.54,.46], hit:12, kb:8, idle:8, chest:{ gold:true, min:1, peso:400, radius:2.1 } },
+      rounds:[3,4,5], beat:[.62,.54,.46], eye:[3.6,46.45,1.4], hit:12, kb:8, idle:8, chest:{ gold:true, min:1, peso:400, radius:2.1 } },
     track: { x:23, z:32, w:38, d:68,
       // 出発点、続いて時計回りに [角の x, z, 半径]。
       route:[[42,30,0],[42,66,7],[4,66,7],[4,30,14],[7,19,14],[7,-2,7],[42,-2,7]],
@@ -2398,7 +2398,7 @@
     const chest = buildChest(G,group,WORLD,{ ...D.chest, x:D.x, z:D.stage-.05, yaw:-PI/2 },.17,true);
 
     // ----- 遊び -----
-    let phase = 'sleep', at = 0, round = 0, seq = [], k = 0, last = null, lastT = 0, hits = [], met = false, foes = false, won = false, call = 0, from = new T.Vector3(D.x,2,D.z-1), now = G.clock, blow = null, say = '';
+    let phase = 'sleep', at = 0, round = 0, seq = [], k = 0, last = null, lastT = 0, hits = [], met = false, foes = false, won = false, call = 0, from = new T.Vector3(D.x,2,D.z-1), now = G.clock, blow = null, say = '', eyed = false;
     const to = new T.Vector3(), [x0,x1,z0,z1] = D.inside, go = q => { phase = q; at = G.clock; };
     const isIn = p => p.y<3.5 && p.x>x0 && p.x<x1 && p.z>z0 && p.z<z1;
     function boom(d,vol = 1) { d.t = 0; G.fx.sfx('drum'+d.i,{ pos:d.pos },vol); }
@@ -2432,8 +2432,11 @@
       retire() { sleep(); },
       update(p) {
         const dt = clamp(G.clock-now,0,.1), door = Math.hypot(p.x-D.door[0],p.z-D.door[1]), inside = isIn(p), t = G.clock-at; now = G.clock;
-        noren.visible = p.y<7 && door<34; group.visible = p.y<5 && (inside || door<11); if (!group.visible && phase==='sleep') { sleep(); return ''; }
+        noren.visible = p.y<7 && door<34; group.visible = p.y<5 && (inside || door<11); if (!group.visible && phase==='sleep') { sleep(); if (eyed) { eyed = false; G.roomCam(null); } return ''; }
         draw(dt); const near = !G.cine.active;
+        // 部屋のカメラ：入口の上の高い所から、4つの たいこが いつも全部見えるように（うしろのカメラだと、壁に押されて2つしか見えなかった）
+        if (inside && !G.player.crawl && p.z<z1-.25) { const s = 1+.3*clamp((p.z-44.6)/1.6,0,1); G.roomCam({ at:[D.x,D.eye[0],D.eye[1]], look:[D.x+(p.x-D.x)*.12,.55-.5*s,43.1+.9*s], yaw:PI, tan:D.eye[2] }); eyed = true; }
+        else if (eyed) { eyed = false; G.roomCam(null); }
         // 外にいる間は、ときどき中から たいこの音（ひみつの部屋の手がかり）
         if (!won && !inside && door<12 && G.clock>call) { call = G.clock+4.6; const n = Math.floor(Math.random()*4); [0,.22,.44].forEach((s,i) => LOOT.after(s,() => { if (phase==='sleep') boom(drums[(n+i)%4],.5); })); }
         if (phase==='open' || phase==='won') {

@@ -60,7 +60,7 @@
 - ポーズの窓には上の帯の文字（`G.solo.top`）が出る
 - `solo.js` の関数でエラーが出ても、ゲームは止まらない（コンソールに `[solo.js]` と出る。`update` はその回はもう呼ばれない）。テストではコンソールのエラーを見ること
 
-## 3. 窓口 `window.PenGame`（v13）
+## 3. 窓口 `window.PenGame`（v14）
 
 | 名前 | 中身 |
 |---|---|
@@ -441,6 +441,14 @@ G.cine.start({ face: { x: boss.pos.x, z: boss.pos.z }, onEnd() { G.boss.show(bos
 | `buildChest(G, group, layout, { x, z, yaw, gold, item, min, p, peso }, y, hidden)` | 宝箱。`p` 冷凍アイテムが出る割合・`min` いちばん下のレアリティ。**回復は入れない** |
 | `G.loot` | `peso`・`pay(n)`・`gain(id)`・`roll(min)`・`grow(1か2)`（箱を広げる）・`onFoe(f)`（敵が倒れたとき） |
 | `G.power.buff(o, 秒, 文字)` | 時間つきの強化。`o` は `power.set` と同じキー（`staFree: true` でスタミナが減らない） |
+
+## 6.9 部屋のカメラ（`G.roomCam`。v14）
+
+`G.roomCam({ at: [x, y, z], look: [x, y, z], yaw, tan })` の間、カメラをそこに置く（約0.5秒で動く。毎コマ呼んで動かしてよい）。`G.roomCam(null)` でもどす（回が終わると自動でもどる）。
+
+- **せまい部屋で、部屋の中の物を全部見せたいとき**に使う（城のひみつの部屋）。ふつうのカメラは うしろに置くので、せまい部屋では壁に押されて自分の背中で画面がうまる
+- `yaw`：スティックの上がどちらか。`tan`：横に入れたい広さ（まん中から端までの傾き。画面の形に合わせて画角が決まる）
+- 出る所を必ず作る（部屋の外・ほふく中は null）。右下のボタンの列に大事な物が重ならないか、絵で見る
 
 ## 6.7 つるす（`G.carry`。v9）
 

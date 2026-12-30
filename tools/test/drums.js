@@ -31,6 +31,8 @@ room(async (page, ok) => {
     // 全部まねできると、おりが開いて、宝箱が開く
     const t0 = G.clock; out.beats = []; for (let q = 0; q < 3; q++) { __copy(); const R = __room(), S = [...R.seq]; out.beats.push(S.map(i => __beat(i))); } out.sec = +(G.clock - t0).toFixed(1); out.won = [__room().won, G.cine.active, P.hp]; if (G.cine.active) G.cine.end(); __till(() => __room().chest.c.live, 300); const p0 = G.loot.peso;
     __till(() => __room().chest.opened, 300, () => { const u = 26.1 - P.pos.x, v = 41.1 - P.pos.z, n = Math.hypot(u, v) || 1; return { move: { x: u / n, z: v / n } }; }); __tk({}, 200); out.chest = [__room().chest.opened, G.loot.peso - p0 > 200, G.enemy.list.length]; const again = __room(); __tk({}, 300); out.after = [again.phase, G.solo.top];
+    // 部屋のカメラ：どこに立っても、4つの たいこが画面に入る（右のボタンの列にも重ならない高さ）。出ると、ふつうのカメラにもどる
+    P = __in(); __copy(); out.eye = []; for (const [x, z] of [[26.1, 46.2], [26.1, 44.7], [26.1, 43], [23.6, 44], [28.6, 44]]) { P.pos.set(x, .02, z); __tk({}, 60); G.camera.updateMatrixWorld(); out.eye.push(Math.max(...__room().drums.map(d => { const q = new G.THREE.Vector3(d.at.x, .8, d.at.z).project(G.camera); return Math.max(Math.abs(q.x) / .85, Math.abs(q.y) / .85, q.y < -.12 ? 2 : 0); }))); } out.eyeOff = (() => { P.pos.set(26.1, .02, 52); __tk({}, 90); return +G.camera.position.distanceTo(P.pos).toFixed(1); })();
     // まちがえると なぐられて、新しい お手本
     P = __in(); __copy(); let R = __room(), S = [...R.seq]; const hp = P.hp, w = (S[0] + 2) % 4; __beat(w); __tk({}, 20); out.wrong = [P.hp - hp, R.phase]; __till(() => R.phase === 'show', 200); out.new = [R.round, R.seq.length, P.hp - hp]; __copy();
     // 手が止まると、お手本をもう一度（同じ順）
@@ -49,6 +51,7 @@ room(async (page, ok) => {
   ok(r.chest.join() === 'true,true,0' && r.after[0] === 'won', '金の宝箱が開く。終わったあとは たいこが的でなくなる', [r.chest, r.after]);
   ok(r.wrong[0] === -12 && r.new.join() === '0,3,-12', 'まちがえると 12 ダメージで、新しい お手本', [r.wrong, r.new]);
   ok(r.idle.join() === 'show,true', '手が止まると、同じ お手本をもう一度', r.idle);
+  ok(r.eye.length === 5 && r.eye.every(v => v < 1) && r.eyeOff < 6, '部屋のカメラ：どこに立っても4つの たいこが見える。出ると もどる', [r.eye.map(v => +v.toFixed(2)), r.eyeOff]);
   ok(r.leave.join() === '1,sleep,0' && !r.back[0] && r.back[2] === 0, '出ると終わる。入りなおすと1回目から', [r.leave, r.back]);
   ok(r.arms.every(a => a[1] === '1111'), '武器6種類：ねらった たいこだけが鳴る（1.45m から。スナイパーは部屋のまん中から）', r.arms);
   ok(r.cost.every(([c, t]) => c <= 400 && t <= 150000), '重さ', r.cost);

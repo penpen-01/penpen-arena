@@ -5115,7 +5115,7 @@ function updateCamera(dt) {
   if (bk) setFov(C.fov + BCAM.fov * bk);
   if (lockT) {
     const d = lockT.pos.clone().sub(me.pos);
-    cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z) + (C.lockYaw || 0) + (cam.lys || 0)) * Math.min(1, dt * 5);
+    if (!SOLO.eye) cam.yaw += angDiff(cam.yaw, Math.atan2(d.x, d.z) + (C.lockYaw || 0) + (cam.lys || 0)) * Math.min(1, dt * 5);
     cam.pitch += (C.lockP + (BCAM.pitch - C.lockP) * bk - cam.pitch) * Math.min(1, dt * 3);
     want = head.clone().lerp(lockT.pos.clone().add(V3(0, 1, 0)), C.lockLook);
   }
@@ -5155,7 +5155,8 @@ function updateCamera(dt) {
     tgt = P.clone().add(V3(fw.x * Math.cos(c), Math.sin(c), fw.z * Math.cos(c)).multiplyScalar(10));
   }
   slideCamera(dt, me, tgt);
-  lockFrame(dt, me, tgt);
+  if (!SOLO.eye) lockFrame(dt, me, tgt);
+  roomCam(dt, tgt);
   if (shakeT > 0) { shakeT -= dt; if (!reduce && save.opt.shk) { camera.position.x += rnd(-1, 1) * shakeT * .7; camera.position.y += rnd(-1, 1) * shakeT * .7; } }
   camera.lookAt(tgt);
   cineBack(dt);
@@ -5219,6 +5220,15 @@ function seeTick(dt, me) {
   camera.updateMatrixWorld(); const V = camera.matrixWorldInverse, U = SEE.u;
   U.uSeeP.value.copy(c).applyMatrix4(V); U.uSeeU.value.set(0, 1, 0).transformDirection(V); U.uSeeV.value.set(SEE.k, SEE.r, 1 - SEE.near / U.uSeeP.value.length());
   if (SEE.k2 > 0 && SEE.q) { const h = e ? topOf(e) - e.pos.y : 1.6; U.uSeeQ.value.copy(SEE.q).applyMatrix4(V); U.uSeeW.value.set(SEE.k2, clamp(h * .62, SEE.r, 3.6), 1 - (SEE.near + (e ? xr(e) : 0)) / U.uSeeQ.value.length(), (e ? m - e.pos.y : .9) - .13); } else U.uSeeW.value.set(0, 1, 0, 0);
+}
+// ---------- 部屋のカメラ（1人用。2026-12-31。PenGame.roomCam） ----------
+// せまい部屋で、部屋の中の物を全部見せたいとき：カメラを決まった所に置く。うしろに置くふつうのカメラだと、壁に押されて自分の背中で画面がうまる
+// SOLO.eye＝{ at, look, yaw, tan }：場所・見る点・スティックの上の向き・横に入れたい広さ（まん中から端までの傾き。画面の形に合わせて画角を決める）
+function roomCam(dt, tgt) {
+  const E = SOLO.eye; cam.ek = clamp((cam.ek || 0) + (E ? dt : -dt) / .55, 0, 1); if (E) cam.ev = E; if (!cam.ek || !cam.ev) return;
+  const k = cam.ek * cam.ek * (3 - 2 * cam.ek), V = cam.ev, f = clamp(2 * Math.atan(V.tan / camera.aspect) * 180 / Math.PI, 50, 84);
+  if (E) cam.yaw += angDiff(cam.yaw, V.yaw) * Math.min(1, dt * 9);
+  camera.position.lerp(V.at, k); tgt.lerp(V.look, k); setFov(camera.fov + (f - camera.fov) * k);
 }
 // ---------- 道にそった滑り台（らせんスライダー）のカメラ（2026-12-19） ----------
 // ふつうのカメラは「向きのうしろ」に置くので、らせんの曲がる所ではスライダーの外に出て、壁や上の周がペンペンの前にかぶる。
@@ -7567,6 +7577,7 @@ function soloResult(r) {
   $('#s-re').addEventListener('click', () => { goHome(null, 'solo'); const b = $('#solo-go'); if (b) b.click(); });
   Object.assign(lob, { a: 0, p: .1, zoom: 1, idle: 0 });
   const f = player, K = cerPick(); f.stow(); f[r.win ? 'winT' : 'loseT'] = 1; f.cerA = { k: r.win ? K.w : K.l[0], t: -.2, sd: 1 };
+  toastT = 0; toastEl.style.opacity = 0;   // 戦いの間の帯を、結果に残さない
   gs = 'sres'; syncGs(); Snd.jingle(r.win ? 'win' : 'lose');
 }
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
@@ -7574,7 +7585,7 @@ function soloTeardown() {
   topEl.style.transform = topEl.style.fontSize = ''; topW = 0;
   const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
   if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
-  cineStop(false, true); CINE.back = null; bossHide();
+  cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide();
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   seeSet(false); SEE.k = 0; SEE.list = [];
   foeClear(); moverClear();
@@ -8067,7 +8078,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 13,
+  v: 14,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -8115,6 +8126,8 @@ const PenGame = {
     onFoe: soloOnly(f => { SOLO.onFoe = typeof f === 'function' ? f : null; }, 'おとし物を決められません'), ITEMS: COOL.ITEMS, RARE: COOL.RARE, img: COOL.img, have: id => save.ice.own[id] || 0, get busy() { return COOL.open; },
   },
   // つるす（クレーンのアームなど。v9）：take({ view }) 自分をつるす・set({ x, y, z, yaw, ax, az, view }) 毎コマの場所とかたむき・drop({ x, y, z }) はなす（その速さで飛ぶ）・active・input スティック { x, z } と jump（押したか。読むと消える）
+  // 部屋のカメラ（v14）：roomCam({ at: [x, y, z], look: [x, y, z], yaw, tan }) の間、カメラをそこに置く（毎コマ呼んで動かしてよい）。roomCam(null) でもどす
+  roomCam: o => { const n = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite); if (!SOLO.run || !o) { SOLO.eye = null; return; } if (!n(o.at) || !n(o.look)) { console.error('[solo.js] roomCam は { at: [x, y, z], look: [x, y, z], yaw } で呼びます'); return; } SOLO.eye = { at: V3(...o.at), look: V3(...o.look), yaw: +o.yaw || 0, tan: o.tan > 0 ? +o.tan : 1.1 }; },
   carry: {
     take: soloOnly(o => CARRY.take(o), 'つるせません'), set: o => CARRY.set(o), drop: v => CARRY.drop(v), get active() { return !!(player && player.hng); },
     get input() { const H = player && player.hng; if (!H) return { x: 0, z: 0, jump: false }; const j = H.jump; H.jump = false; return { x: H.mx, z: H.mz, jump: j }; },
