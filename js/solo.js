@@ -124,8 +124,14 @@
       chest: { x: -44, z: 30, yaw: 0, p: 1 } },
     // 高所リフトは一方通行（テラス → 城壁）。board は乗って動きだすまで、leave は人が降りて空でもどるまでの秒。
     lift: { castle: [10.8,51], terrace: [-22.2,63], size: 3, rail: 1.1, thick: .36, board: .8, leave: 1.5, speed: 2.5 },
-    slider: { x: -30, z: 88, r: 6.5, turns: 3, w: 3, wall: .8, opacity: .55, lead: 3, exit: 3,
-      pillar: 3, supports: [68.7,81], rail: 1.1, entry: 65.5, drop: .6 },
+    // にじの すべり台（2026-12-31 に作り直し。作者「楽しくないし、景色も良くない。端っこに行きやすい」）：塔のテラスから、森・机の前・お城の角の塔・線路の上を回って、門の前に着く。
+    // 本体の「ガイドつき」（まん中に吸いつき、スティックで左右に寄る）。pts 道の点・deck 乗り場の始めと終わり（z）・gaps 飛びこえる切れ目（道の距離）・rings 加速する金の輪 [道の距離, 左 -1／右 1]（まん中のままでは くぐれない）・posts 支えのえんぴつ（道の距離・色・よこへずらす量。ずらした分は横木でつなぐ）・
+    // coins [始め, 終わり, 列（-1 0 1、w はうねる、a はジャンプの弧）, 種類]
+    slider: { w: 4, wall: .75, x: -26, deck: [68,73], rail: 1.1,
+      pts: [[-26,30,73],[-26,29.5,76],[-24.2,27.9,80],[-19.6,25.2,82.3],[-14.6,22.4,80.4],[-12.4,19.6,75.4],[-12.4,17.6,69],[-12.8,16.4,62],[-12.6,16.1,54],[-11.3,16.6,46],[-10.9,15,38],[-9.2,14.7,30.5],[-4.6,14.7,24.4],[3,14.6,21.6],[11,14.4,21.4],[19,12.2,22.6],[27,11.9,23],[35,11.7,25],[41,11.4,29.4],[43.6,10.4,36],[43.9,8,44],[43.6,7.5,52],[43,7.2,59],[40.4,6.2,66],[37.4,5.1,72],[36.6,2.9,78],[38.2,1.4,83.4],[41.6,.6,86],[45.2,.3,86.7]],
+      gaps: [[97,106],[150,159]], rings: [[27,-1],[60,1],[122,1],[172,-1]],
+      posts: [[24,0xf2c12e],[36,0xe2574c],[48,0x3f9bd8],[62,0x58b368],[72,0xf2c12e],[96,0xe2574c],[116,0x3f9bd8],[124,0x58b368],[144,0xf2c12e,3.8],[154,0xe2574c,-4.2],[170,0x3f9bd8]],
+      coins: [[8,18,0],[20,25,-1],[33,44,-1],[49,58,1],[64,77,'w'],[81,92,-1],[95,109,'a',1],[112,120,1],[127,139,-1],[148.5,162,'a',1],[165,170,-1],[176,186,'w'],[117,117,-1,2]] },
     base: { x:-10, z:2, north:-5.5, south:9.7, h:4, door:1.2, guards:[[-3,-2],[-2,6]],
       chest:{ x:1.8, z:2, yaw:Math.PI } },
     bed: { x:74.5, z:3.5, w:29, d:33, h:10,
@@ -302,7 +308,7 @@
         // 番人たちと床の物：番人は遠いと影を休ませる（ドールハウスで遊んでいる間は、家のほかの影をぜんぶ休ませる）
         shade(floor, () => true); for (const n of ['arena','king']) { const g = G.solo.root.getObjectByName(n); if (g) shade(g, () => true); }
         for (const g of G.solo.root.children) if (/^(hocho|captain|taisho)$/.test(g.name)) shade(g, p => Math.hypot(g.position.x - p.x, g.position.z - p.z) < SHADE);
-        shade(slider, p => Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) < SHADE + 12); shade(rug.group, p => Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) < SHADE + MAP.arena.w / 2);
+        shade(slider.group, p => slider.near(p,SHADE + 6)); shade(rug.group, p => Math.hypot(p.x - MAP.rug.x, p.z - MAP.rug.z) < SHADE + MAP.arena.w / 2);
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
@@ -332,7 +338,7 @@
         for (const s of shades) { const on = (!doll || !doll.live || s.doll) && s.near(p); if (on !== s.on) { s.on = on; for (const m of s.list) m.castShadow = on; } }
         west.group.visible = p.x - MAP.west.corner.x <= far;
         west.porch.visible = doll.fine && !doll.live;
-        slider.visible = Math.hypot(p.x - MAP.slider.x, p.z - MAP.slider.z) <= far + MAP.slider.z - MAP.tower.terrace.z[0];
+        slider.group.visible = slider.near(p,far); const riding = slider.update();
         const drawer = track.update(p);
         bed.update();
         dresser.update(p);
@@ -406,6 +412,7 @@
             G.fx.sfx('equip', G.player);
             G.solo.top = '星のラグへ';
           } else if (atGate) G.solo.top = 'かぎが たりない ' + keys.count;
+          else if (riding) G.solo.top = riding;
           else if (doll.live) G.solo.top = play;
           else if (treasure && !battle) G.solo.top = treasure;
           else if (message || fort || top || shortcut) G.solo.top = message || fort || top || shortcut;
@@ -1275,61 +1282,43 @@
   }
 
   function buildSlider(G, materials) {
-    const { x,z,r,turns,w,wall,opacity,lead,exit,pillar,supports,rail,entry,drop } = MAP.slider;
-    const { terrace, deck } = MAP.tower, h = MAP.tower.h, east = x+r;
-    const start = terrace.z[1], end = z-lead;
-    const group = new G.THREE.Group();
-    group.name = 'spiral'; G.solo.root.add(group);
+    const S = MAP.slider, T = G.THREE, h = MAP.tower.h, { w, wall, rail } = S, [z0,z1] = S.deck, x = S.x;
+    const group = new T.Group(); group.name = 'spiral'; G.solo.root.add(group);
     const { solid, box, plain, arrow, finish } = climbingTools(G,group,WORLD,materials);
-    solid(x,z,pillar,pillar,h,0xb17439);
-    for (let i = 0; i < turns; i++) box(x,h*(i+.5)/turns,z,pillar+.06,.45,pillar+.06,0x25658f);
-    solid(east,(start+end)/2,w,end-start,h,0x17799c,plain,h-.4);
-    for (const v of supports) solid(east,v,1,1,h-.4,0x975f34);
-    const left = east-w/2, right = east+w/2, inner = FACE+deck.w, lip = FACE+terrace.w;
-    solid((lip+right)/2,(entry+start)/2,right-lip,start-entry,h,0x95592f,plain,h-.65);
-    function fence(x,z,w,d) {
-      solid(x,z,w,d,h+rail,0x368cb2,plain,h);
-      box(x,h+rail-.07,z,w,.16,d,0xf4b633);
-    }
-    fence((inner+left)/2,start,left-inner,.2);
-    fence((lip+right)/2,entry+.1,right-lip,.2);
-    for (const side of [-1,1]) {
-      const edge = east + side*(w/2+.1), from = side<0 ? start : entry;
-      fence(edge,(from+end)/2,.2,end-from);
-      // 最初の直線だけ、滑り台のふちの外側に坂と同じ傾きの手すりを継ぎ足す。
-      const outer = edge+side*.25, angle = Math.atan2(drop,lead), len = Math.hypot(lead,drop);
-      G.col.ramp({x:outer,z:z-lead/2,w:.2,d:lead,h:h+rail,h1:h+rail-drop,thick:rail});
-      box(outer,h+(rail-drop)/2,z-lead/2,.2,rail*Math.cos(angle),len,0x368cb2,0,plain,false,angle);
-      box(outer,h+rail-.07-drop/2,z-lead/2,.22,.16,len,0xf4b633,0,plain,false,angle);
-    }
-    for (let v = start+2; v < end; v += 4) arrow(east,h,v);
-    finish();
-    // 東端の接線は +z。水平な通路の最後の3mから傾けて、出口で床へなだらかに戻す。
-    const pts = G.col.spiral({ x,z,r,turns,y1:h-drop,y0:.35,a0:PI/2,cw:false });
-    pts.unshift([east,h,end]);
-    pts.push([east,0,z+exit]);
-    const slide = G.col.slider({ pts,w,wall });
-    const mat = G.util.M(0x38a9df,{ transparent:true,opacity,depthWrite:false });
-    const mesh = slide.mesh(mat);
-    mesh.name = 'spiral-slide';
-    group.add(mesh);
-    // 両側の黄色い帯を1枚にまとめる。補間後の道の接線から幅方向を求める。
-    const path = slide.pts, vertices = [], indices = [];
-    for (const sign of [-1,1]) path.forEach(([x,y,z],i) => {
-      const a = path[Math.max(0,i-1)], b = path[Math.min(path.length-1,i+1)];
-      const dx = b[0]-a[0], dz = b[2]-a[2], scale = sign/Math.hypot(dx,dz);
-      const j = vertices.length/3;
-      for (const u of [.01,.24]) {
-        const k = (w/2+u)*scale;
-        vertices.push(x+dz*k,y+wall+.015,z-dx*k);
-      }
-      if (i) indices.push(j-2,j-1,j,j,j-1,j+1);
-    });
-    const stripe = new G.THREE.BufferGeometry();
-    stripe.setAttribute('position',new G.THREE.Float32BufferAttribute(vertices,3));
-    stripe.setIndex(indices);
-    part(G,group,'spiral-rim',stripe,new G.THREE.MeshBasicMaterial({color:0xffcf35,side:G.THREE.DoubleSide}),0,0,0);
-    return group;
+    // 乗り場：テラスから のびる短い廊下。すべり台のふちまで手すり
+    solid(x,(z0+z1)/2,w,z1-z0,h,0x17799c,plain,h-.4);
+    for (const side of [-1,1]) { const u = x+side*(w/2+.1), a = side<0 ? z0 : 64.6; solid(u,(a+z1)/2,.2,z1-a,h+rail,0x368cb2,plain,h); box(u,h+rail-.07,(a+z1)/2,.24,.16,z1-a,0xf4b633); }
+    for (let v = z0+1; v < z1; v += 2) arrow(x,h,v);
+    const slide = G.col.slider({ pts:S.pts, w, wall, guide:true, gaps:S.gaps, seg:1.35 }), len = slide.len, pts = slide.pts, n = pts.length-1, at = d => slide.at(d);
+    const body = slide.mesh(G.util.M(0x8fd8ff,{ transparent:true, opacity:.42, depthWrite:false })); body.name = 'spiral-slide'; body.castShadow = body.receiveShadow = false; group.add(body);
+    // 点ごとの右向き（曲がる所は前後の間）
+    const right = pts.map((q,i) => { const a = pts[Math.max(0,i-1)], b = pts[Math.min(n,i+1)], dx = b[0]-a[0], dz = b[2]-a[2], l = Math.hypot(dx,dz); return [dz/l,-dx/l]; });
+    // 帯を1枚の形に：[左, 右, 高さ, 色（道の番号から）]。切れ目の所は張らない
+    const P = [], C = [], I = [], c = new T.Color();
+    const band = (u0,u1,y,color) => { for (let i=0; i<n; i++) { if (slide.hole(i)) continue; const k = P.length/3; for (const j of [i,i+1]) for (const u of [u0,u1]) { const q = pts[j], r = right[j]; P.push(q[0]+r[0]*u,q[1]+y,q[2]+r[1]*u); color(j,i); C.push(c.r,c.g,c.b); } I.push(k,k+2,k+1,k+1,k+2,k+3); } };
+    const hw = w/2, hue = i => (i/31)%1;
+    for (let k=0; k<5; k++) band(-hw+k*w/5,-hw+(k+1)*w/5,.02,(j,i) => c.setHSL((hue(j)+k*.045)%1,.78,(i%6<3 ? .66 : .6)));   // にじ色の床
+    for (const s of [-1,1]) { band(s<0 ? -hw-.25 : hw,s<0 ? -hw : hw+.25,wall+.015,() => c.set(0xffcf35)); }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(P,3)); geo.setAttribute('color',new T.Float32BufferAttribute(C,3)); geo.setIndex(I); geo.computeVertexNormals();
+    const rainbow = part(G,group,'spiral-rim',geo,G.util.M(0xffffff,{ vertexColors:true, side:T.DoubleSide, roughness:.5 }),0,0,0); rainbow.receiveShadow = true;
+    // 切れ目の両はしと、始め・終わり：金のふちどり
+    const yawAt = d => at(d).yaw; for (const d of [...S.gaps.flat().map((d,i) => slide.gaps[i>>1][i&1]),len-.1]) { const q = at(d), a = q.yaw; box(q.x,q.y+.03,q.z,w,.1,.45,0xffcf35,a); box(q.x,q.y-.2,q.z,w+.5,.3,.3,0xf28c28,a); }
+    // 支え：えんぴつ（六角）。床の物をよけた所だけ
+    const kit = boxes(G,group,new T.CylinderGeometry(.5,.5,1,6)), cone = boxes(G,group,new T.CylinderGeometry(.5,.14,1,6));
+    for (const [d,color,u=0] of S.posts) { const g = at(d), y = g.y-.32-(u ? .3 : 0), q = { x:g.x+Math.cos(g.yaw)*u, z:g.z-Math.sin(g.yaw)*u }; if (u) box(g.x+Math.cos(g.yaw)*u*.6,y+.12,g.z-Math.sin(g.yaw)*u*.6,Math.abs(u)*.8+1.4,.3,.7,0xf28c28,g.yaw,plain,true); G.col.box({ x:q.x, z:q.z, w:1.1, d:1.1, h:y }); cone.box(q.x,.7,q.z,1.3,1.4,1.3,0xf0d2a0,0); kit.box(q.x,(1.4+y-.9)/2,q.z,1.3,y-.9-1.4,1.3,color,0,kit.plain,true); kit.box(q.x,y-.65,q.z,1.38,.5,1.38,0xc9d3dc,0); kit.box(q.x,y-.2,q.z,1.5,.4,1.5,0xf28ca0,0); }
+    kit.finish(); cone.finish(); finish();
+    // 金の輪：くぐると速くなって、銀貨
+    const RING = hw-1.15, rm = new T.InstancedMesh(new T.TorusGeometry(1.2,.14,5,16),G.util.M(0xffd23a,{ emissive:0x6a4a00, roughness:.35 }),S.rings.length), o = new T.Object3D(); rm.name = 'spiral-rings'; group.add(rm); const passed = S.rings.map(() => -9);
+    const ringAt = i => { const [d,side] = S.rings[i], g = at(d), off = side*RING, q = { x:g.x+Math.cos(g.yaw)*off, y:g.y, z:g.z-Math.sin(g.yaw)*off, yaw:g.yaw }, k = G.clock-passed[i], u = k<.5 ? 1+Math.sin(k/.5*PI)*.35 : 1; o.position.set(q.x,q.y+1.1,q.z); o.rotation.set(0,q.yaw,0); o.scale.setScalar(u); o.updateMatrix(); rm.setMatrixAt(i,o.matrix); }; S.rings.forEach((_,i) => ringAt(i));
+    // コイン：列にそって。a は切れ目の上の弧
+    for (const [a,b,lane,kind=0] of S.coins) { const m = Math.round((b-a)/2.1); for (let i=0; i<=m; i++) { const t = m ? i/m : 0, d = a+(b-a)*t, q = at(d), u = (lane==='w' ? Math.sin(t*PI*2.5) : lane==='a' ? 0 : lane)*(hw-.6), y = lane==='a' ? 1+4*1.7*t*(1-t) : .8; LOOT.coin(kind,q.x+Math.cos(q.yaw)*u,q.y+y,q.z-Math.sin(q.yaw)*u,{ ground:false, raise:0, tight:true }); } }
+    let last = -1; group.userData.slider = { at, len, gaps:slide.gaps };   // テストから見る
+    return { group, at, len, near(p,far) { return S.pts.some(q => Math.hypot(p.x-q[0],p.z-q[2])<=far); },
+      update() {
+        const r = G.player.rid, d = r ? r.d : -1; if (r && last>=0) S.rings.forEach(([v,side],i) => { if (last<v && d>=v && Math.abs(r.u-side*RING)<.75) { passed[i] = G.clock; r.boost = 1.1; G.loot.pay(10); G.fx.sfx('coin5',G.player); G.fx.sfx('dash',G.player,.7); const q = at(v); G.fx.sparks({ x:q.x+Math.cos(q.yaw)*side*RING, y:q.y+1.1, z:q.z-Math.sin(q.yaw)*side*RING },0xffe27a,16,6); } }); last = d;
+        if (passed.some(t => G.clock-t<.7)) { S.rings.forEach((_,i) => ringAt(i)); rm.instanceMatrix.needsUpdate = true; }
+        return r ? 'にじの すべり台！' : undefined;
+      } };
   }
 
   function buildHideouts(G,soldier,gear,gunner,rand,squads,outside) {

@@ -155,6 +155,8 @@ function ceilAt(x, z, y) {
 }
 // 体（足もと y・高さ hh・半径 r）を当たりの外へ押し出す。押した当たりと外向きの向きを pushC・pushNx/pushNz に残す（よじ登り）
 // 上の面が y+0.4 より高く、下の面が y+hh より低い所だけが壁（坂は、その条件の奥行きの範囲だけ）
+// ガイドつきの滑り台の速さ（2026-12-31。Claude が決めた）：flat 平らな所の速さ・steep 坂の急さ1あたり・min/max・up/down 速さが変わる早さ・side よこの速さの上限・pull まん中（スティックの所）へ寄る強さ・over 切れ目の先に下りる距離・boost 金の輪の加速
+const RIDE = { flat: 9.5, steep: 28, min: 8, max: 21, up: 1.5, down: .9, side: 8, pull: 6, over: 2.6, boost: 5 };
 const CRAWL_H = .8, BODY_H = 1.6;   // ほふくの高さ・立っている高さ（角の先まで）
 let pushC = null, pushNx = 0, pushNz = 0;
 function pushOut(p, r, y, hh) {
@@ -2508,7 +2510,7 @@ class Fighter {
     // 表情とリアクション：sq は体の伸び縮み（ばね）、blinkT はまばたきまでの時間、exprT/exprF はロビーで見せる表情
     Object.assign(this, { sq: 0, sqv: 0, dsq: 0, blinkT: rnd(1, 4), joyT: 0, winT: 0, exprT: 0, exprF: '' });
     // 地形の動き（1人用の地形。TERR）：crawl ほふく中、clb よじ登り中、lad はしご中、sld 滑っている坂、sldV/sldDir 滑る速さと向き、sldT 坂を出てからも滑る残り、gc 立っている当たり
-    Object.assign(this, { crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldDir: V3(0, 0, 1), sldT: 0, gc: null });
+    Object.assign(this, { crawl: false, clb: null, lad: null, sld: null, sldV: 0, sldDir: V3(0, 0, 1), sldT: 0, gc: null, rid: null });
     // 乗って動く床（MOVER）：cv 床から受けついだ速さ（空中の間だけ足す）・cvT 最後に床に運ばれた時刻
     this.cv = V3(0, 0, 0); this.cvT = -1;
     // お腹で滑るモーション（SLD）：slOn 滑る姿勢を動かしている（武器をしまっている）、slK 起き上がりの残り、slN 坂の向き（自分の向きの座標）、sldNw 坂の向き（世界の座標）、slB 曲がる量
@@ -2594,7 +2596,7 @@ class Fighter {
     for (const o of hitList()) if (o.heldBy === this) o.heldT = 0;   // つかんでいた相手を放す
     for (let i = projs.length - 1; i >= 0; i--) if (projs[i].fist && projs[i].owner === this) { scene.remove(projs[i].g); projs.splice(i, 1); }   // 飛んでいるロケットパンチ（もどる手がなくなるため）
     Object.assign(this, { state: 'idle', st: 0, buf: 0, sBuf: 0, spBuf: 0, swapT: 0, swBuf: 0, rkBuf: 0, hs: 0, mkT: 0, slideT: 0, heldT: 0, dash: false, stepK: false, chargeFull: false, rushTo: null, held: null, blitzA: undefined, rpN: null,
-      crawl: false, clb: null, lad: null, hng: null, sld: null, sldV: 0, sldT: 0 });
+      crawl: false, clb: null, lad: null, hng: null, sld: null, sldV: 0, sldT: 0, rid: null });
     if (this.hgOn) this.hangEnd(true);
     if (this.slOn) this.slideEnd(true);
     if (this.clOn) this.climbEnd(true);
@@ -2696,7 +2698,8 @@ class Fighter {
       // お腹で滑る（すべり台の坂）：坂を下る向きにだんだん速くなる。スティックのよこで少し曲がる。ジャンプで飛び出せる。技は出せない
       this.buf = this.sBuf = this.spBuf = 0; this.dash = false;
       const c = this.sld;
-      if (c) {
+      if (this.rideMove(dt, mv, c, inp)) { /* ガイドつきの滑り台（RIDE） */ }
+      else if (c) {
         const up = c.tb > c.ta ? 1 : -1, rise = Math.abs(c.tb - c.ta);
         this.sldDir.set(-c.s * up, 0, -c.c * up);
         this.sldV = Math.min(TERR.slideMax, Math.max(this.sldV, TERR.slide0) + G * TERR.slideA * rise / Math.hypot(rise, 2 * c.hd) * dt);
@@ -2704,7 +2707,7 @@ class Fighter {
         const gr = (c.tb - c.ta) / (2 * c.hd); this.sldNw.set(-gr * c.s, 1, -gr * c.c).normalize();   // 坂の面の向き（モーションで体を坂にそわせる）
       } else { this.sldV *= Math.exp(-4 * dt); if (this.ground) this.sldNw.set(0, 1, 0); }   // 坂を出たら少しずつ止まる
       const D = this.sldDir, side = mv.x * D.z - mv.z * D.x;
-      this.vel.set(D.x * this.sldV + D.z * side * TERR.slideSteer, 0, D.z * this.sldV - D.x * side * TERR.slideSteer);
+      if (!this.rid) this.vel.set(D.x * this.sldV + D.z * side * TERR.slideSteer, 0, D.z * this.sldV - D.x * side * TERR.slideSteer);
       this.faceTo(D, 10, dt);
       if (inp.jump && this.ground) { this.vy = GIM.jumpV(this, 9.5); this.ground = false; this.sqv += 2.2; sfx('jump', this, .8); }
       if (this.sldT <= 0) this.sldV = 0;
@@ -2899,7 +2902,7 @@ class Fighter {
     } else if (this.state === 'stun') {
       if (this.st >= this.stunDur) { this.state = 'idle'; this.st = 0; }
     }
-    if (this.state !== 'idle') this.dash = false;
+    if (this.state !== 'idle') { this.dash = false; this.rid = null; }
     GIM.move(this, dt, inp, ml);
     this.vel.add(this.kb); this.kb.multiplyScalar(Math.exp(-7 * dt));
     const px0 = this.pos.x, pz0 = this.pos.z; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
@@ -2954,6 +2957,32 @@ class Fighter {
     this.yaw = Math.atan2(-wnx, -wnz); this.climbTo(this.pos.x - wnx * TERR.over, top, this.pos.z - wnz * TERR.over, .5);
   }
   // よじ登りを始める：x, y, z 乗る所・e 縁までの前への長さ（モーションで使う。縁は押し出しの半径 0.5 の先）・fy 縁の方の向き
+  // ガイドつきの滑り台（col.slider の guide。2026-12-31 作者「体が端っこに行きやすくて楽しくない。真ん中に固定して滑るとか」）：
+  // 向きは いつも道の向き（まっすぐの板の向きではない）。何もしないと まん中へもどり、スティックのよこで端まで寄れる。速さは坂の急さで決まる。
+  // ジャンプの間と、切れ目（gaps）を飛びこえる間も、道の上を進む（落ちない）。this.rid：{ S 滑り台, d 道の距離, u まん中からのずれ, fly 切れ目の終わり, hop 空中の秒 }
+  rideMove(dt, mv, c, inp) {
+    let r = this.rid; const S = c ? c.sl : r && r.S;
+    if (!S || !S.guide || (this.ground && !c && !(r && r.d < 1.5))) { this.rid = null; return false; }
+    if (!r || r.S !== S) { toLocal(c, this.pos.x, this.pos.z); r = this.rid = { S, d: clamp(c.sd0 + LZ, 0, S.path.len), u: 0, fly: 0, hop: 0, boost: 0 }; }
+    // いまの道の距離：前の距離の近くで、いちばん近い所
+    let q = S.path.at(r.d); { const dx = this.pos.x - q.x, dz = this.pos.z - q.z; r.d = clamp(r.d + dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw), 0, S.path.len); q = S.path.at(r.d); }
+    if (r.d >= S.path.len - .9 || (!this.ground && !r.fly && this.pos.y < q.y - 3)) { this.rid = null; if (c) return false; this.sldV = Math.min(this.sldV, 12); return false; }
+    const sx = Math.sin(q.yaw), cz = Math.cos(q.yaw), a = S.path.at(r.d + 1.5), slope = -(a.y - S.path.at(r.d - 1.5).y) / 3;
+    if (r.boost > 0) r.boost -= dt;
+    const want = clamp(RIDE.flat + RIDE.steep * slope, RIDE.min, RIDE.max) + (r.boost > 0 ? RIDE.boost : 0);
+    if (!r.fly) this.sldV += (want - this.sldV) * (1 - Math.exp(-(want > this.sldV ? RIDE.up : RIDE.down) * dt));
+    r.u = (this.pos.x - q.x) * cz - (this.pos.z - q.z) * sx; const hw = Math.max(0, S.w / 2 - .55), side = clamp(mv.x * cz - mv.z * sx, -1, 1), vs = clamp((side * hw - r.u) * RIDE.pull, -RIDE.side, RIDE.side);
+    // 曲がり角でおくれないよう、少し先の向きへ
+    // 内がわを滑っているときは道のりが短い（外がわは長い）ので、その分 先まで進めて、見た目の速さを同じにする
+    const e1 = S.path.at(r.d + .7), sx1 = Math.sin(e1.yaw), cz1 = Math.cos(e1.yaw), real = Math.hypot(e1.x + cz1 * r.u - q.x - cz * r.u, e1.z - sx1 * r.u - q.z + sx * r.u) / .7;
+    const g = S.path.at(r.d + this.sldV * dt / clamp(real, .45, 1.6)), gx = g.x + Math.cos(g.yaw) * r.u - q.x - cz * r.u, gz = g.z - Math.sin(g.yaw) * r.u - q.z + sx * r.u;
+    this.vel.set(gx / dt + cz * vs, 0, gz / dt - sx * vs); this.sldDir.set(sx, 0, cz); this.sldT = TERR.slideOut; this.sldNw.set(slope * sx, 1, slope * cz).normalize(); r.side = side;
+    // 切れ目：ふちに来たら、向こうの少し先に下りる高さで とび出す
+    const G0 = !r.fly && S.gaps.find(k => r.d >= k[0] - .5 && r.d < k[1]);
+    if (G0 && this.ground) { const e = S.path.at(G0[1] + RIDE.over), T = Math.max(.3, (G0[1] + RIDE.over - r.d) / this.sldV); r.fly = G0[1]; this.vy = clamp((e.y - this.pos.y) / T + G * T / 2, 2, 15); this.ground = false; this.sqv += 2.6; sfx('jump', this, .9); if (S.onFly) S.onFly(this); }
+    else if (r.fly && r.d > r.fly && (this.ground || c)) r.fly = 0;
+    return true;
+  }
   climbTo(x, y, z, e) { this.clb = { t: 0, x0: this.pos.x, y0: this.pos.y, z0: this.pos.z, x1: x, y1: y, z1: z, e, k0: 0, fy: this.yaw }; this.vy = 0; this.sldT = 0; this.sld = null; this.sqv += 1.2; sfx('jump', this, .5); }
   // 上の床から はしごへ下りる（よじ登りの逆）：ぴょんと ふり返って（TERR.turn）から、はしごを登りきった所（x0, y0, z0）から今の所（x1, y1, z1）へのよじ登りを逆にたどる。終わると はしごにつかまる
   climbDown(c) {
@@ -5196,14 +5225,22 @@ function seeTick(dt, me) {
 // 滑り台の上では、カメラを滑り台の道の上（ペンペンの back 手前・高さ up）に置き、ペンペンの頭を見る。
 // 曲がる所でも、道の上どうしを結ぶ線は道の中を通るので（半径 3.2 で back 3.8 なら内へ 0.54m。道の半分の幅は 0.8）、壁がかぶらない。出たら rate でふつうのカメラへもどる
 const SLCAM = { back: 3.8, up: 1.4, look: .6, rate: 5 };
+// ガイドつきの滑り台：もっと離れて高く、道の先を見る（景色と、次のコインが見えるように）。fov 速いときに足す画角
+const RDCAM = { back: 6.4, up: 3.1, ahead: 9, mix: .5, look: .9, fov: 9 };
 function slideCamera(dt, me, tgt) {
   const c = me.alive ? (me.sld && me.sld.sl ? me.sld : me.gc && me.gc.sl ? me.gc : null) : null;
-  if (c) { toLocal(c, me.pos.x, me.pos.z); const d = c.sd0 + LZ, q = c.sl.path.at(d - SLCAM.back); cam.slP = (cam.slP || V3()).set(q.x, q.y + SLCAM.up, q.z); cam.slY = c.sl.path.at(d).yaw; }
-  cam.sk = (cam.sk || 0) + ((c ? 1 : 0) - (cam.sk || 0)) * Math.min(1, dt * SLCAM.rate);
+  const r = me.alive ? me.rid : null;
+  if (r) {
+    const q = r.S.path.at(r.d - RDCAM.back), a = r.S.path.at(r.d + RDCAM.ahead), b = r.S.path.at(r.d), cx = Math.cos(b.yaw), sx = Math.sin(b.yaw), hop = Math.max(0, me.pos.y - b.y) * .45; cam.slk = null;
+    cam.slP = (cam.slP || V3()).set(q.x + cx * r.u * .35, Math.max(q.y, b.y) + RDCAM.up + hop, q.z - sx * r.u * .35); cam.slY = b.yaw;
+    cam.slL = (cam.slL || V3()).set(b.x + cx * r.u * .6, b.y + RDCAM.look + hop, b.z - sx * r.u * .6).lerp(V3(a.x, a.y + RDCAM.look, a.z), RDCAM.mix * (1 - .62 * clamp(Math.abs(angDiff(a.yaw, b.yaw)) / 1.5, 0, 1)));   // 急な曲がり角では、自分の方を見る（画面から出ないように）
+  } else if (c) { cam.slL = null; toLocal(c, me.pos.x, me.pos.z); const d = c.sd0 + LZ, q = c.sl.path.at(d - SLCAM.back); cam.slP = (cam.slP || V3()).set(q.x, q.y + SLCAM.up, q.z); cam.slY = c.sl.path.at(d).yaw; }
+  cam.sk = (cam.sk || 0) + ((c || r ? 1 : 0) - (cam.sk || 0)) * Math.min(1, dt * SLCAM.rate);
+  cam.rf = (cam.rf || 0) + ((r ? clamp((me.sldV - 9) / 11, 0, 1) : 0) - (cam.rf || 0)) * Math.min(1, dt * 2.5); if (cam.rf > .003 && !CINE.on && !CINE.back) setFov(CAM.fov + RDCAM.fov * cam.rf);
   if (cam.sk < .001 || !cam.slP) return;
-  if (c) cam.yaw += angDiff(cam.yaw, cam.slY) * Math.min(1, dt * 8);   // 出たあとも、うしろから映すように
+  if (c || r) cam.yaw += angDiff(cam.yaw, cam.slY) * Math.min(1, dt * 8);   // 出たあとも、うしろから映すように
   camera.position.lerp(cam.slP, cam.sk);
-  tgt.lerp(V3(me.pos.x, me.pos.y + SLCAM.look, me.pos.z), cam.sk);
+  tgt.lerp(cam.slL && r ? cam.slL : V3(me.pos.x, me.pos.y + SLCAM.look, me.pos.z), cam.sk);
 }
 // ---------- ロック中のカメラ（2026-12-28 作り直し） ----------
 // 作者「ボスを全部映すから、足もとの赤い印が見えない」「壁ぎわや物があると、敵がまったく映らない（上から見下ろすとき）」。
@@ -7790,12 +7827,12 @@ const SLIDER = { seg: .7, ww: .25, pad: .05 };
 function sliderMake(o) {
   o = o && typeof o === 'object' ? o : {};
   const path = pathMake(o.pts, {}), w = o.w > 0 ? o.w : 2.2, wall = numOk(o.wall) ? Math.max(0, o.wall) : .8, thick = o.thick > 0 ? o.thick : .3, hw = w / 2, WW = SLIDER.ww;
-  const n = Math.max(1, Math.round(path.len / SLIDER.seg)), Q = [];
+  const n = Math.max(1, Math.round(path.len / (o.seg > 0 ? o.seg : SLIDER.seg))), Q = [], gaps = (Array.isArray(o.gaps) ? o.gaps : []).map(k => k.map(d => Math.round(d / path.len * n) * path.len / n));
   for (let i = 0; i <= n; i++) Q.push(path.at(path.len * i / n));
   // 点ごとの「右」（板の進む向きの右。曲がる所は前後の向きの間）とその広げ方
   const segYaw = i => Math.atan2(Q[i + 1].x - Q[i].x, Q[i + 1].z - Q[i].z);
   const turnAt = i => i <= 0 || i >= n ? 0 : angDiff(segYaw(i - 1), segYaw(i));
-  const cols = [], S = { path, w, wall, thick, cols };
+  const cols = [], S = { path, w, wall, thick, cols, guide: !!o.guide, gaps, onFly: typeof o.onFly === 'function' ? o.onFly : null }, hole = i => gaps.some(k => path.len * (i + .5) / n > k[0] && path.len * (i + .5) / n < k[1]); S.hole = hole;
   const plank = (A, B, ta, tb, ww, th, lat, slide) => {   // A→B の板（lat：道の中心からよこへずらす量。右が +）
     const yA = segYaw(A), L0 = Math.hypot(Q[B].x - Q[A].x, Q[B].z - Q[A].z); if (L0 < 1e-4) return;
     // よこへずらした所の長さ：曲がる所では外がわほど長い。のばす量 = (|lat| + ww/2) × tan(曲がる角/2)
@@ -7807,12 +7844,13 @@ function sliderMake(o) {
     const cc = makeCol(r, 1); cc.sl = S; cc.sd0 = path.len * A / n + L0 / 2 + sh; colliders.push(cc); colGridAdd(cc); cols.push(cc);
   };
   for (let i = 0; i < n; i++) {
+    if (hole(i)) continue;   // 切れ目（guide の滑り台だけ。飛びこえる）
     plank(i, i + 1, Q[i].y, Q[i + 1].y, w, thick, 0, true);
     if (wall > 0) for (const sd of [-1, 1]) plank(i, i + 1, Q[i].y + wall, Q[i + 1].y + wall, WW, wall + thick, sd * (hw + WW / 2), false);
   }
   S.pts = Q.map(q => [q.x, q.y, q.z]);
   return {
-    get len() { return path.len; }, get pts() { return S.pts.map(p => p.slice()); }, get cols() { return cols.slice(); }, at: d => path.at(d),
+    get len() { return path.len; }, get pts() { return S.pts.map(p => p.slice()); }, get cols() { return cols.slice(); }, get gaps() { return gaps.map(k => k.slice()); }, hole, at: d => path.at(d),
     remove() { for (const c of cols) removeCol(c); cols.length = 0; },
     mesh: mat => sliderMesh(S, Q, mat),
   };
@@ -7832,7 +7870,7 @@ function sliderMesh(S, Q, mat) {
   for (let e = 0; e < F.length; e++) {
     const f0 = F[e], f1 = F[(e + 1) % F.length], base = pos.length / 3;
     for (let i = 0; i <= n; i++) for (const f of [f0, f1]) pos.push(Q[i].x + R[i][0] * f[0], Q[i].y + f[1], Q[i].z + R[i][1] * f[0]);
-    for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    for (let i = 0; i < n; i++) { if (S.hole(i)) continue; const a = base + i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = mat || M(0xf29a2e); m.side = THREE.DoubleSide;
@@ -8041,7 +8079,7 @@ const PenGame = {
     mover: soloOnly(o => moverAdd(o), '動く床を作れません'),
     // なめらかな道（v6）：path(点の列, { loop }) → { len, at(距離) → {x, y, z, yaw, dy} }・spiral(o) らせんの点
     path: (pts, o) => pathMake(pts, o), spiral: o => spiralPts(o),
-    // 道にそった滑り台（v6）：slider({ pts, w, wall, thick }) → { len, pts, at, cols, remove(), mesh(材質) }
+    // 道にそった滑り台（v6）：slider({ pts, w, wall, thick, guide まん中に吸いつく・gaps [[始め, 終わり]] 飛びこえる切れ目・seg 板の長さ（v13） }) → { len, pts, at, cols, remove(), mesh(材質) }
     slider: soloOnly(o => sliderMake(o), '滑り台を作れません'),
   },
   // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)

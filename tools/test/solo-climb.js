@@ -193,18 +193,16 @@ async function path(page,ok) {
     '高所リフト：テラスで乗ると城壁へ下りる。跳んでも置いていかれず、何にも当たらない',ride);
 
   const clear = await page.evaluate(() => {
-    const G = PenGame;
-    const solids = G.col.list.filter(c => c.k!==2 && !c.sl && c.lo<1.6);
-    return Math.min(...solids.map(c => {
-      const x = -23.5-c.cx, z = 94-c.cz;
-      return Math.hypot(Math.max(0,Math.abs(x*c.c-z*c.s)-c.hw),Math.max(0,Math.abs(x*c.s+z*c.c)-c.hd));
-    }));
+    const G = PenGame, S = G.solo.root.getObjectByName('spiral').userData.slider, q = S.at(S.len), out = [];
+    // 着いた先（進む向きに 4m・左右 1.2m）に、ぶつかる物がない
+    for (let d=.8; d<=4; d+=.4) for (const u of [-1.2,0,1.2]) { const x = q.x+Math.sin(q.yaw)*d+Math.cos(q.yaw)*u, z = q.z+Math.cos(q.yaw)*d-Math.sin(q.yaw)*u; if (G.col.groundAt(x,z,3)>.4) out.push([+x.toFixed(1),+z.toFixed(1)]); }
+    return out;
   });
-  ok(clear>=6,'出口の先の半径6mに床の障害物がない',clear);
+  ok(!clear.length,'滑り台の出口の先 4m に物がない',clear);
   const entry = await page.evaluate(() => {
     const G = PenGame;
-    return [[-24.8,0,1],[-23.5,0,1],[-22.2,0,1],[-27,0,1],[-23,1,0],[-23,0,-1]].map(([x,u,v]) => {
-      const P = __start(x,67,30);
+    return [[-27.4,67,0,1],[-26,67,0,1],[-24.6,67,0,1],[-29.4,66,0,1],[-25.5,66,1,0],[-26,70,1,0],[-26,70,-1,0]].map(([x,z,u,v]) => {
+      const P = __start(x,z,30);
       G.enemy.clear();
       let air = 0;
       for (let i=0; i<210 && !P.sld; i++) { __step(1,u,v); if (!P.ground) air++; }
@@ -212,35 +210,28 @@ async function path(page,ok) {
     });
   });
   ok(entry.every((a,i) => !a.air && a.slide===(i<3) && a.at[1]>=29.9),
-    '3か所から歩いて滑り台へ。テラス北と張り出しの東・南は手すりで止まる',entry);
+    '3か所から歩いて滑り台へ。テラスの端と廊下の両わきは手すりで止まる',entry);
   for (const [name,x,z] of [['前',0,1],['そのまま',0,0],['左',-1,0],['右',1,0],['後ろ',0,-1]]) {
     const slide = await page.evaluate(([x,z]) => {
       const G = PenGame, P = __start(-25.4,65,30), p = P.pos;
       G.enemy.clear();
-      __walk(-24.4,67); __walk(-24.4,70); __walk(-23.5,72);
+      __walk(-26,67); __walk(-26,72);
       for (let i=0; i<160 && !P.sld; i++) __step(1,0,1);
       const t = G.clock, entry = p.toArray();
-      let radius = 0, air = 0, slow = Infinity, turns = 0, angle = 0;
-      for (let i=0; i<950; i++) {
+      let slow = Infinity, far = 0;
+      const S = G.solo.root.getObjectByName('spiral').userData.slider;
+      for (let i=0; i<1300; i++) {
         const prevX = p.x, prevZ = p.z;
         __step(1,x,z);
-        if (!P.ground) air++;
-        if (i>15) slow = Math.min(slow,Math.hypot(p.x-prevX,p.z-prevZ)*60);
-        if (p.y<.02 && p.z>90.5) break;
-        if (p.y<29.4 && p.y>.35) {
-          const a = Math.atan2(p.z-88,p.x+30);
-          turns += Math.atan2(Math.sin(a-angle),Math.cos(a-angle))/(2*Math.PI);
-          angle = a;
-          radius = Math.max(radius,Math.abs(Math.hypot(p.x+30,p.z-88)-6.5));
-        }
+        if (!P.rid) break;
+        if (i>60) slow = Math.min(slow,Math.hypot(p.x-prevX,p.z-prevZ)*60);
+        far = P.rid.d;
       }
-      const time = G.clock-t, exit = p.toArray();
-      __step(35,0,1);
-      return { entry, time:+time.toFixed(2), radius:+radius.toFixed(2), turns:+turns.toFixed(2),
-        slow:+slow.toFixed(2), air, exit, after:p.toArray() };
+      const time = G.clock-t; __step(35);
+      return { entry, time:+time.toFixed(2), slow:+slow.toFixed(2), far:+far.toFixed(1), len:+S.len.toFixed(1), after:p.toArray() };
     },[x,z]);
-    ok(slide.entry[1]>=29.9 && slide.time<14 && slide.turns>2.9 && slide.radius<1.1 && slide.slow>2 &&
-      slide.air<12 && slide.exit[1]<.02 && !slide.after[1] && slide.after[2]>93,'テラスから3周止まらず滑り、出口を通過（'+name+'）',slide);
+    ok(slide.entry[1]>=29.9 && slide.time<18 && slide.far>slide.len-1.5 && slide.slow>6 && !slide.after[1] && Math.hypot(slide.after[0]-48,slide.after[2]-87)<6,
+      'テラスから終わりまで落ちず止まらず滑り、門の前に着く（'+name+'）',slide);
   }
 }
 
@@ -250,11 +241,11 @@ async function cost(page,ok) {
     ['west',[-42,12,7],[-33,30,1],[-37,19,21]],
     ['corner',[-29,22,37],[-20,33,22],[-31,22,33]],
     ['lift',null,null,[-28,26,66]],
-    ['slider',[-25.5,30,66],[-17,38,60],[-27,21,84]],
+    ['slider',[-26,30,66],[-14,38,60],[-24,21,84]],
     ['terrace',[-25,30,64],[-27,36,50],[-10,23,71]],
     ['landing',[-28,22,36],[-31,26,31],[0,15,63]],
     ['below',[-18,0,94],[-15,2,97],[-30,15,88]],
-    ['entry',[-25.5,30,66],[-17,37,61],[-25,30,69]],
+    ['entry',[-26,30,66],[-17,37,61],[-25,30,69]],
     ['dresser',[68.2,13,44],[46,25,31],[71,14,37]],
   ]) {
     const view = await page.evaluate(({name,at,from,to}) => {

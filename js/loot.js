@@ -11,7 +11,7 @@ window.PenLoot = (() => {
     sta:{ sec:14, o:{ staFree:1 }, label:'スタミナ∞', say:'ラムネ！ スタミナが へらない' },
     atk:{ sec:14, o:{ atk:.4 }, label:'こうげきUP', say:'からーい！ こうげきが つよくなった' },
   };
-  const R = { near:46, take:.85, pull:1.7, pullDrop:3.4, life:26, max:260 };
+  const R = { near:46, lod:14, take:.85, pull:1.7, tight:1.15, pullDrop:3.4, life:26, max:260 };
   // 雑魚がおとす物（体力で変わる）。heal は回復をおとす割合（体力が少ないと増える）
   const DROP = { coin:[2,4], silver:.16, heal:.07, hurt:.16, sta:.012, atk:.012 };
   const DUP = [50,150,400,1000];   // もう上がらない（★3 の）アイテムのかわりのペソ。レア度ごと
@@ -84,12 +84,15 @@ window.PenLoot = (() => {
     const cg = (() => { const r = .33, h = .085, cap = new T.CircleGeometry(r,16), side = new T.CylinderGeometry(r,r,h,16,1,true), uv = side.attributes.uv; for (let i=0; i<uv.count; i++) uv.setXY(i,.5,.97); const a = cap.clone().translate(0,0,h/2), b = cap.clone().rotateY(PI).translate(0,0,-h/2), s = side.rotateX(PI/2), out = new T.BufferGeometry(), hull = (z,r2) => { const g = new T.CylinderGeometry(r2,r2,z,16); g.rotateX(PI/2); const k = g.index.array; for (let i=0; i<k.length; i+=3) { const t = k[i]; k[i] = k[i+1]; k[i+1] = t; } const u = g.attributes.uv; for (let i=0; i<u.count; i++) u.setXY(i,.04,.96); return g; }, list = [a,b,s,hull(h+.05,r+.028)].map(g => g.toNonIndexed()); for (const [k,n] of [['position',3],['normal',3],['uv',2]]) out.setAttribute(k,new T.Float32BufferAttribute(list.flatMap(g => [...g.attributes[k].array]),n)); return out; })();
     const inst = (name,geo,mat,n) => { const m = new T.InstancedMesh(geo,mat,n); m.name = name; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; for (let i=0; i<n; i++) m.setColorAt(i,col.set(0xffffff)); m.count = 0; root.add(m); return m; };   // 色を入れてから count を 0 に（r128 は、色の入れ物を count の数だけ作る）
     const coins = inst('coins',cg,M(0xffffff,{ map:tex(128,128,(c,w) => coinFace(c,w)), roughness:.42, emissive:0x3a2a12 }),R.max);
+    // 遠いコイン：表と裏だけの うすい板（1まい16三角形。近い形は128）
+    const fg = (() => { const a = new T.CircleGeometry(.36,8), b = a.clone().rotateY(PI), list = [a,b].map(g => g.toNonIndexed()), out = new T.BufferGeometry(); for (const [k,n] of [['position',3],['normal',3],['uv',2]]) out.setAttribute(k,new T.Float32BufferAttribute(list.flatMap(g => [...g.attributes[k].array]),n)); return out; })();
+    const coinsFar = inst('coins-far',fg,coins.material,R.max);
     const bills = inst('bills',new T.BoxGeometry(.78,.42,.03),M(0xffffff,{ map:tex(192,104,(c,w,h) => billFace(c,w,h)), roughness:.8, emissive:0x1c2412 }),24);
     const fm = M(0xffffff,{ vertexColors:true, roughness:.35, emissive:0x15200f }), foods = {}; for (const k of ['heal','sta','atk']) foods[k] = inst('food-'+k,foodGeo(T,k),fm,k==='heal' ? 40 : 10);
 
     const push = o => { items.push(o); return o; };
     // 置く：床の高さに合わせる（raise 床からの高さ。ground:false なら y のまま）
-    function put(kind, x, y, z, o = {}) { const f = o.ground===false ? y : G.col.groundAt(x,z,y); return push({ kind, x, y:f+(o.raise ?? (typeof kind==='number' ? .62 : 0)), z, st:0, t:0, a:(x*1.7+z*.9)%6, show:o.show, fly:null }); }
+    function put(kind, x, y, z, o = {}) { const f = o.ground===false ? y : G.col.groundAt(x,z,y); return push({ kind, x, y:f+(o.raise ?? (typeof kind==='number' ? .62 : 0)), z, st:0, t:0, a:(x*1.7+z*.9)%6, show:o.show, tight:o.tight, fly:null }); }
     const coin = (k,x,y,z,o) => put(k,x,y,z,o), food = (k,x,y,z,o) => put(k,x,y,z,o);
     // 一列に置く：points [x,y,z] の折れ線の上に、gap ごと。kind は番号か、(何番目, 全部) → 番号
     function row(points, gap, kind = 0, o = {}) {
@@ -162,7 +165,7 @@ window.PenLoot = (() => {
     }
     function update(hush = false) {   // hush：ドールハウスで遊んでいる間（ほかの物を描かない）
       const dt = clamp(G.clock-now,0,.1), P = G.player, p = P.pos, cine = G.cine.active; now = G.clock; if (comboT>0) comboT -= dt;
-      const n = { c:0, b:0, heal:0, sta:0, atk:0 }, spin = G.clock*2.7, py = p.y+.75;
+      const n = { c:0, f:0, b:0, heal:0, sta:0, atk:0 }, spin = G.clock*2.7, py = p.y+.75;
       for (let i=items.length-1; i>=0; i--) {
         const q = items[i], dx = p.x-q.x, dy = py-q.y, dz = p.z-q.z, h2 = dx*dx+dz*dz, money = typeof q.kind==='number'; q.t += dt;
         if (q.st===1) {   // 飛んでいる：落ちて1回はねる
@@ -171,14 +174,14 @@ window.PenLoot = (() => {
         if (q.life && q.t>q.life) { items.splice(i,1); continue; }
         if (h2>R.near*R.near || (hush && !q.life && !q.home) || (q.show && !q.show())) continue;
         // 近づくと吸いつく（回復は、体力がへっているときだけ）
-        const want = P.alive && !cine && (money || !FOOD[q.kind].hp || P.hp<P.max-.5), ready = q.st!==1 || q.t>.4, r = vac && q.life ? R.near : q.life ? R.pullDrop : R.pull;
+        const want = P.alive && !cine && (money || !FOOD[q.kind].hp || P.hp<P.max-.5), ready = q.st!==1 || q.t>.4, r = vac && q.life ? R.near : q.life ? R.pullDrop : q.tight ? R.tight : R.pull;
         if (want && ready && h2<r*r && (Math.abs(dy)<2.2 || (vac && q.life))) { q.pull = Math.min(1,(q.pull || 0)+dt*3.4); const l = Math.hypot(dx,dy,dz), v = (3+q.pull*17)*dt; if (l<R.take || v>=l) { if (take(q)) { items.splice(i,1); continue; } } else { q.x += dx/l*v; q.y += dy/l*v; q.z += dz/l*v; if (q.st===1) q.st = 2; } }
         if (q.life && q.life-q.t<4 && Math.floor(q.t*8)%2) continue;   // もうすぐ消える
-        const m = money ? q.kind<3 ? coins : bills : foods[q.kind==='big' ? 'heal' : q.kind], k = money ? q.kind<3 ? 'c' : 'b' : q.kind==='big' ? 'heal' : q.kind; if (n[k]>=m.instanceMatrix.count) continue;
+        const far = h2>R.lod*R.lod, m = money ? q.kind<3 ? far ? coinsFar : coins : bills : foods[q.kind==='big' ? 'heal' : q.kind], k = money ? q.kind<3 ? far ? 'f' : 'c' : 'b' : q.kind==='big' ? 'heal' : q.kind; if (n[k]>=m.instanceMatrix.count) continue;
         const s = money ? q.kind===2 ? 1.2 : 1 : q.kind==='big' ? 1.7 : 1; dummy.position.set(q.x,q.y+(q.st===1 ? 0 : money ? Math.sin(G.clock*2.4+q.a)*.05 : 0),q.z); dummy.rotation.set(0,money ? spin+q.a*.35 : G.clock*.9+q.a,0); dummy.scale.set(s,money ? s : s*(1+.05*Math.sin(G.clock*4+q.a)),s); dummy.updateMatrix(); m.setMatrixAt(n[k],dummy.matrix);
         if (money) m.setColorAt(n[k],col.set(PESO[q.kind].c)); n[k]++;
       }
-      for (const [m,k] of [[coins,'c'],[bills,'b'],[foods.heal,'heal'],[foods.sta,'sta'],[foods.atk,'atk']]) { if (m.count || n[k]) m.instanceMatrix.needsUpdate = true; m.count = n[k]; m.visible = n[k]>0; if (n[k] && (k==='c' || k==='b')) m.instanceColor.needsUpdate = true; }
+      for (const [m,k] of [[coins,'c'],[coinsFar,'f'],[bills,'b'],[foods.heal,'heal'],[foods.sta,'sta'],[foods.atk,'atk']]) { if (m.count || n[k]) m.instanceMatrix.needsUpdate = true; m.count = n[k]; m.visible = n[k]>0; if (n[k] && (k==='c' || k==='f' || k==='b')) m.instanceColor.needsUpdate = true; }
       if (beam.visible) { beam.userData.t -= dt; beam.material.opacity = clamp(beam.userData.t,0,1); beam.rotation.y += dt; if (beam.userData.t<=0) beam.visible = false; }
       for (const c of chests) c.tick(dt,p);
       for (let i=later.length-1; i>=0; i--) if (G.clock>=later[i][0]) later.splice(i,1)[0][1]();
