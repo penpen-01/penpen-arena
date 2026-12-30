@@ -18,8 +18,8 @@ room(async (page, ok) => {
       }
       return { first, log };
     });
-    // 回復3つ：立てる所から開いて、HP がもどる
-    R.chests = [['塔', -26.4, 65.7, 30], ['タンス', 69.6, 32.5, 13], ['門', 48.3, 88.4, 0]].map(([n, x, z, y]) => { const P = __start(-16.5, 35); __step(5); P.pos.set(x, y + .05, z); P.vy = 0; P.hp = 40; __step(12); const lid = Math.max(...['tower-lid', 'dresser-lid', 'arena-lid'].map(k => G.solo.root.getObjectByName(k).rotation.z)); return [n, Math.round(P.hp), +P.pos.y.toFixed(2), lid > 1, G.solo.top]; });
+    // 回復3つ（みどりのハートグミ。大きいのは +50）：近づくと吸いついて、HP がもどる
+    R.food = [['塔', -26.4, 65.7, 30], ['タンス', 69.6, 32.5, 13], ['門', 48.9, 88.6, 0]].map(([n, x, z, y]) => { const P = __start(-16.5, 35); __step(5); P.pos.set(x, y + .05, z); P.vy = 0; P.hp = 40; for (let i = 0; i < 40; i++) __step(1); return [n, Math.round(P.hp), +P.pos.y.toFixed(2)]; });
     // 案内：入口の前の言葉は、その鍵がまだのときだけ
     R.hints = {}; { __start(-16.5, 35); __step(5); const P = G.player, look = (x, z) => { P.pos.set(x, 0, z); return top(); }; R.hints.tower = look(-31, 27); R.hints.dresser = look(65, 41); R.hints.mid = look(20, 14); __towerKey(); __step(140); R.hints.after = look(-31, 27); R.hints.rest = look(20, 14); }
     return R;
@@ -29,7 +29,7 @@ room(async (page, ok) => {
     ok(a[0].all === 4 && a[1].all === 3 && a[2].all === 4, '敵の組は 4・3・4体 ' + a.map(v => v.n), a.map(v => v.at)); ok(a.every(v => v.near >= 23.5), '目の前にはわかない（いちばん近い m）', a.map(v => v.near));
     ok(a.every(v => !v.bad.length), '床に立てて、壁にめりこんでいない', a.map(v => v.bad)); ok(a.every(v => v.awake <= 10), '同時に動くのは10体まで', a.map(v => v.awake)); ok(/^のこりの かぎ：/.test(a[0].top) && /^のこりの かぎ：[^・]+$/.test(a[1].top) && a[2].top === 'かぎが そろった！ ひかる もんへ', '取ったあとの案内', a.map(v => v.top));
   }
-  ok(r.chests.every(c => c[3] && c[1] >= 70 && c[4] === 'たからばこを あけた！') && r.chests[2][1] === 100, '番人の手前の回復が開く（HP 40 から）', r.chests);
+ok(r.food.every(c => c[1] >= 88), '番人の手前の回復（HP 40 から）', r.food);
   ok(r.hints.tower === 'ビー玉の とうを のぼろう' && r.hints.dresser === 'タンスの ひきだしを のぼろう' && r.hints.after !== r.hints.tower && r.hints.rest === 'のこりの かぎ：タンス・おしろ', '入口の前の案内は、その鍵がまだのときだけ', r.hints);
   // 長い案内が、体力の棒・ポーズのボタンに重ならない（小さい横・ふつう・縦持ち）。字は 9px より小さくしない
   for (const [w, h] of [[667, 375], [844, 390], [568, 320], [375, 667]]) {

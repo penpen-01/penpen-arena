@@ -133,6 +133,10 @@ window.Snd = (() => {
     revive: (d, t) => { arp(d, t, [79, 84, 88], .05, { type: 'triangle', dur: .2, vol: .16 }); return .32; },
     // 宝箱・道具
     chest: (d, t) => { arp(d, t, [79, 83, 86, 91], .05, { type: 'triangle', dur: .3, vol: .22 }); return .5; },
+    // 1人用の拾う物（js/loot.js）：コイン（続けて取ると高くなる coin0〜coin5。下の行で作る）・お札・冷凍アイテム・強化
+    bill: (d, t) => { noise(d, t, { type: 'highpass', f: 4200, dur: .09, vol: .4, a: .004 }); arp(d, t, [83, 88, 95], .045, { type: 'triangle', dur: .24, vol: .2 }); return .4; },
+    getice: (d, t) => { arp(d, t, [76, 83, 88, 95, 100], .07, { type: 'triangle', dur: .42, vol: .2 }); noise(d, t, { type: 'highpass', f: 6000, dur: .3, vol: .22, a: .01 }); return .85; },
+    powerup: (d, t) => { arp(d, t, [67, 72, 76, 79, 84], .045, { type: 'square', dur: .13, vol: .1, lp: 3200 }); return .4; },
     potion: (d, t) => { arp(d, t, [72, 76, 79, 84, 88], .055, { dur: .25, vol: .24 }); return .55; },
     throw: (d, t) => { noise(d, t, { f: 700, f2: 1800, dur: .2, vol: .8, a: .03 }); return .2; },
     // ロケランを撃つ（ドン→シュー）
@@ -150,6 +154,7 @@ window.Snd = (() => {
     go: (d, t) => { osc(d, t, { type: 'square', f: 1320, dur: .38, vol: .12, lp: 3500 }); osc(d, t, { type: 'triangle', f: 660, dur: .38, vol: .2 }); return .4; },
   };
   // オルゴール（ソの音から始まる明るい音階。高い音ほど短い）
+  for (let i = 0; i < 6; i++) { const m = 83 + [0, 2, 4, 7, 9, 12][i]; SE['coin' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .07, vol: .2, a: .002 }); osc(d, t + .055, { type: 'triangle', f: mtof(m + 5), dur: .26, vol: .22, a: .002 }); return .32; }; }   // コイン：続けて取ると高くなる
   [79, 81, 83, 86, 88, 91, 93, 95].forEach((m, i) => { SE['box' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .55, vol: .34, a: .002 }); osc(d, t, { f: mtof(m + 12), dur: .3, vol: .13, a: .002 }); osc(d, t, { f: mtof(m + 31), dur: .06, vol: .06, a: .001 }); return .56; }; });
 
   // ----- BGM -----

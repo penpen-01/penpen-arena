@@ -83,9 +83,7 @@ async function path(page,ok) {
     const G = PenGame, P = __start(-42,30,22), corner = G.solo.root.getObjectByName('west-corner');
     G.enemy.clear();
     const before = G.col.groundAt(-29,30);
-    const heal = G.heal, rewards = [];
-    G.heal = n => { rewards.push(n); return heal(n); };
-    try { __walk(-43,30); __walk(-41,30); __walk(-43,30); } finally { G.heal = heal; }
+    __walk(-43,30); __walk(-41,30); __walk(-43,30); __step(60); const rewards = __opened();
     const blocked = corner.rotation.x===Math.PI/2 && before<22;
     // 塔の区間2の出口（ガラスの中）と、区間3の北の口へ跳べないか。踏み切る場所・向き・回避のタイミングを変える。
     const reached = [];
@@ -104,7 +102,7 @@ async function path(page,ok) {
     return {blocked,reached,rewards,lid:G.solo.root.getObjectByName('west-lid').rotation.z};
   });
   ok(closed.blocked && !closed.reached.length &&
-    closed.rewards.join()==='30' && closed.lid>1,'飾り棚Bは宝箱で一度だけ回復。跳び・ダッシュ・回避でも先に進めない',closed);
+    closed.rewards.join()==='west' && closed.lid>1,'飾り棚Bの宝箱が開く。跳び・ダッシュ・回避でも先に進めない',closed);
   // ドールハウスをクリアするまで：塔の区間3から来ても板は立ったまま・床からの はしごも屋上への当たりもない
   const shut = await page.evaluate(() => {
     const G = PenGame, P = __start(-28,37,22), corner = G.solo.root.getObjectByName('west-corner'), hints = new Set();

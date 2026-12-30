@@ -126,7 +126,7 @@ const out = __dirname + '/out/solo-boss-';
     ok(skip.ok && skip.hp === 1800 && skip.r === 2.4 && skip.h === 8 && Math.abs(skip.height - skip.h) < .02 &&
       skip.eye >= 5.4 && skip.eye < 5.8 && skip.meshes <= 40 && skip.triangles <= 8000,
       'スキップ・キングの大きさと部品（輪郭こみ）・棒・壁・門', skip);
-    ok(skip.textures > 0 && skip.textures <= 16, '模様は非表示の原型を含めて全体で16枚まで', skip.textures);
+    ok(skip.textures > 0 && skip.textures <= 19, '模様は非表示の原型を含めて全体で19枚まで', skip.textures);
     // 原画の3枠は王冠から接地面まで約302px。平行投影で同じ高さにそろえ、ゲーム内の形をそのまま撮る。
     const views = await ev(async () => {
       const { renderer, THREE: T, boss } = PenGame;
@@ -443,6 +443,9 @@ const out = __dirname + '/out/solo-boss-';
       return { gone, x, top: G.solo.top };
     });
     ok(end.gone && end.x < 50.5 && end.top === 'クリア！', '棒と壁が消えて門を出られる', end);
+    // ごほうび：レジェンドの冷凍アイテムと、箱が広がるカード（開いている間は時間が止まる）
+    await wait(() => __dbg.COOL.open); const gift = await ev(() => { const C = __dbg.COOL, r = []; for (let i = 0; i < 4 && C.open; i++) { r.push(C.st.view); C.close(); } const S = __dbg.save.ice; return { r, size: S.size, legend: Object.keys(S.own).filter(id => C.ITEMS[id].r === 3).length }; });
+    ok(gift.r.sort().join() === 'get,grow' && gift.size === 2 && gift.legend === 1, 'レジェンドが1つ出て、箱が5×5に広がる', gift);
     await wait(() => __dbg.gs === 'sres');
     ok(await ev(() => !PenGame.solo.running && document.querySelector('#solo-go') &&
       document.querySelector('#msg')?.textContent === 'おもちゃ箱キングを たおした！'), 'ひとりでのカードにクリア結果');

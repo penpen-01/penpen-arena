@@ -95,9 +95,13 @@
       terrace:{ w:8, z:[58,68] }, deck:{ w:4, z:[68,78] }, thick:.65, wake:30, reach:34, north:[.4,3.6],
       // 番人：戦う所 [x0,x1,z0,z1]・立つ所・東の口（z）・かぎへの北の口（x）・柵の高さ・はなれて始めにもどる秒
       keeper:{ area:[-46,-28,60,78], at:[-38,73], door:[60.6,67.4], gate:[-41,-37], rail:1.15, reset:20 },
-      chest: { x: -25.3, z: 66.7, radius: 1.7, heal: 30 },   // 番人の手前の回復（仮。宝箱の中身は作者が決める）
       // 砲兵長が玉を落とすパイプ（屋上 → 区間1の玉の家）。time は落ちる秒
       pipe:{ x:-42.45, z:80.05, r:1.42, top:31, low:11.65, time:1.2 } },
+    // 拾う物の置き場所（2026-12-31）。food は [種類, x, y, z]（heal 緑のハートグミ 20・big 大きいハートグミ 50・sta ラムネ・atk とうがらしグミ）
+    loot: {
+      food: [['big',-25.3,30,66.7],['big',68,13,32.5],['big',49.8,0,89.1],['big',49.8,0,81.5]],
+      coins: [],
+    },
     keys: [
       { name: 'tower', say: 'とう', x: -39, z: 47, h: 30, radius: 1.5, entry: { x: -34.1, z: 31 } },
       { name: 'dresser', say: 'タンス', x: 81, z: 51.6, h: 26, radius: 1.5, entry: { x: 68.4, z: 41 } },
@@ -112,18 +116,18 @@
     // gaps：屋上の柵の切れ目（家の図面の座標。east は v＝はしご・south は u＝本の道への板）。gift：遊び終わると屋上に出る宝箱（u,v）。
     // detail：これより近いと中の家具や人形までくわしく描く（輪郭線と影は sharp より近い、同じ高さの階だけ）。shade：影を作る近さ。trim：これより遠いと、窓の よろい戸・はしご・板を省く。hint：これより近いと案内の文字が出る
     cubby: { x: -35.8, z: -2, w: 19, d: 22, h: 12,
-      gaps: { east: [.8,3.2], south: [1.3,5.3] }, gift: { u: 9.5, v: .4, radius: 2 }, detail: 24, sharp: 12, shade: 28, trim: 70, hint: 13 },
+      gaps: { east: [.8,3.2], south: [1.3,5.3] }, gift: { u: 9.5, v: .4, radius: 2.1, yaw: -Math.PI / 2, gold: true, min: 2 }, detail: 24, sharp: 12, shade: 28, trim: 70, hint: 13 },
     displays: [{ x: -42, z: 16.5, w: 8, d: 11, h: 17 }, { x: -42, z: 27.5, w: 8, d: 11, h: 22 }],
     // 西の道（屋上 12m → 飾り棚A 17m → 本 → 飾り棚B 22m → 塔の区間3）。ドールハウスをクリアするまで閉じている。クリアして wait 秒たつと、屋上の板が倒れて（at 始め・len 倒れる秒）、巻いてあった はしごが床まで下りる。塔への板（corner）は、クリアして、さらに塔の区間3まで自分で登った人にだけ開く（2026-12-31 作者：区間1と2を飛ばせるのは強すぎる）
     west: { ladderZ: 0, board: 4, books: [18.8,20.6], depth: 3, corner: { x: -26, z: 33.6, d: 5.5, h: 22 },
       guard: [-42,26], thick: .5, open: { wait: 2.2, roof: { at: .45, len: .6 }, corner: { at: .4, len: 1 }, ladder: { at: .3, len: .9 }, say: 9 },
-      chest: { x: -44, z: 30, heal: 30, radius: 1.7 } },
+      chest: { x: -44, z: 30, yaw: 0, p: 1 } },
     // 高所リフトは一方通行（テラス → 城壁）。board は乗って動きだすまで、leave は人が降りて空でもどるまでの秒。
     lift: { castle: [10.8,51], terrace: [-22.2,63], size: 3, rail: 1.1, thick: .36, board: .8, leave: 1.5, speed: 2.5 },
     slider: { x: -30, z: 88, r: 6.5, turns: 3, w: 3, wall: .8, opacity: .55, lead: 3, exit: 3,
       pillar: 3, supports: [68.7,81], rail: 1.1, entry: 65.5, drop: .6 },
     base: { x:-10, z:2, north:-5.5, south:9.7, h:4, door:1.2, guards:[[-3,-2],[-2,6]],
-      chest:{ x:1.8, z:2, radius:1.7, heal:30 } },
+      chest:{ x:1.8, z:2, yaw:Math.PI } },
     bed: { x:74.5, z:3.5, w:29, d:33, h:10,
       nest:{ line:63.5, west:61, east:77.5, north:-12, south:18.6, wall:12, fall:8,
         waves:[[5,0,0],[4,3,0],[4,3,2]], hp:[20,16,12], warn:.8, interval:1.5, safe:.6 },
@@ -134,14 +138,13 @@
         triple:{ again:.5, stuck:3 }, hop:{ len:4.4, t:.45, up:4.9, wait:.8 }, shake:.4, intro:3.3, down:1.5 },
       lift:{ x:58.2, z:16, size:3, rail:1.1, low:.12, high:11, wait:2, speed:2.5 },
       pad:{ x:80, z:3.5, r:1.5, thick:.39, bounce:16 },
-      shelf:{ x:86.5, z:3.5, d:13, h:14, thick:.5, chest:{ x:87.7, z:.5, radius:1.7, heal:30 } },
+      shelf:{ x:86.5, z:3.5, d:13, h:14, thick:.5, chest:{ x:87.7, z:.5, yaw:Math.PI, p:1, min:1 } },
       // ベッドの下の部屋。南の面（タンスの階段へ歩く道のよこ）が大きく開く。door は開口の西と東、clear は毛布のすそまでの高さ、
       // screen は宝箱をかくす ついたて。side はタンスとの細いすき間をふさぐ、たたんだ毛布。
       under:{ x:61, w:14, north:5, south:20, h:5.8, door:[62.2,71.6], clear:3.7, screen:{ x:68.4, z:11.8, h:3.2 },
-        soldier:[65,14.5], gunner:[64.5,8], chest:{ x:72.6, z:7.4, radius:2, full:true } },
+        soldier:[65,14.5], gunner:[64.5,8], chest:{ x:72.6, z:7.4, yaw:Math.PI, radius:2.1, gold:true } },
       side:{ x:72.2, z:21, d:2, h:6 } },
     dresser: { x: 81, z: 39, w: 18, d: 34, h: 26, pull: 5.6,
-      chest: { x: 68, z: 32.5, level: 3, radius: 1.7, heal: 30 },   // 3段目の引き出しの中の回復（仮）
       // 引き出しの道：開いた引き出し（deep の5段。中を歩く。前板 lip がふちの柵）が左右交互に付き、すき間 bay を 出入りする引き出し で上がる。
       // 落ちても1つ下の開いた引き出しで止まる。z0〜z1 は道の幅。
       // steps[i]：i 段目へ上がる足場。u 上の引き出しのはしからの距離・w 幅・up 高さ（1段の何分のいくつ）・cycle [周期, 出ている秒, ずれ]（なし＝動かない）
@@ -160,7 +163,7 @@
       keeper: { area: [72.3,89.7,22.3,54.7], at: [81,41], gate: [23.4,29.4], rail: 1.15, reset: 45, cage: 2.6 } },
     castle: { x: 23, z: 47, w: 22, d: 22, wall: 6, deck: 11.4, top: 19, out: 2.8,   // out は見晴らし台と塔が、北と東の城壁の外へ張り出す長さ
       guards: { soldiers: [[18.4,52.4],[22.5,53]], gear: [16.8,38.1], gunner: [27.8,55.9] },
-      chest: { x: 33.2, z: 55.7, radius: 1.7, heal: 30 },
+      chest: { x: 33.2, z: 55.7, yaw: Math.PI },
       // 見晴らし台の隊長。gate は階段の口、fall は落ちたときのダメージ、smash はぎざぎざが飛ぶ範囲、
       // reset は台を離れてはじめに戻るまでの秒、stairs は塔の階段が出る秒。
       captain: { at: [29.6,41.6], gate: [21.3,48.5], hp: 220, fall: 80, smash: .9, reset: 20, stairs: 2,
@@ -174,12 +177,11 @@
       train:{ w:2.4, d:4.4, h:3, low:.36, speed:5, pitch:5, warning:18, swing:.8 },
       parked:{ x:10.8, z:24.5, h:3.5 },
       sill:4.2, // 翼の三段ジャンプに、レールと歩ける段差 0.4m を足しても届かない高さ
-      drawer:{ x:12.4, z:9.4, radius:1.7, heal:30 },
+      drawer:{ x:12.4, z:9.4, yaw:Math.PI/2, gold:true, radius:2 },
       // いすの下のホーム。屋根（3m）より少し低いので、座面に頭をぶつけても乗れる。床からはふつうのジャンプ（約2.4m まで）では届かない。
-      chair:{ x:29, z:-5.7, radius:1.7, heal:30, deck:{ x:28.8, z:-5.38, w:8.2, d:2.16, h:2.8 } },
-      station:{ x:.45, z:38.6, w:2.1, d:8.2, h:4.4, chest:{ x:.43, z:37.2, radius:1.7, heal:30 } } },
-    arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20,
-      chest: { x: 49.8, z: 89.1, radius: 2, full: true } },   // 門の前の回復（仮。大ボスに負けるとその回が終わるため、全回復）
+      chair:{ x:29, z:-5.7, yaw:-Math.PI/2, p:.8, deck:{ x:28.8, z:-5.38, w:8.2, d:2.16, h:2.8 } },
+      station:{ x:.45, z:38.6, w:2.1, d:8.2, h:4.4, chest:{ x:0, z:35.4, yaw:0 } } },
+    arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20, },
     rug: { x: 71, z: 80, r: 14, goal: 2.5 },
     boss: {
       x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1800, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
@@ -259,13 +261,14 @@
       }
     }
     return {
-      spawn: SPAWN, map: MAP.room.mini, sky: MAP.room.sky, fog,
+      loot: true, spawn: SPAWN, map: MAP.room.mini, sky: MAP.room.sky, fog,
       build(G) {
         function tex(...args) {
           const t = G.util.canvasTex(...args);
           maps.push(t);
           return t;
         }
+        LOOT = window.PenLoot.build(G);
         const built = buildDesk(G, tex);
         ({ desk, gate, marker } = built);
         buildRoom(G, tex, built.print);
@@ -285,9 +288,9 @@
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
         farBodies(G, tex, [soldier, gear, gunner]);
-        rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest, dresser.chest, rug.chest]);
+        rooms = buildHideouts(G, soldier, gear, gunner, random(seed ^ 0x6d1), squads, [track.chest, bed.chest, castle.chest]);
         keys = buildKeys(G);
-        tower = buildTower(G, materials, { tex, soldier, rand: random(seed ^ 0x6c2) }); rooms.add(tower.chest);
+        tower = buildTower(G, materials, { tex, soldier, rand: random(seed ^ 0x6c2) });
         calls = buildCalls(G, soldier, gear, gunner, random(seed ^ 0xca11), squads);
         doll = buildDollhouse(G, { x:MAP.cubby.x, z:MAP.cubby.z }, { rand: random(seed ^ 0xd011), room: MAP.cubby });
         doll.group.userData.doll = doll;   // テストから見る
@@ -303,6 +306,7 @@
         // 全員が消えても、回の終わりに共有の形・材質を本体が片づけられるよう原型を残す。
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
+        placeLoot(LOOT); LOOT.show();
         left = deskEnemies(G, soldier, random(seed), onDie);
         if (left) G.solo.top = 'のこり ' + left;
         else clearAt = G.clock;
@@ -334,7 +338,7 @@
         dresser.update(p);
         rooms.update(p, area === 'floor');
         const way = lift(p);
-        keys.animate(p);
+        keys.animate(p); LOOT.update(!!doll && doll.live); const boxed = LOOT.check(p);
         if (left || !G.player.alive) return;
         if (area === 'desk') {
           const elapsed = G.clock - clearAt;
@@ -377,7 +381,7 @@
           }
           const shortcut = west.update(p, doll.won, tower.climbed) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
           const climb = tower.update(p, deployed, doll.live), message = nest.update(p), play = doll.update(p), battle = nest.active || tower.busy || doll.live || fort || top;
-          const treasure = rooms.check(p);
+          rooms.check(p); const treasure = boxed && (boxed.o.gold ? '金の たからばこ！' : 'たからばこを あけた！');
           if (battle) {
             for (const e of roster) e.data.asleep = true;
           } else selectEnemies(roster, p);
@@ -425,7 +429,7 @@
       },
       onEnd(why, G) {
         // disposeTree は形と材質を片づける。模様とインスタンス用のバッファはここで返す。
-        keys?.hide();
+        keys?.hide(); LOOT?.retire(); LOOT = null;
         tower?.retire();
         nest?.retire();
         boss?.retire();
@@ -1152,7 +1156,7 @@
       const d = (west.books.length-i)*west.depth;
       book(a.x,seam-d/2,a.w*.75,d,i ? west.books[i-1] : a.h,west.books[i],i ? 0x216455 : 0x234d81);
     }
-    const chest = buildChest(G,group,box,WORLD,west.chest,b.h);
+    const chest = buildChest(G,group,WORLD,west.chest,b.h);
     finish();
     const { corner:c, thick } = west, edge = b.x+b.w/2, { cogs } = MAP.tower;
     // z の辺を軸に倒す板（dir：-1＝北へ・1＝南へ）。立てた板も倒した板も、厚みを含めて当たりを合わせる。
@@ -1335,7 +1339,7 @@
       group.name = name;
       G.solo.root.add(group);
       const kit = terrain(G,group,WORLD);
-      return { group,...kit,chest:buildChest(G,group,kit.box,WORLD,chest,0) };
+      return { group,...kit,chest:buildChest(G,group,WORLD,chest,0) };
     }
     const fort = room('base',base.chest), toys = room('under',under.chest);
     // 箱の机に電球とえんぴつ。壁には旗と、クレヨンで描いた家とお日さま。
@@ -1486,7 +1490,7 @@
     const width = x+13.5-shelf.x, u = shelf.x-x+width/2, v = shelf.z-z;
     solid(u,v,width,shelf.d,shelf.h,0xcb8541,plain,shelf.h-shelf.thick);
     for (const sign of [-1,1]) solid(u,v+sign*(shelf.d/2-.2),width,.4,shelf.h-shelf.thick,wood,plain,h+.6);
-    const chest = buildChest(G,group,box,layout,{ ...shelf.chest,x:shelf.chest.x-x,z:shelf.chest.z-z },shelf.h);
+    const chest = buildChest(G,group,layout,{ ...shelf.chest,x:shelf.chest.x-x,z:shelf.chest.z-z },shelf.h);
 
     // 布団のふち（+0.35）より高く、歩いて乗れるようにする。丸い当たりは細い帯で近似。
     const { r,thick,bounce } = pad, row = r*2/7;
@@ -1706,7 +1710,6 @@
       box(x,h+3.1,54.3,.16,6.2,.16,0x6b4226); box(x+.7,h+6,54.3,1.5,.12,.12,0x6b4226);
       box(x+.75,h+4.1,54.3,1.24,3.6,.06,0x2f8a63); box(x+.75,h+4.9,54.24,.8,.8,.06,0xf4e8c8); box(x+.75,h+3.2,54.24,.8,.16,.06,0xffc93c);
     }
-    const { level, ...gift } = MAP.dresser.chest, chest = buildChest(G,group,box,DRESSER,gift,rise*level);
     finish();
     const T3 = G.THREE, stamp = new T3.Object3D(), sets = Object.entries(pieces).map(([kind,list]) => {
       const m = new T3.InstancedMesh(G.util.BX(1,1,1),kind==='face' ? new T3.MeshBasicMaterial({ color:0xffffff }) : plain,list.length);
@@ -1726,7 +1729,7 @@
     }
     draw();
     let near = false;
-    return { group, chest, update(p) {
+    return { group, update(p) {
       const was = near; near = p.x>50 && p.z>10 && p.z<62;
       if (!near) return;
       const { ease } = G.util, poke = .5, warn = .6, back = .45;
@@ -2076,7 +2079,7 @@
     flag(N,-N,28.3,2,C.yellow);
 
     // 南東の角の塔の中に回復の宝箱。見晴らし台の戦いの前に寄れる。
-    const treasure = buildChest(G,group,kit.box,CASTLE,chest,H1);
+    const treasure = buildChest(G,group,CASTLE,chest,H1);
     kit.finish(); trim.finish();
     crown.finish(); steps.finish();
     steps.list.forEach((_,i) => steps.set(i,0));
@@ -2293,7 +2296,7 @@
       draw(x-.13,.1,z-.73,.32,.09,.09,color);
       draw(x,.1,z-.6,.09,.09,.28,color);
     }
-    const chest = buildChest(G,room,draw,WORLD,MAP.track.drawer,0,true);
+    const chest = buildChest(G,room,WORLD,MAP.track.drawer,0,true);
     inside.finish();
     const lamp = drawerLamp(G,group);
     let found=false, until=0, opening=null, open=false;
@@ -2553,10 +2556,10 @@
     for (const sign of [-1,1]) {
       box(x,h+.024,z+1.12+sign*.27,.18,.04,.99,0x65ffd7,PI/2+sign*.76);
     }
-    const chest = buildChest(G,group,box,layout,station.chest,h);
+    const chest = buildChest(G,group,layout,station.chest,h);
     const beam = new G.THREE.Group(), batch = boxes(G,beam);
     beam.name='chair'; group.add(beam);
-    const extra = buildChest(G,beam,batch.box,WORLD,chair,chair.deck.h);
+    const extra = buildChest(G,beam,WORLD,chair,chair.deck.h);
     batch.finish();
     const drawer = buildTunnel(G,group,kit);
     kit.finish();
@@ -2570,36 +2573,20 @@
   }
 
 
-  function buildChest(G,group,box,layout,{x,z,radius,heal,full},y,hidden=false) {
-    const lid = new G.THREE.Group(), batch = boxes(G,lid);
-    const size = full ? 1.3 : 1;
-    lid.name = group.name+'-lid'; lid.position.set(x-.5*size,y+.56*size,z); group.add(lid);
-    lid.scale.setScalar(size);
-    box(x,y+.28*size,z,size,.56*size,1.45*size,full ? 0xd79219 : 0x8a4327);
-    batch.box(.5,.15,0,1,.3,1.45,full ? 0xffbf23 : 0xb1662f);
-    for (const side of [-1,1]) {
-      box(x,y+.28*size,z+side*.54*size,1.05*size,.57*size,.14*size,full ? 0xffe476 : 0xeeba45);
-      batch.box(.5,.15,side*.54,1.05,.32,.14,0xeeba45);
-    }
-    batch.box(1,.01,0,.16,.3,.25,0xffcc42);
-    batch.finish();
-    layout.box(G,{x,z,w:size,d:1.45*size,y0:y,h:y+.56*size});
-    const target = {x:layout.X(x),y:y+.5,z:layout.Z(z)};
-    if (!hidden) G.radar.add(target);
-    return {
-      until: 0,
-      reveal() { G.radar.add(target); },
-      check(p) {
-        if (this.until || Math.abs(p.y-y)>.7 || Math.hypot(p.x-target.x,p.z-target.z)>radius) return;
-        this.until = G.clock+2;
-        G.radar.remove(target);
-        lid.rotation.z = 1.7;
-        G.heal(full ? G.player.max : heal);
-        G.fx.sfx('equip',G.player);
-      },
-    };
+  // 宝箱（2026-12-31 に作り直し。形・開く動き・中身は js/loot.js）。中身は冷凍アイテムかペソ。回復は出さない（作者）。
+  // o：yaw 前の向き（0 が +x）・gold 金の宝箱・item 決まった冷凍アイテム・min いちばん下のレア度・p アイテムが出る割合。show：これが描かれている間だけ見える
+  let LOOT = null;   // この回の拾う物（makeRun の build が作る）
+  function buildChest(G,group,layout,{x,z,...o},y,hidden=false,show=group) {
+    const c = LOOT.chest({ ...o, x:layout.X(x), z:layout.Z(z), y, hidden, name:(group.name || 'solo')+'-chest', show:() => show.visible });
+    return { c, get until() { return c.until; }, get opened() { return c.opened; }, reveal() { c.reveal(); }, check(p) { c.check(p); } };
   }
 
+  // コイン・回復・強化を置く（場所は MAP.loot。床の高さは y から下をさがす）
+  function placeLoot(L) {
+    const { food, coins } = MAP.loot;
+    for (const [kind,x,y,z] of food) L.food(kind,x,y,z);
+    for (const c of coins) c(L);
+  }
 
   function buildKeys(G) {
     const T = G.THREE, key = new T.Group(), gold = G.util.toonMat(0xfac13a, { shade: 0xd48a37 });
@@ -2765,7 +2752,6 @@
       box(east - 1.05, y, z + side * 2, .1, 7, 3, 0x9f5c31);
     }
     solid(east - 1.46, z - 3.2, .92, .9, 10, 0xe7ae43, undefined, 9);
-    const chest = buildChest(G,group,box,layout,a.chest,0);
     finish();
     // 暗い縁の中に金色のしるし。壁と重ならない高さに置く。
     const gold = new T.MeshBasicMaterial({ color: 0xffc330, fog: false });
@@ -2783,7 +2769,7 @@
     group.add(hole);
     badge('exit-crown', east - .8, a.door + 2.45, z, cut(T, [[-1.35,-1],[-1.85,1.1],[-.8,.16],
       [0,1.47],[.8,.16],[1.85,1.1],[1.35,-1]], .14));
-    return { open, seal, chest };
+    return { open, seal };
   }
 
   // ラグは円筒、布団は四角柱。外から中が見えるよう内面だけを光らせる。
@@ -2893,7 +2879,7 @@
       for (const c of colliders) G.col.remove(c);
       arena.open(1); wall.visible = false;
     }
-    return { group: rug, arrow, beacon, chest: arena.chest, open: arena.open, king, seal, pulse, release };
+    return { group: rug, arrow, beacon, open: arena.open, king, seal, pulse, release };
   }
 
   function cut(T, points, depth) {
@@ -3294,6 +3280,7 @@
           downAt = G.clock;
           attack.cancel();
           G.fx.shake(.26);
+          LOOT.after(1.5,() => LOOT.vacuum()); LOOT.after(2.7,() => { const id = G.loot.roll(3); G.loot.grow(2); if (!G.loot.gain(id)) G.loot.pay(1000); });   // 箱が広がる・レジェンドは必ず
           return false;
         },
       });
@@ -3354,7 +3341,7 @@
         G.fx.sfx('equip');
         G.solo.top = 'クリア！';
       }
-      if (t >= 3.6) G.solo.end('clear', 'おもちゃ箱キングを たおした！');
+      if (t >= 4.2) G.solo.end('clear', 'おもちゃ箱キングを たおした！');
     }
     return { intro, update, retire };
   }
@@ -4088,6 +4075,7 @@
           downAt = G.clock;
           scatter = scatterStapler(G,model);
           G.fx.shake(.18);
+          LOOT.after(2.2,() => G.loot.grow(1));   // はじめて倒すと、クーラーボックスが 4×4 に広がる
           return false;
         },
       });
@@ -5477,7 +5465,6 @@
           phase = 'reward'; since = G.clock;
           G.fx.sfx('equip',G.player);
           G.fx.toast(say.open);
-          G.heal(30);
         }
         if (phase==='reward') {
           if (reward(G.clock-since)) { phase = 'open'; since = G.clock; }
@@ -5586,7 +5573,6 @@
     part(G,group,'funnel',new T.CylinderGeometry(Q.r+.75,Q.r,.95,20,1,true),M(gold,{ side:T.DoubleSide }),Q.x,Q.top+.45,Q.z).castShadow = true; wall(Q.x-1.2,Q.x+1.2,Q.z-1.2,Q.z+1.2,Q.low-1.4,Q.top+.9,{ see:true });
     wall(Q.x-.34,Q.x+.34,Q.z-.34,Q.z+.34,0,Q.low-1.4); { const n = 4, h = (Q.low-1.35)/n; for (let i=0; i<n; i++) pole.box(Q.x,h*(i+.5),Q.z,.9,h-.06,.9,[blue,gold,red,green][i],0,plain,true); } pole.box(Q.x,Q.low-1.3,Q.z,2.2,.3,2.2,gold,0,plain,true);
     const ball = new T.Mesh(geos[0],skin.glass), at = new T.Vector3(); ball.name = 'pipe-marble'; ball.scale.setScalar(1.3); ball.visible = false; group.add(ball); let fed = false;
-    const chest = buildChest(G,group,box,WORLD,C.chest,H);
     finish(); pole.finish(); rings.finish(); deck.finish(); const loop = new T.TorusGeometry(1,.07,3,8); geos.push(loop); for (const m of group.children) if (m.isInstancedMesh && m.geometry.type==='TorusGeometry') lods.push([m,m.geometry,loop,p => Math.hypot(p.x-Q.x,p.z-Q.z)<30]);
 
     // ----- 番人とかぎ -----
@@ -5631,7 +5617,7 @@
     const covered = (c,p) => p.y>cy-.3 && p.z>z0 && c.y>cy+.3 && c.z>z0-6 && c.x<(c.z<tz0 ? cx+6.3 : c.z<tz1 ? FACE+C.terrace.w-.3 : FACE+C.deck.w-.3) && c.z<z1-6 && (c.y>H+.3 || c.z<tz0);
     return group.userData.tower = {   // userData：テストから中を見る
       group, run, crane, cogs, post, contains,
-      get boss() { return boss; }, chest, get open() { return post.open; }, get busy() { return post.phase==='fight'; }, get climbed() { return climbed; },
+      get boss() { return boss; }, get open() { return post.open; }, get busy() { return post.phase==='fight'; }, get climbed() { return climbed; },
       show(p,far) {
         const near = TOWER.near(p,far); for (const q of [{ group },...parts]) q.group.visible = near;
         const hide = near && covered(G.camera.position,p); if (hide) run.group.visible = false; for (const m of under2) m.visible = !hide;
@@ -7743,7 +7729,7 @@
     let live = false, now = G.clock, run = null, cur = 0, ph = 'play', t0 = 0, end = 0, beatAt = 0, beat = 0, trip = null, pop = null, from = 0, feint = false, still = null, wind = 0, ticks = 0;
     let shown = false, won = false, near = true, fine = true, thanks = 0;   // shown：ムービーを見せたか・won：終わったか（room）・near：くわしい形を描いているか・thanks：お礼の文字を出す時刻
     // 屋上の宝箱（room）。遊び終わるまで見えない・当たりもない
-    const gift = room && (() => { const g = new T.Group(); g.name = 'doll-gift'; g.visible = false; group.add(g); let o; const kit = boxes(G,g), chest = buildChest(G,g,kit.box,{ X:x => x, Z:z => z, box:(_,q) => { o = q; } },{ x:map.X(room.gift.u), z:map.Z(room.gift.v), radius:room.gift.radius, full:true },Y0+FH*3,true); kit.finish(); return { chest, open() { g.visible = true; G.col.box(o); chest.reveal(); G.fx.sparks(new T.Vector3(o.x,Y0+FH*3+.8,o.z),0xffe27a,20,5); } }; })();
+    const gift = room && (() => { const g = new T.Group(); g.name = 'doll-gift'; g.visible = false; group.add(g); const o = { ...room.gift, x:map.X(room.gift.u), z:map.Z(room.gift.v) }; let chest = null; return { get chest() { return chest; }, open() { g.visible = true; chest = buildChest(G,g,WORLD,o,Y0+FH*3); G.fx.sparks(new T.Vector3(o.x,Y0+FH*3+.8,o.z),0xffe27a,20,5); } }; })();
     const me = () => G.player, spot = (S,u,h,v) => new T.Vector3(map.X(u),S.y0+h,map.Z(v)), yawTo = (S,p) => Math.atan2(p.x-map.X(S.F.doll[0]),p.z-map.Z(S.F.doll[1])), face = S => { const [u,v] = S.F.start, [a,b] = S.F.doll; return Math.atan2(a-u,b-v); };
     const eyes = (S,open) => { S.doll.open.visible = open; S.doll.shut.visible = !open && !S.doll.lite; };
     const act = (S,to) => { const D = S.doll; if (D.to!==to) { D.was = D.to || to; D.to = to; D.t = now; } D.arm(D.was,D.to,smooth(clamp((now-D.t)/.22,0,1))); };

@@ -64,7 +64,7 @@ if (require.main===module) room(async (page,ok) => {
     return { parts,triangles,textures:textures.size,height:box.max.y-e.pos.y,foot:box.min.y-e.pos.y,z:e.pos.z,
       stats:[e.hp,e.r,e.h,e.weight,e.armor,e.pose],wall:__bedPart('bed-wall').visible,sub:document.querySelector('#boss').textContent };
   });
-  ok(model.parts<=40 && model.triangles<=8000 && model.textures<=17 && model.z===-6 && Math.abs(model.height-4)<.06 &&
+  ok(model.parts<=40 && model.triangles<=8000 && model.textures<=20 && model.z===-6 && Math.abs(model.height-4)<.06 &&
     Math.abs(model.foot)<.01 && model.stats.join()==='700,1.3,4,20,true,false' && model.wall && model.sub.includes('ベッドの ぬし'),
     'スキップ直後の高さ・足・部品と三角形（輪郭こみ）・模様・能力・体力の棒',model);
   const compare = await page.evaluate(async () => {

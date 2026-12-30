@@ -29,13 +29,15 @@ async function room(checks, video) {   // video：録画を入れるフォルダ
     await page.click('#t-tap'); await page.click('#h-solo'); await page.waitForSelector('#solo-go');
     await page.evaluate(() => {
       const G = PenGame, start = G.solo.start;
-      __dbg.freeze(true);
+      __dbg.freeze(true); Object.assign(PenLoot.DROP, { heal: 0, hurt: 0, sta: 0, atk: 0 });   // 回復のおとし物はくじなので、テストでは出さない（体力の数が変わるため）
       window.__soloSeed = 3080;
       G.solo.start = run => {
         window.__run = run;
         run.spawn = __spawn;
         return start(run);
       };
+      window.__loot = () => G.solo.root.getObjectByName('loot').userData.loot;
+      window.__opened = () => __loot().chests.filter(c => c.opened).map(c => c.o.name.replace('-chest', ''));   // 開けた宝箱
       window.__step = (n, x = 0, z = 0, jump = false) => {
         __dbg.step(n, { move: { x, z }, jump });
         __run.update(n / 60, G);

@@ -146,11 +146,11 @@ room(async (page,ok) => {
       }
       times.push({name,seconds:(width-1)/10,begin:begin/10,hits:hits.join('')});
     }
-    return {parked,times,rewards:__heals};
+    return {parked,times,rewards:__opened()};
   });
   ok(jumps.parked[0],'留置車から走る列車へ跳び乗る',jumps.parked);
-  ok(jumps.times.every(({seconds},i)=>seconds>=[1.5,1.7,2][i]) && jumps.rewards.filter(n=>n===30).length>=2,
-    '屋根から跳び移れる秒数（0.1秒刻み）と駅・いすの下の回復',jumps);
+  ok(jumps.times.every(({seconds},i)=>seconds>=[1.5,1.7,2][i]) && ['track','chair'].every(n=>jumps.rewards.includes(n)),
+    '屋根から跳び移れる秒数（0.1秒刻み）と駅・いすの下の宝箱',jumps);
 
   const floor = await page.evaluate(() => {
     const G=PenGame,P=__begin(),p=P.pos, failures=[];
@@ -319,7 +319,7 @@ room(async (page,ok) => {
     }
     const landed=p.toArray(), seen=radar();
     __walk(12.4,8.2);
-    const opened=__part('drawer-lid').rotation.z, heals=__heals.slice();
+    __tick(60); const opened=__part('drawer-lid').rotation.z, heals=__opened();
     __walk(16,8.2); __walk(16,10.9);
     __tick(40);
     const angle=__part('drawer-exit').rotation.x;
@@ -331,8 +331,8 @@ room(async (page,ok) => {
     return { before,after:state(),shut,secret,seen,hint,landed,opened,heals,angle,out,back };
   });
   ok(drawer.shut && drawer.secret && drawer.seen && drawer.hint && !drawer.landed[1] && drawer.opened>1 &&
-    drawer.heals.join()==='30' && drawer.angle===Math.PI/2 && drawer.out[2]>14 && drawer.back[2]<11,
-    '外から開かず、横穴の中で初めてレーダーと帯に出る。回復して倒れた引き出しを往復',drawer);
+    drawer.heals.join()==='drawer' && drawer.angle===Math.PI/2 && drawer.out[2]>14 && drawer.back[2]<11,
+    '外から開かず、横穴の中で初めてレーダーと帯に出る。宝箱が開いて倒れた引き出しを往復',drawer);
   ok(JSON.stringify(drawer.before)===JSON.stringify(drawer.after),'列車・腕・引き出し・宝箱・当たりを初期化',drawer.after);
 
   const foes = await page.evaluate(() => {

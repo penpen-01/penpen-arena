@@ -34,8 +34,8 @@ let ng = 0; const ok = (v, name, info) => { if (!v) ng++; console.log(v ? 'OK' :
     if (route.R.some(r => !r[3])) console.log(JSON.stringify(route.R));
     const hall = await page.evaluate(() => { const P = __go(26.1, 50.5); let crawl = 0; for (let i = 0; i < 260 && P.pos.z > 44; i++) { __tick({ move: { x: 0, z: -1 } }); if (P.crawl) crawl++; } return [PenGame.col.ceilAt(26.1, 47.1, 0), __at(), crawl > 5, __to(26.1, 50.5)]; });
     ok(hall[0] === 1.2 && hall[1][2] < 44.1 && hall[2] && hall[3], 'ひみつの部屋へ ほふくで入って出られる', hall);
-    const chest = await page.evaluate(() => { const G = PenGame, heal = G.heal, got = []; G.heal = n => { got.push(n); return heal(n); }; __go(31.7, 50, 6); __to(31.7, 55.7); for (let i = 0; i < 30; i++) __tick(); __to(31.7, 52); __to(31.7, 55.7); G.heal = heal; return got; });
-    ok(chest.join() === '30', '南東の塔の宝箱は一度だけ 30 回復', chest);
+    const chest = await page.evaluate(() => { const G = PenGame, C = __dbg.COOL, got = [], g0 = C.gain; const own = {...__dbg.save.ice.own}; __dbg.save.ice.own = {}; __go(31.7, 50, 6); const p0 = G.loot.peso, n0 = G.loot.found; __to(31.7, 55.7); for (let i = 0; i < 130; i++) __tick(); if (C.open) C.close(); const one = G.loot.found - n0; __to(31.7, 52); __to(31.7, 55.7); for (let i = 0; i < 60; i++) __tick(); return [one, G.loot.found - n0]; });
+    ok(chest.join() === '1,1', '南東の塔の宝箱は一度だけ（はじめの1つは冷凍アイテム）', chest);
     const lift = await page.evaluate(() => {
       const G = PenGame, P = __go(13.6, 51, 6), o = {}, m = __obj('high-lift'), wait = (f, n = 4000) => { let i = 0; for (; i < n && !f(); i++) __tick(); return i; }, top = () => m.position.x < -22.19, low = () => m.position.x > 10.79;
       const ride = () => { P.pos.set(24, 6, 38); P.vy = 0; wait(top); P.pos.set(-22.2, 30, 63); P.vy = 0; wait(low); };

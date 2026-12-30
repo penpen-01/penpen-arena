@@ -34,14 +34,14 @@ room(async (page,ok) => {
     }
     const shelf = Q.pos.toArray();
     if (Q.pos.y===14) __walk(87.5,1.7);
-    const rewards = __heals.slice();
+    const rewards = __opened();
     const R = __begin(85,3.5,10.6);
     __tick(1,1,0,true); __tick(60,1);
     return { top,low,side,enemy,hint,shelf,rewards,max,normal:R.pos.toArray() };
   });
   ok(bed.top[1]===11 && bed.low[1]<.2 && bed.side[0]>60 && !bed.enemy.includes('ゼンマイ歯車ペンギン') &&
     bed.hint==='この先 てきの すみか','リフトで往復して側板を渡る。見はりの代わりに予告が出る',bed);
-  ok(bed.max>14.5 && bed.shelf[1]===14 && bed.rewards.join()==='30' && bed.normal[1]<11,
+  ok(bed.max>14.5 && bed.shelf[1]===14 && bed.rewards.join()==='bed' && bed.normal[1]<11,
     'トランポリンから棚と宝箱へ。枕から跳んでも届かない',bed);
 
   {
@@ -68,10 +68,10 @@ room(async (page,ok) => {
       for (const q of path.reverse()) __walk(...q);
       __walk(x+1.7,z);
       const exit = through(-1);
-      return { foes,ceiling,enter,exit,top,heals:__heals.slice() };
+      return { foes,ceiling,enter,exit,top,heals:__opened() };
     });
     ok(result.foes.length===2 && result.ceiling===1.2 && [result.enter,result.exit].every(a => a.crawl && !a.standing) &&
-      result.heals.join()==='30' && result.top.includes('たからばこ'),'机の下をほふくで往復・見はりと回復',result);
+      result.heals.join()==='base' && result.top.includes('たからばこ'),'机の下をほふくで往復・見はりと宝箱',result);
   }
   // ベッドの下（2026-12-27 作り直し）：南の面から立ったまま入る・宝箱は入口から見えない・うしろのすき間には入れない
   const under = await page.evaluate(() => {
@@ -91,16 +91,16 @@ room(async (page,ok) => {
     walk(65,8.5); walk(71.2,8);
     const top = G.solo.top, in_ = p.toArray();
     walk(65,8.5); walk(66,17); walk(67,24);
-    const out = p.toArray(), heals = __heals.slice();
+    const out = p.toArray(), heals = __opened();
     // すき間：北の壁との間・タンスとの間へ歩き続ける。上から落ちる所もない。
     const gaps = [[58.8,-13.5,1,0],[71.5,21.2,1,0]].map(([x,z,dx,dz]) => { __begin(x,z); for (let i=0; i<90; i++) __tick(1,dx,dz); return +G.player.pos.x.toFixed(1); });
     const holes = [];
     for (let x=61; x<90; x+=.5) for (const z of [-13.5,20.5,21.5]) if (x>72.7 || z<0) if (G.col.groundAt(x,z,30)<5.9) holes.push([x,z]);
     for (let z=-13.5; z<20; z+=.5) if (G.col.groundAt(89.5,z,30)<9.9) holes.push([89.5,z]);
-    return { foes,ceiling,seen,crawl,top,in_,out,heals,max:P.max,gaps,holes };
+    return { foes,ceiling,seen,crawl,top,in_,out,heals,gaps,holes };
   });
-  ok(under.foes.length===2 && under.ceiling>5.5 && !under.seen && !under.crawl && under.heals.join()===String(under.max) && under.top.includes('ひみつ') && under.out[2]>23,
-    'ベッドの下：表から立ったまま入って出る・入口から宝箱は見えない・見はりと全回復',under);
+  ok(under.foes.length===2 && under.ceiling>5.5 && !under.seen && !under.crawl && under.heals.join()==='under' && under.top.includes('金の') && under.out[2]>23,
+    'ベッドの下：表から立ったまま入って出る・入口から宝箱は見えない・見はりと金の宝箱',under);
   ok(under.gaps[0]<60 && under.gaps[1]<72.3 && !under.holes.length,'ベッドのうしろとタンスの間のすき間には入れない',[under.gaps,under.holes]);
   const bypass = await page.evaluate(() => {
     const G = PenGame, reached = [];
@@ -132,7 +132,7 @@ room(async (page,ok) => {
         G.enemy.list.filter(e => e.data.room).length,G.col.list.length];
     }
     const before = state();
-    G.enemy.clear(); __walk(.5,2);
+    G.enemy.clear(); __walk(.5,2); __tick(60);
     const open = __part('base-lid').rotation.z;
     return { before,open,after:state() };
   });
