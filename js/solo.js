@@ -109,9 +109,9 @@
     cubby: { x: -35.8, z: -2, w: 19, d: 22, h: 12,
       gaps: { east: [.8,3.2], south: [1.3,5.3] }, gift: { u: 9.5, v: .4, radius: 2 }, detail: 24, sharp: 12, shade: 28, trim: 70, hint: 13 },
     displays: [{ x: -42, z: 16.5, w: 8, d: 11, h: 17 }, { x: -42, z: 27.5, w: 8, d: 11, h: 22 }],
-    // 西の道（屋上 12m → 飾り棚A 17m → 本 → 飾り棚B 22m → 塔の区間3）。ドールハウスをクリアするまで閉じている。クリアして wait 秒たつと、板が2枚倒れて（at 始め・len 倒れる秒）、巻いてあった はしごが床まで下りる
+    // 西の道（屋上 12m → 飾り棚A 17m → 本 → 飾り棚B 22m → 塔の区間3）。ドールハウスをクリアするまで閉じている。クリアして wait 秒たつと、屋上の板が倒れて（at 始め・len 倒れる秒）、巻いてあった はしごが床まで下りる。塔への板（corner）は、クリアして、さらに塔の区間3まで自分で登った人にだけ開く（2026-12-31 作者：区間1と2を飛ばせるのは強すぎる）
     west: { ladderZ: 0, board: 4, books: [18.8,20.6], depth: 3, corner: { x: -26, z: 33.6, d: 5.5, h: 22 },
-      guard: [-42,26], thick: .5, open: { wait: 2.2, roof: { at: .45, len: .6 }, corner: { at: 2, len: 1 }, ladder: { at: .3, len: .9 }, say: 9 },
+      guard: [-42,26], thick: .5, open: { wait: 2.2, roof: { at: .45, len: .6 }, corner: { at: .4, len: 1 }, ladder: { at: .3, len: .9 }, say: 9 },
       chest: { x: -44, z: 30, heal: 30, radius: 1.7 } },
     // 高所リフトは一方通行（テラス → 城壁）。board は乗って動きだすまで、leave は人が降りて空でもどるまでの秒。
     lift: { castle: [10.8,51], terrace: [-22.2,63], size: 3, rail: 1.1, thick: .36, board: .8, leave: 1.5, speed: 2.5 },
@@ -366,7 +366,7 @@
           if (roster.length !== squads.gears.length + squads.soldiers.length + squads.gunners.length) {
             roster = squads.gears.concat(squads.soldiers, squads.gunners);
           }
-          const shortcut = west.update(p, doll.won) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
+          const shortcut = west.update(p, doll.won, tower.climbed) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
           const climb = tower.update(p, deployed, doll.live), message = nest.update(p), play = doll.update(p), battle = nest.active || tower.busy || doll.live || fort || top;
           const treasure = rooms.check(p);
           if (battle) {
@@ -1176,22 +1176,22 @@
     coil.finish(); roll.name = 'doll-ladder-roll'; porch.add(hang,roll);
     function unroll(k) { hang.visible = k>0; hang.scale.y = Math.max(.045,k); roll.visible = k<1; roll.position.set(lx+.5,cubby.h-.4-(cubby.h-.75)*k,west.ladderZ); roll.rotation.z = -k*22; roll.scale.x = roll.scale.y = 1-.55*k; }
     unroll(0);
-    let since, wonAt, climbs = false;
-    const part1 = o => Math.min(1,Math.max(0,(G.clock-since-o.at)/o.len));
+    const [roof,link] = boards; let since, wonAt, climbs = false;
+    const part1 = (o,from) => Math.min(1,Math.max(0,(G.clock-from-o.at)/o.len));
     // クリアしたごほうび：道が開く所を見せる短いムービー（ほかのムービーの途中などで始められなければ、開くだけ）
     function open() {
       if (since!==undefined) return; since = G.clock;
       if (!G.cine.start({ face:{ x:a.x, z:end } })) return;
       G.cine.shot({ from:{ x:-31,y:17.6,z:-8.5 }, to:{ x:-32.2,y:17,z:-6.5 }, look:{ x:-39.6,y:cubby.h+.4,z:start-2 }, lookTo:{ x:-40.2,y:cubby.h+1.3,z:start }, t:1.6 });
-      G.cine.shot({ from:{ x:-19,y:31,z:13 }, to:{ x:-20,y:30,z:15.5 }, look:{ x:-33,y:c.h,z:c.z-3 }, t:2 });
+      G.cine.shot({ from:{ x:-27,y:29,z:14 }, to:{ x:-28.5,y:28,z:16.5 }, look:{ x:-41,y:19,z:20 }, lookTo:{ x:west.chest.x,y:b.h,z:west.chest.z-2 }, t:2 });
     }
-    function update(p,won) {
+    function update(p,won,climbed) {
       if (G.player.ground) chest.check(p);
       if (won && since===undefined) { if (wonAt===undefined) wonAt = G.clock; if (G.clock-wonAt>west.open.wait) open(); }
-      if (since===undefined) return Math.abs(p.y-c.h)<2 && p.x>=edge-1 && p.x<=c.x+1 && p.z>=c.z-.2 && p.z<=c.z+2.2 ? 'おにんぎょうの いえを クリアすると ひらく' : undefined;
+      if (since!==undefined) { roof.from = since; if (climbed && link.from===undefined) link.from = G.clock; }
       for (const board of boards) {
-        if (board.ready) continue;
-        const t = part1(board.when); if (!t) continue;
+        if (board.ready || board.from===undefined) continue;
+        const t = part1(board.when,board.from); if (!t) continue;
         if (board.stop) { G.col.remove(board.stop); board.stop = null; G.fx.sfx('throw',null,.7); }
         board.pivot.rotation.x = (1-t*t)*PI/2;
         if (t<1) continue;
@@ -1201,8 +1201,10 @@
         if (p.y<f.h-.4 && p.y+1.6>f.y0 && Math.abs(p.x-f.x)<f.w/2+.5 && Math.abs(p.z-f.z)<f.d/2+.5) continue;
         G.col.box(f); board.ready = true;
       }
-      if (!climbs) { const t = part1(west.open.ladder); unroll(t*t); if (t===1) { climbs = true; hung.climb(lx,west.ladderZ,0,cubby.h); G.fx.sfx('equip',null,.8); } }
-      if (G.clock-since<west.open.say) return 'ちかみちが ひらいた！ ビー玉の とうへ いこう';
+      if (since!==undefined && !climbs) { const t = part1(west.open.ladder,since); unroll(t*t); if (t===1) { climbs = true; hung.climb(lx,west.ladderZ,0,cubby.h); G.fx.sfx('equip',null,.8); } }
+      if (G.clock-link.from<west.open.say/2) return 'かえりみちが ひらいた！';
+      if (G.clock-since<west.open.say) return 'うえの みちが ひらいた！';
+      if (link.from===undefined && Math.abs(p.y-c.h)<2 && p.x>=edge-2 && p.x<=c.x+1 && p.z>=c.z-c.d-1 && p.z<=c.z+2.2) return climbed ? 'おにんぎょうの いえを クリアすると ひらく' : 'とうの はぐるままで のぼると ひらく';
     }
     group.userData.open = open;   // userData：テストから開ける
     return {group,porch,update};
@@ -5542,7 +5544,7 @@
     finish(); pole.finish(); rings.finish(); deck.finish(); const loop = new T.TorusGeometry(1,.07,3,8); geos.push(loop); for (const m of group.children) if (m.isInstancedMesh && m.geometry.type==='TorusGeometry') lods.push([m,m.geometry,loop,p => Math.hypot(p.x-Q.x,p.z-Q.z)<30]);
 
     // ----- 番人とかぎ -----
-    const key = MAP.keys.find(k => k.name==='tower'), cage = buildCage(G,key,MAP.cage.size), model = layers(makeHocho(G,skin)); model.visible = false; G.solo.root.add(model); let boss, zone = '';
+    let climbed = false; const key = MAP.keys.find(k => k.name==='tower'), cage = buildCage(G,key,MAP.cage.size), model = layers(makeHocho(G,skin)); model.visible = false; G.solo.root.add(model); let boss, zone = '';
     const inside = (p,m) => p.x>ax0 && p.x<ax1-m && p.z>az0+m && p.z<az1;
     const post = guardPost(G,{ level:H, reset:K.reset, boss:() => boss, mobs:() => [], inside,
       say:{ come:'けしごむ砲兵長が まちかまえていた！', boss:'けしごむ砲兵長を たおそう', rest:'', open:'かぎの かごが ひらいた！', after:'かぎを とろう' },
@@ -5560,7 +5562,7 @@
       if (low) { if (!run.live && run.map.near(p,C.wake)) run.start(); } else if (run.live && p.y>C.crane+.5) run.clear();
       if (!crane.live && P.ground && crane.map.near(p,0) && p.y>C.crane-.1 && p.y<cy-.5) crane.start();
       else if (crane.live && !G.carry.active && (p.y>H-1 || (p.y>cy-1 && p.x>FACE+2))) crane.clear();
-      if (!cogs.live && P.ground && cogs.map.near(p,0) && p.y>cy-.1 && p.y<cy+5) cogs.start();
+      if (!cogs.live && P.ground && cogs.map.near(p,0) && p.y>cy-.1 && p.y<cy+5) { climbed = true; cogs.start(); }
       else if (cogs.live && post.phase==='fight' && inside(p,0) && p.y>H-1) cogs.clear();
     }
     // 区間3と、戦いの間の屋上から落ちたら、その階の始めへもどす（床まで 22〜30m 落ちて、始めから登りなおすのは長いので）
@@ -5583,7 +5585,7 @@
     const covered = (c,p) => p.y>cy-.3 && p.z>z0 && c.y>cy+.3 && c.z>z0-6 && c.x<(c.z<tz0 ? cx+6.3 : c.z<tz1 ? FACE+C.terrace.w-.3 : FACE+C.deck.w-.3) && c.z<z1-6 && (c.y>H+.3 || c.z<tz0);
     return group.userData.tower = {   // userData：テストから中を見る
       group, run, crane, cogs, post, contains,
-      get boss() { return boss; }, get open() { return post.open; }, get busy() { return post.phase==='fight'; },
+      get boss() { return boss; }, get open() { return post.open; }, get busy() { return post.phase==='fight'; }, get climbed() { return climbed; },
       show(p,far) {
         const near = TOWER.near(p,far); for (const q of [{ group },...parts]) q.group.visible = near;
         const hide = near && covered(G.camera.position,p); if (hide) run.group.visible = false; for (const m of under2) m.visible = !hide;

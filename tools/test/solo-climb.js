@@ -115,23 +115,25 @@ async function path(page,ok) {
     return { stand, ground:P.pos.y, hints:[...hints], ladder:G.col.list.length && !!P.lad };
   });
   ok(shut.stand && shut.ground===0 && !shut.ladder && shut.hints.includes('おにんぎょうの いえを クリアすると ひらく'),'クリアするまでは、塔の側からも床からも屋上へ行けない',shut);
+  // クリアだけでは塔の区間3へは行けない（区間1と2を飛ばさせない）→ 区間3まで自分で登ると、帰り道として開く
   const west = await page.evaluate(() => {
     const G = PenGame, P = __start(-37,3,12), find = n => G.solo.root.getObjectByName(n), corner = find('west-corner'), board = find('doll-board'), at = o => G.col.groundAt(...o);
-    G.enemy.clear(); __step(5);
-    const before = [corner.rotation.x,board.rotation.x,at([-42,10,12.5]),at([-29,30,22.5])];
-    find('west').userData.open(); __step(1); const film = G.cine.active, t0 = G.clock; let moving = false;
-    for (let i=0; i<400 && (G.cine.active || G.clock-t0<3.2); i++) { __step(1); __dbg.cineTick(1/60); moving = moving || (corner.rotation.x>0 && corner.rotation.x<Math.PI/2 && at([-29,30,22.5])<22); }
-    const hint = G.solo.top, open = corner.rotation.x===0 && board.rotation.x===0 && at([-29,30,22.5])===22 && at([-42,10,12.5])===12, sec = +(G.clock-t0).toFixed(1);
-    const t = G.clock; let low = Infinity; const step = __step;
-    window.__step = (...args) => { step(...args); low = Math.min(low,P.pos.y); };
-    try {
-      const stages = [];
-      for (const [x,z] of [[-42,3.5],[-42,14],[-42,30],[-30,30],[-30,36]]) { __walk(x,z,true); stages.push(P.pos.y); }
-      return { before,film,sec,stages,low,hint,moving,open,time:+(G.clock-t).toFixed(2) };
-    } finally { window.__step = step; }
+    G.enemy.clear(); __step(5); const before = [corner.rotation.x,board.rotation.x,at([-42,10,12.5]),at([-29,30,22.5])];
+    find('west').userData.open(); __step(1); const film = G.cine.active, t0 = G.clock;
+    for (let i=0; i<400 && (G.cine.active || G.clock-t0<3.2); i++) { __step(1); __dbg.cineTick(1/60); }
+    const hint = G.solo.top, sec = +(G.clock-t0).toFixed(1), first = [corner.rotation.x>1.5,board.rotation.x,at([-42,10,12.5])], stages = [];
+    for (const [x,z] of [[-42,3.5],[-42,14],[-42,30],[-39,30]]) { __walk(x,z,true); stages.push(P.pos.y); } __step(5); const tip = [G.solo.top];
+    // 翼の三段ジャンプでも、板の向こうへは行けない
+    P.setGear('none','wings'); __step(2); let over = 0;
+    for (const [x,z] of [[-39,31],[-39,28],[-41,32.5]]) for (const [u,v] of [[1,0],[.7,.7],[.4,1]]) for (const gap of [12,20,30]) { P.pos.set(x,22,z); P.vy = 0; __step(3); for (let i=0; i<150; i++) { P.sta = 100; __dbg.step(1,{ move:{ x:P.pos.x>-31.5 ? 0 : u,z:P.pos.x>-31.5 ? 1 : v },dash:true,jump:i===8 || i===8+gap || i===8+gap*2,dodge:i===11+gap*2 },true); if (P.pos.y<15) break; if (P.pos.z>34.3 && P.ground) { over++; break; } } }
+    P.setGear('none','none'); P.pos.set(-28,22,37); P.vy = 0; let moving = false, back = '';
+    for (let i=0; i<150; i++) { __step(1); if (/かえりみち/.test(G.solo.top)) back = G.solo.top; moving = moving || (corner.rotation.x>0 && corner.rotation.x<Math.PI/2 && at([-29,30,22.5])<22); }
+    const open = corner.rotation.x===0 && at([-29,30,22.5])===22, down = []; for (const [x,z] of [[-30,30],[-42,30]]) { __walk(x,z,true); down.push(P.pos.y); }
+    return { before,film,sec,hint,first,stages,tip,over,moving,back,open,down };
   });
-  ok(west.before[2]<12 && west.before[3]<22 && west.film && west.sec<5.5 && west.hint==='ちかみちが ひらいた！ ビー玉の とうへ いこう' && west.moving && west.open &&
-    west.stages.join()==='12,17,22,22,22' && west.low===12,'クリアすると板が2枚倒れ、屋上から塔の区間3まで床に下りずに行ける',west);
+  ok(west.before[2]<12 && west.before[3]<22 && west.film && west.sec<5.5 && west.hint==='うえの みちが ひらいた！' && west.first.join()==='true,0,12' && west.stages.join()==='12,17,22,22','クリアすると屋上の板が倒れて、飾り棚の上（22m）まで行ける',west);
+  ok(west.tip[0]==='とうの はぐるままで のぼると ひらく' && !west.over,'クリアだけでは、塔の区間3へは行けない（翼でも）',[west.tip,west.over]);
+  ok(west.moving && west.open && west.back==='かえりみちが ひらいた！' && west.down.join()==='22,22','塔の区間3まで登ると、帰り道の板が倒れる',[west.moving,west.open,west.back,west.down]);
 
   for (const [width,height] of [[844,390],[667,375]]) {
     await page.setViewportSize({width,height});
