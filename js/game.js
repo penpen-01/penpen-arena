@@ -6576,7 +6576,7 @@ function bindData() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d.save)); localStorage.setItem('penpen-name', String(d.name || '').slice(0, 8)); } catch (e) { toast('保存できませんでした'); return; }
     location.reload();
   });
-  twice('#dt-del', '本当に消す', () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('penpen-name'); } catch (e) {} location.reload(); });
+  twice('#dt-del', '本当に消す', () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('penpen-name'); localStorage.removeItem('penpen-solo-films'); } catch (e) {} location.reload(); });
 }
 // ゲームの更新：ホーム画面に置いたアプリは、落とさないと新しい版にならない。このページが使ったファイルを全部サーバーから取りなおして
 //（cache: 'reload' は、ブラウザの中の写しも新しくする）、読みこみなおす。1つでも取れなければ、そのまま遊べるように読みこみなおさない

@@ -434,6 +434,7 @@ body[data-spect] #joy,body[data-spect] .btn,body[data-spect] #slots{display:none
 /* 1人用のムービー（ボス戦の紹介など）：HUD・ボタン・札を隠して、上下に黒い帯・名前を大きく・右下にスキップ */
 #cine{position:absolute;inset:0;z-index:5;pointer-events:none;display:none}
 body[data-cine] #cine{display:block}
+body[data-cine] #solo-key{display:none!important}
 #cine .cbar{position:absolute;left:0;right:0;top:0;height:11%;background:#000;animation:cbar .45s ease-out both}
 #cine .cbar.b{top:auto;bottom:0;animation-name:cbarb}
 @keyframes cbar{from{transform:translateY(-100%)}}@keyframes cbarb{from{transform:translateY(100%)}}
