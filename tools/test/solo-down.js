@@ -28,6 +28,8 @@ room(async (page, ok) => {
   { const s = await ev(() => { const G = PenGame, D = __dbg, own0 = { ...D.save.ice.own }, o = {}; const A = ['dice','card','bear'].filter(id => !D.save.ice.own[id]); for (const id of A) D.COOL.gain(id,true); D.COOL.wait.length = 0; G.player.inv.potion = 1; dispatchEvent(new Event('pagehide')); const v = JSON.parse(localStorage.getItem('penpen-save')); o.peso = v.peso; o.n = Object.keys(v.ice.own).length-Object.keys(own0).length; o.live = Object.keys(D.save.ice.own).length-Object.keys(own0).length; o.item = [v.shop.item.potion,v.shop.item.bomb,v.shop.bag]; o.bag = !!D.save.shop.bag; o.now = D.save.peso; G.player.inv.potion = 2;
       for (const id of A) { delete D.save.ice.own[id]; } D.COOL.run.got.length = 0; D.save.ice.fresh = []; return { ...o, A:A.length }; });
     ok(s.A===3 && s.peso===1100 && s.now===1200 && s.n===1 && s.live===3 && s.item.join()==='4,1,' && s.bag,'冒険のとちゅうの保存は「いま やめた」のと同じ中身',s); }
+  // 見つけた宝箱の数：開けた数／ぜんぶ（始めからある11＋たむろ3＋お人形の家1）
+  { const c = await ev(() => { const t = __run.tally(), L = __loot().chests; L.slice(0,4).forEach(c => { c.opened = true; }); return [t,__run.tally(),L.length]; }); ok(c[0][0]===0 && c[1][0]===4 && c[1][1]===15 && c[2]===11,'宝箱の数：開けた 4／ぜんぶ 15',c); }
   // 2回目：中間地点（めざましは もう使えない）
   q = await ev(() => { __dbg.SHOP.item.clock = 1; PenGame.player.pos.set(20,0,20); __go(3); __free(); const f = __fall(); return { ...f, dis:document.querySelector('#d-clock').disabled }; }); ok(q.open && q.dis,'1回の冒険で 2つ目は使えない',q);
   await page.click('#d-point'); a = await ev(() => __at());
@@ -46,4 +48,5 @@ room(async (page, ok) => {
   // 3回目：もう起きられない → 結果へ
   q = await ev(() => { __free(); const bomb = PenGame.player.inv.bomb; const f = __fall(); __go(40); return { f, bomb, gs:__dbg.gs, peso:__dbg.save.peso, item:{ ...__dbg.SHOP.item }, txt:document.querySelector('#s-res')?.textContent }; });
   ok(!q.f.open && !q.f.run && q.gs==='sres','2回つづけたあとは、結果の画面へ',q); ok(q.item.potion===5 && q.item.bomb===1,'使わなかった回復薬と爆弾は もどる',q.item); await page.screenshot({ path:OUT+'end.png' });
+  { const c = await ev(() => { const a = document.querySelector('.rchip.bx').textContent, s = { ...__dbg.save.solo }; document.querySelector('#s-st').click(); return [a,s.box,s.of,document.querySelector('[data-st=room] .tg').textContent]; }); ok(c[0]==='4 / 15' && c[1]===4 && c[2]===15 && /宝箱 4\/15/.test(c[3]),'結果とカードに、見つけた宝箱の数',c); }
 });

@@ -427,6 +427,8 @@
         } else if (left) G.solo.top = 'てきを たおそう　のこり ' + left;
         else clearAt = G.clock;
       },
+      // 見つけた宝箱の数と、ぜんぶの数（始めからある物＋たむろが落とす物＋お人形の家のごほうび）
+      tally() { const L = LOOT.chests, camp = [...MAP.camps.floor,...MAP.camps.maze].filter(c => c.prize).length, own = L.filter(c => !/^(camp|doll-gift)/.test(c.o.name)).length; return [L.filter(c => c.opened).length,own+camp+1]; },
       won: () => area==='boss' && !!boss.enemy && !boss.enemy.alive,   // 大ボスを倒している（相打ちのとき、本体がただで起こす）
       // 倒れて中間地点へもどる直前：戦いの途中だった所を、始めにもどす（番人は、離れると自分で始めにもどる）
       back(G) {

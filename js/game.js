@@ -725,7 +725,8 @@ const save = (() => {
   if (s.eq.sub === s.eq.weapon) s.eq.sub = 'none';
   if (!Array.isArray(s.own)) s.own = [];
   s.wins = Object.assign({ cpu: 0, online: 0 }, s.wins);
-  s.solo = s.solo && typeof s.solo === 'object' && s.solo.n > 0 && s.solo.best > 0 ? { n: s.solo.n | 0, best: +s.solo.best } : { n: 0, best: 0 };   // 1人用（子供部屋）：クリアした回数と、いちばん早いタイム（秒）
+  s.solo = s.solo && typeof s.solo === 'object' && s.solo.n > 0 && s.solo.best > 0 ? { ...s.solo, n: s.solo.n | 0, best: +s.solo.best } : { ...s.solo, n: 0, best: 0 };   // 1人用（子供部屋）：クリアした回数と、いちばん早いタイム（秒）
+  s.solo = { n: s.solo.n, best: s.solo.best, box: clamp(s.solo.box | 0, 0, 99), of: clamp(s.solo.of | 0, 0, 99) };   // box：1回の冒険で見つけた宝箱の いちばん多い数・of：ぜんぶの数
   s.ice = window.CoolerKit.fix(s.ice); s.peso = Number.isFinite(s.peso) && s.peso > 0 ? Math.min(9999999, Math.floor(s.peso)) : 0;   // クーラーボックス（冷凍アイテム・箱の広さ・詰め方。js/cooler.js）と、ペソ（コイン）
   { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
   { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'dash', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
@@ -6429,7 +6430,7 @@ function renderCpuCard(cb) {
 function renderSolo(cb) {
   const S = save.solo;
   const card = (k, n, tags) => `<button class="vc stg" data-st="${k}"><span class="fr"><img src="img/ui/st-${k}.webp" alt=""></span><span class="tx"><b class="nm">${n}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
-  cb.innerHTML = `<div class="vbody"><div class="vgrid">${card('room', '子供部屋', S.n ? ['クリア', 'ベスト ' + mmss(S.best)] : ['未クリア'])}${card('trial', 'ためしの部屋', ['れんしゅう'])}${card('lock', '？？？', ['未定'])}</div><p id="msg" role="status"></p></div>
+  cb.innerHTML = `<div class="vbody"><div class="vgrid">${card('room', '子供部屋', S.box ? [S.n ? 'ベスト ' + mmss(S.best) : '未クリア', `宝箱 ${S.box}/${S.of}`] : S.n ? ['クリア', 'ベスト ' + mmss(S.best)] : ['未クリア'])}${card('trial', 'ためしの部屋', ['れんしゅう'])}${card('lock', '？？？', ['未定'])}</div><p id="msg" role="status"></p></div>
     <div class="vbar"><button class="cpusel" id="s-eq" aria-label="そうびを変える"><i>${ICO.eq}</i><span>そうび</span></button><button class="cpusel ice" id="s-ice" aria-label="クーラーボックスを開く"><img src="img/ui/ice/bear.webp" alt=""><span>クーラーボックス</span>${save.ice.fresh.length ? '<em>NEW</em>' : ''}</button><button class="pchip shp" id="s-shop" aria-label="ショップを開く"><img src="img/ui/ice/peso-100.webp" alt=""><b>ショップ</b><span>${save.peso}</span>${save.shop.gift ? '' : '<em>500 プレゼント</em>'}</button><div class="sgo"></div></div>`;
   const go = cb.querySelector('.sgo'), box = document.createElement('div');
   if (SOLO.mod && SOLO.mod.card) soloCall(() => SOLO.mod.card(box, PenGame), true);
@@ -7601,7 +7602,7 @@ function soloEnd(why, msg) {
   if (!SOLO.run) return; SOLO.why = why || 'end';
   const r = SOLO.btn === 'solo-go' && (why === 'clear' || why === 'down') && player ? { win: why === 'clear', sec: clock - SOLO.t0, kills: player.kills, again: (SOLO.back | 0) + (SOLO.clockUsed ? 1 : 0) } : null;
   goHome(null, 'solo'); if (msg) { setMsg(msg); if (!$('#msg')) toast(msg); }   // 文字：カードに #msg があればそこ、なければまん中に少し出す
-  if (r) soloResult(Object.assign(r, { loot: SOLO.loot }));
+  if (r) soloResult(Object.assign(r, { loot: SOLO.loot, box: SOLO.box }));
   else if (SOLO.loot && (SOLO.loot.gained || SOLO.loot.kept.length)) setMsg(`ペソ +${SOLO.loot.keep}${SOLO.loot.kept.length ? '・' + COOL.ITEMS[SOLO.loot.kept[0]].n + ' を もちかえった' : ''}（とちゅうで やめると、ペソは半分・アイテムは1つだけ）`);
 }
 // 1人用の結果（スーパーUI。2026-12-24。お手本 08.jpg）：左は台の上の自分（勝利画面と同じ動き）、右に タイム・たおした数・ベスト。子供部屋をクリアしたとき・倒れたときだけ
@@ -7617,7 +7618,7 @@ function soloResult(r) {
   if (r.win) { S.n++; if (fresh) S.best = r.sec; writeSave(); }
   const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, bt = (id, c, t, p) => `<button class="pbt ${c}" id="${id}">${ic(p)}${t}</button>`, tx = r.win ? 'クリア！' : 'ざんねん…';
   const row = (p, n, v, x = '') => `<div class="srw">${ic(p)}<span>${n}</span><b>${v}</b>${x}</div>`;
-  $('#s-res').classList.toggle('lo', !!r.loot); $('#s-res').innerHTML = `<div class="rhd"><div class="res ${r.win ? 'win' : 'lose'}" data-t="${tx}">${tx}</div><div><p class="rchip">子供部屋</p>${r.again || r.win ? `<br><p class="rchip ${r.again ? 'low' : 'gold'}">${r.again ? `つづけた ${r.again}回` : 'ノーミス！'}</p>` : ''}</div></div>
+  $('#s-res').classList.toggle('lo', !!r.loot); $('#s-res').innerHTML = `<div class="rhd"><div class="res ${r.win ? 'win' : 'lose'}" data-t="${tx}">${tx}</div><div>${r.box ? `<p class="rchip bx" aria-label="たからばこ ${r.box[0]} / ${r.box[1]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10c0-5 4-7 10-7s10 2 10 7v11H2z" fill="#d48d3a"/><path d="M2 11h20v10H2z" fill="#b8742c"/><path d="M2 10c0-5 4-7 10-7s10 2 10 7v11H2zM2 11h20" fill="none" stroke="#101c38" stroke-width="2"/><rect x="9" y="8" width="6" height="7" rx="1.500" fill="#ffc928" stroke="#101c38" stroke-width="1.600"/></svg>${r.box[0]} / ${r.box[1]}</p>` : '<p class="rchip">子供部屋</p>'}${r.again || r.win ? `<br><p class="rchip ${r.again ? 'low' : 'gold'}">${r.again ? `つづけた ${r.again}回` : 'ノーミス！'}</p>` : ''}</div></div>
     <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${row('<circle cx="12" cy="13.500" r="8.500"/><path d="M12 9v5l3 2M9.500 1.500h5M12 2v3"/>', 'タイム', mmss(r.sec), fresh ? '<em>NEW!</em>' : '')}${row('<path d="M4 3l13 13M20 3L7 16M3 14l7 7M21 14l-7 7"/>', 'たおした数', r.kills)}${row('<path class="f" d="M12 1.500l3.200 6.800 7.300 1-5.300 5.200 1.300 7.400L12 18.300l-6.500 3.600 1.300-7.400L1.500 9.300l7.300-1z"/>', 'ベスト', S.best ? mmss(S.best) : '--:--')}${lootRows(r)}</div>
     <div class="rbt">${bt('s-home', '', 'ホームへ', '<path class="f" d="M12 3L2.500 11.500H5V20h5v-5.500h4V20h5v-8.500h2.500z"/>')}${bt('s-st', '', 'ステージ', '<path d="M5 22V3"/><path class="f" d="M5 3h14l-4 5 4 5H5z"/>')}${bt('s-re', 'go1', 'もう一度', '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>')}</div>`;
   $('#s-home').addEventListener('click', () => goHome()); $('#s-st').addEventListener('click', () => goHome(null, 'solo'));
@@ -7631,7 +7632,8 @@ function soloResult(r) {
 function soloTeardown() {
   for (const e of [topEl, toastEl, $('#boss'), $('#notes'), placeEl]) e.style.top = e.style.transform = e.style.fontSize = e.style.width = e.style.visibility = ''; topW = 0; midKey = ''; bossEl.classList.remove('say');
   camera.near = .1; camera.updateProjectionMatrix();
-  const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); if (SHOP.open) SHOP.close(); if (SOLO.pack) { SHOP.unpack(player ? player.inv : SOLO.pack); SOLO.pack = null; } SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
+  const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); if (SHOP.open) SHOP.close(); if (SOLO.pack) { SHOP.unpack(player ? player.inv : SOLO.pack); SOLO.pack = null; } SOLO.box = null; if (R.tally && COOL.run) soloCall(() => { const q = R.tally(), S = save.solo; SOLO.box = [q[0], q[1], q[0] > S.box && S.box > 0]; S.box = Math.max(S.box, q[0]); S.of = q[1]; }, true);   // 見つけた宝箱の数
+  SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
   if (SOLO.quiet || SOLO.song) { SOLO.quiet = false; pickBgm(); } SOLO.song = null; SOLO.pace = 1; SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide(); PenGame.notes(null); placeEl.innerHTML = '';
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
