@@ -91,9 +91,10 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
     ok(quiet === null && back === 'battle', '遊んでいる間は BGM を止めて、はなれるともどす', [quiet, back]);
   }
 
+  // good が1回まで見つかるのはよい：音楽が止まる寸前に跳んだ時と、ネズミの通り道で止まった時（見られている間も走る仕様）。12回に2回ほどある
   if (run('bot')) for (const mode of ['good', 'one', 'late', 'slip', 'dash']) {
     const r = await ev(mode => { const G = PenGame, P = __in(), M = __m, brain = __dollBrain(M, mode === 'one'); let last = P.pos.clone(), stuck = 0; const bad = []; let n = 0; for (; n < 200 * 60 && !M.stats.done && M.live; n++) { const b = brain(mode === 'one' ? 'good' : mode); __tick({ move: { x: b.x, z: b.z }, jump: !!b.jump }); if (n % 120 === 0) { if (last.distanceTo(P.pos) < .3 && Math.hypot(b.x, b.z) > .5) { if (++stuck > 3) { bad.push(__uv(P.pos)); break; } } else stuck = 0; last.copy(P.pos); } } return { sec: +(n / 60).toFixed(1), ...M.stats, bad, hp: P.hp }; }, mode);
-    ok((mode === 'dash' ? !r.done : /good|one/.test(mode) ? r.done : true) && !r.bad.length && (mode !== 'good' || !r.seen), `ロボット ${mode}${mode === 'dash' ? '（止まらないと進めない）' : ''}`, { sec: r.sec, seen: r.seen, drop: r.drop, fall: r.fall, bump: r.bump, laps: r.laps, rest: r.rest, hp: r.hp, bad: r.bad, done: !!r.done });
+    ok((mode === 'dash' ? !r.done : /good|one/.test(mode) ? r.done : true) && !r.bad.length && (mode !== 'good' || r.seen <= 1), `ロボット ${mode}${mode === 'dash' ? '（止まらないと進めない）' : ''}`, { sec: r.sec, seen: r.seen, drop: r.drop, fall: r.fall, bump: r.bump, laps: r.laps, rest: r.rest, hp: r.hp, bad: r.bad, done: !!r.done });
   }
 
   if (run('cam')) {
