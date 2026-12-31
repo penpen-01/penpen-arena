@@ -208,7 +208,7 @@
     base: { x:-10, z:2, north:-5.5, south:9.7, h:4, door:1.2, guards:[[-3,-2],[-2,6]],
       chest:{ x:1.8, z:2, yaw:Math.PI } },
     bed: { x:74.5, z:3.5, w:29, d:33, h:10,
-      nest:{ line:63.5, west:61, east:77.5, north:-12, south:18.6, wall:12, fall:8,
+      nest:{ line:63.5, enter:3, west:61, east:77.5, north:-12, south:18.6, wall:12, fall:8,
         waves:[[5,0,0],[4,3,0],[4,3,2]], hp:[20,16,12], warn:.8, interval:1.5, safe:.6 },
       beast:{ x:69, north:-6, south:12.5, hp:700, r:1.3, h:4, weight:20, walk:2.6, turn:2.2, wait:1, fast:.7,
         rush:{ tell:.8, len:9, speed:12, width:2.4, dmg:18, kb:8, rest:1, stuck:2.5 },
@@ -352,7 +352,8 @@
     };
   }
 
-  function makeRun() {
+  // only：「ボスだけ ためす」（ためしの部屋の帯のボタン。2026-12-31）。'king'＝門の前から・'beast'＝ベッドの上から。ペソ・冷凍アイテム・記録は つかない
+  function makeRun(only = '') {
     const seed = window.__soloSeed ?? Math.random() * 4294967296;
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
@@ -370,7 +371,7 @@
       }
     }
     return {
-      loot: true, tries: 2, spawn: SPAWN,   // tries：倒れたとき、中間地点から つづけられる回数
+      loot: !only, items: { potion:3, bomb:3 }, tries: 2, spawn: only==='king' ? { x:GATE.x-5, y:0, z:GATE.z, yaw:PI/2 } : only ? { x:MAP.bed.nest.line-1, y:MAP.bed.h, z:MAP.bed.nest.enter, yaw:PI/2 } : SPAWN,   // tries：倒れたとき、中間地点から つづけられる回数
       map: MAP.room.mini, sky: MAP.room.sky, fog,
       build(G) {
         function tex(...args) {
@@ -419,8 +420,11 @@
         G.solo.root.add(soldier, gear, gunner);
         placeLoot(LOOT); LOOT.show(); settle(G); FILM = films = buildFilms(G); G.solo.root.userData.films = films;
         G.solo.point({ x:SPAWN.x, y:SPAWN.y, z:SPAWN.z, yaw:SPAWN.yaw, name:'つくえの上' });
-        left = deskEnemies(G, soldier, random(seed), onDie);
-        if (left) G.solo.top = 'てきを たおそう　のこり ' + left;
+        left = only ? 0 : deskEnemies(G, soldier, random(seed), onDie);
+        if (only) {
+          clearAt = G.clock; deployed = upWest = true; rug.lamp(3); if (only==='king') { area = 'gate'; G.solo.top = '星のラグへ'; } else { area = 'floor'; nest.skip(); }
+          G.solo.point({ ...this.spawn, name:only==='king' ? 'おもちゃ箱キングの もん' : 'ベッドの うえ' });
+        } else if (left) G.solo.top = 'てきを たおそう　のこり ' + left;
         else clearAt = G.clock;
       },
       // 倒れて中間地点へもどる直前：戦いの途中だった所を、始めにもどす（番人は、離れると自分で始めにもどる）
@@ -501,6 +505,7 @@
           }
           const shortcut = west.update(p, doll.won, tower.climbed) || way, fort = garrison.update(p, deployed), top = keep.update(p, deployed);
           const climb = tower.update(p, deployed, doll.live), message = nest.update(p), play = doll.update(p), battle = nest.active || tower.busy || doll.live || fort || top;
+          if (only && nest.over) { G.solo.end('clear','ホッチキスじゅうを たおした！'); return; }
           const secret = drums.update(p); rooms.check(p); if (drums.inside) for (const g of [desk,dresser.group,track.group,rug.group,bed.group,slider.group,west.group,doll.group,tower.group,tower.run.group,tower.crane.group,tower.cogs.group]) g.visible = false;   // 窓のない部屋の中：外は中庭だけ描く
           const treasure = boxed && (boxed.o.gold ? '金の たからばこ！' : 'たからばこを あけた！');
           if (battle || films.on) {
@@ -535,6 +540,7 @@
           else if (treasure && !battle) G.solo.top = treasure;
           else if (message || fort || top || shortcut) G.solo.top = message || fort || top || shortcut;
           else if (drawer || treasure) G.solo.top = drawer || treasure;
+          else if (only) G.solo.top = 'ベッドの ぬしが まっている！';
           else if (keys.justTaken) G.solo.top = 'かぎ ' + keys.count;
           else if (keys.complete) G.solo.top = 'かぎが そろった！ ひかる もんへ';
           else if (climb) G.solo.top = climb;
@@ -1866,7 +1872,7 @@
       }
       return wave<c.waves.length ? 'てきを ぜんぶ たおそう '+(wave+1)+'/3' : 'ベッドの ぬしが くる！';
     }
-    return { update, get active() { return wall.visible; }, retire:beast.retire };
+    return { update, get active() { return wall.visible; }, retire:beast.retire, skip() { wave = c.waves.length; }, get over() { return phase==='done' && G.clock>next+3; } };
   }
 
   function buildDresser(G, materials) {
@@ -8692,6 +8698,7 @@ key(keys) { if (off()) return false; if (!keys.complete) { G.fx.place('かぎを
 
   function init(G) {
     G.solo.register({
+      duel: [['king','キングだけ'],['beast','ホッチキスじゅうだけ']].map(([id,name]) => ({ id, name, start:() => G.solo.start(makeRun(id)) })),   // ためしの部屋の帯に出る「ボスだけ ためす」
       card(el) {
         el.innerHTML = '<p>つくえの上の ダンボール兵を ぜんぶたおそう！</p>' +
           '<button class="mb blue" id="solo-go"><span>しゅっぱつ<small>子供部屋のダンジョン</small></span></button>' +

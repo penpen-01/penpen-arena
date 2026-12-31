@@ -85,7 +85,7 @@ window.PenShop = (() => {
       el.innerHTML = `<div class="full dw"><div class="dhd">たおれてしまった…</div><div class="dls">
         ${row('d-clock', 'clk', 'clock', 'めざましどけいで おきる', o.used ? 'この冒険では もう使った' : n ? `この場で 体力はんぶん（のこり ${n}）` : 'もっていない（ショップで買える）', o.clock)}
         ${row('d-point', 'pnt', 'flag', `「${o.at}」から つづける`, o.tries > 0 ? `あと ${o.tries}回・${o.lose ? `ペソを ${num(o.lose)} おとす` : 'ペソは へらない'}` : 'もう つづけられない', o.tries > 0)}
-        ${row('d-end', 'end', 'home', 'ここで おわる', 'ひろった ペソは半分・冷凍アイテムは1つ もちかえる')}</div></div>`;
+        ${row('d-end', 'end', 'home', 'ここで おわる', o.loot === false ? 'ためしの部屋へ もどる' : 'ひろった ペソは半分・冷凍アイテムは1つ もちかえる')}</div></div>`;
       const ans = k => () => { if (!st.open) return; close(); o.pick(k); }; on('#d-clock', ans('clock')); on('#d-point', ans('point')); on('#d-end', ans('end'));
       if (!coarse) { const b = el.querySelector('.dbt:not(:disabled)'); if (b) b.focus({ preventScroll: true }); }
     }

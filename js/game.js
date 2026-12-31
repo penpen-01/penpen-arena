@@ -6431,8 +6431,11 @@ function renderSolo(cb) {
   if (window.PenTrial) soloCall(() => window.PenTrial.button(box, PenGame), true);   // trial.js がこわれても、画面はそのまま
   const B = { room, trial: box.querySelector('#trial-go') };
   for (const k in B) if (B[k]) { B[k].className = 'btlbtn'; B[k].insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h10V3.500L22 12l-10 8.500V15H2z" fill="#fff" stroke="#5a1020" stroke-width="1.500" stroke-linejoin="round"/></svg>'); go.appendChild(B[k]); }
+  // ボスだけ ためす（solo.js の duel）：ためしの部屋を選んでいる間、クーラーボックスとショップ（ためしの部屋では使わない）のかわりに出す
+  const duel = (SOLO.mod && SOLO.mod.duel || []).map(d => { const b = document.createElement('button'); b.className = 'cpusel duel'; b.id = 'duel-' + d.id; b.innerHTML = '<i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14l9 9 9-15 9 15 9-9-4 26H10z" fill="#ffc928" stroke="#1b2f57" stroke-width="2.500" stroke-linejoin="round"/></svg></i><span></span>'; b.lastChild.textContent = d.name; b.addEventListener('click', () => soloCall(d.start)); $('#s-shop').after(b); return b; }).reverse();
+  duel.forEach(b => $('#s-shop').after(b));
   const show = () => {
-    const cur = B[SOLO.st] ? SOLO.st : B.room ? 'room' : 'trial';
+    const cur = B[SOLO.st] ? SOLO.st : B.room ? 'room' : 'trial'; $('#s-ice').hidden = $('#s-shop').hidden = cur === 'trial'; for (const b of duel) b.hidden = cur !== 'trial';
     for (const c of cb.querySelectorAll('.stg')) { const k = c.dataset.st, on = k === cur; c.classList.toggle('on', on); c.disabled = !B[k]; if (k !== 'lock') c.setAttribute('aria-pressed', on); if (B[k]) B[k].hidden = !on; }
   };
   if (!room) cb.querySelector('[data-st=room] .tg').innerHTML = '<i>準備中</i>';
@@ -7703,7 +7706,7 @@ function soloTick(dt) {
   soloSun(); if (!CINE.on) buffTick(dt);
   if (!player.alive && SOLO.downAt === null) { SOLO.downAt = clock; if (R.onDown) soloCall(() => R.onDown(PenGame)); }
   if (!player.alive && !R.onDown && SOLO.at && !CINE.on && clock - SOLO.downAt > 1.5) {   // 中間地点のある回：起き方をえらぶ（この間は時計も止まる）
-    const o = { used: SOLO.clockUsed, clock: !SOLO.clockUsed && SHOP.item.clock > 0, tries: SOLO.tries, lose: soloLose(), at: SOLO.at.name };
+    const o = { used: SOLO.clockUsed, clock: !SOLO.clockUsed && SHOP.item.clock > 0, tries: SOLO.tries, lose: soloLose(), at: SOLO.at.name, loot: !!COOL.run };
     if (o.clock || o.tries > 0) { SHOP.down(Object.assign(o, { pick: soloRise })); return; }
   }
   if (!player.alive && !R.onDown && clock - SOLO.downAt > 2.5) { soloEnd('down', 'たおれてしまった…'); return; }   // onDown がなければ、少ししてホームへ
