@@ -5369,13 +5369,25 @@ const hic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HIC[k]}</svg>`;
 document.querySelectorAll('.btn').forEach(b => b.insertAdjacentHTML('beforeend', hic(b.dataset.act === 'wpn' ? 'guard' : b.dataset.act)));
 // 1人用の案内の帯：小さい画面で長い文が体力の棒にかぶるときは、棒とポーズのボタンの間へずらす。それでも入らなければ字を縮める（2026-12-31）
 let topW = 0;
-function topFit() {
-  topEl.style.transform = topEl.style.fontSize = ''; if (!topEl.textContent) return;
-  const h = grect($('#hp')), p = grect($('#pausebtn')); let b = grect(topEl); if (!b.width) { topW = 0; return; }   // ムービーで隠れている間は、出てからもう一度
-  if (!h.width || b.top >= h.bottom || h.left >= b.right) return;
-  const L = h.right + 14, R = (p.width && p.top < b.bottom ? p.left : GW) - 12; if (b.left >= L) return;
-  if (b.width > R - L) { topEl.style.fontSize = Math.max(9, parseFloat(getComputedStyle(topEl).fontSize) * (R - L - 36) / (b.width - 36)).toFixed(1) + 'px'; b = grect(topEl); }
-  const x = Math.max(L - b.left, 0); topEl.style.transform = `translateX(calc(-50% + ${x.toFixed(1)}px))`;
+// 1人用：画面の上のまん中（案内の帯 → ボスの棒 → 順番のしるし → お知らせ → 場所の名前）を、見えている物だけ上から順に積む。
+// 体力・鍵・ペソ・ポーズ・地図とぶつかる行は、空いている側へずらし、入らなければ字を縮める（2026-12-31 作者「表示が重なってるところがあった」）
+let midKey = '';
+function midFit() {
+  const boss = $('#boss'), notes = $('#notes'), cine = document.body.hasAttribute('data-cine'), toastOn = toastT > 0, bossOn = document.body.hasAttribute('data-boss'), kids = placeEl.firstElementChild;
+  if (!kids) placeEl.dataset.y = ''; const key = [topW, topEl.textContent, bossOn, boss.textContent.length, notes.childElementCount, toastOn ? toastEl.textContent : '', kids ? kids.textContent : '', cine, player.hp > 0, stEl.childElementCount, stEl.textContent.length].join('|');
+  if (key === midKey) return; midKey = key; if (cine) return;
+  const side = ['#hp .hpb', '#solo-key', '#solo-peso', '#pausebtn', '#map', '#st'].map(q => $(q)).filter(e => e && e.checkVisibility()).map(grect).filter(q => q.width > 1), g0 = grect(game), GAP = 7; let y = 0;
+  const row = (e, on, wide) => {
+    e.style.top = e.style.transform = e.style.fontSize = e.style.width = ''; if (!on) return;
+    if (y) e.style.top = Math.max(e.offsetTop, y) + 'px';
+    let b = grect(e); const mid = (g0.left + g0.right) / 2; let L = g0.left + 10, R = g0.right - 10;
+    for (const q of side) if (b.top < q.bottom + 3 && b.bottom > q.top - 3) { if ((q.left + q.right) / 2 < mid) L = Math.max(L, q.right + 10); else R = Math.min(R, q.left - 12); }
+    if (b.width > R - L) { if (wide) e.style.width = (R - L) + 'px'; else e.style.fontSize = Math.max(9, parseFloat(getComputedStyle(e).fontSize) * (R - L - 38) / (b.width - 38)).toFixed(1) + 'px'; b = grect(e); }
+    const x = Math.max(L - b.left, 0) || Math.min(R - b.right, 0); if (x) e.style.transform = `translateX(calc(-50% + ${x.toFixed(1)}px))`;
+    y = e.offsetTop + e.offsetHeight + GAP;
+  };
+  row(topEl, !!topEl.textContent); row(boss, bossOn, true); row(notes, notes.childElementCount > 0); row(toastEl, toastOn);
+  if (kids) { const at = Math.max(+placeEl.dataset.y || 0, y); placeEl.style.top = placeEl.style.transform = ''; if (at > placeEl.offsetTop) placeEl.style.top = at + 'px'; placeEl.dataset.y = at; let x = 0; for (const e of kids.children) { const b = grect(e); for (const q of side) if (b.width && (q.left + q.right) / 2 < GW / 2 && b.top < q.bottom + 2 && b.bottom > q.top - 12) x = Math.max(x, q.right + 10 - b.left); } if (x) placeEl.style.transform = `translateX(${x.toFixed(1)}px)`; }   // 出ている間は上へもどさない（とちゅうで動くと読みにくい）
 }
 function updateHud() {
   if (!player) return;
@@ -5399,7 +5411,7 @@ function updateHud() {
   const ws = slotsEl.firstChild, bs = slotsEl.lastChild, swp = player.swapT > 0, rkw = player.wt === 'rocket';
   if (ws.classList.contains('swapping') !== (swp && !rkw)) ws.classList.toggle('swapping', swp && !rkw);
   if (bs.classList.contains('swapping') !== (swp && rkw)) bs.classList.toggle('swapping', swp && rkw);
-  if (mode === 'solo') { if (topEl.textContent !== SOLO.top || topW !== GW) { topEl.textContent = SOLO.top; topW = GW; topFit(); } }   // 1人用：solo.js が決める（PenGame.solo.top）
+  if (mode === 'solo') { if (topEl.textContent !== SOLO.top || topW !== GW) { topEl.textContent = SOLO.top; topW = GW; } midFit(); }   // 1人用：solo.js が決める（PenGame.solo.top）
   else if (mode === 'practice') topEl.textContent = 'れんしゅう';
   else if (!online && rule.re) {
     // 撃破数のルール：時間と、倒れている間は復活までの秒。下の帯に点数（チーム戦はチームの合計）
@@ -7545,6 +7557,7 @@ function soloStart(run) {
   spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
   SEE.list = []; seeAdd(SOLO.root, SEE.list); seeWarm(); cullAll(SOLO.root);
+  camera.near = .16; camera.updateProjectionMatrix();   // 広い部屋なので、奥行きの細かさを上げる（遠くの重なった面がちらつかないように。終わると .1 にもどす）
   beginCam(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   return true;
@@ -7582,7 +7595,8 @@ function soloResult(r) {
 }
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
 function soloTeardown() {
-  topEl.style.transform = topEl.style.fontSize = ''; topW = 0;
+  for (const e of [topEl, toastEl, $('#boss'), $('#notes'), placeEl]) e.style.top = e.style.transform = e.style.fontSize = e.style.width = ''; topW = 0; midKey = '';
+  camera.near = .1; camera.updateProjectionMatrix();
   const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
   if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide(); PenGame.notes(null); placeEl.innerHTML = '';
@@ -8212,7 +8226,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { COOL, SOLO, save, powAgain, buffTick, RES, resTick, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { toast, bossShow, COOL, SOLO, save, powAgain, buffTick, RES, resTick, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
