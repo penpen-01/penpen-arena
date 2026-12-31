@@ -57,7 +57,7 @@ const SP = __dirname + '/out';
     for (let i = 0; i < 30; i++) { __dbg.step(1, i === 0 ? { attack: true } : null); st = Math.max(st, e.stun); }
     return { hp: +e.hp.toFixed(2), log: __log, st, dz: +(e.pos.z - z0).toFixed(2), bar: __dbg.clock - e.hitT < __dbg.FOE.bar, gauge: +PenGame.player.gauge.toFixed(2) };
   });
-  ok(r.hp === 43.4 && r.log.length === 1 && r.log[0].player && !r.log[0].front && r.st > .2 && r.dz > .1 && r.bar, '剣が当たる（HP・onHit〔うしろから〕・ひるみ・ふっとび・札を出す） ' + JSON.stringify(r));
+  ok(r.hp === 42.3 && r.log.length === 1 && r.log[0].player && !r.log[0].front && r.st > .2 && r.dz > .1 && r.bar, '剣が当たる（HP・onHit〔うしろから〕・ひるみ・ふっとび・札を出す） ' + JSON.stringify(r));
 
   // 3 続けて3回でダウン・強いふっとばしでダウン（浮く）・ダウン中は vel で動かない
   r = await ev(() => {

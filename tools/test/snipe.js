@@ -99,7 +99,7 @@ const SC = __dirname + '/out/';
   await E(() => { const me = __dbg.player, a = __dbg.fighters[1], o = me.eyePos(), d = a.pos.clone().add(new THREE.Vector3(0, .8, 0)).sub(o); me.aimY = Math.atan2(d.x, d.z); me.aimP = Math.atan2(d.y, Math.hypot(d.x, d.z)); me.swT = 0; me.swayAt = () => [0, 0]; });
   await p.keyboard.up('KeyJ'); await W(100);
   const weak = await E(() => { delete __dbg.player.swayAt; return { dmg: window.__hp - __dbg.fighters[1].hp, lv: __dbg.player.mvLv }; });
-  check('short scope is weak', weak.dmg > 10 && weak.dmg < 20 && weak.lv === 1, weak);
+  check('short scope is weak', weak.dmg > 14 && weak.dmg < 26 && weak.lv === 1, weak);
   await W(1100);
   // 7) ジャンプ撃ち：空中で撃つと下へ撃って、少し上へはねる
   await E(() => { const me = __dbg.player; me.ammo = 5; me.state = 'idle'; });

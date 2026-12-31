@@ -386,33 +386,33 @@ const WT = {
   sword: { name: '片手剣＋盾', dmg: 8, range: 2.1, arc: 80, startup: .12, active: .1, recovery: .24, kb: 2.2, lunge: 2.4, bars: [3, 3, 3, 3], act: 'guard', grd: { take: 0, sta: 2.2, min: 8, kb: .35 }, skill: 'wave', sp: 'crown',
     role: '剣と盾で、なんでもできる基本の武器。3段の連続斬り、ためて突き、武器ボタンで盾ガード（ガード中に攻撃でカウンター）' },
   onehand: { name: '片手剣', wip: true, role: '盾を持たない片手剣（作るかどうかは保留中。双剣と役割が近いため）' },
-  great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3], act: 'guard', grd: { take: .4, sta: 1.2, min: 5, kb: .5 }, skill: 'whirl', sp: 'gaia', two: true,
-    role: '両手で持つ重い剣。出は遅いが威力とふっとばしが大きく、振りかぶりの後半はひるまない。けさ斬り→横なぎ→斬り上げの3段、ためて渾身の振り下ろし（ためきると地面に衝撃波）。武器ボタンで刃の腹を前に向けてガード（ダメージを減らす）' },
+  great: { name: '大剣', dmg: 21, range: 2.7, arc: 110, startup: .4, active: .14, recovery: .52, kb: 9, lunge: 3.4, bars: [5, 1, 4, 3], act: 'guard', grd: { take: .4, sta: 1.2, min: 5, kb: .5 }, skill: 'whirl', sp: 'gaia', two: true, heavy: true,
+    role: '両手で持つ重い剣。出は遅いが威力とふっとばしが大きく、振りかぶりの後半はひるまない。けさ斬り→横なぎ→斬り上げの3段、ためて渾身の振り下ろし（ためきると地面に衝撃波）。武器ボタンで刃の腹を前に向けてガード（ダメージを減らす）。走りよる攻撃は、銃の弾では止まらない' },
   // 双剣：1回ずつは弱くて速い。spd：歩く速さの倍率、kbTake：受けたふっとばしの倍率（ふっとびに弱い）、gk：当てたときの技ゲージの倍率（当たる数が多いので）
-  dual: { name: '双剣', dmg: 4, range: 1.9, arc: 120, startup: .06, active: .06, recovery: .14, kb: 1.2, lunge: 3, bars: [2, 5, 2, 2], act: 'step', skill: 'fang', sp: 'cross', spd: 1.1, kbTake: 1.3, gk: .5,
+  dual: { name: '双剣', dmg: 4, range: 1.9, arc: 120, startup: .06, active: .06, recovery: .14, kb: 1.2, lunge: 3, bars: [2, 5, 2, 2], act: 'step', skill: 'fang', sp: 'cross', spd: 1.08, kbTake: 1.3, gk: .5,
     role: '左右の手に1本ずつ持つ、反った片刃の短い剣。1回ずつは弱いが速く、動きが軽い（ふっとびには弱い）。右→左→交差→回って2回→八の字の斬り下げの5段、ためてその場で連続斬り。武器ボタンでステップ（攻撃の途中からも出せる）。相手の攻撃が当たる直前にステップすると「見切り」で、すぐ攻撃すると斬り抜けて反撃する' },
   // 槍（2026-12-31。docs/battle.md の 3）：両手（two）。穂先で当てると強く（tip：武器の先の近く）、近すぎると弱い（SPR）。act 'sweep'：武器ボタンで はらい（近い相手と弾をはじく）
   spear: { name: '槍', dmg: 9, range: 3.2, arc: 34, startup: .16, active: .08, recovery: .26, kb: 2.4, lunge: 2.2, bars: [3, 3, 4, 2], act: 'sweep', skill: 'lance', sp: 'rain', two: true,
     role: '両手で持つ長い槍。剣より遠くから突ける。穂先で当てると強く、近すぎると弱い。突き→突き→横なぎ→踏みこみ突きの4段、ためると一直線に突進して相手をつらぬく。とても近い相手は柄で押し返す。武器ボタンの「はらい」は、槍を回して近い相手と飛んでくる弾をはじく（スタミナを使う）' },
   // ハンマー（2026-12-31）：いちばん遅く重い。リーチは短い。最後の一撃で相手を ぺちゃんこにする（FLAT 秒、動きが遅い）。act 'bat'：武器ボタンで弾を打ち返す
-  hammer: { name: 'ハンマー', dmg: 24, range: 2.3, arc: 120, startup: .46, active: .14, recovery: .6, kb: 9, lunge: 2.4, bars: [5, 1, 2, 3], act: 'bat', skill: 'blocks', sp: 'stamp', two: true, spd: .92,
-    role: '両手で持つ大きなハンマー。いちばん遅くて重い。リーチは短い。横ふり→返し→振り下ろしの3段で、最後の一撃が当たると相手は1秒「ぺちゃんこ」になって動きが遅くなる。ためるほど頭が大きくなり、目の前を広くたたきつぶす。武器ボタンの「打ち返し」は、飛んでくる弾に合わせて振ると、撃った相手へ打ち返せる' },
-  staff: { name: '魔法の杖', dmg: 8, range: 12, arc: 30, startup: .1, active: .05, recovery: .25, kb: 2, lunge: 0, bars: [4, 2, 5, 1], act: 'warp', skill: 'circle', sp: 'star', two: true, ranged: true, knead: true, chargeT: 1.9, aim: 16, cone: .5, near: 2, kbTake: 1.15,
+  hammer: { name: 'ハンマー', dmg: 24, range: 2.3, arc: 120, startup: .46, active: .14, recovery: .6, kb: 9, lunge: 2.4, bars: [5, 1, 2, 3], act: 'bat', skill: 'blocks', sp: 'stamp', two: true, heavy: true, spd: .92,
+    role: '両手で持つ大きなハンマー。いちばん遅くて重い。リーチは短い。横ふり→返し→振り下ろしの3段で、最後の一撃が当たると相手は1秒「ぺちゃんこ」になって動きが遅くなる。ためるほど頭が大きくなり、目の前を広くたたきつぶす。武器ボタンの「打ち返し」は、飛んでくる弾に合わせて振ると、撃った相手へ打ち返せる。走りよる攻撃は、銃の弾では止まらない' },
+  staff: { name: '魔法の杖', dmg: 8, range: 12, arc: 30, startup: .1, active: .05, recovery: .25, kb: 2, lunge: 0, bars: [4, 2, 5, 1], act: 'warp', skill: 'circle', sp: 'star', two: true, ranged: true, knead: true, chargeT: 1.65, aim: 16, cone: .5, near: 2.1, kbTake: 1.05,
     role: '長押しで魔法を練って飛ばす杖。練るほど大きく強い玉になり、体くらいまで育てると、はじけて まわりも巻きこむ。練らない火花は弱い。練った玉は持ったまま歩けるが、ひるむと消える。武器ボタンの「ワープ」でスティックの向きへ瞬間移動（練った玉は消えない）。近づかれると弱いので、はなれて戦う' },
   // グローブ（2026-12-18 作者と決めた。企画書「グローブの技」）：両手の大きな拳で殴る。リーチはいちばん短いが、当てると相手が長めにのけぞり（stg：ひるむ秒）、
   // ガードを早く崩す（gbk：ガードで受けたときに減るスタミナの倍率）。ためている間はひるまない（chArmor）。act 'grab'：武器ボタンでつかみ投げ（ガードしていても入る）。
   // rushFar：ロック中のダッシュ攻撃で走りよれる距離（ほかの武器は STA.rushFar。遠くの武器にやられっぱなしにならないように長い）
-  glove: { name: 'グローブ', dmg: 4, range: 1.6, arc: 100, startup: .05, active: .05, recovery: .12, kb: 1.3, lunge: 3, bars: [3, 5, 1, 2], act: 'grab', skill: 'rpunch', sp: 'giga', spd: 1.06, gk: .6, stg: .34, gbk: 1.8, chArmor: true, rushFar: 13,
+  glove: { name: 'グローブ', dmg: 4, range: 1.6, arc: 100, startup: .05, active: .05, recovery: .12, kb: 1.3, lunge: 3, bars: [3, 5, 1, 2], act: 'grab', skill: 'rpunch', sp: 'giga', spd: 1.03, gk: .55, stg: .26, gbk: 1.8, chArmor: true, rushFar: 11.5,
     role: '両手にはめる大きな拳。リーチはいちばん短いが、当てると相手が長めにのけぞり、ガードも早く崩せる。ジャブ→ストレート→フック→ボディ→連打→アッパーの6段、ためると相手のガードを崩す大ぶりのストレート（ためている間はひるまない）、ジャンプ攻撃は真下へのたたきつけ、ロック中は遠くからでも突っこんで殴る。武器ボタンでつかみ投げ（ガードしていても入る）' },
   // 銃（ブラスター）：片手で持つ光線銃。弾は本当に飛ぶ（よけられる）。act 'reload'：武器ボタンでリロード。mag 弾の数、rl リロードの秒数、
   // aim：撃つ相手をさがす距離、cone：ロックしていないとき相手のほうへ寄せる角度（ラジアン）、near：この距離より近い相手には銃でなぐる
   gun: { name: '銃', dmg: 3, range: 13, arc: 30, startup: .06, active: .05, recovery: .2, kb: 1, lunge: 0, bars: [2, 4, 5, 1], act: 'reload', skill: 'spread', sp: 'eight', mag: 15, rl: 1, aim: 15, cone: .5, near: 2.1, ranged: true,
-    role: '片手で持つ光線銃（ブラスター）。弾は本当に飛ぶので、よければ当たらない。撃ちながら歩ける（遅くなる）。押すたびに1発、3発目は強い弾。ためるとつらぬく大きな弾（ためきると当たった所で爆発）。近い相手には銃でなぐる。ダッシュ中か回避のすぐあとの攻撃でスライディング撃ち。弾は15発で、武器ボタンでリロード（空になると自動）' },
+    role: '片手で持つ光線銃（ブラスター）。弾は本当に飛ぶので、よければ当たらない。撃ちながら歩ける（遅くなる）。押すたびに1発、3発目は強い弾。ためるとつらぬく大きな弾（ためきると当たった所で爆発）。走りよってくる相手は、弾を当てると止まる（大剣とハンマーは止まらない）。近い相手には銃でなぐる。ダッシュ中か回避のすぐあとの攻撃でスライディング撃ち。弾は15発で、武器ボタンでリロード（空になると自動）' },
   sling: { name: 'パチンコ', dmg: 9, range: 12, arc: 30, startup: .1, active: .05, recovery: .3, kb: 2, lunge: 0, bars: [3, 3, 5, 2], act: 'fling', skill: 'marbles', sp: 'giga', two: true, ranged: true, chW: .45, aim: 16, cone: .5, near: 1.9, kbTake: 1.1,
     role: 'ビー玉を飛ばすパチンコ。玉は壁や床で1回はね返り、はね返った玉は威力 1.4倍で近くの相手へ向かう。続けて3発目は強い玉。長押しで引くほど速く強く、いっぱいまで引くと つらぬく。ジャンプ中は真下に撃って もう一度はね上がる。武器ボタンの「飛ぶ」で自分を玉にして飛び、壁では はね返る' },
   // スナイパー：両手で持つ長い銃（two）。scope：ためるとスコープをのぞいて自分でねらう（ロックは効かない）。chargeT：ためきりまでの秒。spd：歩く速さの倍率
   // 1発ごとにボルトで弾を込める（MOVES の bolt）。弾は飛ばない「スコープ撃ち」と、ばらける「スコープなし」の弾（BUL の s）
-  snipe: { name: 'スナイパー', dmg: 9, range: 22, arc: 20, startup: .05, active: .05, recovery: .3, kb: 3, lunge: 0, bars: [4, 1, 5, 1], act: 'reload', skill: 'trap', sp: 'sky', mag: 5, rl: 1.6, aim: 22, cone: .35, ranged: true, two: true, scope: true, chargeT: 1.5, spd: .92,
+  snipe: { name: 'スナイパー', dmg: 9, range: 22, arc: 20, startup: .05, active: .05, recovery: .3, kb: 3, lunge: 0, bars: [4, 1, 5, 1], act: 'reload', skill: 'trap', sp: 'sky', mag: 5, rl: 1.4, aim: 22, cone: .35, ranged: true, two: true, scope: true, chargeT: 1.5, spd: .92,
     role: '両手で持つ長い銃。押すたびに1発撃って、ボルトを引いて弾を込める（約0.8秒）。スコープなしの弾はばらけて威力も低い（近くの相手にも撃てる）。長押しでスコープをのぞき、攻撃の指をはなさずにすべらせて自分でねらい、はなすと撃つ（ロックは効かない。長くのぞくほど強く、ねらいもぶれにくい。のぞいている間は動けず、相手には赤い線が見える）。ダッシュ中の攻撃はうしろへ跳びながら1発。弾は5発で、武器ボタンでリロード' },
   // ロケットランチャー（宝箱武器。2026-12-17 作者と決めた）：両手で右の肩にかつぐ（two）。box：宝箱でしか手に入らない（そうびでは選べない）。
   // mag：弾の数（リロードなし。撃ちきったら元の武器へもどって消える）。noSk：ため・スキル・必殺技がない（ボタンを暗くする）。ロケットと爆風の数字は RKT
@@ -440,16 +440,16 @@ const NET_EFX = ['burn', 'slow', 'shock', 'blast', 'blind'];
 const SKILLS = {
   wave: { name: '飛ぶ斬撃', kind: 'shot', dur: .5, t: .22, snd: 'ready', use: [2.5, 10, .8], note: '剣から三日月の斬撃を飛ばす（炎はゆらめく炎の刃、氷は氷の結晶の刃）' },
   // はさみ牙（双剣）：目の前を2本ではさむように斬り、X の光がその場ではじける（飛ばない。近い相手だけ。2026-12-31 作者「斬撃を飛ばすのは片手剣だけ」）
-  fang: { name: 'はさみ牙', kind: 'fang', dur: .56, t: .2, r: 2.5, arc: 120, dmg: 13, kb: 8, snd: 'swDual', use: [0, 2.6, 1.6], note: '左右の剣で目の前をはさみ斬る。X の光がはじけて、相手をふっとばす（近い相手だけ）' },
+  fang: { name: 'はさみ牙', kind: 'fang', dur: .56, t: .2, r: 2.5, arc: 120, dmg: 10, kb: 8, snd: 'swDual', use: [0, 2.6, 1.6], note: '左右の剣で目の前をはさみ斬る。X の光がはじけて、相手をふっとばす（近い相手だけ）' },
   whirl: { name: '回転斬り', kind: 'whirl', dur: .95, t: .25, r: 3.3, arc: 360, dmg: 14, kb: 10, snd: 'swGreatR', use: [0, 3, 2], note: '大剣ごと2回まわって、まわり全体を斬る' },
   // 散弾（銃）：扇形に n 発。近いほど多く当たる。属性の効果は1回だけ決めて、相手ごとに最初の1発で出す
-  spread: { name: '散弾', kind: 'spread', dur: .55, t: .12, n: 5, ang: .36, dmg: 3.2, kb: 4, cw: .4, snd: 'ready', use: [0, 5.5, 1.4], note: '扇形に5発の弾を撃つ。近いほど多く当たり、相手をふっとばして距離を取る' },
+  spread: { name: '散弾', kind: 'spread', dur: .55, t: .12, n: 5, ang: .36, dmg: 4, kb: 4, cw: .4, snd: 'ready', use: [0, 5.5, 1.4], note: '扇形に5発の弾を撃つ。近いほど多く当たり、相手をふっとばして距離を取る' },
   // しびれ罠（スナイパー）：足元に罠を置く（1羽に1つ。life 秒で消える）。arm 秒たつと動き出し、r より近づいた相手に電気が走ってしびれさせる（属性に関係なく）
-  trap: { name: 'しびれ罠', kind: 'trap', dur: .6, t: .32, r: 1.7, dmg: 6, kb: 2, life: 12, arm: .6, snd: 'trap', use: [1.5, 6, .7], note: '足元に罠を置く。近づいた相手に電気が走り、少しのあいだしびれて動けなくなる（置けるのは1つ。12秒で消える）' },
+  trap: { name: 'しびれ罠', kind: 'trap', dur: .6, t: .32, r: 1.7, dmg: 8, kb: 2, life: 12, arm: .6, snd: 'trap', use: [1.5, 6, .7], note: '足元に罠を置く。近づいた相手に電気が走り、少しのあいだしびれて動けなくなる（置けるのは1つ。12秒で消える）' },
   // ロケットパンチ（グローブ）：左（t）・右（t2）の順に両方のグローブを飛ばす（数字は RP。1つずつ）。当たると相手を引きよせて少しのけぞらせ、グローブはもどってくる
   rpunch: { name: 'ロケットパンチ', kind: 'rpunch', dur: .72, t: .14, t2: .25, snd: 'ready', use: [2.6, 9, 1], note: '左右のグローブを順に飛ばす。当たると相手を手前へ引きよせて少しのけぞらせ、グローブはもどってくる' },
   // 槍投げ（槍）：まっすぐ飛んで、当たった相手をつらぬく（out：行きの秒・spd 速さ）。刺さって stay 秒たつと手元へもどる（back の速さ。帰りも当たる＝dmg2）。飛んでいる間は攻撃できない
-  lance: { name: '槍投げ', kind: 'lance', dur: 1.5, t: .24, spd: 24, out: .42, stay: .22, back: 27, r: .8, dmg: 10, kb: 3, dmg2: 6, kb2: 4, snd: 'swSpear', use: [2.4, 9.5, 1], note: '槍を投げて、当たった相手をつらぬく。刺さった所から手元へもどってきて、帰りも当たる' },
+  lance: { name: '槍投げ', kind: 'lance', dur: 1.5, t: .24, spd: 24, out: .42, stay: .22, back: 27, r: .8, dmg: 7.5, kb: 3, dmg2: 4, kb2: 4, snd: 'swSpear', use: [2.4, 9.5, 1], note: '槍を投げて、当たった相手をつらぬく。刺さった所から手元へもどってきて、帰りも当たる' },
   blocks: { name: '積み木打ち', kind: 'blocks', dur: 1.0, t: .2, go: .52, spd: 17, ang: .24, r: .72, dmg: 9, kb: 7.5, life: 1.3, snd: 'swHam', use: [2.2, 8.5, 1], note: '床をたたいて積み木を3つ出し、前へ打ち飛ばす。近いほど たくさん当たる' },
   circle: { name: '魔法陣', kind: 'circle', dur: .5, t: .2, r: 2.7, arc: 360, dmg: 6, kb: 9, snd: 'magic', use: [0, 14, .4], note: '足もとに8秒出る。出した時に まわりの相手を押しのけ、上にいる間は 魔法を練る速さが2倍になる' },
   marbles: { name: 'ビー玉ばらまき', kind: 'marbles', dur: .56, t: .2, r: 4.6, arc: 110, dmg: 5, kb: 3, snd: 'swStaff', use: [0, 5, .8], note: '前の床に ビー玉を12こ ばらまく（7秒）。踏んだ相手は すべって転ぶ。1回踏むと3つ なくなる' },
@@ -531,19 +531,19 @@ const MOVES = {
     ra: { dur: .4, hits: [{ t: .07, r: 1.5, arc: 100, dmg: 5, kb: 4 }], go: [[0, .14, 6]], anim: 'nRa' },
   },
   sword: {
-    a1: { dur: .4, hits: [{ t: .11, r: 2.1, arc: 120, dmg: 6, kb: 1.8 }], go: [[0, .16, 3]], next: 'a2', open: .17, anim: 'cutR' },
-    a2: { dur: .4, hits: [{ t: .11, r: 2.1, arc: 120, dmg: 6, kb: 1.8 }], go: [[0, .16, 3]], next: 'a3', open: .17, anim: 'cutL' },
-    a3: { dur: .62, hits: [{ t: .2, r: 2.4, arc: 90, dmg: 11, kb: 7.5 }], go: [[0, .24, 4.5]], anim: 'chop', hop: .35 },
+    a1: { dur: .4, hits: [{ t: .11, r: 2.1, arc: 120, dmg: 7, kb: 1.8 }], go: [[0, .16, 3]], next: 'a2', open: .17, anim: 'cutR' },
+    a2: { dur: .4, hits: [{ t: .11, r: 2.1, arc: 120, dmg: 7, kb: 1.8 }], go: [[0, .16, 3]], next: 'a3', open: .17, anim: 'cutL' },
+    a3: { dur: .62, hits: [{ t: .2, r: 2.4, arc: 90, dmg: 10, kb: 7.5 }], go: [[0, .24, 4.5]], anim: 'chop', hop: .35 },
     cs: { dur: .56, hits: [{ t: .12, r: 2.8, arc: 60, dmg: 11, kb: 4.5 }], go: [[0, .22, 9]], full: 1.75, anim: 'thrust' },
     ja: { dur: .45, hits: [{ t: .12, r: 2.1, arc: 110, dmg: 8, kb: 4 }], go: [[0, .2, 3]], anim: 'chop' },
-    ctr: { dur: .64, hits: [{ t: .1, r: 1.7, arc: 100, dmg: 5, kb: 3, shield: true }, { t: .34, r: 2.3, arc: 130, dmg: 9, kb: 6.5 }], go: [[0, .14, 5], [.26, .38, 3]], anim: 'bash' },
-    ra: { dur: .5, hits: [{ t: .08, r: 2.3, arc: 100, dmg: 9, kb: 5 }], go: [[0, .14, 7]], anim: 'thrust' },
+    ctr: { dur: .64, hits: [{ t: .1, r: 1.7, arc: 100, dmg: 4, kb: 3, shield: true }, { t: .34, r: 2.3, arc: 130, dmg: 7, kb: 6.5 }], go: [[0, .14, 5], [.26, .38, 3]], anim: 'bash' },
+    ra: { dur: .5, hits: [{ t: .08, r: 2.3, arc: 100, dmg: 8.5, kb: 5 }], go: [[0, .14, 7]], anim: 'thrust' },
   },
   // 大剣（両手持ち）：けさ斬り → 横なぎ → 斬り上げ（浮かせる）。ためは渾身の振り下ろし（ためきりで地面に衝撃波 quake）
   great: {
-    a1: { dur: 1.0, hits: [{ t: .4, r: 2.7, arc: 120, dmg: 19, kb: 6 }], go: [[0, .34, 1.2], [.34, .5, 3.2]], armor: [.12, .5], next: 'a2', open: .58, anim: 'gKesa' },
-    a2: { dur: .95, hits: [{ t: .3, r: 2.8, arc: 170, dmg: 17, kb: 6 }], go: [[0, .3, 1.6], [.3, .42, 2.6]], armor: [.08, .4], next: 'a3', open: .5, anim: 'gSweep' },
-    a3: { dur: 1.15, hits: [{ t: .42, r: 2.6, arc: 110, dmg: 25, kb: 11 }], go: [[0, .4, 1.4], [.4, .55, 3]], armor: [.1, .56], anim: 'gRise', hop: .5 },
+    a1: { dur: 1.0, hits: [{ t: .4, r: 2.7, arc: 120, dmg: 23, kb: 6 }], go: [[0, .34, 1.2], [.34, .5, 3.2]], armor: [.12, .5], next: 'a2', open: .58, anim: 'gKesa' },
+    a2: { dur: .95, hits: [{ t: .3, r: 2.8, arc: 170, dmg: 21, kb: 6 }], go: [[0, .3, 1.6], [.3, .42, 2.6]], armor: [.08, .4], next: 'a3', open: .5, anim: 'gSweep' },
+    a3: { dur: 1.15, hits: [{ t: .42, r: 2.6, arc: 110, dmg: 27, kb: 11 }], go: [[0, .4, 1.4], [.4, .55, 3]], armor: [.1, .56], anim: 'gRise', hop: .5 },
     cs: { dur: 1.0, hits: [{ t: .22, r: 3, arc: 110, dmg: 24, kb: 10 }], go: [[0, .24, 4.5]], full: 1.5, armor: [0, .3], anim: 'gSlam', quake: { r: 2.6, dmg: 12, kb: 8 } },
     ja: { dur: .62, hits: [{ t: .16, r: 2.4, arc: 110, dmg: 14, kb: 6 }], go: [[0, .18, 2.5]], anim: 'gSlam' },
     ra: { dur: .9, hits: [{ t: .2, r: 2.8, arc: 110, dmg: 18, kb: 9 }], go: [[0, .26, 5]], armor: [0, .34], anim: 'gRise' },
@@ -551,15 +551,15 @@ const MOVES = {
   // 双剣：右で斬る → 左で斬る → 両手を交差させて斬る → くるっと回って2回 → 八の字の斬り下げ（跳んで振りかぶり、着地しながら両手を外の下へ。ふっとばす）。
   // ためはその場で左右6回の連続斬りと、最後に両手で外へ斬り払う。ジャンプ攻撃は空中で回って3回。ダッシュ攻撃は走りながら左右で2回
   dual: {
-    a1: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 4, kb: 1.2, hand: 'R', fx: 'dR', cw: .4 }], go: [[0, .12, 3]], next: 'a2', open: .12, anim: 'dA1' },
-    a2: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 4, kb: 1.2, hand: 'L', fx: 'dL', cw: .4 }], go: [[0, .12, 3]], next: 'a3', open: .12, anim: 'dA2' },
-    a3: { dur: .4, hits: [{ t: .12, r: 2, arc: 110, dmg: 6, kb: 2, hand: 'B', fx: 'dX', cw: .5 }], go: [[0, .15, 3.5]], next: 'a4', open: .19, anim: 'dA3' },
-    a4: { dur: .48, hits: [{ t: .12, r: 2, arc: 360, dmg: 3, kb: 1, hand: 'B', cw: .35 }, { t: .26, r: 2, arc: 360, dmg: 3, kb: 1, hand: 'B', cw: .35 }], go: [[0, .3, 2.5]], next: 'a5', open: .3, anim: 'dA4' },
-    a5: { dur: .62, hits: [{ t: .16, r: 2.1, arc: 120, dmg: 9, kb: 8, hand: 'B', fx: 'd8' }], go: [[0, .2, 4]], anim: 'dA5', hop: .45 },
+    a1: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 3.5, kb: 1.2, hand: 'R', fx: 'dR', cw: .4 }], go: [[0, .12, 3]], next: 'a2', open: .12, anim: 'dA1' },
+    a2: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 3.5, kb: 1.2, hand: 'L', fx: 'dL', cw: .4 }], go: [[0, .12, 3]], next: 'a3', open: .12, anim: 'dA2' },
+    a3: { dur: .4, hits: [{ t: .12, r: 2, arc: 110, dmg: 4, kb: 2, hand: 'B', fx: 'dX', cw: .5 }], go: [[0, .15, 3.5]], next: 'a4', open: .19, anim: 'dA3' },
+    a4: { dur: .48, hits: [{ t: .12, r: 2, arc: 360, dmg: 2.5, kb: 1, hand: 'B', cw: .35 }, { t: .26, r: 2, arc: 360, dmg: 2.5, kb: 1, hand: 'B', cw: .35 }], go: [[0, .3, 2.5]], next: 'a5', open: .3, anim: 'dA4' },
+    a5: { dur: .62, hits: [{ t: .16, r: 2.1, arc: 120, dmg: 7.5, kb: 8, hand: 'B', fx: 'd8' }], go: [[0, .2, 4]], anim: 'dA5', hop: .45 },
     cs: { dur: .95, hits: [.1, .18, .26, .34, .42, .5].map((t, i) => ({ t, r: 2, arc: 120, dmg: 2, kb: .5, cw: .3, hand: i % 2 ? 'L' : 'R', fx: i % 2 ? 'dL' : 'dR' }))
       .concat([{ t: .66, r: 2.3, arc: 160, dmg: 6, kb: 6, hand: 'B', fx: 'dOut' }]), go: [[0, .6, 1.2]], full: 1.4, anim: 'dCs' },
     ja: { dur: .4, hits: [.07, .16, .25].map(t => ({ t, r: 1.9, arc: 360, dmg: 3, kb: 1.5, cw: .4, hand: 'B' })), go: [[0, .3, 2]], anim: 'dJa' },
-    ra: { dur: .42, hits: [{ t: .07, r: 2, arc: 120, dmg: 5, kb: 1.5, hand: 'R', fx: 'dR', cw: .5 }, { t: .19, r: 2, arc: 120, dmg: 5, kb: 3, hand: 'L', fx: 'dL', cw: .5 }], go: [[0, .24, 8]], anim: 'dRa' },
+    ra: { dur: .42, hits: [{ t: .07, r: 2, arc: 120, dmg: 3.5, kb: 1.5, hand: 'R', fx: 'dR', cw: .5 }, { t: .19, r: 2, arc: 120, dmg: 3.5, kb: 3, hand: 'L', fx: 'dL', cw: .5 }], go: [[0, .24, 8]], anim: 'dRa' },
   },
   // グローブ：左ジャブ → 右ストレート → 左フック → 右ボディ → 左右の連打（5発）→ 右アッパー（打ち上げてダウン）。hand：どちらの拳か（L・R・B 両方）。
   // stg：当たった相手がひるむ秒（なければ WT の stg）、gbk：ガードで受けたときに減るスタミナの倍率（なければ WT の gbk）、brk：ガードを一撃で崩す、up：相手を上へ打ち上げる速さ。
@@ -567,36 +567,36 @@ const MOVES = {
   // gr：つかみ投げ（武器ボタン）。grab でつかんで（ガードしていても入る）、thr で前へ投げる（つかめなかったら空ぶり）
   glove: {
     a1: { dur: .28, hits: [{ t: .07, r: 1.6, arc: 100, dmg: 3, kb: 1, hand: 'L', cw: .35 }], go: [[0, .1, 3]], next: 'a2', open: .12, anim: 'kA1' },
-    a2: { dur: .32, hits: [{ t: .09, r: 1.7, arc: 90, dmg: 4, kb: 1.4, hand: 'R', cw: .35 }], go: [[.03, .12, 4]], next: 'a3', open: .15, anim: 'kA2' },
-    a3: { dur: .36, hits: [{ t: .12, r: 1.6, arc: 140, dmg: 5, kb: 2, hand: 'L', cw: .4 }], go: [[.04, .15, 2.5]], next: 'a4', open: .18, anim: 'kA3' },
-    a4: { dur: .38, hits: [{ t: .12, r: 1.6, arc: 100, dmg: 5, kb: 1.6, hand: 'R', cw: .4, gbk: 2.6 }], go: [[.04, .15, 3.5]], next: 'a5', open: .18, anim: 'kA4' },
-    a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: 2, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
-    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 9, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
-    cs: { dur: .72, hits: [{ t: .16, r: 2.1, arc: 90, dmg: 11, kb: 8, hand: 'R', brk: 1 }], go: [[.04, .2, 11]], full: 1.5, fullR: 1.3, armor: [0, .3], anim: 'kCs' },
+    a2: { dur: .32, hits: [{ t: .09, r: 1.7, arc: 90, dmg: 3, kb: 1.4, hand: 'R', cw: .35 }], go: [[.03, .12, 4]], next: 'a3', open: .15, anim: 'kA2' },
+    a3: { dur: .36, hits: [{ t: .12, r: 1.6, arc: 140, dmg: 2.8, kb: 2, hand: 'L', cw: .4 }], go: [[.04, .15, 2.5]], next: 'a4', open: .18, anim: 'kA3' },
+    a4: { dur: .38, hits: [{ t: .12, r: 1.6, arc: 100, dmg: 2.8, kb: 1.6, hand: 'R', cw: .4, gbk: 2.6 }], go: [[.04, .15, 3.5]], next: 'a5', open: .18, anim: 'kA4' },
+    a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: 1, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
+    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 8, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
+    cs: { dur: .72, hits: [{ t: .16, r: 2.1, arc: 90, dmg: 10, kb: 8, hand: 'R', brk: 1 }], go: [[.04, .2, 11]], full: 1.5, fullR: 1.3, armor: [0, .3], anim: 'kCs' },
     ja: { dur: .6, fall: 16, hits: [{ t: .1, land: 1, r: 1.9, arc: 360, dmg: 7, kb: 7.5, hand: 'B' }], anim: 'kJa' },
-    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 7, kb: 5, hand: 'R', stg: .45 }], go: [[0, .2, 10]], anim: 'kRa' },
+    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
     gr: { dur: .92, hits: [{ t: .14, grab: 1, r: 1.5, arc: 80, dmg: 2 }, { t: .62, thr: 1, dmg: 10, kb: 13, up: 6 }], go: [[0, .12, 4]], anim: 'kGr' },
   },
   // 銃（ブラスター）：当たりに shot があると、その時刻に弾を撃つ（BUL の種類。r はねらう距離）。nf：受けた相手がひるまない（ふつうの弾）、down：下へ撃つ角度
   // walk：撃ちながら歩ける速さの倍率、am：使う弾の数（なければ1発ごとに1）、slide：[始め, 終わり, 速さ] 走っていた向きへすべる。mel は近い相手を銃でなぐる
   gun: {
     // 1発ずつの間は0.3秒あける（2026-12-16 作者「最速だと速すぎて、1発目が当たらなくても3発すぐ決まる」）
-    a1: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 3, kb: 1.2, cw: .34, nf: 1 }], next: 'a2', open: .3, walk: .55, anim: 'bShot' },
-    a2: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 3, kb: 1.2, cw: .34, nf: 1 }], next: 'a3', open: .3, walk: .55, anim: 'bShot' },
-    a3: { dur: .5, hits: [{ t: .1, r: 13, shot: 'h', dmg: 6, kb: 4.5 }], go: [[.1, .22, -3.5]], walk: .3, anim: 'bShot3' },
-    cs: { dur: .6, hits: [{ t: .08, r: 15, shot: 'c', dmg: 11, kb: 5 }], go: [[.08, .28, -6]], am: 3, anim: 'bCs' },
-    ja: { dur: .44, hits: [{ t: .06, r: 12, shot: 'n', dmg: 3, kb: 1.5, cw: .5, down: .45 }, { t: .2, r: 12, shot: 'n', dmg: 3, kb: 1.5, cw: .5, down: .45 }], go: [[0, .3, 1.5]], anim: 'bJa' },
-    ra: { dur: .6, hits: [{ t: .14, r: 13, shot: 'n', dmg: 4, kb: 2, cw: .5 }, { t: .3, r: 13, shot: 'n', dmg: 4, kb: 2, cw: .5 }], slide: [0, .5, 13], anim: 'bRa' },
+    a1: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 5.5, kb: 1.2, cw: .34, nf: 1 }], next: 'a2', open: .3, walk: .55, anim: 'bShot' },
+    a2: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 5.5, kb: 1.2, cw: .34, nf: 1 }], next: 'a3', open: .3, walk: .55, anim: 'bShot' },
+    a3: { dur: .5, hits: [{ t: .1, r: 13, shot: 'h', dmg: 10, kb: 4.5 }], go: [[.1, .22, -3.5]], walk: .3, anim: 'bShot3' },
+    cs: { dur: .6, hits: [{ t: .08, r: 15, shot: 'c', dmg: 16, kb: 7.5 }], go: [[.08, .28, -6]], am: 3, anim: 'bCs' },
+    ja: { dur: .44, hits: [{ t: .06, r: 12, shot: 'n', dmg: 4, kb: 1.5, cw: .5, down: .45 }, { t: .2, r: 12, shot: 'n', dmg: 4, kb: 1.5, cw: .5, down: .45 }], go: [[0, .3, 1.5]], anim: 'bJa' },
+    ra: { dur: .6, hits: [{ t: .14, r: 13, shot: 'n', dmg: 4.5, kb: 2, cw: .5 }, { t: .3, r: 13, shot: 'n', dmg: 4.5, kb: 2, cw: .5 }], slide: [0, .5, 13], anim: 'bRa' },
     mel: { dur: .48, hits: [{ t: .14, r: 1.9, arc: 120, dmg: 5, kb: 7.5 }], go: [[0, .14, 3]], anim: 'bMel' },
   },
   // スナイパー：1発ごとにボルトを引いて弾を込める（bolt：[引く, 戻す] の時刻。この間は次を撃てない）。なぐる技はない（2026-12-17 作者と決めた）
   // spr：スコープなしの弾のばらけ（ラジアン）、kick：空中で撃つと上へはねる速さ、jump：技の始めに跳ぶ速さ
   // snipe：スコープ撃ち（ため）。弾は飛ばず、ねらった線の上の最初の相手に当たる（壁で止まる）。dmg〜dmgF・kb〜kbF を、のぞいた長さ（WT の chargeT でためきり）で決める
   snipe: {
-    a1: { dur: .95, hits: [{ t: .05, r: 22, shot: 's', dmg: 6, kb: 3, cw: .6, spr: .16 }], go: [[.05, .16, -2.5]], walk: .5, bolt: [.34, .72], anim: 'sHip' },
-    cs: { dur: .95, hits: [{ t: .02, r: 34, snipe: true, dmg: 12, dmgF: 30, kb: 4, kbF: 10 }], go: [[.02, .16, -3]], bolt: [.36, .74], anim: 'sScope' },
+    a1: { dur: .95, hits: [{ t: .05, r: 22, shot: 's', dmg: 10, kb: 3, cw: .6, spr: .16 }], go: [[.05, .16, -2.5]], walk: .5, bolt: [.34, .72], anim: 'sHip' },
+    cs: { dur: .95, hits: [{ t: .02, r: 34, snipe: true, dmg: 17, dmgF: 36, kb: 4, kbF: 10 }], go: [[.02, .16, -3]], bolt: [.36, .74], anim: 'sScope' },
     ja: { dur: .62, hits: [{ t: .07, r: 18, shot: 's', dmg: 5, kb: 3, cw: .6, down: .55, spr: .14, kick: 4.5 }], go: [[.07, .3, -4.5]], anim: 'sJa' },
-    ra: { dur: .8, hits: [{ t: .16, r: 22, shot: 's', dmg: 6, kb: 3, cw: .6, spr: .13 }], go: [[0, .34, -10]], jump: 5.5, bolt: [.46, .74], anim: 'sBack' },
+    ra: { dur: .8, hits: [{ t: .16, r: 22, shot: 's', dmg: 10, kb: 3, cw: .6, spr: .13 }], go: [[0, .34, -10]], jump: 5.5, bolt: [.46, .74], anim: 'sBack' },
   },
   // ロケットランチャー：押すたびに1発（rkt：ロケットを撃つ。威力と爆風は RKT）。撃つと反動でうしろへ下がる。次まで約1秒。
   // ダッシュ中の攻撃もふつうの1発（a1）。空中では ななめ下へ（down）撃って、反動で少し上へはねる（kick）
@@ -617,7 +617,7 @@ const STA = { max: 100, dodge: 22, rush: [8, 22], rushFar: 10, dash: 22, regen: 
 // mk 見切りのあとで反撃できる時間、far 反撃で斬り抜けに行ける距離
 // ぺちゃんこ（ハンマー。2026-12-31）：sec 秒の間、体が平らになって動きが遅い（slow 倍）。stun は始めに動けない秒
 const FLAT = { sec: 1, slow: .42, stun: .4 };
-const STEP = { sta: 12, dur: .22, v: 15, win: .2, cd: .2, mk: 1, far: 7 };
+const STEP = { sta: 15, dur: .22, v: 15, win: .2, cd: .2, mk: 1, far: 7 };
 // 技ゲージはストック制：gauge は「たまったストックの数」（0〜3。小数はたまりかけの1本）。スキル＝1つ、必殺技＝3つ（3つのときスキルを長押し）
 // time：1秒でたまる量、hit：攻撃を当てた1体ごと、hurt：攻撃を受けた、block：ガードで止めた（1本＝1）
 const GAUGE = { stock: 3, start: 1.15, skill: 1, special: 3, time: .07, hit: .14, hurt: .085, block: .11 };
@@ -2848,7 +2848,7 @@ class Fighter {
       // ロックオン中のダッシュ攻撃：相手の近くまで走って、着いたら攻撃
       const o = this.rushTo, M = this.mvD('ra');
       const d = o && o.alive ? o.pos.clone().sub(this.pos).setY(0) : null;
-      const rv = WT[this.wt].rushFar ? 17 : 15;   // グローブは遠くから速く走りよる
+      const rv = WT[this.wt].rushFar ? 16 : 15;   // グローブは遠くから速く走りよる
       if (!d || this.st > (WT[this.wt].rushFar ? WT[this.wt].rushFar / rv + .1 : .7) || d.length() - xr(o) <= M.hits[0].r * .7 + .3) { this.inAim = d; this.startMove('ra', this.rushLv || 1); this.rushLv = 0; }
       else { this.faceTo(d, 20, dt); this.vel.copy(d.setLength(rv)); if (Math.random() < .6) puff(this.pos, 0xe8d2ad, 1); }
     } else if (this.state === 'skill') {
@@ -3399,7 +3399,7 @@ class Fighter {
         this.combo = 0; const dir = kbv && kbv.lengthSq() > 1e-4 ? kbv.clone() : (src ? this.pos.clone().sub(src.pos).setY(0) : V3(0, 0, 1));
         this.kb.copy(dir.setLength(Math.max(big ? kbv.length() : 0, 9 * tk.kt) * kt)); this.vy = 5.5;   // tk.kt：ダウンのときの いちばん小さいふっとび（9）も、ダイバーはへる
         this.state = 'stun'; this.st = 0; this.stunDur = .6; this.iT = 1.0;
-      } else if (!armor && !nf) { if (kbv) { if (x && x.pull) this.kb.copy(kbv); else this.kb.addScaledVector(kbv, kt); } this.state = 'stun'; this.st = 0; this.stunDur = x && x.stg ? x.stg : .22; }
+      } else if (!armor && (!nf || (this.state === 'rush' && this.rushLv !== 3 && !WT[this.wt].heavy))) { if (kbv) { if (x && x.pull) this.kb.copy(kbv); else this.kb.addScaledVector(kbv, kt); } this.stunDur = x && x.stg ? x.stg : nf ? .34 : .22; this.state = 'stun'; this.st = 0; }   // nf（ひるまない弾）でも、走りよってくる相手（ダッシュ攻撃）は止まる。大剣とハンマー（heavy）は止まらない
       else if (kbv) this.kb.add(kbv.multiplyScalar(.3));
       if (x && x.up && !armor) { this.vy = Math.max(this.vy, x.up); this.ground = false; }   // 打ち上げ（アッパー）
       // 雷：少しの間しびれて動けない
@@ -4268,7 +4268,7 @@ function shoot(f, h) {
 // ---------- グローブ：ロケットパンチ ----------
 // 右のグローブが前へ飛び（spd・out 秒）、当たるか飛びきるか壁に当たると、手へもどる（back の速さ）。飛んでいる間は手のグローブを隠す。
 // 当たった相手は stg 秒のけぞって、near の距離まで手前へ引きよせられる（ダウンしない）。ダメージは撃った本人の端末だけが決める
-const RP = { spd: 21, out: .4, back: 24, r: .8, dmg: 5, stg: .55, near: 1.5 };
+const RP = { spd: 21, out: .4, back: 24, r: .8, dmg: 4.5, stg: .46, near: 1.5 };
 GD.reg('rp', RP);
 // h：どちらの手か（'L' 左・'R' 右）。左を SKILLS の t、右を t2 で撃つ
 function rocketPunch(f, h = 'L') {
@@ -7037,7 +7037,7 @@ function onEvent(e) {
   const f = byId(e.f);
   if (e.k === 'hit') {
     const o = byId(e.to);
-    if (o && o.owned) o.hurt(clamp(+e.d || 0, 0, 40), byId(e.by), false, e.kb ? V3(+e.kb[0] || 0, 0, +e.kb[1] || 0) : null, NET_EFX.includes(e.e) ? e.e : null, e.w ? clamp(+e.w || 1, .01, 1) : 1, !!e.nf, netX(e.x));
+    if (o && o.owned) o.hurt(clamp(+e.d || 0, 0, 60), byId(e.by), false, e.kb ? V3(+e.kb[0] || 0, 0, +e.kb[1] || 0) : null, NET_EFX.includes(e.e) ? e.e : null, e.w ? clamp(+e.w || 1, .01, 1) : 1, !!e.nf, netX(e.x));
   } else if (e.k === 'shot') { if (f && !f.owned && f.alive) shoot(f, e.h === 'R' ? 'R' : 'L'); }
   else if (e.k === 'bul' || e.k === 'sg') {
     // 銃の弾・散弾：見た目だけ出す（当たりは撃った本人の端末が決める）

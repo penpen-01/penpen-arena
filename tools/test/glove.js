@@ -46,7 +46,7 @@ const SC = __dirname + '/out/';
     return [r, Math.round(o.max - o.hp), o.stunDur];
   });
   const st1 = await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; o.state = 'idle'; o.combo = 0; o.iT = 0; o.pos.set(0, 0, 12.8); me.moveHit(me.mvD('a1'), me.mvD('a1').hits[0]); return o.stunDur; });
-  check('glove hits chain + uppercut', ch[0].length === 10 && ch[0].slice(0, 9).every(x => x === 'stun') && /^stun!/.test(ch[0][9]) && ch[0][9].includes('^') && st1 === .34, [ch, st1]);
+  check('glove hits chain + uppercut', ch[0].length === 10 && ch[0].slice(0, 9).every(x => x === 'stun') && /^stun!/.test(ch[0][9]) && ch[0][9].includes('^') && st1 === .26, [ch, st1]);
 
   // 3) ガード崩し：同じダメージでも剣よりスタミナを多く減らす（1.8倍）。ためうち（brk）はガードを一撃で崩す
   await set(1.2, 0); await W(60);
@@ -125,7 +125,7 @@ const SC = __dirname + '/out/';
   await p.screenshot({ path: SC + 'gl-rp.png' });
   await p.waitForFunction(() => !__dbg.projs.some(q => q.fist), null, { timeout: 30000, polling: 16 });
   const rp3 = [await lost(), await E(() => [Math.round(__dbg.fighters[1].pos.distanceTo(__dbg.player.pos) * 10) / 10, __dbg.player.p.wpn.visible, __dbg.player.p.off.visible]), await E(() => { clearInterval(window.__fiv); return window.__fo; })];
-  check('glove rocket punch (both fists, facing, pull + return)', rp1[0] === 'skill' && rp1[1] < 1 && !rp2[0] && !rp2[1] && rp3[0] >= 10 && rp3[1][0] < 4 && rp3[1][1] && rp3[1][2]
+  check('glove rocket punch (both fists, facing, pull + return)', rp1[0] === 'skill' && rp1[1] < 1 && !rp2[0] && !rp2[1] && rp3[0] >= 9.5 && rp3[1][0] < 4 && rp3[1][1] && rp3[1][2]
     && rp3[2].length === 2 && rp3[2][0][0] === 'L' && rp3[2][1][0] === 'R' && rp3[2].every(x => x[1] > .95 && x[2] > .9), [rp1, rp2, rp3]);
   await W(500);
 

@@ -3,14 +3,14 @@
 // input(f, dt) が毎コマ、人の操作と同じ形（move・attack・charge・guard・step・dodge・skill・special・dash・jump・item・swap・face）を返す
 window.CpuKit = K => {
   const { V3, rnd, pick, clamp, WT, MOVES, STA, STEP, GAUGE, RKT, GIM, SPK, ARMS, ally, projs, fence } = K, hyp = Math.hypot;
-  // gap：1回攻めてから次まで（秒）・chain：連続攻撃を何段まで（from〜to）・read：相手の攻撃に反応する確率・bul：飛んでくる弾に反応する確率・pun：すきに反撃する確率・whiff：空ぶりでも次の段を出す確率
+  // gap：1回攻めてから次まで（秒）・chain：連続攻撃を、その武器の段数の何割まで続けるか（from〜to）・read：相手の攻撃に反応する確率・bul：飛んでくる弾に反応する確率・pun：すきに反撃する確率・whiff：空ぶりでも次の段を出す確率
   // near：間合いの上手さ（0 近づくだけ・1 武器に合わせる・2 相手の苦手な距離）・sk：スキルを出す早さ（1秒あたり）・sp：必殺技（0 使わない・1 適当・2 ねらって・3 相手のかまえも止める）
   // aim：ねらいの正確さ（Fighter の skill）・slow：必殺技の印から逃げ始めるまでの秒・brk：ガードされたら 崩す技に変える・walk：歩く速さ・rush：遠くから走りよる早さ（1秒あたり）
   const LV = [
-    { id: 'weak', name: '弱い', about: 'はじめての人に', gap: [1.3, 2.5], chain: [1, 2], read: .06, bul: .04, pun: 0, whiff: .5, near: 0, sk: .25, sp: 0, aim: .12, slow: .7, brk: 0, walk: .72, rush: .15, chg: .12, item: .2 },
-    { id: 'mid', name: '普通', about: 'ほどほど', gap: [.55, 1.35], chain: [1, 3], read: .36, bul: .25, pun: .22, whiff: .6, near: .5, sk: .8, sp: 1, aim: .5, slow: .3, brk: .2, walk: 1, rush: .5, chg: .16, item: .5 },
-    { id: 'hard', name: '強い', about: 'よく守って反撃', gap: [.22, .75], chain: [3, 9], read: .66, bul: .45, pun: .7, whiff: .5, near: 1, sk: 1.4, sp: 2, aim: .8, slow: .1, brk: .55, walk: 1, rush: 1.1, chg: .2, item: 1 },
-    { id: 'max', name: '最強', about: 'すきをのがさない', gap: [.1, .4], chain: [9, 9], read: .84, bul: .62, pun: .95, whiff: .15, near: 2, sk: 1.8, sp: 3, aim: 1, slow: 0, brk: 1, walk: 1, rush: 1.6, chg: .2, item: 1 },
+    { id: 'weak', name: '弱い', about: 'はじめての人に', gap: [1.3, 2.5], chain: [.2, .5], read: .06, bul: .04, pun: 0, whiff: .5, near: 0, sk: .25, sp: 0, aim: .12, slow: .7, brk: 0, walk: .72, rush: .15, chg: .12, item: .2 },
+    { id: 'mid', name: '普通', about: 'ほどほど', gap: [.55, 1.35], chain: [.4, 1], read: .36, bul: .25, pun: .22, whiff: .6, near: .5, sk: .8, sp: 1, aim: .5, slow: .3, brk: .2, walk: 1, rush: .5, chg: .16, item: .5 },
+    { id: 'hard', name: '強い', about: 'よく守って反撃', gap: [.22, .75], chain: [.8, 1.2], read: .66, bul: .45, pun: .7, whiff: .5, near: 1, sk: 1.4, sp: 2, aim: .8, slow: .1, brk: .55, walk: 1, rush: 1.1, chg: .2, item: 1 },
+    { id: 'max', name: '最強', about: 'すきをのがさない', gap: [.1, .4], chain: [1.2, 1.2], read: .84, bul: .62, pun: .95, whiff: .15, near: 2, sk: 1.8, sp: 3, aim: 1, slow: 0, brk: 1, walk: 1, rush: 1.6, chg: .2, item: 1 },
   ];
   const lvOf = f => LV[clamp(f.lv === undefined ? 1 : f.lv | 0, 0, 3)];
   const rate = (r, dt) => Math.random() < r * dt;
@@ -42,10 +42,18 @@ window.CpuKit = K => {
   }
   function bullet(f, win) {
     for (const pr of projs) {
-      if (!(pr.bk || pr.orb || pr.mb || pr.wv) || pr.owner === f || pr.dead || ally(pr.owner, f) || !pr.g) continue;
+      if (!(pr.bk || pr.mb || pr.wv) || pr.owner === f || pr.dead || ally(pr.owner, f) || !pr.g) continue;
       const rx = f.pos.x - pr.g.position.x, rz = f.pos.z - pr.g.position.z, vx = pr.vel.x, vz = pr.vel.z, vv = vx * vx + vz * vz; if (vv < 1) continue;
       const tt = (rx * vx + rz * vz) / vv; if (tt < 0 || tt > win) continue; if (hyp(rx - vx * tt, rz - vz * tt) > (pr.r || .3) + .3) continue;
       if (!pr.aiId) pr.aiId = Math.random(); return { pr, eta: tt };
+    }
+    return null;
+  }
+  // ゆっくり飛んでくる大きい玉（杖の2段・3段）：早めに横へ走ればよけられる。よける向きを返す
+  function bigOrb(f) {
+    for (const pr of projs) {
+      if (pr.bk !== 'orb' || pr.lv < 2 || pr.owner === f || pr.dead || ally(pr.owner, f) || !pr.g) continue; const rx = f.pos.x - pr.g.position.x, rz = f.pos.z - pr.g.position.z, v = hyp(pr.vel.x, pr.vel.z); if (v < 1) continue;
+      const ux = pr.vel.x / v, uz = pr.vel.z / v, al = rx * ux + rz * uz, sd = rx * uz - rz * ux, w = pr.lv > 2 ? 2.3 : 1.2; if (al < 0 || al > v * .95 || Math.abs(sd) > w) continue; if (!pr.aiId) pr.aiId = Math.random(); const k = sd < 0 ? -1 : 1; return { pr, eta: al / v, x: uz * k, z: -ux * k };
     }
     return null;
   }
@@ -84,7 +92,8 @@ window.CpuKit = K => {
       inp.move = { x: e.x, z: e.z }; inp.dash = f.sta > 30; if (f.sta > 20 && f.state !== 'attack' && rate(1 + 9 * lv.aim, dt)) inp.dodge = true; if (f.state === 'charge') inp.dodge = f.sta > 20; return inp;
     }
     // ---- 技の途中 ----
-    if (f.state === 'charge') { if (W.knead) knead(q); else { go(L > 6 ? .6 : 0, .8); const th = threat(f, hostile); if (th && th.eta < .22 && !W.chArmor && once(ai, 'c' + th.key, lv.read * .8) && f.sta > STA.dodge) inp.dodge = true; } inp.charge = (ai.chargeT -= dt) > 0; return inp; }
+    if (f.state === 'charge') { const ru = W.ranged && threat(f, hostile); if (ru && ru.o.state === 'rush' && ru.eta > .12 && (!W.knead || ARMS.orbLv(f) > 0) && once(ai, 'h' + ru.key, readP(q, ru))) ai.chargeT = 0;   // 走りよってくる相手：持っている玉を撃って止める
+      if (W.knead) knead(q); else { go(L > 6 ? .6 : 0, .8); const th = threat(f, hostile); if (th && th.eta < .22 && !W.chArmor && once(ai, 'c' + th.key, lv.read * .8) && f.sta > STA.dodge) inp.dodge = true; } inp.charge = (ai.chargeT -= dt) > 0; return inp; }
     if (f.state === 'attack' || f.state === 'rush') { chain(q); return inp; }
     if (f.state === 'skill' || f.state === 'special') { go(mel ? .8 : -.4, .6); return inp; }
 
@@ -105,7 +114,7 @@ window.CpuKit = K => {
     const { f, ai, lv, inp, dt, t, L, s, W, go } = q, R = reach(f), tR = reach(t), mel = R > 0, ready = ai.wait <= .12 || q.gap > .1 || q.stop;
     if (rate(.35, dt)) ai.strafe *= -1;
     let D, st = .55;   // D：いたい距離・st：横歩きの強さ
-    if (!mel) D = W.scope ? 13 : f.wt === 'rocket' ? 7 : f.wt === 'staff' ? 8.5 : f.wt === 'sling' ? 7.5 : 7;
+    if (!mel) D = W.scope ? 13 : f.wt === 'rocket' ? 7 : f.wt === 'staff' ? 8.5 : f.wt === 'sling' ? 7.5 : tR || lv.near < 1 ? 7 : 4.6;   // 銃：相手も遠い武器なら、ふところへ入って撃つ（散弾・すべり撃ちが強い）
     else if (lv.near === 0) D = R * .85;
     else if (ready || !tR) D = lv.near === 2 && f.wt !== 'spear' && t.wt === 'spear' ? 1.2 : f.wt === 'spear' ? R * .82 : R * .8;   // 攻める時・相手が遠い武器：自分の届く所へ。最強は、槍の相手には ふところへ
     else D = lv.near === .5 ? R + .3 : clamp(tR + (lv.near === 2 ? .75 : .95), R * .8, 4.6);   // 待つ時：相手の届かない所で横へ歩く
@@ -125,11 +134,13 @@ window.CpuKit = K => {
 
   // ===== 攻め =====
   // 技を出す：何段つなぐかを決める
-  function start(q, how) { const { f, ai, lv, inp } = q; ai.chain = Math.round(rnd(lv.chain[0], lv.chain[1])) - 1; ai.wait = rnd(lv.gap[0], lv.gap[1]) / (f.agg || 1); ai.press = -1; if (how) inp[how] = true; else inp.attack = true; }
+  const LEN = {}, lenOf = wt => LEN[wt] || (LEN[wt] = (() => { let n = 1, k = 'a1'; const S = new Set([k]); while (MOVES[wt] && MOVES[wt][k] && (k = MOVES[wt][k].next) && !S.has(k)) { S.add(k); n++; } return wt === 'none' ? 6 : n; })());   // 連続攻撃の段数（素手は2段のくり返し）
+  function start(q, how) { const { f, ai, lv, inp } = q; ai.chain = Math.max(1, Math.round(rnd(lv.chain[0], lv.chain[1]) * lenOf(f.wt))) - 1; ai.wait = rnd(lv.gap[0], lv.gap[1]) / (f.agg || 1); ai.press = -1; if (how) inp[how] = true; else inp.attack = true; }
   function charge(q, sec) { start(q, 'charge'); q.ai.chargeT = sec; }
   // 連続攻撃の途中：当たっていたら次の段。ガードされたら（うでがよければ）止めて、崩す技に変える
   function chain(q) {
     const { f, ai, lv, inp, t, L } = q; if (f.state !== 'attack') return; const M = f.mvD();
+    if (ai.chain > 0) { const o = bigOrb(f); if (o && once(ai, 'o' + o.pr.aiId, lv.bul * 1.3)) ai.chain = 0; }   // 大きい玉が来る：続けて攻撃せずに よける
     if (f.act === 'step') return; const th = q.act === 'step' ? threat(f, q.hostile) : null; if (th && th.eta < STEP.win * .8 && f.sta > STEP.sta && once(ai, 'a' + th.key, readP(q, th) * .6)) { inp.step = true; inp.move = { x: q.s.x, z: q.s.z }; return; }   // 双剣：攻撃の途中からもステップ
     if (!M.next || ai.chain <= 0 || ai.press === f.atkId || f.st < M.open - .07 || f.hitI < 1) return; ai.press = f.atkId;
     const shot = M.hits[0].shot || M.hits[0].mb, hit = shot || (f.touched && f.touched.includes(t)), G = t.state === 'guard' && f.touched && f.touched.includes(t);
@@ -221,13 +232,14 @@ window.CpuKit = K => {
 
   // ===== 守り =====
   // 反応できる確率：出の速い技ほど低い。双剣のステップは当たる直前に合わせるので むずかしい
-  const readP = (q, th) => q.lv.read * (.35 + .65 * Math.min(1, th.slow / .3)) * (q.act === 'step' ? .62 + .1 * q.lv.near : 1);
+  const readP = (q, th) => q.lv.read * (.35 + .65 * Math.min(1, th.slow / .3)) * (q.act === 'step' ? .62 + .1 * q.lv.near : q.act === 'guard' && q.lv.near < 1 && q.lv.near > 0 ? 1.7 : 1);   // ガードは構えておくだけなので、普通のCPUでも使いやすい
   // 相手の攻撃・弾に反応する。出の速い技ほど反応しにくい（人と同じ）。技ごとに1回だけ決める
   function defend(q) {
     const { f, ai, lv, inp, t, L, n, s, act, W } = q; if (f.state !== 'idle' || f.dodgeCd > .1) return false;
     const th = threat(f, q.hostile);
     if (th) {
       if (!once(ai, th.key, readP(q, th))) return false; const o = th.o, ox = o.pos.x - f.pos.x, oz = o.pos.z - f.pos.z, l = hyp(ox, oz) || 1, u = { x: ox / l, z: oz / l }, side = { x: -u.z * ai.strafe, z: u.x * ai.strafe };
+      if (o.state === 'rush' && W.ranged && th.L > 3.4 && th.eta > .16 && !(W.mag && f.ammo <= 0)) { inp.attack = true; inp.face = o; return true; }   // 走りよってくる相手は、弾を当てると止まる
       if (o.state === 'rush' && th.eta > .17 && act !== 'guard') { inp.move = { x: side.x - u.x * .5, z: side.z - u.z * .5 }; return true; }   // 走りよってくる：早くよけると追いつかれるので、直前まで待つ
       if (o.state !== 'rush' && th.L > th.r - .35 && lv.near >= 1 && th.eta > .06) { inp.move = { x: -u.x, z: -u.z }; return true; }   // ぎりぎり届く所：うしろへ下がって空ぶりさせる
       const arm = f.mvD('a1').armor; if (arm && lv.near >= 1 && th.eta > arm[0] && th.eta < arm[1] - .04 && f.hp > 30 && th.L < reach(f) + .3 && once(ai, 'v' + th.key, .45)) { start(q); return true; }   // 大剣・ハンマー：ふんばって相打ちに勝つ
@@ -238,8 +250,9 @@ window.CpuKit = K => {
       if (f.sta > STA.dodge) { if (th.eta > .2) { inp.move = side; return true; } inp.dodge = true; const k = melee(f) && lv.near >= 1 ? .45 : -.5; inp.move = { x: side.x + u.x * k, z: side.z + u.z * k }; ai.wait = Math.min(ai.wait, .15); return true; }   // 近い武器の強いCPUは、相手の横うしろへ回りこむ
       return false;
     }
-    const b = bullet(f, act === 'bat' ? .16 : act === 'step' ? .16 : .3); if (b && once(ai, 'b' + b.pr.aiId, lv.bul)) {
-      if (act === 'bat' && f.sta > 16) { inp.step = true; return true; } if (act === 'sweep' && f.sta > 24 && b.eta < .2) { inp.step = true; return true; } if (act === 'guard' && f.sta > 26) { inp.guard = true; ai.guardT = rnd(.25, .5); return true; }
+    const O = bigOrb(f); if (O && once(ai, 'o' + O.pr.aiId, lv.bul * 1.3)) { if (act === 'bat' && O.eta < .22 && f.sta > 16) { inp.step = true; return true; } inp.move = { x: O.x, z: O.z }; inp.dash = f.sta > 30; if (O.eta < .22 && f.sta > STA.dodge && once(ai, 'O' + O.pr.aiId, .6)) inp.dodge = true; return true; }
+    const b = bullet(f, act === 'bat' ? .16 : act === 'step' ? .16 : .3); if (b && once(ai, 'b' + b.pr.aiId, lv.bul * (act === 'bat' ? 1.4 : 1))) {
+      if (act === 'bat' && f.sta > 16) { inp.step = true; return true; } if (act === 'sweep' && f.sta > 24 && b.eta < .2) { inp.step = true; return true; } if (act === 'guard' && f.sta > 26 && W.grd.take === 0) { inp.guard = true; ai.guardT = rnd(.25, .5); return true; }
       if (act === 'step' && f.sta > STEP.sta) { inp.step = true; inp.move = s; return true; } if (f.sta > STA.dodge && b.eta < .2) { inp.dodge = true; inp.move = { x: s.x + n.x * (melee(f) ? .6 : 0), z: s.z + n.z * (melee(f) ? .6 : 0) }; return true; } inp.move = s; return true;
     }
     // スナイパーの赤い線にねらわれている：うでがよければ横へよける（長くねらうほど危ない）

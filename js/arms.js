@@ -8,38 +8,38 @@
 window.ARMS_MOVES = {
   // 槍：突き → 突き → 横なぎ → 踏みこみ突き。ため：一直線に突進してつらぬく。mel：近い相手を柄で押し返す。sw：はらい（武器ボタン）。ja：真下へ突き刺す
   spear: {
-    a1: { dur: .46, hits: [{ t: .15, r: 3.2, arc: 34, dmg: 7.5, kb: 1.8 }], go: [[.06, .18, 3]], next: 'a2', open: .24, anim: 'spA1' },
-    a2: { dur: .46, hits: [{ t: .14, r: 3.2, arc: 34, dmg: 7.5, kb: 1.8 }], go: [[.05, .17, 3]], next: 'a3', open: .24, anim: 'spA2' },
+    a1: { dur: .46, hits: [{ t: .15, r: 3.2, arc: 34, dmg: 6.5, kb: 1.8 }], go: [[.06, .18, 3]], next: 'a2', open: .24, anim: 'spA1' },
+    a2: { dur: .46, hits: [{ t: .14, r: 3.2, arc: 34, dmg: 6.5, kb: 1.8 }], go: [[.05, .17, 3]], next: 'a3', open: .24, anim: 'spA2' },
     a3: { dur: .62, hits: [{ t: .22, r: 2.9, arc: 170, dmg: 8, kb: 3 }], go: [[.08, .24, 2.4]], next: 'a4', open: .36, anim: 'spA3' },
     a4: { dur: .84, hits: [{ t: .3, r: 3.5, arc: 36, dmg: 13, kb: 8.5 }], go: [[0, .14, -1.6], [.2, .36, 10]], anim: 'spA4' },
-    cs: { dur: .86, hits: [{ t: .14, r: 2.7, arc: 60, dmg: 14, kb: 6, thru: .3 }], go: [[.1, .44, 13]], full: 1.65, anim: 'spCs' },
+    cs: { dur: .86, hits: [{ t: .14, r: 2.7, arc: 60, dmg: 14, kb: 6, thru: .3 }], go: [[.1, .44, 13]], full: 1.5, anim: 'spCs' },
     ja: { dur: .74, fall: 17, hits: [{ t: .1, land: 1, r: 1.7, arc: 360, dmg: 11, kb: 4.5 }], anim: 'spJa' },
-    ra: { dur: .62, hits: [{ t: .1, r: 2.7, arc: 60, dmg: 11, kb: 4.5, thru: .22 }], go: [[0, .34, 13]], anim: 'spRa' },
+    ra: { dur: .62, hits: [{ t: .1, r: 2.7, arc: 60, dmg: 9, kb: 4.5, thru: .22 }], go: [[0, .34, 12]], anim: 'spRa' },
     mel: { dur: .46, hits: [{ t: .13, r: 1.5, arc: 130, dmg: 4, kb: 8.5 }], go: [[.04, .14, 3]], next: 'a1', open: .3, anim: 'spMel' },
     sw: { dur: .6, hits: [{ t: .12, r: 2.1, arc: 360, dmg: 3, kb: 7, cw: .5 }, { t: .3, r: 2.1, arc: 360, dmg: 3, kb: 8 }], par: [.03, .42], sta: 14, anim: 'spSw' },
   },
   // ハンマー：横ふり → 返し → 振り下ろし（ぺちゃんこ）。ため：頭が大きくなって、目の前を広くたたきつぶす。ja：頭から落ちて輪の衝撃波。ra：ハンマーに引っぱられて1回転。bt：弾を打ち返す（武器ボタン。bat の間だけ）
   // flat：当たった相手を ぺちゃんこにする（FLAT 秒。平らになって動きが遅い）
   hammer: {
-    a1: { dur: 1.08, hits: [{ t: .44, r: 2.35, arc: 150, dmg: 20, kb: 5.5 }], go: [[0, .36, 1.2], [.36, .54, 3.4]], armor: [.14, .54], next: 'a2', open: .66, anim: 'hA1' },
-    a2: { dur: 1.02, hits: [{ t: .36, r: 2.35, arc: 150, dmg: 19, kb: 5.5 }], go: [[0, .28, 1.4], [.28, .46, 3.4]], armor: [.08, .46], next: 'a3', open: .58, anim: 'hA2' },
-    a3: { dur: 1.34, hits: [{ t: .52, r: 2.35, arc: 100, dmg: 27, kb: 3, flat: 1 }], go: [[0, .4, 1.6], [.4, .54, 4]], armor: [.1, .62], anim: 'hA3', hop: .5 },
+    a1: { dur: 1.08, hits: [{ t: .44, r: 2.4, arc: 150, dmg: 26, kb: 5.5 }], go: [[0, .36, 1.2], [.36, .54, 3.4]], armor: [.14, .54], next: 'a2', open: .66, anim: 'hA1' },
+    a2: { dur: 1.02, hits: [{ t: .36, r: 2.4, arc: 150, dmg: 25, kb: 5.5 }], go: [[0, .28, 1.4], [.28, .46, 3.4]], armor: [.08, .46], next: 'a3', open: .58, anim: 'hA2' },
+    a3: { dur: 1.34, hits: [{ t: .52, r: 2.35, arc: 100, dmg: 33, kb: 3, flat: 1 }], go: [[0, .4, 1.6], [.4, .54, 4]], armor: [.1, .62], anim: 'hA3', hop: .5 },
     cs: { dur: 1.16, hits: [{ t: .26, r: 2.5, arc: 130, dmg: 25, kb: 4, flat: 1 }], go: [[0, .26, 4]], full: 1.42, fullR: 1.25, armor: [0, .4], anim: 'hCs' },
     ja: { dur: .95, fall: 20, hits: [{ t: .12, land: 1, r: 2.5, arc: 360, dmg: 15, kb: 8 }], anim: 'hJa' },
-    ra: { dur: 1.0, hits: [{ t: .24, r: 2.45, arc: 360, dmg: 18, kb: 9.5 }], go: [[0, .42, 8]], armor: [0, .42], anim: 'hRa' },
+    ra: { dur: 1.0, hits: [{ t: .24, r: 2.45, arc: 360, dmg: 20, kb: 9.5 }], go: [[0, .42, 8]], armor: [0, .42], anim: 'hRa' },
     bt: { dur: .66, hits: [{ t: .15, r: 2.0, arc: 150, dmg: 6, kb: 8 }], bat: [.05, .3], sta: 10, anim: 'hBt' },
   },
   // 魔法の杖：短く押すと小さい火花（弱い）。長押しで魔法を練って、はなすと飛ばす（cs。大きさは ORB の段）。near より近いと杖でたたく（mel）。ja：ふわっと浮く（float 秒。練った玉があれば撃てる）
   // ra：杖に乗ってすべる体当たり。wp：ワープ（武器ボタン。warp は消える時刻。練った玉は消えない）
   staff: {
-    a1: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }], next: 'a2', open: .28, walk: .6, anim: 'wA1' },
-    a2: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }], next: 'a3', open: .28, walk: .6, anim: 'wA2' },
-    a3: { dur: .52, hits: [{ t: .12, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .21, r: 11, shot: 'm', dmg: 2, kb: 3, cw: .34 }], walk: .4, anim: 'wA3' },
+    a1: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2.5, kb: .8, cw: .34, nf: 1 }], next: 'a2', open: .28, walk: .6, anim: 'wA1' },
+    a2: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2.5, kb: .8, cw: .34, nf: 1 }], next: 'a3', open: .28, walk: .6, anim: 'wA2' },
+    a3: { dur: .52, hits: [{ t: .12, r: 11, shot: 'm', dmg: 2.5, kb: .8, cw: .34, nf: 1 }, { t: .21, r: 11, shot: 'm', dmg: 2.5, kb: 3, cw: .34 }], walk: .4, anim: 'wA3' },
     cs: { dur: .56, hits: [{ t: .13, r: 14, orb: 1 }], go: [[.13, .3, -3]], anim: 'wCs' },
     ja: { dur: .7, hits: [{ t: .12, r: 11, orb: 1, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .26, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .4, r: 11, shot: 'm', dmg: 2, kb: 2, cw: .34 }], float: .55, walk: .5, anim: 'wJa' },
     ra: { dur: .86, hits: [{ t: .1, r: 1.35, arc: 200, dmg: 9, kb: 7, thru: .42 }], go: [[0, .1, 9], [.1, .52, 13], [.52, .66, 5]], anim: 'wRa' },
-    mel: { dur: .56, hits: [{ t: .16, r: 2.0, arc: 130, dmg: 6, kb: 7.5 }], go: [[0, .16, 2.5]], anim: 'wMel' },
-    wp: { dur: .3, hits: [{ t: .1, r: 0, warp: 1 }], sta: 24, anim: 'wWp' },
+    mel: { dur: .56, hits: [{ t: .16, r: 2.2, arc: 130, dmg: 8, kb: 8.5 }], go: [[0, .16, 2.5]], anim: 'wMel' },
+    wp: { dur: .3, hits: [{ t: .1, r: 0, warp: 1 }], sta: 20, anim: 'wWp' },
   },
   // パチンコ：ビー玉を1発ずつ（mb は MB の玉の種類。数字はそちら）。3発目は強い玉。cs：引くほど速く強い（ためきりは つらぬく）。mel：ゴムではたく
   // ja：真下に撃って、もう一度はね上がる（hop。空中で1回だけ。2回目は ななめ下へ撃つだけ）。ra：前転してから1発。fl：自分を玉にして飛ぶ（武器ボタン。fling 飛び出す時刻・air 着地で終わる）
@@ -60,7 +60,7 @@ window.ArmsKit = function (C) {
 
   // ===== 数字 =====
   // 槍：tip 穂先が当たる距離（相手の体の手前まで。これより遠いと強い）・tk その倍率・near これより近いと弱い・nk その倍率・push これより近い相手には、突きの前に柄で押し返す
-  const SPR = { tip: 2.15, tk: 1.3, near: 1.25, nk: .55, push: 1.35, par: 2.3 };
+  const SPR = { tip: 2.15, tk: 1.25, near: 1.25, nk: .55, push: 1.35, par: 2.3 };
 
   // ===== 構え =====
   const BD0 = { cx: 0, hx: 0, cz: 0, hz: 0, fz0: 0, fz1: 0, fx: 0, spin: 0, lean: 0, dsq: 0, gb: 0, push: 0, hop: 0, keyed: false, spinD: false };
@@ -465,10 +465,10 @@ window.ArmsKit = function (C) {
   // 練る段（0 まだ・1 こぶし大・2 頭くらい・3 体くらい）。at その段になる秒（魔法陣の上は2倍・ローブは GIM の knead だけ速い）
   //   s 玉の大きさ・r 当たる大きさ・spd 速さ・turn 相手へ曲がる速さ（ラジアン/秒）・life 飛ぶ秒・boom はじけて巻きこむ半径（edge はしの威力の割合）
   const ORB = {
-    at: [.5, 1.1, 1.9], walk: .5, jump: 8.6, keep: 1,
-    1: { s: .17, r: .42, dmg: 8, kb: 3.5, spd: 16, turn: 0, life: .95, cw: .7 },
-    2: { s: .32, r: .6, dmg: 16, kb: 7.5, spd: 12.5, turn: 1.1, life: 1.35, cw: 1 },
-    3: { s: .62, r: .95, dmg: 28, kb: 11, spd: 7.6, turn: .55, life: 2.1, cw: 1, boom: 2.5, edge: .55 },
+    at: [.45, .95, 1.65], walk: .5, jump: 8.6, keep: 1,
+    1: { s: .17, r: .42, dmg: 10, kb: 4.5, spd: 17, turn: 0, life: .95, cw: .7 },
+    2: { s: .32, r: .6, dmg: 19, kb: 7.5, spd: 13, turn: 1.1, life: 1.35, cw: 1 },
+    3: { s: .62, r: .95, dmg: 32, kb: 11, spd: 7.6, turn: .55, life: 2.1, cw: 1, boom: 2.5, edge: .55 },
   };
   const CIRC = { r: 2.5, sec: 8, rate: 2 }, WARP = { d: 4.8, n: 16 };
   const orbLv = f => { const T = f.orbT || 0; return T >= ORB.at[2] ? 3 : T >= ORB.at[1] ? 2 : T >= ORB.at[0] ? 1 : 0; };
@@ -564,8 +564,8 @@ window.ArmsKit = function (C) {
   //   s 玉の大きさ・r 当たる大きさ・spd 速さ・g 落ちる速さ・dmg・kb・cw・life・bn はね返る回数。はね返ったあとは BNK 倍の威力で、近くの相手へ向きを変える
   const SLC = .9, BNK = { dmg: 1.4, cos: .72, d: 9, keep: .82 };
   const MB = {
-    n: { s: .12, r: .44, spd: 21, g: 5, dmg: 4.5, kb: 1.6, cw: .5, life: 1.3, bn: 1 }, s: { s: .18, r: .5, spd: 24, g: 4, dmg: 9, kb: 6.5, cw: 1, life: 1.4, bn: 1 }, d: { s: .15, r: .6, spd: 24, g: 13, dmg: 8, kb: 5, cw: 1, life: .9, bn: 1 },
-    c: { s: .15, s1: .2, r: .46, spd: 21, spd1: 36, g: 5, g1: 1.5, dmg: 6, dmg1: 17, kb: 3, kb1: 9, cw: 1, life: 1.5, bn: 1 },
+    n: { s: .12, r: .44, spd: 21, g: 5, dmg: 6, kb: 1.6, cw: .5, life: 1.3, bn: 1 }, s: { s: .18, r: .5, spd: 24, g: 4, dmg: 10, kb: 6.5, cw: 1, life: 1.4, bn: 1 }, d: { s: .15, r: .6, spd: 24, g: 13, dmg: 8, kb: 5, cw: 1, life: .9, bn: 1 },
+    c: { s: .15, s1: .2, r: .46, spd: 21, spd1: 36, g: 5, g1: 1.5, dmg: 7, dmg1: 20, kb: 3, kb1: 9, cw: 1, life: 1.5, bn: 1 },
   };
   const MCOL = [[0x2f86ff, 0xffffff], [0xff4a3d, 0xffd94a], [0x23b86a, 0xfff2a0], [0x9a55e8, 0xffc0ea]], tT = { c: 0xffffff, sh: 0xb8bfe0, gl: 1 };
   // ビー玉の形（半径1）：すきとおった うすい色の玉の中に、ねじれた色の帯が1周半。v 0〜3 の色

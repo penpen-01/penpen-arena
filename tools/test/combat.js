@@ -211,7 +211,7 @@ const SC = __dirname + '/out/';
     for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5']) { const M = me.mvD(mv); for (const h of M.hits) { o.pos.set(0, 0, 12.6); me.moveHit(M, h); r.push(o.state + (o.iT > 0 ? '!' : '')); } }
     return [r, Math.round(o.max - o.hp), o.stunDur];
   });
-  check('dual hits chain', dd[0].length === 6 && dd[0].slice(0, 5).every(x => x === 'stun') && dd[0][5] === 'stun!' && dd[1] === 32 && dd[2] > .5, dd);
+  check('dual hits chain', dd[0].length === 6 && dd[0].slice(0, 5).every(x => x === 'stun') && dd[0][5] === 'stun!' && dd[1] === 26 && dd[2] > .5, dd);
   await W(900);
   // 14) ステップ：武器ボタンで短く動く（スタミナ12）。攻撃の途中からも出せる
   await E(() => { const me = __dbg.player; me.state = 'idle'; me.sta = 100; me.staT = 5; me.dodgeCd = 0; me.pos.set(0, 0, 14); });
@@ -221,7 +221,7 @@ const SC = __dirname + '/out/';
   await E(() => { __dbg.player.dodgeCd = 0; __dbg.player.sta = 100; });
   await p.keyboard.press('KeyJ'); await W(60); await p.keyboard.press('KeyI'); await W(40);
   const st2 = await E(() => [__dbg.player.state, __dbg.player.stepK]);
-  check('dual step', st1[0] === 'dodge' && st1[1] && st1[2] === 88 && st2[0] === 'dodge' && st2[1], [st1, st2]);
+  check('dual step', st1[0] === 'dodge' && st1[1] && st1[2] === 85 && st2[0] === 'dodge' && st2[1], [st1, st2]);
   await W(400);
   // 15) 見切り：ステップの無敵の間に攻撃を受けるとダメージなしで見切り。すぐ攻撃すると、よけた相手へ走って斬り抜ける（強さ3）
   await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.state = 'idle'; me.sta = 100; me.staT = 0; me.dodgeCd = 0; me.hp = me.max; me.mkT = 0; me.pos.set(0, 0, 14); me.yaw = Math.PI; o.alive = true; o.hp = o.max; o.state = 'idle'; o.pos.set(0, 0, 10.5); });
@@ -240,7 +240,7 @@ const SC = __dirname + '/out/';
   const xs1 = await E(() => __dbg.player.state);
   await W(600);
   const xs2 = await E(() => Math.round(__dbg.fighters[1].max - __dbg.fighters[1].hp));
-  check('dual scissor fang', xs1 === 'skill' && xs2 === 13, [xs1, xs2]);
+  check('dual scissor fang', xs1 === 'skill' && xs2 === 10, [xs1, xs2]);
   await W(500);
   // 18) 雷と風の双剣：雷の効果はしびれ（0.8秒動けない）。風のはさみ牙は必ず大きくふっとばす（ダウン）
   await W(300);
@@ -277,7 +277,7 @@ const SC = __dirname + '/out/';
   const gc = await E(() => [__dbg.player.ammo, document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn i').textContent]);
   await W(800);
   gc.push(await E(() => { clearInterval(window.__iv); return window.__mv; }), await lost(), await E(() => { const T = window.__mvT; return Math.round((T['attack:a2'] - T['attack:a1']) * 100) / 100; }));
-  check('gun combo a1-a3 (3 shots)', gc[3].join(',').includes('attack:a1,attack:a2,attack:a3') && gc[0] === 12 && gc[1] === 'リロード' && gc[2] === '12/15' && gc[4] === 13 && gc[5] >= .28, gc);
+  check('gun combo a1-a3 (3 shots)', gc[3].join(',').includes('attack:a1,attack:a2,attack:a3') && gc[0] === 12 && gc[1] === 'リロード' && gc[2] === '12/15' && gc[4] === 23 && gc[5] >= .28, gc);
   // ふつうの弾（nf）はダメージと数え方だけ。ひるまない
   const gn = await E(() => { const o = __dbg.fighters[1], me = __dbg.player; o.state = 'idle'; o.combo = 0; o.iT = 0; const hp0 = o.hp; o.hurt(3, me, false, new THREE.Vector3(0, 0, -1), null, .34, true); return [o.state, hp0 - o.hp, o.combo > 0]; });
   check('gun no-flinch shot', gn[0] === 'idle' && gn[1] === 3 && gn[2], gn);
