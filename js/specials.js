@@ -3,7 +3,7 @@
 // かまえの間に合わせて15ダメージ受けるか、大きくふっとばされると中止（ゲージは1つだけへる）。残りは体のまわりの5つの光の結晶で見える（3ダメージで1つ割れる）
 // 形と材質は js/techfx.js（TF）。当たりとダメージは技を出した本人の端末だけが決め、ほかの端末は同じ見た目だけを出す（'sp' のイベントで場所と向きが届く）
 window.SpecialKit = function (K) {
-  const { THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag, sfx, shake, dmgText, netEvent, toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN } = K;
+  const { THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag, sfx, swSnd, elSnd, shake, dmgText, netEvent, toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN } = K;
   const PI = Math.PI, { pal, hex, mat, mesh, ink, act, geo, mix, sat, pop } = TF, r2 = v => Math.round(v * 100) / 100;
   const HOLD = 15, NC = 5, BR = .45;   // かまえを止めるダメージ・結晶の数・ペンペンの体の半径
 
@@ -72,7 +72,7 @@ window.SpecialKit = function (K) {
     // ---- 片手剣：ビッグクラウン（光の大剣を前へ振り下ろす） ----
     crown: {
       mark: S => [0, S.w, S.len],
-      fire(T) { sfx('swingBig', T.f); T.g = bigSword(T.el, true); T.g.position.copy(at(T, .5, 1.1)); act(T.g, 1.15, o => { const t = T.t, S = T.S, q = sat(t / S.hit), a = t < S.hit ? mix(2.1, -.075, q * q * q) : -.075, L = mix(3.1, S.len - .5, ease(sat(t / (S.hit * .8)))), f = sat((t - .72) / .4); T.g.rotation.set(-a, T.yaw, 0, 'YXZ'); T.g.position.copy(at(T, mix(.35, .62, q), mix(1.25, .72, q))); T.g.userData.set(L, mix(1.05, 1.5, q) * (1 - f), f); }); },
+      fire(T) { swSnd(T.f, 1); T.g = bigSword(T.el, true); T.g.position.copy(at(T, .5, 1.1)); act(T.g, 1.15, o => { const t = T.t, S = T.S, q = sat(t / S.hit), a = t < S.hit ? mix(2.1, -.075, q * q * q) : -.075, L = mix(3.1, S.len - .5, ease(sat(t / (S.hit * .8)))), f = sat((t - .72) / .4); T.g.rotation.set(-a, T.yaw, 0, 'YXZ'); T.g.position.copy(at(T, mix(.35, .62, q), mix(1.25, .72, q))); T.g.userData.set(L, mix(1.05, 1.5, q) * (1 - f), f); }); },
       up(T) {
         const S = T.S; if (T.t < S.hit) { for (let i = 0; i < 3; i++) { const u = T.g.localToWorld(V3(0, 0, rnd(3, 9))); TF.dot(u, pick(hex(T.el).slice(0, 3)), V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), .3, .14, 0); } return; }
         if (!T.done) {
@@ -90,7 +90,7 @@ window.SpecialKit = function (K) {
     // ---- 大剣：ガイアクラック（剣を突き刺し、地割れが走って岩が突き出る） ----
     gaia: {
       mark: S => [0, S.w, S.len],
-      fire(T) { sfx('swingBig', T.f); T.i = 0; },
+      fire(T) { swSnd(T.f, 1); T.i = 0; },
       up(T) {
         const S = T.S, t = T.t - S.hit; if (t < 0) return;
         if (!T.done) { T.done = 1; sfx('slam', T.f); if (near(T.p, 14)) shake(.4); const p = at(T, 1.15); TF.shock(p, 2.6, T.el, { h: .7 }); TF.dust(p, 14, .6, 4); TF.crackLine(at(T, .9), T.yaw, S.len - .6, .42, T.el, S.run, 1.2); TF.crackRound(p, 1.7, T.el, 1.3); }
@@ -114,21 +114,21 @@ window.SpecialKit = function (K) {
     // ---- 双剣：クロスストーム（その場で交差して斬ると、ねらった場所に斬撃の竜巻） ----
     cross: {
       mark: S => [1, S.w], spot: true,
-      fire(T) { sfx('swing', T.f); },
+      fire(T) { swSnd(T.f, 1); },
       up(T) {
         const S = T.S, c = T.c;
-        if (at2(T, .1)) { const p = at(T, 1, .95), e = T.el; for (const a of [-1, 1]) moonAt(p, T.yaw, a * .8, 1.7, e, .28); sfx('swing', T.f, .8); TF.shards(p, 8, hex(e), { v: 5, dir: fwd(T.yaw, 1), s: .12 }); }
+        if (at2(T, .1)) { const p = at(T, 1, .95), e = T.el; for (const a of [-1, 1]) moonAt(p, T.yaw, a * .8, 1.7, e, .28); sfx('fangX', T.f); TF.shards(p, 8, hex(e), { v: 5, dir: fwd(T.yaw, 1), s: .12 }); }
         if (at2(T, S.hit - .1)) {
-          sfx('spin', { pos: c }); sfx('beam', { pos: c }, .5); const g = new THREE.Group(), e = T.el; g.position.copy(c); const a = mesh(geo('funnel', TF.funnel), mat(2, e, { S: [4, 6], A: 7, B: .45 }), 3), b = mesh(geo('funnel', TF.funnel), mat(2, e, { S: [5, 5], A: 10, B: .7 }), 4), m = mesh(stormBlades(), mat(1, e, { S: [12, -.1] }), 5); g.add(a, b, m); const lf = S.n * S.tick + .3;
+          sfx('storm', { pos: c }); elSnd(T.f, 1, { pos: c }); const g = new THREE.Group(), e = T.el; g.position.copy(c); const a = mesh(geo('funnel', TF.funnel), mat(2, e, { S: [4, 6], A: 7, B: .45 }), 3), b = mesh(geo('funnel', TF.funnel), mat(2, e, { S: [5, 5], A: 10, B: .7 }), 4), m = mesh(stormBlades(), mat(1, e, { S: [12, -.1] }), 5); g.add(a, b, m); const lf = S.n * S.tick + .3;
           act(g, lf, (o, k) => { const u = ease(sat(o.t / .22)) * (1 - sat((k - .88) / .12)), h = S.h * (.4 + .6 * u), r = S.w * .92; a.scale.set(r * u, h, r * u); b.scale.set(r * .62 * u, h * 1.05, r * .62 * u); m.scale.set(r * 1.12 * u, h, r * 1.12 * u); a.rotation.y = o.t * 9; b.rotation.y = o.t * 15; m.rotation.y = o.t * 19; a.material.uniforms.uO.value = .7 * u; b.material.uniforms.uO.value = .85 * u; });
           TF.shock(c, S.w * 1.25, e, { h: .6 }); T.i = 0;
         }
         const t = T.t - S.hit; if (t < 0 || T.done) return;
         if (Math.random() < .8) { const a = rnd(0, 6.28), r = S.w * rnd(.6, 1.1); TF.PT.put(1, V3(c.x + Math.sin(a) * r, c.y + rnd(.1, S.h * .8), c.z + Math.cos(a) * r), pick(hex(T.el).slice(0, 4)), V3(Math.cos(a) * 9, rnd(1, 4), -Math.sin(a) * 9), .3, .15, 0); if (Math.random() < .5) TF.dot(V3(c.x + Math.sin(a) * r, c.y + .1, c.z + Math.cos(a) * r), 0xe8d2ad, V3(Math.cos(a) * 4, 1.5, -Math.sin(a) * 4), .5, .24, 0); }
-        while (T.i < S.n && t >= T.i * S.tick) { T.i++; sfx('swing', { pos: c }, .55); for (const o of hitList()) if (inDisc(o, c, S.w, 3.4)) hit(T, o, S.dmg, away(o, c, -2.2), { cw: .1, x: { nod: 1, stg: .3 }, fx: false }); }   // 中心へ吸いよせながら
+        while (T.i < S.n && t >= T.i * S.tick) { T.i++; sfx('swDual', { pos: c }, .8); for (const o of hitList()) if (inDisc(o, c, S.w, 3.4)) hit(T, o, S.dmg, away(o, c, -2.2), { cw: .1, x: { nod: 1, stg: .3 }, fx: false }); }   // 中心へ吸いよせながら
         if (t >= S.n * S.tick) {
           T.done = 1; const p = c.clone().setY(c.y + 1.3); for (const a of [-1, 1]) { moonAt(p, T.yaw, a * .78, S.w * 1.35, T.el, .42); moonAt(p, T.yaw + PI, a * .78, S.w * 1.35, T.el, .42); }
-          TF.burst(p, 2, T.el, 26, { v: 9 }); TF.shock(c, S.w * 1.7, T.el, { h: 1.1, life: .5 }); TF.crackRound(c, S.w, T.el); sfx('slam', { pos: c }); sfx('swingBig', { pos: c }); if (near(c, 12)) shake(.4);
+          TF.burst(p, 2, T.el, 26, { v: 9 }); TF.shock(c, S.w * 1.7, T.el, { h: 1.1, life: .5 }); TF.crackRound(c, S.w, T.el); sfx('slam', { pos: c }); sfx('hitBladeH', { pos: c }); if (near(c, 12)) shake(.4);
           for (const o of hitList()) if (inDisc(o, c, S.w + .3, 3.6)) hit(T, o, S.fin, away(o, c, S.kb, T.yaw));
         }
       },
@@ -140,7 +140,7 @@ window.SpecialKit = function (K) {
     giga: {
       mark: S => [0, S.w, S.len],
       fire(T) {
-        sfx('swingBig', T.f); const g = new THREE.Group(), m = ink(mesh(fistGeo(), mat(3, T.el, { S: [7, 0], A: 5, solid: true }), 4), T.el), a = mesh(geo('tube', () => TF.tube(1, 1)), mat(2, T.el, { S: [3, 6], A: -18, B: .25 }), 3); g.add(m, a); a.rotation.x = -PI / 2; g.rotation.y = T.yaw; T.g = g; const S = T.S;
+        swSnd(T.f, 1); sfx('jetFist', T.f); const g = new THREE.Group(), m = ink(mesh(fistGeo(), mat(3, T.el, { S: [7, 0], A: 5, solid: true }), 4), T.el), a = mesh(geo('tube', () => TF.tube(1, 1)), mat(2, T.el, { S: [3, 6], A: -18, B: .25 }), 3); g.add(m, a); a.rotation.x = -PI / 2; g.rotation.y = T.yaw; T.g = g; const S = T.S;
         act(g, S.hit + .62, o => { const q = sat(T.t / S.hit), e = 1 - Math.pow(1 - q, 2.2), d = sat((T.t - S.hit - .3) / .3), s = mix(1.1, S.size, ease(q)) * (1 + d * .25), z = mix(.9, S.len - S.size * .42, e); g.position.copy(at(T, z, mix(1, S.size * .42, ease(q)))); m.scale.setScalar(s); m.material.uniforms.uO.value = 1 - d; m.children[0].visible = d < .35; a.position.z = -s * .3; a.scale.set(s * .3 * (1 - d), z * .92, s * .3 * (1 - d)); a.material.uniforms.uO.value = .8 * (1 - sat((T.t - S.hit) / .3)); });
       },
       up(T) {
@@ -149,7 +149,7 @@ window.SpecialKit = function (K) {
         if (T.done) return; T.done = 1; for (const o of hitList()) if (inLine(o, T.p, T.yaw, S.w, 0, S.len, 3)) land(o);
         const p = at(T, S.len - .2, 1.3); TF.burst(p, 2.1, T.el, 26, { dir: fwd(T.yaw, 1), v: 9 }); for (let i = 0; i < 3; i++) { const r = new THREE.Group(), q = mesh(geo('ring', () => TF.ringG(.45)), mat(4, T.el, { S: [22, .4], A: .1 }), 4); q.rotation.x = PI / 2; r.add(q); r.position.copy(at(T, S.len - 1.2 - i * 1.5, 1.35)); r.rotation.y = T.yaw; act(r, .4 + i * .05, (o, k) => { q.scale.setScalar((1 + i * -.12) * (.8 + 2.6 * Math.sqrt(k))); q.material.uniforms.uO.value = 1 - k; q.material.uniforms.uA.value = k * .6; }); }
         TF.shock(at(T, S.len - .8), 3.6, T.el, { h: .9, life: .45 }); TF.crackLine(at(T, .8), T.yaw, S.len - .8, .3, T.el, .06, .9); for (let z = 1.5; z < S.len; z += 1.2) TF.dust(at(T, z), 6, 1.2, 4); sfx('slam', T.f); sfx('boom', T.f, .8); if (near(p, 14)) shake(.5);
-        function land(o) { if (hit(T, o, S.dmg, fwd(T.yaw, S.kb), { once: 1, x: { gbk: 9, brk: 1 } }) || T.set.has(o)) { if (!T.fxs) T.fxs = new Set(); if (T.fxs.has(o)) return; T.fxs.add(o); fxBill(IMP.star, o.pos.clone().setY(midOf(o, .9)), 0xffffff, .16, 2.4, false); sfx('punch', o); } }
+        function land(o) { if (hit(T, o, S.dmg, fwd(T.yaw, S.kb), { once: 1, x: { gbk: 9, brk: 1 } }) || T.set.has(o)) { if (!T.fxs) T.fxs = new Set(); if (T.fxs.has(o)) return; T.fxs.add(o); fxBill(IMP.star, o.pos.clone().setY(midOf(o, .9)), 0xffffff, .16, 2.4, false); sfx('hitBluntH', o); } }
       },
       look(A, f, dt, k) {   // 右のこぶしに光が集まり、1秒ごとに大きいこぶしが重なる
         const g = f.p.wpn; if (!g) return; if (!A.fi) { A.fi = mesh(fistGeo(), mat(3, A.el, { S: [7, 0], A: 4, solid: true }), 4); scene.add(A.fi); A.ex.push(A.fi); }
@@ -165,7 +165,7 @@ window.SpecialKit = function (K) {
       up(T) {
         const S = T.S, t = T.t - S.hit; if (t < 0) return;
         while (T.i < S.n && t >= T.i * S.tick) {
-          const last = ++T.i === S.n, seen = new Map(); sfx('gunL', T.f); sfx('beam', T.f, .5); if (near(T.p, 12)) shake(last ? .3 : .16);
+          const last = ++T.i === S.n, seen = new Map(); sfx('gunL', T.f); if (last) sfx('beam', T.f, .5); if (near(T.p, 12)) shake(last ? .3 : .16);
           for (let i = 0; i < 8; i++) {
             const e = EIGHT[i], a = T.yaw + e.a * S.ang, o = at(T, e.z + .7, e.y, -e.x * -1), d = V3(Math.sin(a), 0, Math.cos(a)), q = at(T, 0, .85).addScaledVector(d, S.len); d.copy(q).sub(o).normalize(); const L = segHit(o, d, o.distanceTo(q)), b = o.clone().addScaledVector(d, L);
             TF.ray(o, b, last ? .3 : .2, T.el, last ? .34 : .22, { sp: 26 }); fxBill(IMP.star, o, 0xffffff, .1, 1.1, false); TF.shards(b, 3, hex(T.el), { v: 4, s: .12 });
@@ -228,7 +228,7 @@ window.SpecialKit = function (K) {
     // ---- ハンマー：ペンペンスタンプ（頭が巨大になる。跳び上がってたたきつけ、地面をペンペンマークの形にへこませる） ----
     stamp: {
       mark: S => [1, S.w], front: S => S.z, cam: 1.5,
-      fire(T) { sfx('jump', T.f); sfx('swingBig', T.f, .8); if (!T.f.hidden) TF.dust(T.p, 12, .6, 4); },
+      fire(T) { sfx('jump', T.f); swSnd(T.f, 1); if (!T.f.hidden) TF.dust(T.p, 12, .6, 4); },
       up(T) {
         const S = T.S, c = T.c; if (T.t < S.hit || T.done) return; T.done = 1; const y = groundAt(c.x, c.z, c.y + 1);
         // へこんだマーク：外の金のふち・中のこい茶色のくぼみ（少しずつ高さをずらして重ねる）。まん中から大きくなって、しばらく残る
@@ -278,7 +278,7 @@ window.SpecialKit = function (K) {
         }
         const y = groundAt(p.x, p.z, p.y - r + .7) + r; if (p.y > y + .02) { T.vy -= 26 * dt; p.y = Math.max(y, p.y + T.vy * dt); if (p.y === y && T.vy < -5) { sfx('slam', { pos: p }, .7); TF.dust(V3(p.x, y - r, p.z), 14, 1, 4); T.vy = 0; } } else { p.y += (y - p.y) * Math.min(1, dt * 18); T.vy = 0; }
         b.rotateOnWorldAxis(V3(V.z, 0, -V.x).normalize(), T.sp * dt / r); const u = pop(sat(T.t / .16)); b.scale.setScalar(r * u);
-        if ((T.rt = (T.rt || 0) - dt) <= 0) { T.rt = .34; sfx('roll', { pos: p }, .8); } const g0 = V3(p.x, p.y - r, p.z).addScaledVector(V, -.06); TF.dust(g0, 1, r * .6, 2); if (Math.random() < .6) TF.PT.put(1, g0.clone().add(V3(rnd(-1, 1), .1, rnd(-1, 1))), pick([hex(T.el)[1], hex(T.el)[2], 0xffd84f]), V3(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), .5, .16, 9);
+        if ((T.rt = (T.rt || 0) - dt) <= 0) { T.rt = .34; sfx('ballRoll', { pos: p }); } const g0 = V3(p.x, p.y - r, p.z).addScaledVector(V, -.06); TF.dust(g0, 1, r * .6, 2); if (Math.random() < .6) TF.PT.put(1, g0.clone().add(V3(rnd(-1, 1), .1, rnd(-1, 1))), pick([hex(T.el)[1], hex(T.el)[2], 0xffd84f]), V3(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), .5, .16, 9);
         for (const o of hitList()) { if (!T.owned || Math.hypot(o.pos.x - p.x, o.pos.z - p.z) > r * .9 + BR + xr(o) || o.pos.y > p.y + r * .8 || topOf(o) < p.y - r) continue; const n = T.h.get(o); if (n && (n[0] >= 2 || T.t - n[1] < .8)) continue; const d = away(o, p, S.kb, Math.atan2(V.x, V.z)).add(V.clone().setY(0).setLength(S.kb * .8)); if (hit(T, o, n ? S.dmg2 : S.dmg, d)) T.h.set(o, [(n ? n[0] : 0) + 1, T.t]); }
         if (T.t > S.roll) { T.done = 1; TF.burst(p.clone(), r * 1.5, T.el, 30, { v: 11, up: 5 }); TF.shards(p.clone(), 26, [0x2f86ff, 0xffffff, 0xbfe0ff, 0xffd84f], { v: 9, up: 6, s: .26, r: r * .5, grav: 16 }); TF.shock(V3(p.x, p.y - r, p.z), r * 2.2, T.el, { h: .8 }); sfx('hitIce', { pos: p }); sfx('boom', { pos: p }, .7); b.visible = false; if (near(p, 12)) shake(.25); }
       },
@@ -332,7 +332,7 @@ window.SpecialKit = function (K) {
   function auraTick(f, dt) {
     const S = f.SP, A = f.spA; A.t += dt; const k = clamp(f.st / S.ch * 3, 0, 2.999), lv = Math.floor(k), vis = !f.hidden && !(GIM.unseen(f)), sz = f.grow || 1; A.gy = groundAt(f.pos.x, f.pos.z, f.pos.y + .3);
     if (lv > A.lv) {   // 段が上がった：輪・音・光
-      A.lv = lv; A.lt = A.t; if (vis) { TF.shock(f.pos, 1.7 + lv * .7, A.el, { h: .35 + .2 * lv, life: .42 }); TF.shards(V3(f.pos.x, f.pos.y + .3, f.pos.z), 6 + lv * 5, hex(A.el), { v: 4, up: 4, s: .12, r: .7 }); } sfx(lv ? 'chargeFull' : 'special', f, lv ? .7 + lv * .15 : 1); if (lv && K.player === f) shake(.05 + .05 * lv); if (A.pl) A.pl.lv(lv + 1);
+      A.lv = lv; A.lt = A.t; if (vis) { TF.shock(f.pos, 1.7 + lv * .7, A.el, { h: .35 + .2 * lv, life: .42 }); TF.shards(V3(f.pos.x, f.pos.y + .3, f.pos.z), 6 + lv * 5, hex(A.el), { v: 4, up: 4, s: .12, r: .7 }); } sfx('kama' + (lv + 1), f); if (!lv) elSnd(f); if (lv && K.player === f) shake(.05 + .05 * lv); if (A.pl) A.pl.lv(lv + 1);
     }
     const u = pop(sat((A.t - A.lt) / .3)), R = (lv ? mix([1.25, 1.55, 1.95][lv - 1], [1.25, 1.55, 1.95][lv], u) : 1.25 * u) * (1 + (sz - 1) * .6), fx = f.st >= S.ch - S.fix ? 1 : 0;
     A.em.visible = A.co.visible = A.ge.visible = vis; A.em.position.set(f.pos.x, A.gy + .05, f.pos.z); A.em.scale.set(R, 1, R); A.em.rotation.y = f.yaw + (fx ? 0 : Math.sin(A.t * .8) * .12); A.em.material.uniforms.uO.value = .82 * sat(A.t * 4) * (fx && Math.floor(A.t * 16) % 2 ? .6 : 1);
@@ -347,7 +347,7 @@ window.SpecialKit = function (K) {
   const techs = [];
   function launch(f, owned) {
     const S = f.SP, a = f.spAim, T = { f, S, el: f.el, pk: powTag(f), owned, p: a.p.clone(), yaw: a.yaw, c: a.c.clone(), t: 0, t0: -1, set: new Set(), life: S.dur - S.ch + .6, i: 0 }; auraOff(f); f.spFired = true; f.spMk = null; techs.push(T);   // 印は、当たる時まで のこって消える
-    if (!f.hidden) { TF.shock(f.pos, 2.4, f.el, { h: .5 }); K.flash && K.flash(f); } KIND[S.kind].fire(T); return T;
+    if (!f.hidden) { TF.shock(f.pos, 2.4, f.el, { h: .5 }); K.flash && K.flash(f); } sfx('spGo', f); elSnd(f); KIND[S.kind].fire(T); return T;
   }
   function tick(dt) { for (let i = techs.length - 1; i >= 0; i--) { const T = techs[i]; T.t0 = T.t; T.t += dt; KIND[T.S.kind].up(T, dt); if (T.t > T.life) techs.splice(i, 1); } }
   function clear() { techs.length = 0; }
@@ -378,7 +378,7 @@ window.SpecialKit = function (K) {
   function remote(f) { const S = f.SP, t = f.st; if (!f.spA && !f.spFired && t < S.ch) start(f, null); if (t >= S.ch - S.fix + .12 && !f.spAim) { f.spAim = aim(f, null); mark(f); } if (t >= S.ch && !f.spFired) { if (!f.spAim) f.spAim = aim(f, null); launch(f, false); } }
   function onNet(f, e) { const v = a => V3(+a[0] || 0, +a[1] || 0, +a[2] || 0); if (!Array.isArray(e.p) || !Array.isArray(e.c)) return; unmark(f); f.spAim = { p: v(e.p), yaw: +e.y || 0, c: v(e.c) }; mark(f); }
   // かまえが止まった（ダメージ・ダウン・持ち替えなど、必殺技の状態でなくなった）。say：文字と音を出す
-  function stop(f, say) { if (!f.spA && !f.spMk) return; const was = !!f.spA; auraOff(f, true); unmark(f); f.spAim = null; if (say && was) { dmgText(f, '中止！', '#ffd0c0'); sfx('guardBreak', f); } }
+  function stop(f, say) { if (!f.spA && !f.spMk) return; const was = !!f.spA; auraOff(f, true); unmark(f); f.spAim = null; if (say && was) { dmgText(f, '中止！', '#ffd0c0'); sfx('kamaBreak', f); } }
   // 毎コマ（anim の終わりから）：かまえの光。必殺技の途中でなくなっていたら片づける
   function look(f, dt) { if (!f.spA) return; if (f.state !== 'special' || !f.alive || f.st >= f.SP.ch) { stop(f, false); return; } auraTick(f, dt); }
   // かまえの間に受けた：止まるなら true。big：大きくふっとばされた・しびれた・つかまれた
@@ -420,18 +420,18 @@ window.SpecialKit = function (K) {
         const h = p.clone().addScaledVector(b, -.05).add(V3(s.x * rnd(-1, 1), rnd(-.6, .8), s.z * rnd(-1, 1))); if (el === 'fire') TF.dot(h, pick([0xff6a14, 0xffd23e, 0x8a1206]), V3(rnd(-.4, .4), rnd(1, 2.4), rnd(-.4, .4)), .4, .15, -1); else if (el === 'ice') TF.PT.put(1, h, pick([0xffffff, 0xc6f6ff, 0x38cdf2]), V3(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)), .45, .11, 4, false, rnd(-9, 9)); else TF.PT.put(1, h, pick(cols.slice(0, 3)), b.clone().multiplyScalar(-.12), .22, .1, 0); }
     }, end(pr, hit) {
       const p = pr.g.position; TF.drop(g); if (f.hidden) return; TF.shards(p, hit ? 20 : 9, cols.slice(0, 4), { v: hit ? 8 : 4, up: 2, s: el === 'ice' ? .2 : .16, r: .5, dir: pr.vel.clone().setLength(1), k: .5 });
-      if (hit) { for (const a of [WAVE.roll, -.9 - WAVE.roll]) moonAt(p, pr.yaw, a, 1.25, el, .24); TF.burst(p, .85, el, 6); if (el === 'ice') sfx('hitIce', { pos: p }); }
+      if (hit) { for (const a of [WAVE.roll, -.9 - WAVE.roll]) moonAt(p, pr.yaw, a, 1.25, el, .24); TF.burst(p, .85, el, 6); if (el === 'ice') sfx('he_ice', { pos: p }, .8); }
     } };
   }
   // 当たる瞬間の見た目（slashFx の代わり。ほかの端末でも同じ物を呼ぶ）
   function skillFx(f, S) {
     if (f.hidden) return; const el = f.el, y = f.yaw, p = f.pos, fw = fwd(y, 1), c = V3(p.x + fw.x * 1.35, p.y + .95, p.z + fw.z * 1.35);
     if (S.kind === 'fang') {   // はさみ牙：X の光がその場ではじける
-      for (const a of [-1, 1]) { moonAt(c, y, a * .74, 1.75, el, .3); moonAt(c.clone().addScaledVector(fw, .25), y, a * .74, 1.15, el, .22); } TF.burst(c, .9, el, 14, { dir: fw, k: .5 }); TF.shock(V3(c.x, p.y, c.z), 1.7, el, { h: .35, life: .34 }); TF.dust(V3(c.x, p.y, c.z), 6, .5, 3); sfx('swing', f); sfx('hitShock', f, .4); if (K.player === f) shake(.12);
+      for (const a of [-1, 1]) { moonAt(c, y, a * .74, 1.75, el, .3); moonAt(c.clone().addScaledVector(fw, .25), y, a * .74, 1.15, el, .22); } TF.burst(c, .9, el, 14, { dir: fw, k: .5 }); TF.shock(V3(c.x, p.y, c.z), 1.7, el, { h: .35, life: .34 }); TF.dust(V3(c.x, p.y, c.z), 6, .5, 3); sfx('fangX', f); elSnd(f); if (K.player === f) shake(.12);
     } else if (S.kind === 'whirl') {   // 回転斬り：剣についてまわる大きな刃の輪
       const g = new THREE.Group(), r = S.r * .98, m = mesh(geo('ring2', () => TF.join([0, 1].map(i => { const q = TF.crescent(.34, .05, 2.6); q.translate(0, 0, .62); q.rotateY(i * PI); return q; }))), mat(1, el, { S: [16, -.15] }), 4), b = mesh(geo('ringW', () => TF.ringG(.62)), mat(4, el, { S: [30, .5], A: .35, O: .5 }), 3); g.add(m, b); m.rotation.z = .1;
       act(g, .74, (o, k) => { g.position.set(f.pos.x, f.pos.y + .62, f.pos.z); g.rotation.y = f.yaw + o.t * 19; const u = pop(sat(o.t / .16)), d = sat((k - .75) / .25); m.scale.set(r * u, r * u, r * u); b.scale.set(r * .98 * u, 1, r * .98 * u); m.material.uniforms.uO.value = 1 - d; m.material.uniforms.uS.value.y = -.15 + d * .9; b.material.uniforms.uO.value = .5 * (1 - d); if (Math.random() < .6) { const a = rnd(0, 6.28); TF.dot(V3(f.pos.x + Math.sin(a) * r * .7, f.pos.y + .1, f.pos.z + Math.cos(a) * r * .7), 0xe8d2ad, V3(Math.cos(a) * 5, 1, -Math.sin(a) * 5), .4, .2, 0); TF.PT.put(1, V3(f.pos.x + Math.sin(a) * r, f.pos.y + rnd(.4, 1.1), f.pos.z + Math.cos(a) * r), pick(hex(el).slice(0, 4)), V3(Math.cos(a) * 8, 1, -Math.sin(a) * 8), .25, .13, 0); } });
-      TF.shock(p, r * 1.1, el, { h: .5 }); sfx('spin', f); sfx('swingBig', f, .7);
+      TF.shock(p, r * 1.1, el, { h: .5 }); sfx('swGreatH', f); elSnd(f);
     } else if (S.kind === 'tackle') {   // 体当たり：頭の前の丸い衝撃と土けむり
       const g = new THREE.Group(), m = mesh(geo('moon', () => TF.crescent(.5, .06, 2.5)), mat(1, el, { S: [10, -.1], A: .15, B: .15 }), 4), n = mesh(geo('moon', () => 0), mat(1, el, { S: [10, -.1], A: .15, B: .15 }), 4); n.rotation.z = PI / 2; g.add(m, n); act(g, .26, (o, k) => { const q = fwd(f.yaw, .75); g.position.set(f.pos.x + q.x, f.pos.y + .85, f.pos.z + q.z); g.rotation.y = f.yaw; g.scale.setScalar(.85 + .5 * k); for (const a of [m, n]) { a.material.uniforms.uO.value = 1 - k * k; a.material.uniforms.uS.value.y = -.1 + k * .8; } }); TF.dust(p, 8, .5, 3); sfx('punch', f);
     }

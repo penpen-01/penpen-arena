@@ -7,7 +7,7 @@ window.Snd = (() => {
   const LEVEL = [0, .35, .7, 1];         // 音量の段階：なし・小・中・大
   const BASE = { bgm: .32, se: .9 };     // 「大」のときの大きさ
   const lv = { bgm: 2, se: 2 };
-  let ctx = null, bus = {}, NB = null, want = null, cur = null, pace = 1, voices = 0;
+  let ctx = null, bus = {}, NB = null, RM = null, PK = 1, want = null, cur = null, pace = 1, voices = 0;
   const last = {};                       // 同じ音が一度に重なりすぎないように、最後に鳴らした時刻を覚える
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -20,8 +20,7 @@ window.Snd = (() => {
     out.connect(ctx.destination);
     for (const k of ['bgm', 'se']) { bus[k] = ctx.createGain(); bus[k].connect(out); }
     applyVol(true);
-    NB = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);   // ノイズ（シャッ・ドンの材料）
-    const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    NB = noiseBuf(ctx);   // ノイズ（シャッ・ドンの材料）
     // 無音を一度鳴らす（iPhone で音を出せる状態にするため）
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
     setInterval(tick, 30);
@@ -46,8 +45,8 @@ window.Snd = (() => {
   function osc(dst, t, o) {
     const { type = 'sine', f, f2, dur, vol = .5, a = .005, lp } = o;
     const os = ctx.createOscillator(), g = ctx.createGain();
-    os.type = type; os.frequency.setValueAtTime(f, t);
-    if (f2) os.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    os.type = type; os.frequency.setValueAtTime(f * PK, t);
+    if (f2) os.frequency.exponentialRampToValueAtTime(f2 * PK, t + dur);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     let n = os;
     if (lp) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; n.connect(fl); n = fl; }
@@ -59,7 +58,7 @@ window.Snd = (() => {
     const { dur, vol = .5, a = .003, type = 'bandpass', f = 1000, f2, q = 1 } = o;
     const s = ctx.createBufferSource(); s.buffer = NB; s.loop = true;
     const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q;
-    fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    fl.frequency.setValueAtTime(f * PK, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2 * PK, t + dur);
     const g = ctx.createGain();
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     s.connect(fl); fl.connect(g); g.connect(dst);
@@ -119,12 +118,10 @@ window.Snd = (() => {
     sling: (d, t) => { osc(d, t, { type: 'triangle', f: 210, f2: 640, dur: .07, vol: .5 }); osc(d, t + .015, { type: 'square', f: 900, f2: 320, dur: .06, vol: .1, lp: 3000 }); noise(d, t, { f: 2400, f2: 900, q: 1.4, dur: .07, vol: .5 }); return .1; },
     slingH: (d, t) => { osc(d, t, { type: 'triangle', f: 150, f2: 620, dur: .1, vol: .6 }); osc(d, t, { f: 260, f2: 90, dur: .14, vol: .5 }); noise(d, t, { f: 2000, f2: 600, q: 1, dur: .12, vol: .7 }); return .17; },
     slingC: (d, t) => { osc(d, t, { type: 'triangle', f: 120, f2: 780, dur: .11, vol: .7 }); osc(d, t, { f: 220, f2: 60, dur: .24, vol: .75 }); noise(d, t, { f: 3000, f2: 600, q: .8, dur: .22, vol: .9 }); osc(d, t + .04, { type: 'triangle', f: 1568, dur: .18, vol: .14 }); return .28; },
-    marble: (d, t) => { osc(d, t, { type: 'triangle', f: 2900, f2: 2500, dur: .07, vol: .3 }); osc(d, t + .012, { type: 'triangle', f: 4100, dur: .05, vol: .16 }); noise(d, t, { type: 'highpass', f: 5000, dur: .03, vol: .4 }); return .1; },
     boing: (d, t) => { osc(d, t, { type: 'triangle', f: 330, f2: 880, dur: .13, vol: .34 }); osc(d, t + .03, { type: 'triangle', f: 1760, dur: .1, vol: .12 }); return .16; },
     snap: (d, t) => { noise(d, t, { type: 'highpass', f: 2200, dur: .04, vol: .9, a: .001 }); osc(d, t, { type: 'square', f: 1200, f2: 240, dur: .06, vol: .16, lp: 3600 }); return .1; },
     scatter: (d, t) => { for (let i = 0; i < 9; i++) { const q = t + .12 + i * .035 + (i % 3) * .012; osc(d, q, { type: 'triangle', f: 2300 + (i * 577 % 1700), dur: .05, vol: .16 }); } noise(d, t, { f: 1500, f2: 3500, q: 1, dur: .14, vol: .5, a: .02 }); return .5; },
     slip: (d, t) => { osc(d, t, { type: 'triangle', f: 1500, f2: 300, dur: .26, vol: .3 }); osc(d, t + .26, { f: 190, f2: 70, dur: .14, vol: .6 }); noise(d, t + .26, { type: 'lowpass', f: 900, f2: 200, dur: .12, vol: .7 }); return .42; },
-    roll: (d, t) => { noise(d, t, { type: 'lowpass', f: 420, f2: 260, dur: .5, vol: .9, a: .06 }); osc(d, t, { f: 74, f2: 62, dur: .5, vol: .5, a: .05 }); return .52; },
     flat: (d, t) => { osc(d, t, { f: 520, f2: 70, dur: .2, vol: .6 }); noise(d, t, { type: 'lowpass', f: 900, f2: 200, dur: .16, vol: .7, a: .003 }); osc(d, t + .05, { type: 'triangle', f: 160, f2: 90, dur: .22, vol: .4 }); return .3; },   // ぺちゃんこ
     slam: (d, t) => { noise(d, t, { type: 'lowpass', f: 1800, f2: 100, dur: .7, vol: 1, a: .005 }); osc(d, t, { f: 95, f2: 32, dur: .55, vol: .95 }); osc(d, t, { type: 'square', f: 220, f2: 60, dur: .2, vol: .12, lp: 900 }); return .72; },
     hitIce: (d, t) => { SE.hit(d, t); osc(d, t + .02, { type: 'triangle', f: 2637, dur: .18, vol: .16 }); osc(d, t + .06, { type: 'triangle', f: 3520, dur: .22, vol: .12 }); return .3; },
@@ -185,6 +182,18 @@ window.Snd = (() => {
   // オルゴール（ソの音から始まる明るい音階。高い音ほど短い）
   for (let i = 0; i < 6; i++) { const m = 83 + [0, 2, 4, 7, 9, 12][i]; SE['coin' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .07, vol: .2, a: .002 }); osc(d, t + .055, { type: 'triangle', f: mtof(m + 5), dur: .26, vol: .22, a: .002 }); return .32; }; }   // コイン：続けて取ると高くなる
   [79, 81, 83, 86, 88, 91, 93, 95].forEach((m, i) => { SE['box' + i] = (d, t) => { osc(d, t, { type: 'triangle', f: mtof(m), dur: .55, vol: .34, a: .002 }); osc(d, t, { f: mtof(m + 12), dur: .3, vol: .13, a: .002 }); osc(d, t, { f: mtof(m + 31), dur: .06, vol: .06, a: .001 }); return .56; }; });
+
+  // ひびき（大きい技だけが使う）：短い残響。出口は効果音と同じ
+  function room() {
+    if (RM && RM.context === ctx) return RM; if (!ctx.createConvolver) return null;
+    const n = ctx.sampleRate * .8 | 0, b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); let l = 0;
+    for (let i = 0; i < n; i++) { l += ((Math.random() * 2 - 1) - l) * (.5 - .38 * i / n); a[i] = l * Math.pow(1 - i / n, 3.2) * (i < 300 ? i / 300 : 1); }   // だんだん暗くなって消える
+    RM = ctx.createConvolver(); RM.buffer = b; const g = ctx.createGain(); g.gain.value = .9; RM.connect(g); g.connect(bus.se || ctx.destination); return RM;
+  }
+  // 戦いの効果音（js/sfx.js）を合流する。同じ名前はそちらが勝つ
+  const FX = window.SfxKit ? SfxKit({ osc, noise, mtof, room, ctx: () => ctx, nb: () => NB, pk: () => PK }) : { SE: {}, vary: () => 0 };
+  Object.assign(SE, FX.SE);
+  const noiseBuf = c => { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
 
   // ----- BGM -----
   // 楽譜の書き方：音の名前（C4＝ド、#・b も使える）を空白で区切る。「-」は前の音をのばす、「.」は休み。
@@ -327,11 +336,12 @@ window.Snd = (() => {
       if (!ctx || ctx.state !== 'running' || !LEVEL[lv.se] || !SE[name] || vol < .02) return;
       const t = ctx.currentTime;
       if (last[name] !== undefined && t - last[name] < .045) return;
-      if (voices > 28) return;
+      if (voices > (/^([eh]l?e?_|sw|step|jump|burn)/.test(name) ? 18 : 32)) return;   // 込み合っている時は、振る音・属性の重ねなど軽い音から休む（スマホの重さのため）
       last[name] = t;
       const v = ctx.createGain(); v.gain.value = vol; let p = null;
       if (pan && ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); v.connect(p); p.connect(bus.se); } else v.connect(bus.se);
-      const len = SE[name](v, t + .005) || .5;
+      const w = FX.vary(name); PK = w ? Math.pow(2, (Math.random() - .5) * w) : 1;   // 毎回少し高さを変える
+      const len = SE[name](v, t + .005) || .5; PK = 1;
       voices++;
       setTimeout(() => { voices--; v.disconnect(); if (p) p.disconnect(); }, (len + .3) * 1000);
     },
@@ -348,5 +358,11 @@ window.Snd = (() => {
     get on() { return !!ctx && ctx.state === 'running'; },
     get ok() { return !!AC; },
     _songs: SONGS, _compile: compile,
+    // 画面なしで1つの音を計算する（tools/test/snd.js が大きさ・長さ・高さを測る）
+    _names: () => Object.keys(SE),
+    _render(name, dur = 2.4) {
+      const k = [ctx, NB, RM, bus.se], c = new OfflineAudioContext(1, 44100 * dur, 44100), v = c.createGain(); ctx = c; NB = noiseBuf(c); RM = null; bus.se = c.destination; v.connect(c.destination);
+      try { SE[name](v, .02); } finally { [ctx, NB, RM, bus.se] = k; } return c.startRendering();
+    },
   };
 })();

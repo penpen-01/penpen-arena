@@ -158,7 +158,7 @@ window.CoolerKit = (() => {
       for (let k = 1; k < 4; k++) {
         const r = (st.r + k) & 3, t = turn(ITEMS[id], r); let best = null, bd = 9;
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fits(S.size, list(), id, x, y, r, id)) { const d = Math.hypot(x + t.w / 2 - cx, y + t.h / 2 - cy); if (d < bd - 1e-6) { bd = d; best = [x, y]; } }
-        if (best) { st.r = r; st.at = best; if (q) { q[1] = best[0]; q[2] = best[1]; q[3] = r; } sfx('swap'); draw(); return; }
+        if (best) { st.r = r; st.at = best; if (q) { q[1] = best[0]; q[2] = best[1]; q[3] = r; } sfx('equip'); draw(); return; }
       }
       toast('まわすと 入らない');
     }

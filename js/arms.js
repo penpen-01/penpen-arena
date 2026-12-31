@@ -359,23 +359,23 @@ window.ArmsKit = function (C) {
   }
   // 1つの当たりごとの見た目と音（slashFx から）。kind は動きの名前
   const fx = {
-    spA1: (f, r) => { sfx('swing', f, .9); thrustFx(f, r); }, spA2: (f, r) => { sfx('swing', f, .9); thrustFx(f, r); },
-    spA3: f => sfx('swing', f), spA4: (f, r) => { sfx('swingBig', f, .9); thrustFx(f, r, 1.6); if (!f.hidden) TF.dust(f.pos, 8, .5, 2.4); },
-    spCs: (f, r) => { sfx('swingBig', f); sfx('dash', f, .7); thrustFx(f, r + .3, 1.8); }, spRa: (f, r) => { sfx('swing', f); thrustFx(f, r, 1.2); },
+    spA1: (f, r) => thrustFx(f, r), spA2: (f, r) => thrustFx(f, r),   // 振る音は game.js の swTick が、当たる少し前に鳴らす
+    spA3: () => {}, spA4: (f, r) => { thrustFx(f, r, 1.6); if (!f.hidden) TF.dust(f.pos, 8, .5, 2.4); },
+    spCs: (f, r) => { sfx('dash', f, .9); thrustFx(f, r + .3, 1.8); }, spRa: (f, r) => { sfx('dash', f, .7); thrustFx(f, r, 1.2); },
     spJa: (f, r) => { sfx('slam', f, .8); if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), .55); TF.shock(p, r, el(f)); TF.crackRound(p, 1.1, el(f), .7); TF.dust(p, 10, .4, 2.6); if (f.isPlayer) shake(.16); },
     spMel: f => { sfx('bash', f, .8); if (f.hidden) return; const p = f.pos.clone().add(V3(0, .85, 0)).addScaledVector(f.fwd(), 1.05); fxBill(IMP.ring, p, 0xffffff, .16, 1, true); sparks(p, 0xe8f4ff, 7, 3); },
-    spSw: f => sfx('spin', f, .8),
-    hA1: f => heavyFx(f, 1), hA2: f => heavyFx(f, 1), hBt: f => heavyFx(f, .7), hRa: f => { heavyFx(f, 1.1); sfx('spin', f, .6); },
+    spSw: () => {},
+    hA1: f => heavyFx(f, 1), hA2: f => heavyFx(f, 1), hBt: f => heavyFx(f, .7), hRa: f => heavyFx(f, 1.1),
     hA3: (f, r) => poundFx(f, r, 1.55, .9), hCs: (f, r) => poundFx(f, r * (f.mvLv === 2 ? 1.25 : 1), 1.75, f.mvLv === 2 ? 1.5 : 1.1),
     lFl: () => {}, lMel: f => { sfx('snap', f); sfx('bash', f, .6); if (f.hidden) return; const p = f.pos.clone().add(V3(0, .95, 0)).addScaledVector(f.fwd(), 1.7); TF.burst(p, .6, el(f), 7); }, lRa: f => { sfx('dash', f); },
     wRa: f => { sfx('dash', f); sfx('magic', f, .6); }, wMel: f => { sfx('bash', f, .8); if (f.hidden) return; const p = f.pos.clone().add(V3(0, .7, 0)).addScaledVector(f.fwd(), 1.6); TF.burst(p, .5, el(f), 6); },
     hJa: (f, r) => { if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), .9); TF.shock(p, r + .3, el(f), { h: .7 }); TF.crackRound(p, 1.5, el(f), 1); TF.debris(p, 6, 5); },
   };
   // 重い横ふり：低い風の音と、頭が通ったあとの土けむり
-  function heavyFx(f, k) { sfx('swingBig', f, .9 * k); if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), 1); TF.dust(p, 5 * k | 0, .6, 2.6); }
+  function heavyFx(f, k) { if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), 1); TF.dust(p, 5 * k | 0, .6, 2.6); }
   // たたきつけ：床に輪・ひび・土けむり・かけら。d 体からの距離・k 大きさ
   function poundFx(f, r, d, k) {
-    sfx('swingBig', f, .7); sfx('slam', f); if (k > 1) sfx('boom', f, .5 * k); if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), d); p.y = groundAt(p.x, p.z, p.y + 1);
+    sfx('slam', f); if (k > 1) sfx('boom', f, .5 * k); if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), d); p.y = groundAt(p.x, p.z, p.y + 1);
     TF.shock(p, 1.9 * k, el(f), { h: .6 * k, life: .42 }); if (k > 1.3) TF.shock(p, 2.7 * k, el(f), { h: .9, life: .55 }); TF.crackRound(p, 1.25 * k, el(f), 1.1); TF.dust(p, 14 * k | 0, .7 * k, 3.4 * k); TF.debris(p, 5 * k | 0, 5); TF.shards(p.clone().setY(p.y + .2), 8 * k | 0, TF.hex(el(f)), { v: 5, up: 5, s: .15, grav: 16 });
     if (f.isPlayer || (C.player() && C.player().pos.distanceTo(p) < 7)) shake(.2 * k);
   }
@@ -388,7 +388,7 @@ window.ArmsKit = function (C) {
     let d = f.fwd(); if (T) { const q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(o); if (q.length() < 14 && q.clone().setY(0).normalize().dot(d) > .8) d = q.normalize(); }
     g.rotation.order = 'YXZ'; g.position.copy(o); g.scale.setScalar(1.12); scene.add(g); p.wpn.visible = false;
     const pr = { g, vel: d.multiplyScalar(K.spd), owner: f, owned: f.owned, life: 9, own: lanceTick, ph: 0, t: 0, el: f.el, pk: powTag(f), set: new Set(), K, shared: true, roll: 0 }; f.spOut = pr; projs.push(pr);
-    lanceFx(pr); sfx('swingBig', f); sfx('dash', f, .6); if (!f.hidden) { TF.burst(o, .6, el(f), 8, { dir: f.fwd(), k: 1 }); TF.dust(f.pos, 6, .4, 2.4); } if (f.isPlayer) shake(.08);
+    lanceFx(pr); sfx('lanceGo', f); if (!f.hidden) { TF.burst(o, .6, el(f), 8, { dir: f.fwd(), k: 1 }); TF.dust(f.pos, 6, .4, 2.4); } if (f.isPlayer) shake(.08);
   }
   // 飛んでいる槍の光：先を包む光のしずくと、うしろの帯
   function lanceFx(pr) {
@@ -415,7 +415,7 @@ window.ArmsKit = function (C) {
       if (insideSolid(b) || b.y < groundAt(b.x, b.z, b.y + .5) + .03 || pr.t > K.out + .5) { pr.ph = 1; pr.t = 0; pr.rx = g.rotation.x; pr.ry = g.rotation.y; sfx('bash', { pos: b }, .7); if (!f.hidden) { TF.burst(b, .5, el(f), 7, { up: 3 }); TF.dust(b, 6, .2, 2.2); } }
       return false;
     }
-    if (pr.ph === 1) { const k = pr.t / K.stay; g.rotation.x = pr.rx + sin(pr.t * 70) * .07 * (1 - k); if (pr.t < K.stay) return false; pr.ph = 2; pr.t = 0; pr.set.clear(); sfx('swing', { pos: g.position }, .8); return false; }
+    if (pr.ph === 1) { const k = pr.t / K.stay; g.rotation.x = pr.rx + sin(pr.t * 70) * .07 * (1 - k); if (pr.t < K.stay) return false; pr.ph = 2; pr.t = 0; pr.set.clear(); sfx('swSpearH', { pos: g.position }, .8); return false; }
     // もどり：手元へ。くるくる回る
     const q = V3(f.pos.x, f.pos.y + .95, f.pos.z), d = q.sub(g.position), L = d.length(), s = K.back * min(1, .35 + pr.t * 4) * dt, a = g.position.clone(); if (L < .75 + s || pr.t > 1.6) return end(true);
     g.position.addScaledVector(d, s / L); g.rotation.set(g.rotation.x + dt * 24, Math.atan2(d.x, d.z), PI / 2, 'YXZ'); lanceHit(pr, a, g.position, K.dmg2, K.kb2, K.r + .35);
@@ -436,17 +436,17 @@ window.ArmsKit = function (C) {
     });
   }
   const BS = .62;   // 積み木の大きさ
-  function blockPop(pr, hit) { const f = pr.owner, p = pr.g.position.clone(); pr.dead = true; sfx('hit', { pos: p }, hit ? .8 : .4); if (!f.hidden) { TF.shards(p, hit ? 14 : 8, [[0xe4483c, 0xff8a70, 0xfff0d8], [0x3a7fe0, 0x8fc0ff, 0xfff0d8], [0xf8c02c, 0xffe48a, 0xfff0d8]][pr.i], { v: hit ? 7 : 4, up: 4, s: .2, grav: 16, r: .3 }); if (hit) TF.burst(p, .8, el(f), 8, { v: 7 }); TF.dust(p, 6, .3, 2.4); } return true; }
+  function blockPop(pr, hit) { const f = pr.owner, p = pr.g.position.clone(); pr.dead = true; sfx('hitBlunt', { pos: p }, hit ? .8 : .4); if (!f.hidden) { TF.shards(p, hit ? 14 : 8, [[0xe4483c, 0xff8a70, 0xfff0d8], [0x3a7fe0, 0x8fc0ff, 0xfff0d8], [0xf8c02c, 0xffe48a, 0xfff0d8]][pr.i], { v: hit ? 7 : 4, up: 4, s: .2, grav: 16, r: .3 }); if (hit) TF.burst(p, .8, el(f), 8, { v: 7 }); TF.dust(p, 6, .3, 2.4); } return true; }
   function blockTick(pr, dt) {
     const f = pr.owner, g = pr.g, K = pr.K; pr.t += dt;
     if (pr.ph === 0) {   // 床から出て、うかんで待つ
       const u = min(1, pr.t / .16), h = .62 * sin(min(1, pr.t / .24) * PI * .5) + .05 * sin(pr.t * 14 + pr.i); g.scale.setScalar(BS * (u < 1 ? u * (2.2 - 1.2 * u) : 1)); g.position.y = pr.y0 + .1 + h; g.rotation.x = pr.t * 2 * (pr.i - 1);
       if (!f.alive || f.atkId !== pr.id && pr.t < K.go - K.t - .02 || f.state !== 'skill' && pr.t < K.go - K.t - .02) return blockPop(pr, false);
       if (pr.t < K.go - K.t) return false; const a = f.yaw + (pr.i - 1) * K.ang; pr.vel.set(sin(a) * K.spd, K.spd * pr.dy + 2.6, cos(a) * K.spd); pr.ph = 1; pr.t = 0;
-      if (pr.i === 1) { sfx('bash', f); sfx('swingBig', f, .8); if (f.isPlayer) shake(.16); } if (!f.hidden) TF.burst(g.position.clone(), .75, el(f), 7, { dir: f.fwd(), k: 1, v: 7 }); return false;
+      if (pr.i === 1) { sfx('bash', f); sfx('hitBluntH', f, .7); if (f.isPlayer) shake(.16); } if (!f.hidden) TF.burst(g.position.clone(), .75, el(f), 7, { dir: f.fwd(), k: 1, v: 7 }); return false;
     }
     const a = g.position.clone(); pr.vel.y -= 17 * dt; g.position.addScaledVector(pr.vel, dt); const p = g.position, y = groundAt(p.x, p.z, p.y + .5) + BS * .46; g.rotation.x += pr.sp.x * dt; g.rotation.y += pr.sp.y * dt; g.rotation.z += pr.sp.z * dt;
-    if (p.y < y && pr.vel.y < 0) { if (y - p.y > .7) return blockPop(pr, false); p.y = y; pr.vel.y = -pr.vel.y * .5; pr.vel.x *= .86; pr.vel.z *= .86; sfx('step', { pos: p }, .6); if (!f.hidden) TF.dust(p.clone().setY(y - BS * .4), 3, .2, 1.8); }
+    if (p.y < y && pr.vel.y < 0) { if (y - p.y > .7) return blockPop(pr, false); p.y = y; pr.vel.y = -pr.vel.y * .5; pr.vel.x *= .86; pr.vel.z *= .86; sfx('block', { pos: p }); if (!f.hidden) TF.dust(p.clone().setY(y - BS * .4), 3, .2, 1.8); }
     const n = pr.set.size; ballHit(pr, a, p, K.dmg, K.kb, K.r, .5); if (pr.set.size > n) return blockPop(pr, true);
     if (!f.hidden && Math.random() < .7) TF.dot(p.clone(), TF.hex(el(f))[1 + (Math.random() * 2 | 0)], V3(rnd(-.6, .6), rnd(0, 1), rnd(-.6, .6)), .3, .14, 0);
     return pr.t > K.life || insideSolid(p) ? blockPop(pr, false) : false;
@@ -596,7 +596,7 @@ window.ArmsKit = function (C) {
     projs.push({ g, vel: d.clone().multiplyScalar(L(O.spd, O.spd1) * GIM.shot(f)), owner: f, owned: f.owned, own: marbleFly, bat: true, bk: 'mb', t: 0, life: O.life, r: O.r, s, el: f.el, pk: powTag(f), set: new Set(), dmg: L(O.dmg, O.dmg1), kb: L(O.kb, O.kb1), cw: O.cw, gr: L(O.g, O.g1), bn: O.bn, full, v, ax: V3(d.z, 0, -d.x).normalize(), shared: true, tk: f.slot + '_' + (marbleGo.n = (marbleGo.n || 0) + 1) % 4 });
   }
   function marbleNet(f, e) { const P = e.p, D = e.v; if (!MB[e.t] || !Array.isArray(P) || !Array.isArray(D)) return; const d = V3(+D[0] || 0, +D[1] || 0, +D[2] || 0); if (d.lengthSq() < .1) return; marbleGo(f, { t: e.t, k: clamp(+e.q || 0, 0, 1), c: clamp(e.c | 0, 0, 1e6) }, V3(+P[0] || 0, +P[1] || 0, +P[2] || 0), d.normalize()); }
-  function marbleEnd(pr, hit) { const p = pr.g.position.clone(), c = MCOL[pr.v]; pr.dead = true; TF.shards(p, hit ? 9 : 5, [c[0], c[1], 0xffffff], { v: hit ? 6 : 3.5, up: 3, s: .1, grav: 14 }); fxBill(IMP.ring, p, c[0], .2, hit ? 1 : .5, true); sfx('marble', { pos: p }, hit ? .9 : .4); return true; }
+  function marbleEnd(pr, hit) { const p = pr.g.position.clone(), c = MCOL[pr.v]; pr.dead = true; TF.shards(p, hit ? 9 : 5, [c[0], c[1], 0xffffff], { v: hit ? 6 : 3.5, up: 3, s: .1, grav: 14 }); fxBill(IMP.ring, p, c[0], .2, hit ? 1 : .5, true); sfx('ballHit', { pos: p }, hit ? .9 : .4); return true; }
   // はね返る：向きを変えて、少しだけ近くの相手へ寄せる。星と輪・音
   function bounce(pr, n) {
     const g = pr.g, v = pr.vel, sp = v.length() * BNK.keep, dn = v.dot(n); v.addScaledVector(n, -2 * dn).setLength(sp); pr.bn--; pr.bd = true; pr.set.clear(); pr.life = max(pr.life, .8); let best = null, bs = n.y > .5 && hypot(v.x, v.z) < sp * .5 ? -1 : BNK.cos;   // 真下へ撃った玉は、どの向きの相手へも はね返る
@@ -612,7 +612,7 @@ window.ArmsKit = function (C) {
       for (const o of hitList()) {
         if (o === pr.owner || !o.alive || ally(o, pr.owner) || pr.set.has(o)) continue; const u = sl > 1e-8 ? clamp(((o.pos.x - a.x) * sx + (o.pos.z - a.z) * sz) / sl, 0, 1) : 1, y = a.y + (p.y - a.y) * u; if (hypot(o.pos.x - a.x - sx * u, o.pos.z - a.z - sz * u) > pr.r + xr(o) || y < o.pos.y - .25 || y > topOf(o) + .2) continue;
         pr.set.add(o); if (pr.owned) { const f = pr.owner, d = pr.dmg * (pr.bd ? BNK.dmg : 1) * (pr.el === 'none' ? 1.1 : 1), kv = pr.vel.clone().setY(0); if (kv.lengthSq() < 1) kv.set(o.pos.x - f.pos.x, 0, o.pos.z - f.pos.z); if (kv.lengthSq() < 1e-4) kv.set(0, 0, 1); if (applyHit(o, d, f, kv.setLength(pr.kb), null, pr.cw, pr.cw < .6, null, pr.pk)) { f.addG(GAUGE.hit * (pr.cw < .6 ? .6 : 1)); if (pr.bd && !f.hidden) dmgText(o, 'はね玉！', '#9fe0ff'); } }
-        if (!pr.full) { p.lerpVectors(a, p.clone(), u); return marbleEnd(pr, true); } TF.burst(p.clone(), .7, 'gold', 7, { v: 6 }); sfx('marble', { pos: p });
+        if (!pr.full) { p.lerpVectors(a, p.clone(), u); return marbleEnd(pr, true); } TF.burst(p.clone(), .7, 'gold', 7, { v: 6 }); sfx('ballHit', { pos: p });
       }
       // 壁（玉のまん中より高い物）→ 床の順に見る。試合の柵は、柵より高い所でも はね返る（外へ出ていかないように）
       const q = p.clone(), A = C.fence(); C.pushOut(q, pr.s + .02, p.y - .4, .4); if (A) { q.x = clamp(q.x, pr.s - A, A - pr.s); q.z = clamp(q.z, pr.s - A, A - pr.s); } const nx = q.x - p.x, nz = q.z - p.z, nl = hypot(nx, nz); if (nl > 1e-4) { if (pr.bn <= 0) return marbleEnd(pr); p.copy(q); if (pr.vel.x * nx + pr.vel.z * nz < 0) bounce(pr, V3(nx / nl, 0, nz / nl)); }
