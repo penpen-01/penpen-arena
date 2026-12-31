@@ -40,7 +40,7 @@ const SC = __dirname + '/out/';
   check('bolt pulls back during the cycle', boltZ < -.03, boltZ);
   check('no second shot during bolt', hip2.ammo === 4 && hip2.id === hip.id && hip2.bi === hip.id, [hip, hip2]);
   await W(300);
-  await p.keyboard.press('KeyJ'); await W(150);
+  await p.keyboard.press('KeyJ'); await p.waitForFunction(id => __dbg.player.atkId > id && __dbg.player.state === 'attack', hip2.id, { timeout: 30000, polling: 16 }).catch(() => {});   // 2発目が本当に出てから番号を覚える（重いとき、出る前に覚えると 2発目を3発目と見まちがえる）
   const id3 = await E(() => __dbg.player.atkId);
   await p.waitForFunction(() => __dbg.player.st >= .75, null, { timeout: 30000, polling: 16 });
   await E(() => { __dbg.player.buf = .3; });   // ボルトの終わりぎわに押した
