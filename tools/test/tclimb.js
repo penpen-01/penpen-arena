@@ -78,7 +78,8 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     }
   };
   const rest = () => ev(() => __rest());
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // 数字は .06 までの違いを同じとみなす（構えの息〔js/motion.js〕で、立っていても毎コマ少し動くため。2026-12-31）
+  const same = (a, b) => typeof a === 'number' ? Math.abs(a - b) < .06 : a && typeof a === 'object' ? !!b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => same(a[k], b[k])) : a === b;
   // 1コマずつ登り、いちばん深く縁に入った所などを数える（cx：縁の x）
   const measure = (cx, h) => ev(([cx, h]) => {
     const P = PenGame.player, p = P.p, r = { body: 0, feet: 0, flip: 0, head: 0, tipMax: 0, tipK: 0, maxTh: 0, frames: 0, expr: {}, hid: true, x: 0 };

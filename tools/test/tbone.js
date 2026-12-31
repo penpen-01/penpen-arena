@@ -21,6 +21,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     const D = __dbg, f = D.player, P = f.p, _v = new THREE.Vector3(), _w = new THREE.Vector3();
     f.update = function () {};   // そうび画面のふだんの動きを止める（骨は自分で動かす）
     window.__P = P;
+    for (const b of [P.bc, P.bh, P.flips[0].fm, P.flips[1].fm]) b.quaternion.identity();   // 立っている時の息（js/motion.js）で少し曲がっているので、骨を 0 にしてから見る
     // 形の点のずれ（骨の計算をした点と元の点。形の座標）のいちばん大きい値
     window.__rest = m => { m.updateMatrixWorld(true); const a = m.geometry.attributes.position; let d = 0; for (let i = 0; i < a.count; i++) d = Math.max(d, m.boneTransform(i, _v).distanceTo(_w.fromBufferAttribute(a, i))); return d; };
     // 2つの置き方（世界の座標の行列）のちがい
@@ -98,8 +99,8 @@ const { chromium } = require('playwright'); const fs = require('fs');
   // ---- ふだんの動きで 0 にもどる ----
   s = await ev(() => { const P = __P, f = __dbg.player; __dbg.bendBody(P, -.3, -.4); __dbg.bendFlip(P, P.flips[1], .4);
     Object.assign(f, { state: 'idle', st: 0 }); f.anim(1 / 60, 0);
-    return { bent: P.bent, id: [P.bc, P.bh, P.flips[0].fm, P.flips[1].fm].every(b => Math.abs(b.quaternion.w) > .999999) }; });
-  ok(!s.bent && s.id, 'ふだんの動き（anim）の始めに骨は 0 にもどる（武器のモーションでは曲げない） ' + JSON.stringify(s));
+    return { deg: Math.max(...[P.bc, P.bh, P.flips[0].fm, P.flips[1].fm].map(b => +(2 * Math.acos(Math.min(1, Math.abs(b.quaternion.w))) * 180 / Math.PI).toFixed(2))) }; });
+  ok(s.deg < 4, 'ふだんの動き（anim）の始めに骨は 0 にもどる（残るのは立っている時の息だけ。4° まで） ' + JSON.stringify(s));
 
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); console.log(ng.length ? 'NG ' + ng.length : 'ALL OK');
   await b.close();

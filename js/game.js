@@ -525,9 +525,10 @@ function wStats(id) {
 // 技の名前：a1〜a5 連続攻撃、cs ため攻撃、ctr ガードからの攻撃、ra ロックオン中のダッシュ攻撃、ja ジャンプ中の攻撃
 const MOVES = {
   none: {
-    a1: { dur: .31, hits: [{ t: .07, r: 1.35, arc: 90, dmg: 4, kb: 1.6 }], go: [[0, .15, 2.2]], anim: 'chop' },
-    cs: { dur: .5, hits: [{ t: .1, r: 1.6, arc: 110, dmg: 6, kb: 4 }], go: [[0, .22, 6]], full: 1.7, anim: 'chop' },
-    ra: { dur: .4, hits: [{ t: .07, r: 1.5, arc: 100, dmg: 5, kb: 4 }], go: [[0, .14, 6]], anim: 'chop' },
+    a1: { dur: .31, hits: [{ t: .07, r: 1.35, arc: 90, dmg: 4, kb: 1.6 }], go: [[0, .15, 2.2]], next: 'a2', open: .28, anim: 'nR' },
+    a2: { dur: .31, hits: [{ t: .07, r: 1.35, arc: 90, dmg: 4, kb: 1.6 }], go: [[0, .15, 2.2]], next: 'a1', open: .28, anim: 'nL' },
+    cs: { dur: .5, hits: [{ t: .1, r: 1.6, arc: 110, dmg: 6, kb: 4 }], go: [[0, .22, 6]], full: 1.7, anim: 'nCs' },
+    ra: { dur: .4, hits: [{ t: .07, r: 1.5, arc: 100, dmg: 5, kb: 4 }], go: [[0, .14, 6]], anim: 'nRa' },
   },
   sword: {
     a1: { dur: .4, hits: [{ t: .11, r: 2.1, arc: 120, dmg: 6, kb: 1.8 }], go: [[0, .16, 3]], next: 'a2', open: .17, anim: 'cutR' },
@@ -1228,10 +1229,10 @@ function makeEyeTex() {
 }
 const EYE_V = `
 #include <fog_pars_vertex>
-attribute vec3 p2; uniform float uT; varying vec2 vUv;
+varying vec2 vUv;
 void main() {
   vUv = uv;
-  vec4 mvPosition = modelViewMatrix * vec4(mix(position, p2, uT), 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -1248,26 +1249,22 @@ void main() {
 function eyeMat() {
   if (!EYE_TEX) EYE_TEX = makeEyeTex();
   const m = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) }, uT: { value: 0 }, uGlow: { value: new THREE.Color(0) }, uHalo: { value: new THREE.Color(0) } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tMap: { value: null }, uCell: { value: new THREE.Vector2(0, .75) }, uGlow: { value: new THREE.Color(0) }, uHalo: { value: new THREE.Color(0) } }]),
     vertexShader: EYE_V, fragmentShader: EYE_F, fog: true, transparent: true, depthWrite: false,
   }), u = m.uniforms;
   u.tMap.value = EYE_TEX;   // 画像は全員で1枚（merge の後に入れないと1羽ごとに複製される）
   return m;
 }
 // 目のおわん：正面から見て丸く見えるように、正面の位置で絵を貼る
-// p2：ほふくの目（CRW.eye：横・縦の倍と上へずらす量）。体ごと低くつぶすと目が横長になるので、顔の上で細く縦長に貼っておき、つぶれて丸く見せる。
-// 目の部品だけ縦にのばすと顔の丸みから浮いた（作者「目が浮いて見える」）ので、どの点も顔の面の上に置く。uT（0〜1）で切り替える
 function eyeGeo(s) {
-  const cx = EYE_X * s, cy = EYE_Y, RS = [0, .02, .038, .052, .062, .069, .0745, .08, .086, EYE_R], NA = 32, [ex, ey, edy] = CRW.eye;
+  const cx = EYE_X * s, cy = EYE_Y, RS = [0, .02, .038, .052, .062, .069, .0745, .08, .086, EYE_R], NA = 32;
   const bump = q => q <= .0745 ? .012 + .02 * (1 - (q / .0745) ** 2) : .012 * Math.max(0, 1 - (q - .0745) / (EYE_R - .0745));
-  const pos = [], p2 = [], uv = [], idx = [];
+  const pos = [], uv = [], idx = [];
   RS.forEach((q, i) => {
     const n = i ? NA : 1;
     for (let j = 0; j < n; j++) {
       const a = j / NA * Math.PI * 2, x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q;
       pos.push(x, y, surfZ(x, y) + bump(q)); uv.push(.5 + Math.cos(a) * q / (2 * EYE_R), .5 + Math.sin(a) * q / (2 * EYE_R));
-      const x2 = cx + Math.cos(a) * q * ex, y2 = cy + edy + Math.sin(a) * q * ey;
-      p2.push(x2, y2, surfZ(x2, y2) + bump(q) * ex);
     }
   });
   for (let j = 0; j < NA; j++) idx.push(0, 1 + j, 1 + (j + 1) % NA);
@@ -1277,7 +1274,6 @@ function eyeGeo(s) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('p2', new THREE.Float32BufferAttribute(p2, 3));
   g.setIndex(idx); return g;
 }
 function setExpr(P, e) {
@@ -1440,7 +1436,7 @@ function footGeo() {
 // 体：お腹（根元）→ 胸 → 頭 の3本。骨の付け根の高さと効き方は、体の高さ（形から測る）の割合で決める（形を作り直しても使い回せる）
 //   belly お腹の骨の付け根・chest/head [付け根, 幅]：付け根 ± 幅 の間で、下の骨から上の骨へなめらかにうつる
 // ヒレ：付け根 → 中ほど の2本。fmid [中ほどの骨の付け根, 幅]（付け根 0〜先 1 の割合）・fmax 中ほどを曲げられる角（ひじに見えないように小さく）
-// 骨の角度が 0 なら今までと同じ形。曲げるのは地形の動きのモーションだけ（毎コマ anim の始めに 0 にもどす。武器のモーションでは曲げない）
+// 骨の角度が 0 なら今までと同じ形。曲げるのは地形の動きと武器のモーション（毎コマ anim の始めに 0 にもどす）
 //   z 骨の前後の位置（体の座標。- で背中の方。背骨のように背中寄りにすると、そらしたときに背中がつぶれてしわにならない）
 const BONE = { belly: .15, chest: [.25, .2], head: [.5, .09], z: -.4, fmid: [.5, .2], fmax: .6 };
 // 形に骨の重みを入れる（skinIndex・skinWeight）。fn(x, y, z) は [骨の番号 a, b, c, 重み a, b, c]
@@ -1535,16 +1531,31 @@ function skinBind(m, skel) { m.updateMatrix(); m.bind(skel, m.matrix); m.childre
 // 骨を全部 0 にもどす（毎コマ anim の始め・restPose。曲げるのは地形の動きのモーションだけ）
 function unbend(P) {
   if (!P.bent) return; P.bent = false;
-  P.bc.quaternion.identity(); P.bh.quaternion.identity(); for (const F of P.flips) F.fm.quaternion.identity();
+  P.bc.quaternion.identity(); P.bh.quaternion.identity(); P.bh.matrixAutoUpdate = P.ub.matrixAutoUpdate = true; for (const F of P.flips) F.fm.quaternion.identity();
 }
 // 体を曲げる：胸（cx）と頭（hx）の骨を x のまわりに（- で背中の方へそらす＝胸から上を起こす）。cz・hz は左右（+ で左へ）
 function bendBody(P, cx, hx, cz, hz) { P.bent = true; P.bc.rotation.set(cx, 0, cz || 0); P.bh.rotation.set(hx, 0, hz || 0); }
+// 頭だけ、つぶれた体（model の大きさ）の形を打ち消して、立っている時と同じ形のまま置く（すべり・ほふく。2026-12-31。前は体ごとつぶしていたので、目が離れて くちばしが横長になり、別の生き物に見えた）。
+// H：頭の付け根（体の座標の高さ BONE.head）を置く所 y・z（坂の面の座標。足もとが原点）・p 前への倒れ・s 大きさ。yaw 左右を向く・rol かたむき・k 0〜1（0 は ふつうの骨のまま）
+const _hq = new THREE.Quaternion(), _he = new THREE.Euler(0, 0, 0, 'YXZ'), _hp = new THREE.Vector3(), _hs = new THREE.Vector3(), _hC = new THREE.Matrix4(), _hB = new THREE.Matrix4(), _hA = new THREE.Matrix4();
+function holdHead(P, H, yaw, rol, k) {
+  const m = P.model, b = P.bh; b.updateMatrix(); _hA.copy(b.matrix); P.up.updateMatrix(); m.updateMatrix(); _hC.copy(m.matrix); for (const o of [P.sl, P.torso, P.bc.parent, P.bc]) { o.updateMatrix(); _hC.multiply(o.matrix); }
+  _hp.set(0, H.y, H.z).applyQuaternion(m.quaternion); _hq.copy(m.quaternion).multiply(_cq.setFromEuler(_he.set(H.p, yaw, rol, 'YXZ')));
+  _hB.compose(_hp, _hq, _hs.setScalar(H.s)).multiply(_bt.makeTranslation(0, P.up.position.y, 0));   // 体の座標（up）→ 足もとの座標
+  _hB.premultiply(_hC.invert()).multiply(_bt.copy(P.up.matrix).invert());
+  const a = _hA.elements, c = _hB.elements; for (let i = 0; i < 16; i++) a[i] += (c[i] - a[i]) * k;
+  b.matrix.copy(_hA); b.matrixAutoUpdate = false; b.matrixWorldNeedsUpdate = true;
+  // 体の装備：頭の骨から はなして、胸の骨の置き方（立っている時の体の座標のまま、体といっしょにつぶれる）へ
+  const u = P.ub, bB = P.bc.parent; _hB.multiplyMatrices(b.matrix, P.up.matrix); _hC.makeTranslation(0, -bB.position.y - P.bc.position.y, -bB.position.z);
+  const f = _hB.elements, g = _hC.elements; _hA.copy(_hB); const e = _hA.elements; for (let i = 0; i < 16; i++) e[i] += (g[i] - f[i]) * k;
+  u.matrix.copy(_hB).invert().multiply(_hA); u.matrixAutoUpdate = false; u.matrixWorldNeedsUpdate = true;
+}
 // ヒレの中ほどを曲げる：a は平たい面の向き（+ で内側＝ベージュの方へ巻く）。BONE.fmax まで
 function bendFlip(P, F, a) { P.bent = true; F.fm.quaternion.setFromAxisAngle(F.ax, -F.s * clamp(a, -BONE.fmax, BONE.fmax)); }
 // 骨を曲げた体の、胴の座標の点 v（元の形の点）がどこへ行くか（骨の計算と同じ。坂にふれる高さを求めるのに使う）
 const _bm = [new THREE.Matrix4(), new THREE.Matrix4()], _bt = new THREE.Matrix4(), _bv = new THREE.Vector3();
 function bendMats(P) {
-  const b = P.bc.parent, yc = b.position.y + P.bc.position.y, z = b.position.z; b.updateMatrix(); P.bc.updateMatrix(); P.bh.updateMatrix();
+  const b = P.bc.parent, yc = b.position.y + P.bc.position.y, z = b.position.z; b.updateMatrix(); P.bc.updateMatrix(); if (P.bh.matrixAutoUpdate) P.bh.updateMatrix();
   _bm[0].multiplyMatrices(b.matrix, P.bc.matrix);
   _bm[1].multiplyMatrices(_bm[0], P.bh.matrix).multiply(_bt.makeTranslation(0, -yc - P.bh.position.y, -z));
   _bm[0].multiply(_bt.makeTranslation(0, -yc, -z));
@@ -1565,9 +1576,9 @@ function buildPenguin(o) {
   const body = skinMesh(g.body, bodyM, torso);   // torso の 1つ目の子（テストが読む）
   // 体の骨：お腹 → 胸 → 頭（付け根の高さは BONE の割合 × 体の高さ）。up は頭の骨についていく組（骨が 0 なら torso と同じ置き方。中の部品の数字は今までのまま）
   const by = [BONE.belly, BONE.chest[0], BONE.head[0]].map(h => g.bodyY[0] + h * g.bodyY[1]);
-  const bB = new THREE.Bone(), bC = new THREE.Bone(), bH = new THREE.Bone(), up = new THREE.Group();
+  const bB = new THREE.Bone(), bC = new THREE.Bone(), bH = new THREE.Bone(), up = new THREE.Group(), ub = new THREE.Group();
   bB.position.set(0, by[0], BONE.z); bC.position.y = by[1] - by[0]; bH.position.y = by[2] - by[1]; up.position.set(0, -by[2], -BONE.z);
-  torso.add(bB); bB.add(bC); bC.add(bH); bH.add(up);
+  torso.add(bB); bB.add(bC); bC.add(bH); bH.add(up); up.add(ub);   // ub：体の装備を付ける組（ふだんは up と同じ所。寝ている間〔すべり・ほふく〕だけ、頭から はなして胸の骨に合わせる＝holdHead）
   const tail = orient(tm(g.tail, flipM, torso, 0, .31, -.47, .15, .26, .08), 0, -.5, -1); tail.userData.q0 = tail.quaternion.clone();
   const eyes = [], horns = [];
   for (const s of [-1, 1]) {
@@ -1604,11 +1615,11 @@ function buildPenguin(o) {
   // 両手持ちの武器（大剣）を置く所。剣の位置と向きをキーで動かし、両方のヒレが柄をつかみに行く（twoHands）
   const grip = new THREE.Group(); torso.add(grip);
   const head = new THREE.Group(); head.position.set(0, 1.32, -.04); up.add(head);
-  const back = new THREE.Group(); back.position.set(0, .8, -.49); up.add(back);
+  const back = new THREE.Group(); back.position.set(0, .8, -.49); ub.add(back);
   const stars = new THREE.Group(); stars.position.set(0, 1.62, 0); stars.visible = false; up.add(stars);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, m = new THREE.Sprite(pm.star); m.scale.setScalar(.17); m.position.set(Math.sin(a) * .32, 0, Math.cos(a) * .32); stars.add(m); }
   const P = { root, model, sl, torso, tail, mats: [bodyM, flipM, flipSM], arm: R.pivot, hand: R.hand, handRoll: -R.spread * R.s, ws: R.s, lf: L.pivot, lhand: L.hand, grip, two: false, dual: false, flips: [R, L], head, back, gear: [], feet, eyes, jaw, stars, expr: '',
-    body, up, skel, bc: bC, bh: bH, bent: false, face: { horn: horns, beak: [beakU, jaw], tail: [tail], foot: feet } };   // face：装備が隠せる部品（ツノ・くちばし・しっぽ・足）
+    body, up, ub, skel, bc: bC, bh: bH, bent: false, face: { horn: horns, beak: [beakU, jaw], tail: [tail], foot: feet } };   // face：装備が隠せる部品（ツノ・くちばし・しっぽ・足）
   setExpr(P, 'normal');
   buildGear(P, o);
   return P;
@@ -1623,7 +1634,7 @@ function buildGear(P, o) {
   const arm = i => { if (P.flips) return P.flips[i].fr; const q = new THREE.Group(), s = i ? 1 : -1; q.position.set(.47 * s, .9, .02); q.rotation.z = (i ? .6 : .3) * s; P.torso.add(q); return q; };
   for (const [kind, id] of [['head', o.head], ['body', o.body]]) {
     if (!GK || !GK.has(kind, id)) continue;
-    const r = GK.build(kind, id), at = { head, back, up: P.up || P.torso, torso: P.torso, base: P.sl, footR: P.feet && P.feet[0], footL: P.feet && P.feet[1] };
+    const r = GK.build(kind, id), at = { head, back, up: kind === 'body' && P.ub || P.up || P.torso, torso: P.torso, base: P.sl, footR: P.feet && P.feet[0], footL: P.feet && P.feet[1] };
     if (!at.base) { at.base = new THREE.Group(); at.base.position.y = -PEN_LIFT; P.torso.add(at.base); }   // base：地面の組（高さ 0 が地面。履帯）
     for (const k of ['footR', 'footL']) if (r.parts[k] && !at[k]) { const q = at[k] = new THREE.Group(), s = k === 'footL' ? 1 : -1; q.position.set(.26 * s, -PEN_LIFT, .12); q.rotation.y = .5 * s; P.torso.add(q); }   // foot：足の組（足の裏が高さ 0。ローラー）
     for (const k in r.parts) (at[k] || arm(k === 'armR' ? 0 : 1)).add(r.parts[k]);
@@ -1705,11 +1716,11 @@ function impact(pos, color, big) {
   fxBill(IMP.star, pos, 0xffffff, big ? .14 : .1, big ? 1.1 : .7, false);
   fxBill(IMP.ring, pos, color, big ? .24 : .18, big ? 1.6 : 1.1, true);
 }
-// 回避・ステップの残像：体の形のうすい玉を、少しずつ置いていく
+// 回避・ステップの残像：体の形（たまご形）の、ふちの濃い光を、少しずつ置いていく
 function ghost(f) {
-  const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ color: 0x6fcfff, transparent: true, opacity: .55, depthWrite: false }));
-  m.position.copy(f.pos).add(V3(0, .72, 0)); m.scale.set(.6, .78, .6); scene.add(m);
-  fx.push({ m, vel: V3(0, 0, 0), life: .2, max: .2, size: 1, grav: 0, sv: V3(.6, .78, .6) });
+  const g = TF.geo('ghost', () => { const e = new THREE.SphereGeometry(1, 20, 14), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = y > 0 ? 1 - .16 * y * y : 1; p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k); } return e; });
+  const m = TF.mesh(g, TF.mat(3, 'ice', { S: [1.4, 0], A: 2, B: 1, O: .7 }), 2); m.position.copy(f.pos).add(V3(0, .72, 0)); m.rotation.y = f.yaw; m.scale.set(.6, .74, .56);
+  TF.act(m, .24, (o, k) => { m.material.uniforms.uO.value = .7 * (1 - k); m.scale.set(.6 * (1 - k * .25), .74 * (1 - k * .1), .56 * (1 - k * .25)); });
 }
 // 技の見た目の道具（js/techfx.js）：光の刃・帯・地割れ・光の柱・はじける輪・かけら・床の印
 const TF = TechFx({ THREE, SHARED, scene, camera, V3, rnd, pick, clamp, ease, groundAt: (x, z, y) => groundAt(x, z, y), outlineNormals, outlineM, IMP, TULIP, fxBill });
@@ -1773,9 +1784,12 @@ function slashFx(f, range, arc, kind) {
   if (f.wt === 'glove') { punchFx(f, kind, range || 1.6); return; }
   if (kind === 'bash') {   // 盾で押す：前に白い火花
     sfx('bash', f); const fw = f.fwd();
-    sparks(f.pos.clone().add(V3(fw.x * 1.1, .9, fw.z * 1.1)), 0xe8f4ff, 8, 3); return;
+    if (!f.hidden) { const q = f.pos.clone().add(V3(fw.x * 1.05, .85, fw.z * 1.05)); fxBill(IMP.ring, q, 0x4d8dff, .18, .95, true); TF.burst(q, .34, 'gold', 6, { dir: fw, k: .8, v: 5 }); } return;
   }
   sfx(arc >= 360 ? 'spin' : f.wt === 'great' ? 'swingBig' : f.wt === 'none' ? 'punch' : 'swing', f);
+  if (f.wt === 'none') { if (!f.hidden) { const w = f.fwd(), q = f.pos.clone().add(V3(w.x * range * .62, .78, w.z * range * .62)), big = f.mv === 'cs' || f.mv === 'ra'; fxBill(IMP.star, q, 0xffe27a, .12, big ? .8 : .5, false); TF.burst(q, big ? .5 : .3, 'gold', big ? 7 : 4, { dir: w, k: .8, v: 5 }); } return; }
+  if (f.state === 'attack' && f.mvD && f.mvD().anim === 'thrust') { ARMS.thrustFx(f, range, f.mv === 'cs' && f.mvLv === 2 ? 1.5 : 1); return; }   // 突き：光の槍
+  if (MO.RIB[f.mvD && f.state === 'attack' ? f.mvD().anim : '']) { slashDust(f, range, arc); return; }   // 刃の跡は帯で描く（js/motion.js）。ここでは かけらだけ
   const tr = TRAIL[kind] || ['h', 0];
   if (f.wt !== 'none') { const sx = tr[3] || .25; trail(f, tr[0], Math.max(1, range * .9), arc, tr[1], sx); if (tr[2]) trail(f, tr[0], Math.max(1, range * .9), arc, -tr[1], tr[3] ? -sx : sx); }
   const n = arc >= 360 ? 20 : 9;
@@ -1785,6 +1799,11 @@ function slashFx(f, range, arc, kind) {
     particle(p, ELEM[f.el].col, V3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(2), .22, .13, 0);
   }
 }
+// 斬った所にちる、属性の色のかけら
+function slashDust(f, range, arc) {
+  if (f.hidden) return; const n = arc >= 360 ? 10 : 6, c = TF.hex(f.el);
+  for (let i = 0; i < n; i++) { const a = f.yaw + (arc >= 360 ? i / n * Math.PI * 2 : (i / (n - 1) - .5) * arc * Math.PI / 180), d = V3(Math.sin(a), 0, Math.cos(a)); TF.PT.put(1, V3(f.pos.x + d.x * range * .72, f.pos.y + rnd(.6, 1), f.pos.z + d.z * range * .72), pick([c[1], c[2], c[2]]), d.multiplyScalar(rnd(2, 4)).setY(rnd(-.5, 1.5)), .28, .13, 4); }
+}
 // グローブで殴った：拳の先に白い輪と火花、前へ拳圧の粒。kind：'gL' 左・'gR' 右・'gB' 両方の拳
 function punchFx(f, kind, range) {
   sfx('punch', f); if (f.hidden) return;
@@ -1792,36 +1811,26 @@ function punchFx(f, kind, range) {
   for (const g of list) {
     if (!g || !g.visible) continue;
     const q = g.localToWorld(V3(0, -.36, 0));
-    fxBill(IMP.ring, q, 0xffffff, .14, .55, true); sparks(q, ELEM[f.el].col, 3, 2.4);
-    for (let i = 0; i < 3; i++) particle(q.clone().add(V3(rnd(-.1, .1), rnd(-.1, .1), rnd(-.1, .1))), 0xffffff, fw.clone().multiplyScalar(rnd(4, 7)), .12, .06, 0);
+    TF.burst(q.clone(), f.mv === 'a5' ? .26 : f.mv === 'a6' || f.mv === 'cs' || f.mv === 'ja' ? .62 : .4, f.el, f.mv === 'a5' ? 3 : 6, { dir: fw, k: .8, v: 6 });
   }
 }
 // 見切り（ステップでよけた）：体のまわりに水色の輪と光、「見切り！」の文字（体も一瞬水色に光る。anim の tint）
 function mikiriFx(f) {
   if (f.mkT <= 0) f.mkT = STEP.mk;   // 他の端末のキャラは光らせるためだけに
   sfx('mikiri', f); dmgText(f, '見切り！', '#9ff0ff');
-  const o = { pos: f.pos.clone().add(V3(0, .7, 0)), yaw: f.yaw, el: 'none' }; trail(o, 'wave', 1.6, 360);
-  sparks(f.pos.clone().add(V3(0, .9, 0)), 0x9ff0ff, 16, 5);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; particle(f.pos.clone().add(V3(Math.sin(a) * .5, rnd(.3, 1.4), Math.cos(a) * .5)), 0xe8ffff, V3(Math.sin(a) * 2, rnd(.5, 1.5), Math.cos(a) * 2), .35, .08, 0); }
+  TF.shock(f.pos, 1.7, 'ice', { h: .35 });
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; particle(f.pos.clone().add(V3(Math.sin(a) * .5, rnd(.3, 1.4), Math.cos(a) * .5)), i % 2 ? 0x2ea8d8 : 0x9ff0ff, V3(Math.sin(a) * 2.4, rnd(.8, 2), Math.cos(a) * 2.4), .4, .12, 0); }
 }
 // 渾身の振り下ろし（ためきり）：剣を落とした所から地面を走る輪と土けむり
 function quakeFx(f, r) {
   const fw = f.fwd(), c = f.pos.clone().add(V3(fw.x * 1.6, 0, fw.z * 1.6));
   sfx('slam', f, .8); if (player && player.pos.distanceTo(f.pos) < 12) shake(.3);
-  const o = { pos: c, yaw: f.yaw, el: f.el }; trail(o, 'wave', r, 360);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; puff(c.clone().add(V3(Math.sin(a) * .5, 0, Math.cos(a) * .5)), 0xe8d2ad, 1); }
-  sparks(c.clone().add(V3(0, .2, 0)), ELEM[f.el].col, 10, 4);
+  TF.shock(c, r, f.el, { h: .55 }); TF.crackRound(c, r * .62, f.el, .9); TF.debris(c, 9, 5.5); TF.dust(c, 10, .5, 3);
 }
 // 必殺技の着地：地面を走る衝撃波の輪と土けむり
 function slamFx(f, r) {
-  const c = ELEM[f.el].col, p = f.pos;
-  sfx('slam', f);
-  trail(f, 'wave', r, 360);
-  for (let i = 0; i < 28; i++) {
-    const a = i / 28 * Math.PI * 2, d = V3(Math.sin(a), 0, Math.cos(a));
-    particle(V3(p.x + d.x * .6, p.y + .15, p.z + d.z * .6), i % 2 ? c : 0xe8d2ad, d.multiplyScalar(r / .32).setY(rnd(.5, 2)), .32, rnd(.12, .2), 0);
-  }
-  sparks(p.clone().add(V3(0, .4, 0)), c, 16, 7);
+  const p = f.pos; sfx('slam', f); if (f.hidden) return;
+  TF.shock(p, r, f.el, { h: .4 }); TF.crackRound(p, r * .55, f.el, .7); TF.debris(p, 6, 4.5); TF.dust(p, 9, .5, 2.8);
 }
 // ガードで止めた：盾（大剣は刃の腹）から青白い火花と「ガード」の文字。took：減らしたあとで受けたダメージ（大剣）
 function blockFx(f, took) {
@@ -2416,28 +2425,28 @@ function rollElem(el, em) { const E = ELEM[el]; if (!em || !E || !E.effect) retu
 const TERR = { crawl: .45, reach: 1.5, over: 1.1, climb: .55, ladder: 2.6, ladFar: .9, ladTop: 1, down: .6, turn: .16, downIn: .6, slide0: 3, slideA: .9, slideMax: 14, slideSteer: 4, slideOut: .45 };
 // お腹で滑るモーション（2026-12-19。作者のイメージ画像 docs/solo-ref/motion-slide.jpg。数字は Claude が決めた）：
 // lean 坂に対して体を前へ倒す角（首がないので、倒しきらずに頭を少し起こす）・in 倒れこむ速さ・out 起き上がる速さ・up 起き上がりの秒
-// fl ヒレの向き（体の座標：横・足の方・お腹の方）・rud 曲がるときにヒレを下げる量・bank 曲がるときに体をかたむける角
+// fl ヒレの向き（坂の面の座標：横・上・前）・rud 曲がるときにヒレを下げる量・bank 曲がるときに体をかたむける角
 // ft 足の位置（体の土台の座標。横・高さ・お腹の方）・fr 足の角（x：足の裏をうしろへ向ける・y：つま先の開き）・kick 足のぱたぱた・tail しっぽの向き（体の座標。足の方へ流す）
 // ほふくと はねるのモーション（2026-12-19。作者「そこまでこだわらなくていい。簡単でいい」。数字は Claude が決めた）
 // はねる：はね台で minV より速く はね上がると、flip 秒で前へ1回転する（体のまん中 c のまわり）
 // ほふく（2026-12-19 骨を使って作り直し。作者の参考絵 docs/solo-ref/motion-crawl.jpg。数字は Claude が決めた）：お腹で滑る（お餅のつぶれ）を平らな床で使い、頭を起こして前を向く。
 // ヒレは左右かわりばんこ：ななめ前・外へのばして床につき（中ほどの骨で先を床へ曲げる）、体が進む分だけうしろへ（床の上ですべらない）。うしろまで来たら浮かせて前へもどす。反対の足でける
-// sh ヒレの付け根（頭の骨の座標。ふだんは .47・.9・.02）・lean 前への倒れ・sq つぶし（横・高さ・前後）・dsq 体を少し縮める・bd 胸と頭の骨（- で起こす）・stride ヒレが1回ずつかく間に進む長さ・duty ヒレが床についている割合
+// sh ヒレの付け根（頭の骨の座標。ふだんは .47・.9・.02）・hd 頭（つぶさない。holdHead）・lean 前への倒れ・sq つぶし（横・高さ・前後）・dsq 体を少し縮める・bd 胸の骨（- で起こす）・stride ヒレが1回ずつかく間に進む長さ・duty ヒレが床についている割合
 // w ヒレをつく所の幅（体のまん中から）・zf ヒレをつく所（前へ）・st ヒレをのばせる倍（体ごと低くつぶすので、見た目は よじ登りの 1.45 くらい）・ty ヒレの先をねらう高さ（中ほどを曲げて床にふれる）・lift ヒレを前へもどすときに上げる高さ・arc もどすときに外へ回す量・fb ヒレの中ほどの曲げ
-// roll 引いた方へ体をかたむける・yaw 引いた方へ頭を向ける・surge 引くたびに体が前後にのびちぢみ・kick 足でける角・eye ほふくの目（横の倍・縦の倍・上へずらす。eyeGeo の p2）
+// roll 引いた方へ体をかたむける・yaw 引いた方へ頭を向ける・surge 引くたびに体が前後にのびちぢみ・kick 足でける角
 // 止まっているとき：rest 両方のヒレをつく所（幅・前へ）・hu 頭をもう少し起こす角・br 息（1秒の回数〔ラジアン〕・体がふくらむ割合）
-const CRW = { sh: [.5, .65, .12], lean: 1.35, sq: [1.2, .43, 1.08], dsq: -.06, bd: [-.35, -.65], stride: 2, duty: .6, w: .95, zf: 1, st: 2.4, ty: 0, lift: .16, arc: .1, fb: .4,
-  roll: .07, yaw: .12, surge: .04, kick: .8, eye: [.6, 1.5, .015], rest: [.75, .9], hu: -.1, br: [2.4, .03] };
+const CRW = { sh: [.47, .9, .05], lean: 1.35, sq: [1.2, .43, 1.08], dsq: -.06, bd: -.12, hd: { y: .1, z: .2, p: .38, s: .84 }, stride: 1.4, duty: .6, w: .85, zf: .85, st: 1.8, ty: .045, lift: .16, arc: .1, fb: .4,
+  roll: .07, yaw: .12, surge: .04, kick: .8, rest: [.66, .72], hu: -.1, br: [2.4, .03] };
 // つるされる（クレーンのアームなどにつかまれて運ばれる。1人用。2026-12-28）の数字：in 形へ寄せる秒・az/amp/fq ヒレの開き（ラジアン）・ばたつきの大きさ・速さ・ft/fk/ff 足のさがり（- は体の方へ）・けりの大きさ・速さ・str 体ののび
 //   cam：カメラを引く長さ・見下ろす角の足し分・向き（view）へ回す速さと上限（1秒のラジアン）・手で回したあと待つ秒・入る/もどる速さ
 const HNG = { in: .16, az: 1.25, amp: .5, fq: 15, ft: -.07, fk: .55, ff: 11, str: .07, cam: { dist: 2.6, pitch: .16, turn: 2.6, vmax: 2.8, wait: 1.2, rate: 3 } };
 const BNC = { minV: 8, flip: .6, c: .75 };
-// bd 胸と頭の骨を起こす角（- で背中の方へそらす。頭だけ少し起こして前を向く）
+// bd 胸の骨を起こす角（- で背中の方へそらす）・hd 頭を置く所（y・z 頭の付け根の高さと前へ〔坂の面から〕・p 前への倒れ・s 大きさ）：頭はつぶさず、立っている時と同じ顔のまま前を向く（holdHead。2026-12-31）
 // お餅のつぶれ（2026-12-19 作り直し。作者「超斜めに不自然に落ちているようにしか見えない」→ Gemini の案「お餅のように平たくつぶれて滑る」）：
 // sq 坂の面にそったつぶし（横・坂の面の向き・坂にそった前後。体積は少し減ってよい）・mk ばねの強さ・md ばねの止まりやすさ（小さいほど ぽよんと ゆれる）・pop 乗った瞬間のつぶれる勢い
 // jig 滑っている間の ぷるぷる（1秒の角の速さ・大きさ）
-const SLD = { lean: .9, in: 16, out: 18, up: .2, fl: [1, -.5, .28], rud: .35, bank: .3, ft: [.18, .1, 0], fr: [1.9, .3], kick: .12, tail: [0, -1, -.35], bd: [-.12, -.45],
-  sq: [1.3, .52, 1], mk: 220, md: 13, pop: 6, jig: [9, .03] };
+const SLD = { lean: 1.35, in: 16, out: 18, up: .2, fl: [1, .12, -.42], rud: .3, bank: .3, ft: [.18, .1, 0], fr: [1.9, .3], kick: .12, tail: [0, -1, -.35], bd: -.2, hd: { y: .2, z: .13, p: .12, s: .92 },
+  sq: [1.22, .5, 1], mk: 220, md: 13, pop: 6, jig: [9, .03] };
 // 体の前半分の表面の点（胴の座標。体の形 BODY_PROFILE と前後の厚み bodyDepth から1回だけ作る）。坂にいちばん近い点を探すのに使う（よじ登りの縁でも使う）
 let SLD_PTS = null;
 function sldPts() {
@@ -2450,11 +2459,12 @@ function sldPts() {
   }
   return SLD_PTS;
 }
-const _sl0 = new THREE.Vector3(), _sl1 = new THREE.Vector3();
-function slideLow(n, sx, sy, sz, P) {
+const _sl0 = new THREE.Vector3(), _sl1 = new THREE.Vector3(), _hd = {};
+function slideLow(n, sx, sy, sz, P, body) {   // body：頭の骨の点は見ない（頭は holdHead で別に置く）
   let lo = 9; if (sz === undefined) sz = sx;
   const M = P && P.bent ? bendMats(P) : null;   // 骨を曲げているときは、曲げた体の点で
   for (const b of sldPts()) {
+    if (body && b[3][2] > .02) continue;
     const v = M ? bendPt(M, _sl0.set(b[0], b[1], b[2]), b[3], _sl1) : _sl1.set(b[0], b[1], b[2]);
     const d = n.x * v.x * sx + n.y * (PEN_LIFT + v.y * sy) + n.z * v.z * sz; if (d < lo) lo = d;
   }
@@ -3530,6 +3540,7 @@ class Fighter {
       else if (k === 'spread') keys(this.SK._k || (this.SK._k = ANIMS.bSpread(this.SK.t, this.SK.dur)));
       else if (k === 'rpunch') keys(this.SK._k || (this.SK._k = ANIMS.kRp(this.SK.t, this.SK.dur, this.SK.t2)));
       else if (D) keys(this.SK._k || (this.SK._k = ANIMS.dFang(this.SK.t, this.SK.dur)));
+      else if (k === 'shot') keys(this.SK._k || (this.SK._k = ANIMS.swWave(this.SK.t, this.SK.dur)));
       else P.ax = t < .22 ? -.5 - 1.1 * (t / .22) : -1.6;
     } else if (s === 'charge') {
       // ため：剣を後ろに引いて低く構える。ためきると小さくふるえる
@@ -3614,7 +3625,7 @@ class Fighter {
     if (this.flA) { m.rotation.x -= this.flA; m.position.z -= this.flZ; this.flA = this.flZ = 0; }   // はね台の1回転（前のコマの分を戻してから）
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
     if (this.winT && this.state === 'idle') { const h = Math.abs(Math.sin(clock * 7)); m.position.y = h * .28; if (h < .15 && this.hopT !== Math.floor(clock * 7 / Math.PI)) { this.hopT = Math.floor(clock * 7 / Math.PI); this.sqv -= 1.6; } }   // 勝ったら跳ねて喜ぶ
-    const P = this.pose(t); if (GIM.reeling(this)) P.lean = 0;   // ローラーのよろけ：体は GIM.reel が動かす
+    const P = this.pose(t); MO.bend(this, P, t); if (GIM.reeling(this)) P.lean = 0;   // ローラーのよろけ：体は GIM.reel が動かす
     m.position.y += P.hop;
     this.grow = SPK.growOf(this); m.scale.setScalar(this.grow);   // 必殺技「ビッグおなか」で大きくなる
     // 技の動きはキーどおりにそのまま、それ以外はなめらかに寄せる
@@ -3674,16 +3685,16 @@ class Fighter {
       // ガード中は前にうすい青い膜を出す（うしろから見ている自分にも、ガードしているのが分かるように）
       if (g > .05 && !this.hidden && !p.barrier) { p.barrier = new THREE.Mesh(BARRIER_GEO, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); p.model.add(p.barrier); }
       if (p.barrier) { p.barrier.visible = g > .05 && !this.hidden; p.barrier.material.opacity = .22 * g * (this.blockT > 0 ? 2 : 1); }
-    } else if (this.wt === 'gun' || (this.wt === 'none' && this.state === 'special')) {
+    } else if (this.wt === 'gun' || (this.wt === 'none' && (this.state === 'special' || this.state === 'attack' || this.state === 'charge' || this.state === 'skill'))) {
       // 銃：左のヒレはふだん歩きに合わせて振り、ため・散弾・ビームでは銃をささえ、リロードでは銃にさわる
-      const kl = this.state === 'special' ? k : Math.min(1, dt * 16);
+      const kl = this.state === 'special' || (this.wt === 'none' && P.keyed) ? k : Math.min(1, dt * 16);
       p.lf.rotation.x += (P.lx - p.lf.rotation.x) * kl; p.lf.rotation.y += (P.ly - p.lf.rotation.y) * kl; p.lf.rotation.z += (P.lz - p.lf.rotation.z) * kl;
       // リロードの弾倉：左のヒレの先に、取ってから押しこむまでだけ出す（押しこんだ瞬間に銃が光る）
       const rl = WT.gun.rl, cellOn = this.wt === 'gun' && this.state === 'reload' && this.st > rl * RL.cell && this.st < rl * RL.ins && !this.hidden;
       if (cellOn && !p.cell) p.cell = gunCell(p);
       if (p.cell) { p.cell.visible = cellOn; if (cellOn) p.cell.children[1].material = bulMats(gunCol(this.el))[0]; }
       if (this.state === 'reload' && !this.hidden && this.cellIn !== this.atkId && this.st >= rl * RL.ins) { this.cellIn = this.atkId; sparks(p.lhand.getWorldPosition(V3(0, 0, 0)), gunCol(this.el), 8, 2.2); sfx('reloaded', this); }
-    } else if (!p.two) { p.lf.rotation.x = Math.sin(this.phase) * .5 - GIM.skateArm(this) * 1.5; p.lf.rotation.z = 0; }
+    } else if (!p.two) { p.lf.rotation.x = Math.sin(this.phase) * .5 - GIM.skateArm(this) * 1.5; p.lf.rotation.y = 0; p.lf.rotation.z = 0; }
     m.rotation.x += (P.lean - m.rotation.x) * (P.keyed ? 1 : Math.min(1, dt * 12));
     // 回る技（2π まで回して終わる）のあとは、-π〜π に直してから戻す（逆に1周しないように）
     if (!P.keyed && !P.spinD && Math.abs(m.rotation.y) > Math.PI) m.rotation.y = Math.atan2(Math.sin(m.rotation.y), Math.cos(m.rotation.y));
@@ -3699,7 +3710,7 @@ class Fighter {
     if (P.rol && !(this.flipT >= 0)) { const a = P.rol % (Math.PI * 2), h = BNC.c * .85; this.flA = a; this.flZ = -h * Math.sin(a); m.rotation.x += a; m.position.z += this.flZ; m.position.y += h - h * Math.cos(a); }
     // すべって転んだ：あおむけに ひっくり返る（起きる時は はね起きる）
     { const on = this.slipT > 0 && this.alive ? 1 : 0; if (on || this.slK > .01) { this.slK = (this.slK || 0) + (on - (this.slK || 0)) * Math.min(1, dt * (on ? 15 : 13)); const a = -1.42 * this.slK, h = .42; this.flA = (this.flA || 0) + a; const z = -h * Math.sin(a); this.flZ = (this.flZ || 0) + z; m.rotation.x += a; m.position.z += z * .6; this.flZ -= z * .4; m.position.y += (h - h * Math.cos(a)) + .3 * Math.sin(Math.PI * this.slK) * on; } else this.slK = 0; }
-    this.face(dt); ARMS.trail(this, dt);
+    this.face(dt); ARMS.trail(this, dt); MO.trail(this);
     scopeFx(this); SPK.look(this, dt);
     this.tint(dt);
     // 歩くときは足を交互に上げる
@@ -3779,15 +3790,15 @@ class Fighter {
     this.slBd += ((on ? 1 : 0) - this.slBd) * k;
     const BD = C ? CRW.bd : SLD.bd;
     this.crHu += ((on && cr ? (1 - mk) * CRW.hu : 0) - this.crHu) * Math.min(1, dt * 5);   // 止まると頭をもう少し起こして前を見る
-    if (this.slBd > 1e-3) bendBody(p, BD[0] * this.slBd, (BD[1] + (C ? this.crHu : 0)) * this.slBd, 0, C ? -sd * CRW.yaw * mk * this.slBd : 0);
-    // ほふく：体ごと低くつぶすと目が横長になるので、顔の面の上で縦長に貼った目（eyeGeo の p2）へ切り替える
-    for (const e of p.eyes) e.material.uniforms.uT.value = C ? this.slBd : 0;
+    if (this.slBd > 1e-3) bendBody(p, BD * this.slBd, 0, 0, 0);
     // 坂にいちばん近い体の点：点 v（sl の座標）の坂からの高さは N・(model の向き × つぶし × sl の向き × v) なので、N を sl の座標へもどして測る
     _sv.copy(N).applyQuaternion(_sq2.copy(m.quaternion).invert()).multiply(m.scale).applyQuaternion(_sq2.copy(p.sl.quaternion).invert());
-    const lo = slideLow(_sv, ts.x, ts.y, ts.z, p);
+    const lo = slideLow(_sv, ts.x, ts.y, ts.z, p, true);
     // 体のまん中（立っていた所の上）が、傾けた・つぶした分だけずれたのを坂にそって戻し、お腹が坂にふれる高さへ上げる
     _sc.set(0, PEN_LIFT + .75 * ts.y, 0); _sv.copy(_sc).applyQuaternion(p.sl.quaternion).multiply(m.scale).applyQuaternion(m.quaternion).sub(_sc); _sv.addScaledVector(N, -_sv.dot(N));
     m.position.copy(N).multiplyScalar(Math.max(0, -lo)).sub(_sv);
+    // 頭：つぶさずに起こして前を向く（ほふくは引いた方へ少し向く。止まると少し起こす。滑るときは 曲がる向きへかたむける）
+    if (this.slBd > 1e-3) { const H = C ? CRW.hd : SLD.hd; holdHead(p, C ? Object.assign(_hd, H, { p: H.p + this.crHu, y: H.y + Math.abs(sd) * .02 * mk + br * .6 }) : Object.assign(_hd, H, { y: H.y + (on ? Math.sin(clock * SLD.jig[0]) * SLD.jig[1] * .5 * clamp(this.sldV / 6, 0, 1) : 0) }), C ? sd * CRW.yaw * mk : -this.slB * .3, C ? 0 : -this.slB * SLD.bank * .8, this.slBd); }
     // ヒレ：横へ広げて少しうしろへ流し、白い外側を上に向ける（曲がる側のヒレを下げる）。起き上がりは下ろした形（武器を持つ前の形）へ。ほふくは crawlFlips
     const two = !!WT[this.wt].two;
     if (on && cr) this.crawlFlips(k, mk);
@@ -3802,10 +3813,10 @@ class Fighter {
         const sz = pv.children[0].rotation.z, cz = Math.cos(sz), szn = Math.sin(sz), ci = Math.cos(.55), si = Math.sin(.55);
         // 今のヒレの形（付け根の座標）：a1 手へ向かう向き・a2 内側（ベージュ）の向き → 体の座標の b1（広げる向き）・b2（お腹の方）へ
         _sa1.set(szn, -cz, 0); _sa2.set(-s * ci * cz, -s * ci * szn, si); _sa3.crossVectors(_sa1, _sa2);
-        _sb1.set(SLD.fl[0] * s, SLD.fl[1], SLD.fl[2] + this.slB * s * SLD.rud + Math.sin(clock * 6 + s) * .04).normalize();
-        _sb2.set(0, 0, 1).addScaledVector(_sb1, -_sb1.z).normalize(); _sb3.crossVectors(_sb1, _sb2);
+        _sb1.set(SLD.fl[0] * s, SLD.fl[1] - this.slB * s * SLD.rud + Math.sin(clock * 6 + s) * .04, SLD.fl[2]).normalize();
+        _sb2.set(0, -1, 0).addScaledVector(_sb1, _sb1.y).normalize(); _sb3.crossVectors(_sb1, _sb2);
         _sm1.makeBasis(_sb1, _sb2, _sb3).multiply(_sm2.makeBasis(_sa1, _sa2, _sa3).transpose()); _sq1.setFromRotationMatrix(_sm1);
-        if (p.bent) _sq1.premultiply(_sq2.copy(p.bc.quaternion).multiply(p.bh.quaternion).invert());   // ヒレの付け根は頭の骨についていくので、向きは体の座標のままにする
+        _sq1.premultiply(_sq2.setFromEuler(_he.set(_hd.p || 0, -this.slB * .3, -this.slB * SLD.bank * .8, 'YXZ')).invert());   // fl は坂の面の座標。ヒレの付け根は頭についていくので、頭の向きの分をもどす
       } else _sq1.identity();
       pv.quaternion.slerp(_sq1, k);
     }
@@ -3837,7 +3848,7 @@ class Fighter {
   // うしろまで来たら浮かせて、外へ回しながら前へもどす。ねらう所は自分の座標（足もとの床が 0）で決め、頭の骨についていく組 up の座標へなおして向ける（はしごと同じやり方）
   crawlFlips(k, mk) {
     const p = this.p, K = CRW, bB = p.bc.parent, ch = [p.sl, p.torso, bB, p.bc, p.bh, p.up];
-    p.model.updateMatrix(); _lm.copy(p.model.matrix); for (const o of ch) { o.updateMatrix(); _lm.multiply(o.matrix); }
+    p.model.updateMatrix(); _lm.copy(p.model.matrix); for (const o of ch) { if (o.matrixAutoUpdate) o.updateMatrix(); _lm.multiply(o.matrix); }
     _lm.invert();
     _cd.set(0, -1, 0).transformDirection(_lm);   // 下（床の方）：ヒレの内側（ベージュ）を向ける＝白い外側が上
     const ci = Math.cos(.55), si = Math.sin(.55), kk = this.crK < 1 ? k : 1, r = 1 - mk;   // r 止まっている（両方のヒレを前へそろえてつく）
@@ -3849,7 +3860,7 @@ class Fighter {
       if (ph < Dt) z = K.zf - ph * K.stride;   // 床についている：体が進む分だけうしろへ
       else { const v = (ph - Dt) / (1 - Dt), e = ease(v), a = Math.sin(Math.PI * v); z = K.zf - Dt * K.stride * (1 - e); y += K.lift * a; x += s * K.arc * a; b *= 1 - a; }   // 浮かせて前へ
       // 止まる・動き出す：つく所へ浮かせて運ぶ（床の上ですべらせない）
-      if (r > 0) { x += (s * K.rest[0] - x) * r; z += (K.rest[1] - z) * r; y = y * (1 - r) + (ph < Dt ? K.lift * .7 * Math.sin(Math.PI * r) : 0); b += (K.fb - b) * r; }
+      if (r > 0) { x += (s * K.rest[0] - x) * r; z += (K.rest[1] - z) * r; y += (K.ty - y) * r + (ph < Dt ? K.lift * .7 * Math.sin(Math.PI * r) : 0); b += (K.fb - b) * r; }
       this.crB[i] = b;
       if (this.crPh && this.crPh[i] > ph && mk > .5 && !this.hidden) this.crDust(x, z, 3);   // ついた所に砂ぼこり
       _lp.set(x, y, z).applyMatrix4(_lm).sub(pv.position);
@@ -3882,7 +3893,6 @@ class Fighter {
   restPose(quiet) {
     const p = this.p, m = p.model;
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); p.sl.quaternion.identity(); unbend(p);
-    for (const e of p.eyes) e.material.uniforms.uT.value = 0;   // ほふくの目
     p.feet.forEach((f, i) => { const s = i ? 1 : -1; f.position.set(.26 * s, 0, .12); f.rotation.set(0, .5 * s, 0); });
     for (const F of p.flips) { F.pivot.rotation.set(0, 0, 0); F.pivot.scale.set(1, 1, 1); }
     p.tail.quaternion.copy(p.tail.userData.q0);
@@ -4350,8 +4360,7 @@ function spreadShots(f, o, dir, K, grp) {
 // ためきりの弾の爆発（当たりは撃った本人の端末だけ）
 function gunBoom(pr) {
   const p = pr.g.position.clone(), c = pr.col[0];
-  particle(p, c, V3(0, 0, 0), .35, BOOM.r, 0, true); particle(p, 0xffffff, V3(0, 0, 0), .22, BOOM.r * .55, 0, true);
-  sparks(p, c, 20, 7); sfx('boom', { pos: p }, .8);
+  TF.burst(p.clone(), BOOM.r * .8, pr.owner.el, 16); sfx('boom', { pos: p }, .8);
   if (pr.owned) for (const o of hitList()) {
     if (o === pr.owner || !o.alive || ally(o, pr.owner)) continue;
     const d = coreOf(o, p).sub(p), L = d.length() - xr(o); if (L > BOOM.r + .3) continue;
@@ -4373,8 +4382,7 @@ function spawnRocket(f, o, dir) {
 // ロケットの爆発：まわり（RKT.boomR）をダウンさせる。自分の爆風は自分にも当たる（RKT.self の割合）。チームの味方には当たらない
 function rocketBoom(pr) {
   const p = pr.g.position.clone(), R = RKT.boomR;
-  particle(p, 0xff7a1a, V3(0, 0, 0), .4, R, 0, true); particle(p, 0xfff1b0, V3(0, 0, 0), .26, R * .6, 0, true);
-  sparks(p, 0xff8a2a, 26, 9); puff(p, 0xb8b0a4, 10); sfx('boom', { pos: p });
+  TF.burst(p.clone(), R * .8, 'fire', 24); TF.dust(p, 10, R * .4, 4); sfx('boom', { pos: p });
   if (pr.owned) for (const o of hitList()) {
     if (!o.alive || ally(o, pr.owner)) continue;
     const d = coreOf(o, p).sub(p), L = Math.max(0, d.length() - xr(o)); if (L > R + .3) continue;
@@ -4574,9 +4582,7 @@ function updateBombs(dt) {
 }
 function explode(b) {
   const p = b.g.position, R = 3.4;
-  particle(p, 0xffa53a, V3(0, 0, 0), .4, R, 0, true);
-  particle(p, 0xfff1b0, V3(0, 0, 0), .25, R * .6, 0, true);
-  sparks(p, 0xff7a1a, 26, 9); sfx('boom', { pos: p });
+  TF.burst(p.clone(), R * .8, 'fire', 24); TF.dust(p, 8, R * .4, 4); sfx('boom', { pos: p });
   if (b.owned) for (const o of hitList()) {
     if (!o.alive || ally(o, b.owner)) continue;
     const d = coreOf(o, p).sub(p), L = Math.max(0, d.length() - xr(o)); if (L > R) continue;
@@ -4935,6 +4941,8 @@ function spPlate(f, name, c) {
 function plateTick() { for (const o of plates) { const f = o.f, s = toScreen(f.pos.clone().setY(f.pos.y + 2.75 * (1 + (f.grow - 1) * .8))), k = clamp(1.25 - f.pos.distanceTo(camera.position) / 34, .62, 1); o.el.style.display = s.ok && !isMenu() && !GIM.unseen(f) ? '' : 'none'; o.el.style.left = clamp(s.x, 90, GW - 90) + 'px'; o.el.style.top = clamp(s.y, 92, GH - 60) + 'px'; o.el.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`; } }
 // 新しい4種の武器（槍・ハンマー・魔法の杖・パチンコ。js/arms.js）
 const ARMS = ArmsKit({ THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
+// 前からある武器の体の動きと刃の軌跡（js/motion.js）
+const MO = MotionKit({ ANIMS, TF, V3, sfx, armPose, clock: () => clock, own: w => !!ARMS.two[w], unseen: f => GIM.unseen(f) });
 const SPK = SpecialKit({ ARMS: () => ARMS, pushOut, fence: () => mode === 'solo' ? 0 : A, THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag: (f, i) => powTag(f, i), sfx, shake, dmgText, netEvent: e => netEvent(e), toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN, buildWeapon,
   plate: spPlate, unplate(o) { o.el.remove(); const i = plates.indexOf(o); if (i >= 0) plates.splice(i, 1); }, online: () => online, get player() { return player; } });
 

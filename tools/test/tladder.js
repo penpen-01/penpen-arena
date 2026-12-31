@@ -98,7 +98,8 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
     }
   };
   const rest = () => ev(() => __rest());
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // 数字は .06 までの違いを同じとみなす（構えの息〔js/motion.js〕で、立っていても毎コマ少し動くため。2026-12-31）
+  const same = (a, b) => typeof a === 'number' ? Math.abs(a - b) < .06 : a && typeof a === 'object' ? !!b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => same(a[k], b[k])) : a === b;
   const UP = { x: 0, z: 1 }, DOWN = { x: 0, z: -1 };
 
   // ---- コマ送り（アイアンソード・装備なし）：つかまる → 登る → 止まる ----

@@ -65,7 +65,7 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
       ok(a.includes(o) && a.length <= 2, `ロックした相手にかわる ${a}`);
       a = await ev(() => { const [, a, b] = __dbg.fighters, h = b.hp; b.iT = 0; __dbg.applyHit(b, 10, a, new THREE.Vector3(0, 0, 1), null); return [h, b.hp, __dbg.fighters[2].weapon]; }); ok(a[2] === 'burning_sword', `炎の武器の相手がいる ${a}`);
       await tap('#pausebtn'); await tap('#pz-re'); await p.waitForTimeout(200); await tap('#pausebtn'); ok(await p.$('#pz-atk.on'), 'やりなおす：ON のまま'); await tap('#pz-atk'); await go(); await p.waitForTimeout(900); a = await sim(3); ok(!a.length, `OFF にすると攻撃しない ${a}`);
-      // 3) 技の途中などで着がえても、ふつうに立っている姿勢にもどる（最初からその装備だった羽と比べる）
+      // 3) 技の途中などで着がえても、ふつうに立っている姿勢にもどる（最初からその装備だった羽と比べる。0.07 までの違いは、立っている時の息〔js/motion.js〕の分）
       const st = await ev(() => {
         const D = __dbg, me = D.player, out = []; D.freeze = true; D.setLock(null);
         for (const f of D.fighters) if (f !== me) f.pos.set(50 + f.slot * 3, 0, 50);
@@ -78,13 +78,13 @@ const S = +process.env.DPR || 1;   // 見せる画像は DPR=2 REALFONT=1
           if (from === to) continue; reset(from); if (from === 'blue_blaster') me.ammo = 5; D.step(k, inp); const s = me.state, x = me.pos.x, z = me.pos.z; me.refit(E(to));
           if (Math.hypot(P.model.rotation.x, P.model.rotation.y, P.model.rotation.z) > .001 || D.projs.some(q => q.fist)) out.push(`${from} ${t}（${s}）：つづけた瞬間に まっすぐ立っていない`);
           if (me.pos.x !== x || me.pos.z !== z) out.push(`${from} ${t}：場所`); if (me.weapon !== to || me.state !== 'idle') out.push(`${from} ${t}：${me.state}`);
-          D.step(150); const q = pose(), d = Math.max(...q.map((v, i) => Math.abs(v - base[to][i]))); n++; if (!(d < .02)) out.push(`${from} ${t}（${s}）→ ${to}：${d.toFixed(3)} @${q.findIndex((v, i) => Math.abs(v - base[to][i]) >= .02)}`);
+          D.step(150); const q = pose(), d = Math.max(...q.map((v, i) => Math.abs(v - base[to][i]))); n++; if (!(d < .07)) out.push(`${from} ${t}（${s}）→ ${to}：${d.toFixed(3)} @${q.findIndex((v, i) => Math.abs(v - base[to][i]) >= .07)}`);
         }
         // 弾は満タン・ロケランを持っている間でも、選んだ武器にかわり、ロケランは残る
         reset('blue_blaster'); me.ammo = 3; me.refit(E('iron_sword', 'blue_blaster')); D.step(5); me.swBuf = .3; D.step(30); const am = me.ammo; reset('iron_sword'); me.doRocket(); D.step(30); const rk = me.wt; me.refit(E('twin_fang')); D.step(10);
         out.push([am === 15 && rk === 'rocket' && me.weapon === 'twin_fang' && me.inv.rocket === 3 ? '' : `弾 ${am}・ロケラン ${rk} → ${me.weapon} ${me.inv.rocket}`].join(''));
         // 倒れている間に選んでも、復活したら新しい装備
-        me.hurt(999, null); const dead = !me.alive; me.refit(Object.assign(E('heavy_blade'), { head: 'head_chef_hat' })); D.step(5); me.revive(); D.step(150); const q = pose(), d = Math.max(...q.map((v, i) => Math.abs(v - base.heavy_blade[i]))); if (!dead || me.head !== 'head_chef_hat' || me.weapon !== 'heavy_blade' || d > .02) out.push(`倒れている間：${dead} ${me.weapon} ${d.toFixed(3)}`);
+        me.hurt(999, null); const dead = !me.alive; me.refit(Object.assign(E('heavy_blade'), { head: 'head_chef_hat' })); D.step(5); me.revive(); D.step(150); const q = pose(), d = Math.max(...q.map((v, i) => Math.abs(v - base.heavy_blade[i]))); if (!dead || me.head !== 'head_chef_hat' || me.weapon !== 'heavy_blade' || d > .07) out.push(`倒れている間：${dead} ${me.weapon} ${d.toFixed(3)}`);
         D.freeze = false; return [n, out.filter(Boolean)];
       });
       ok(!st[1].length, `技の途中で着がえても姿勢がこわれない（${st[0]}通り） ${st[1].slice(0, 12).join(' / ')}${st[1].length > 12 ? ` ほか${st[1].length}` : ''}`);

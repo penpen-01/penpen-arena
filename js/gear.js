@@ -158,7 +158,7 @@ window.GearKit = function (L) {
     // その点の布の面の向き（wn：波を布の面の向きへ走らせる。なびく向きが決まっていない尾で使う）
     const wq = [0, 0, 1], nrmAt = (i, j) => { const a = (i * nu + max(0, j - 1)) * 3, b = (i * nu + min(nu - 1, j + 1)) * 3, c = (max(0, i - 1) * nu + j) * 3, d = (min(nv - 1, i + 1) * nu + j) * 3, x1 = X[b] - X[a], y1 = X[b + 1] - X[a + 1], z1 = X[b + 2] - X[a + 2], x2 = X[d] - X[c], y2 = X[d + 1] - X[c + 1], z2 = X[d + 2] - X[c + 2], x = y1 * z2 - z1 * y2, y = z1 * x2 - x1 * z2, z = x1 * y2 - y1 * x2, l = hypot(x, y, z) || 1; wq[0] = x / l; wq[1] = y / l; wq[2] = z / l; return true; };
     function tick(dt, S) {
-      const P = S.P, up = P.up; if (!(dt > 0)) return;
+      const P = S.P, up = P.ub || P.up; if (!(dt > 0)) return;
       for (const F of P.flips) F.hand.updateWorldMatrix(true, false);
       up.updateWorldMatrix(true, false);
       const Mu = up.matrixWorld.elements, Mt = P.torso.matrixWorld.elements;
@@ -1270,7 +1270,7 @@ window.GearKit = function (L) {
     const set = () => { const key = bx + '|' + hurt + th.map(x => x.toFixed(3)).join(); if (key === last) return; last = key; BAF.forEach(([x, y, z, q], i) => (bx && i < 2) || gone(i) ? M4[i + 1].makeScale(0, 0, 0) : M4[i + 1].compose(o.set(x, y, z), Q.setFromEuler(E.set(th[i], q, 0)), one));
       if (hurt > 1) M4[0].compose(o.set(0, -.015, 0), Q.setFromEuler(E.set(.03, .02, .06)), new T.Vector3(1.02, .97, 1.02)); else M4[0].identity(); for (const k of [7, 8]) hurt > k - 7 ? M4[k].copy(M4[0]) : M4[k].makeScale(0, 0, 0); put(M4); }; set();
     return (dt, S) => {
-      if (!(dt > 0)) return; const P = S.P, U = P.up; bx = !!P.boxed; hurt = S.box || 0; U.updateWorldMatrix(true, false); iU.copy(U.matrixWorld).invert();
+      if (!(dt > 0)) return; const P = S.P, U = P.ub || P.up; bx = !!P.boxed; hurt = S.box || 0; U.updateWorldMatrix(true, false); iU.copy(U.matrixWorld).invert();
       // 箱の動き（箱の座標の速さ）：動く向きと反対の風で、ふたがあおられる
       a.set(0, .5, 0).applyMatrix4(U.matrixWorld); if (!on || a.distanceTo(o0) > 1.3) { o0.copy(a); on = true; } v.copy(a).sub(o0).multiplyScalar(1 / dt).clampLength(0, 12); const vl = v.length(); v.transformDirection(iU).multiplyScalar(vl); o0.copy(a);
       const n = max(1, Math.ceil(dt * 90)), h = dt / n, up = arms.map((_, i) => {   // 上のふた：ヒレの上に乗る（ふたの下がる角の上限）
