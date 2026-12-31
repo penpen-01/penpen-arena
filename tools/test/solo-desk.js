@@ -45,7 +45,7 @@ const out = __dirname + '/out/';
     const first = await start(17);
     const initial = await ev(() => ({ p: PenGame.player.pos.toArray(), top: PenGame.solo.top,
       soldiers: PenGame.enemy.list.every(e => e.name === 'ダンボール兵' && e.r === .55 && e.h === 1.5 && e.hp === 30 && e.weight === 1 && e.grab) }));
-    ok(initial.p[1] === 12 && initial.top === 'のこり ' + first.length && initial.soldiers, 'しゅっぱつで机の上に立つ・敵・残りの数', initial);
+    ok(initial.p[1] === 12 && initial.top === 'てきを たおそう　のこり ' + first.length && initial.soldiers, 'しゅっぱつで机の上に立つ・敵・残りの数', initial);
     await quit();
     const other = await start(1247);
     // 鉛筆の奥から出る兵。20m 以上追ったあとは障害物で足止めされずに戻れるか。
@@ -249,7 +249,7 @@ const out = __dirname + '/out/';
       __dbg.freeze(false);
       return { counts, clock };
     });
-    ok(clear.counts.join() === 'のこり 5,のこり 4,のこり 3,のこり 2,のこり 1,つくえの上 クリア！', '倒れた瞬間に残りが減る', clear.counts);
+    ok(clear.counts.join() === [5, 4, 3, 2, 1].map(n => 'てきを たおそう　のこり ' + n).join() + ',つくえの上 クリア！', '倒れた瞬間に残りが減る', clear.counts);
     await p.waitForFunction(() => document.querySelector('#top').textContent === 'つくえの上 クリア！');
     await p.waitForFunction(() => document.querySelector('#top').textContent === 'じょうぎの坂へ', null, { timeout: 120000 });
     const open = await ev(t => {

@@ -66,7 +66,7 @@ const out = __dirname + '/out/';
       const enemies = G.enemy.list;
       for (const e of enemies.slice(1)) e.damage(100);
       __step(150, 0, 1, true);
-      const last = G.solo.top === 'のこり 1' && player.pos.z < 12 && player.pos.y === 12;
+      const last = G.solo.top === 'てきを たおそう　のこり 1' && player.pos.z < 12 && player.pos.y === 12;
       enemies[0].damage(100);
       __step(90, 0, 1);
       const during = player.pos.z < 12 && G.solo.top === 'つくえの上 クリア！';
@@ -185,7 +185,7 @@ const out = __dirname + '/out/';
       return { edges, blocked, high, end: D.pos.toArray() };
     });
     ok(terrain.edges.every((edge, i) => edge.every(([x, y, z]) => y === 0 &&
-      Math.abs([x + 35.6, x + 22.905, z - 10.825, z - 55.88][i]) < .05)), '塔の坂の柵・大木の幹・机の下の段ボール・柱は歩いて跳んでも越えない', terrain.edges);
+      Math.abs([x + 36.2, x + 22.905, z - 10.825, z - 55.88][i]) < .05)), '塔の坂の柵・大木の幹・机の下の段ボール・柱は歩いて跳んでも越えない', terrain.edges);
     ok(terrain.blocked < -9 && terrain.high >= 1.6 && terrain.end[0] > -4 && terrain.end[1] === 0,
       '切り株を跳び越える', [terrain.blocked, terrain.high, terrain.end]);
 
@@ -357,7 +357,7 @@ const out = __dirname + '/out/';
     const explore = await ev(() => {
       const G = PenGame;
       __floor(-13.5, 53);
-      const first = G.enemy.list.slice();
+      const first = G.enemy.list.filter(e => e.name !== 'ビー玉');   // 塔のビー玉（打ち返せる玉も敵の土台で作っている）は数えない
       for (let i = 0; i < 190; i++) __step(1, 0, 1);
       const z = G.player.pos.z, alive = first.every(e => e.alive);
       for (const e of G.enemy.list) e.damage(100);

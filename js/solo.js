@@ -363,7 +363,7 @@
     const SHADE = 34;
     function shade(group, near) { const list = []; group.traverse(m => { if (m.castShadow) list.push(m); }); shades.push({ list, near, on:true }); }
     function onDie(e, by, G) {
-      if (--left) G.solo.top = 'のこり ' + left;
+      if (--left) G.solo.top = 'てきを たおそう　のこり ' + left;
       else {
         G.solo.top = 'つくえの上 クリア！';
         clearAt = G.clock;
@@ -420,7 +420,7 @@
         placeLoot(LOOT); LOOT.show(); settle(G); FILM = films = buildFilms(G); G.solo.root.userData.films = films;
         G.solo.point({ x:SPAWN.x, y:SPAWN.y, z:SPAWN.z, yaw:SPAWN.yaw, name:'つくえの上' });
         left = deskEnemies(G, soldier, random(seed), onDie);
-        if (left) G.solo.top = 'のこり ' + left;
+        if (left) G.solo.top = 'てきを たおそう　のこり ' + left;
         else clearAt = G.clock;
       },
       // 倒れて中間地点へもどる直前：戦いの途中だった所を、始めにもどす（番人は、離れると自分で始めにもどる）
