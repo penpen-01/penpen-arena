@@ -5375,8 +5375,11 @@ let topW = 0;
 let midKey = '';
 function midFit() {
   const boss = $('#boss'), notes = $('#notes'), cine = document.body.hasAttribute('data-cine'), toastOn = toastT > 0, bossOn = document.body.hasAttribute('data-boss'), kids = placeEl.firstElementChild;
-  if (!kids) placeEl.dataset.y = ''; const key = [topW, topEl.textContent, bossOn, boss.textContent.length, notes.childElementCount, toastOn ? toastEl.textContent : '', kids ? kids.textContent : '', cine, player.hp > 0, stEl.childElementCount, stEl.textContent.length].join('|');
+  if (!kids) placeEl.dataset.y = ''; const key = [topW, topEl.textContent, bossOn, boss.textContent.length, notes.childElementCount, toastOn ? toastEl.textContent : '', kids ? kids.textContent : '', cine, bossEl.classList.contains('open'), player.hp > 0, stEl.childElementCount, stEl.textContent.length].join('|');
   if (key === midKey) return; midKey = key; if (cine) return;
+  // ボス戦の間のお知らせは、ボスの顔にかぶらないように、体力の棒の名前の所に出す（2026-12-31）
+  const say = toastOn && !!toastEl.textContent && bossOn && !!BOSS.e && !BOSS.e.meter; bossEl.classList.toggle('say', say); toastEl.style.visibility = say ? 'hidden' : '';
+  if (say && bossSay.textContent !== toastEl.textContent) { bossSay.textContent = toastEl.textContent; bossSay.style.animation = 'none'; void bossSay.offsetWidth; bossSay.style.animation = ''; } else if (!say) bossSay.textContent = '';
   const side = ['#hp .hpb', '#solo-key', '#solo-peso', '#pausebtn', '#map', '#st'].map(q => $(q)).filter(e => e && e.checkVisibility()).map(grect).filter(q => q.width > 1), g0 = grect(game), GAP = 7; let y = 0;
   const row = (e, on, wide) => {
     e.style.top = e.style.transform = e.style.fontSize = e.style.width = ''; if (!on) return;
@@ -5387,7 +5390,8 @@ function midFit() {
     const x = Math.max(L - b.left, 0) || Math.min(R - b.right, 0); if (x) e.style.transform = `translateX(calc(-50% + ${x.toFixed(1)}px))`;
     y = e.offsetTop + e.offsetHeight + GAP;
   };
-  row(topEl, !!topEl.textContent); row(boss, bossOn, true); row(notes, notes.childElementCount > 0); row(toastEl, toastOn);
+  row(topEl, !!topEl.textContent); row(boss, bossOn, true); row(notes, notes.childElementCount > 0); row(toastEl, toastOn && !say);
+  if (say) { const n = [...bossSay.textContent].reduce((a, c) => a + (c === ' ' ? .3 : 1), 0); bossSay.style.fontSize = Math.min(15, (bossSay.clientWidth - 12) / n).toFixed(1) + 'px'; }
   if (kids) { const at = Math.max(+placeEl.dataset.y || 0, y); placeEl.style.top = placeEl.style.transform = ''; if (at > placeEl.offsetTop) placeEl.style.top = at + 'px'; placeEl.dataset.y = at; let x = 0; for (const e of kids.children) { const b = grect(e); for (const q of side) if (b.width && (q.left + q.right) / 2 < GW / 2 && b.top < q.bottom + 2 && b.bottom > q.top - 12) x = Math.max(x, q.right + 10 - b.left); } if (x) placeEl.style.transform = `translateX(${x.toFixed(1)}px)`; }   // 出ている間は上へもどさない（とちゅうで動くと読みにくい）
 }
 function updateHud() {
@@ -7608,7 +7612,7 @@ function soloResult(r) {
 }
 // 片づけ：1人用の世界の形を消し、試合の舞台の当たりと光を戻す（goHome から）
 function soloTeardown() {
-  for (const e of [topEl, toastEl, $('#boss'), $('#notes'), placeEl]) e.style.top = e.style.transform = e.style.fontSize = e.style.width = ''; topW = 0; midKey = '';
+  for (const e of [topEl, toastEl, $('#boss'), $('#notes'), placeEl]) e.style.top = e.style.transform = e.style.fontSize = e.style.width = e.style.visibility = ''; topW = 0; midKey = ''; bossEl.classList.remove('say');
   camera.near = .1; camera.updateProjectionMatrix();
   const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); if (SHOP.open) SHOP.close(); if (SOLO.pack) { SHOP.unpack(player ? player.inv : SOLO.pack); SOLO.pack = null; } SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
   if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
@@ -8043,7 +8047,7 @@ function cineBack(dt) {
 // BOSS_BAR：Claude が決めた数字（仮）。hold 白い残りが減り始めるまでの秒・rate 白い残りが1秒に減る割合・fade 倒れてから消えるまでの秒
 const BOSS_BAR = { hold: .55, rate: .5, fade: 1.6 };
 const BOSS = { e: null, k: 1, trail: 1, hold: 0, deadT: 0, out: 0 };
-const bossEl = $('#boss'), bossFill = bossEl.querySelector('.bf'), bossTrail = bossEl.querySelector('.bt');
+const bossEl = $('#boss'), bossSay = bossEl.querySelector('.bs'), bossFill = bossEl.querySelector('.bf'), bossTrail = bossEl.querySelector('.bt');
 // e：G.enemy.add で出した敵。o：{ name 名前（なければ e.name）, sub 名前の横の小さい金色の文字, marks: [.5] 棒に入れる区切りの線（体力の割合。形が変わる所など） }
 function bossShow(e, o) {
   if (!SOLO.run) { console.error('[solo.js] ボスの体力の棒は1人用の回の中だけ出せます'); return false; }

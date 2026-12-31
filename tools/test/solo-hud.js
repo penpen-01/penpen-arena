@@ -22,6 +22,7 @@ room(async (page, ok) => {
         add('体力',$('#hp .hpb')); add('帯',$('#top')); add('ボスの棒',$('#boss')); add('しるし',$('#notes')); add('お知らせ',$('#toast')); add('場所',$('#place b')); add('場所のひとこと',$('#place small') || $('#place span')); add('かぎ',$('#solo-key')); add('ペソ',$('#solo-peso')); add('地図',$('#map')); add('ポーズ',$('#pausebtn')); add('スティック',$('#joy'));
         document.querySelectorAll('#st span').forEach(e => add('札「'+e.textContent+'」',e)); document.querySelectorAll('#game>.btn,.btn.hud').forEach(e => add('ボタン'+e.id,e)); document.querySelectorAll('.slot').forEach((e,i) => add('マス'+i,e));
         const out = [], mid = /帯|ボスの棒|しるし|お知らせ|場所|札|かぎ|ペソ|地図|体力/; for (let i=0; i<L.length; i++) { const a = L[i]; if (mid.test(a[0]) && (a[1]<sx-2 || a[3]>innerWidth-sx+2 || a[2]<-1)) out.push(a[0]+' が 画面のはしから 出る'); for (let j=i+1; j<L.length; j++) { const c = L[j]; if (!mid.test(a[0]) && !mid.test(c[0])) continue; const w = Math.min(a[3],c[3])-Math.max(a[1],c[1]), h = Math.min(a[4],c[4])-Math.max(a[2],c[2]); if (w>1.5 && h>1.5) out.push(`${a[0]}×${c[0]} ${w.toFixed(0)}×${h.toFixed(0)}`); } }
+        if (q.boss && q.toast) { const e = $('#boss .bs'); if (!e.checkVisibility() || e.textContent!==q.toast || e.scrollWidth>e.clientWidth+1) out.push('ボスの棒の中の お知らせ '+e.textContent+' '+e.scrollWidth+'/'+e.clientWidth); }
         return out;
       },[S[n],sx,sb]);
       ok(!bad.length,`${k} ${n}`,bad); if (bad.length || keep) await page.screenshot({ path:`${__dirname}/out/shud-${k}-${n}.png` });

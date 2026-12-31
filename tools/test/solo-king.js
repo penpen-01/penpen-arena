@@ -62,10 +62,9 @@ const { chromium } = require('playwright'), fs = require('fs'), out = __dirname+
     }
     if (run('shot')) {
       const pic = async (n,f) => { await ev(f); await page.waitForTimeout(120); await page.screenshot({ path:out+n+'.png' }); };
-      const cam = () => { PenGame.player.hp = 100; __dbg.setLock(__e); __dbg.camTick(70); __dbg.fx(.02); };
-      await ev(() => { window.__cam = () => { PenGame.player.hp = 100; __dbg.setLock(__e); __dbg.camTick(70); __dbg.fx(.02); }; __fight(8); });
-      await pic('rush',() => { __force('rush'); __step(38); __cam(); }); await pic('daze',() => { PenGame.player.pos.z += 5; __until(d => d.phase==='daze'); __step(50); const a = __e.yaw; PenGame.player.pos.set(__e.pos.x+5*Math.sin(a+.3),0,__e.pos.z+5*Math.cos(a+.3)); __cam(); });
-      await pic('road',() => { __fight(10); __force('ball'); __step(44); __cam(); }); await pic('ball',() => { __until(() => __balls().length>0); __step(22); __cam(); }); await pic('roar',() => { __e.damage(1e5,PenGame.player); __until(d => d.phase==='roar'); __step(50); __cam(); });
+      await ev(() => { window.__cam = keep => { PenGame.player.hp = 100; __dbg.setLock(__e); __dbg.camTick(70); __dbg.fx(.02); if (!keep) __dbg.toast(''); __dbg.updateHud(); __dbg.updateHud(); }; __fight(8); });
+      await pic('rush',() => { __force('rush'); __step(38); __cam(); }); await pic('daze',() => { PenGame.player.pos.z += 5; __until(d => d.phase==='daze'); __step(50); const a = __e.yaw; PenGame.player.pos.set(__e.pos.x+5*Math.sin(a+.3),0,__e.pos.z+5*Math.cos(a+.3)); __cam(true); });
+      await pic('road',() => { __fight(10); __force('ball'); __step(44); __cam(); }); await pic('ball',() => { __until(() => __balls().length>0); __step(22); __cam(); }); await pic('roar',() => { __e.damage(1e5,PenGame.player); __until(d => d.phase==='roar'); __step(50); __cam(true); });
       await pic('rain',() => { __until(d => d.phase==='rain' && d.count>=2); __step(24); __cam(); }); await pic('iron',() => { __fight(9,2); __force('ball'); __until(() => __balls().some(m => m.name==='king-iron')); __step(12); __cam(); });
       await pic('slam',() => { __until(d => d.phase==='walk'); PenGame.player.pos.set(__e.pos.x-5,0,__e.pos.z); __force('slam'); __step(24); __cam(); }); await pic('hit',() => { __until(d => d.phase==='rest'); __step(3); __cam(); });
     }
