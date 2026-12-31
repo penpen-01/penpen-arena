@@ -29,6 +29,18 @@ window.ARMS_MOVES = {
     ra: { dur: 1.0, hits: [{ t: .24, r: 2.45, arc: 360, dmg: 18, kb: 9.5 }], go: [[0, .42, 8]], armor: [0, .42], anim: 'hRa' },
     bt: { dur: .66, hits: [{ t: .15, r: 2.0, arc: 150, dmg: 6, kb: 8 }], bat: [.05, .3], sta: 10, anim: 'hBt' },
   },
+  // 魔法の杖：短く押すと小さい火花（弱い）。長押しで魔法を練って、はなすと飛ばす（cs。大きさは ORB の段）。near より近いと杖でたたく（mel）。ja：ふわっと浮く（float 秒。練った玉があれば撃てる）
+  // ra：杖に乗ってすべる体当たり。wp：ワープ（武器ボタン。warp は消える時刻。練った玉は消えない）
+  staff: {
+    a1: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }], next: 'a2', open: .28, walk: .6, anim: 'wA1' },
+    a2: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }], next: 'a3', open: .28, walk: .6, anim: 'wA2' },
+    a3: { dur: .52, hits: [{ t: .12, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .21, r: 11, shot: 'm', dmg: 2, kb: 3, cw: .34 }], walk: .4, anim: 'wA3' },
+    cs: { dur: .56, hits: [{ t: .13, r: 14, orb: 1 }], go: [[.13, .3, -3]], anim: 'wCs' },
+    ja: { dur: .7, hits: [{ t: .12, r: 11, orb: 1, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .26, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .4, r: 11, shot: 'm', dmg: 2, kb: 2, cw: .34 }], float: .55, walk: .5, anim: 'wJa' },
+    ra: { dur: .86, hits: [{ t: .1, r: 1.35, arc: 200, dmg: 9, kb: 7, thru: .42 }], go: [[0, .1, 9], [.1, .52, 13], [.52, .66, 5]], anim: 'wRa' },
+    mel: { dur: .56, hits: [{ t: .16, r: 2.0, arc: 130, dmg: 6, kb: 7.5 }], go: [[0, .16, 2.5]], anim: 'wMel' },
+    wp: { dur: .3, hits: [{ t: .1, r: 0, warp: 1 }], sta: 24, anim: 'wWp' },
+  },
 };
 window.ArmsKit = function (C) {
   const { THREE, TF, scene, V3, rnd, pick, clamp, ease, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock, powTag, netEvent, SPK, buildWeapon, projs, rollElem } = C;
@@ -55,6 +67,13 @@ window.ArmsKit = function (C) {
       rush: { gx: -.3, gy: .56, gz: .3, yw: -2.3, pt: .05, rl: PI / 2, tz: 0, spin: -.35, lean: .4, dsq: -.06, cx: .1, hx: -.2 },
       hold: 0,
     },
+    // 魔法の杖：右手で杖を立てて持つ（結晶が上）。左のヒレは空いている（練るときは玉へかざす）
+    staff: {
+      idle: { gx: -.5, gy: .62, gz: .4, yw: -.1, pt: -1.36, rl: 0, tz: 0, hb: 0, bo: 0, lw: 1, lhx: .56, lhy: .5, lhz: .22, lp: 0, sl: .2, h0: 0, h1: 0, spin: -.12, fz0: -.03, fz1: .05 },
+      charge: { gx: -.3, gy: .7, gz: .66, yw: -.12, pt: -1.02, rl: 0, sl: .06, lw: 1, lhx: .36, lhy: .98, lhz: .7, spin: -.22, lean: -.08, dsq: -.08, cx: -.1, hx: -.1, fz0: -.12, fz1: .14, fx: .05 },
+      rush: { gx: -.3, gy: .6, gz: .6, yw: 0, pt: -.7, lean: .42, dsq: -.08 },
+      hold: 0,
+    },
   };
 
   // ===== 技の動き =====
@@ -64,7 +83,7 @@ window.ArmsKit = function (C) {
     for (const k of ks) { const L = [[0, null]]; let last = null; for (const [t, v] of F) if (v[k] !== undefined) { if (last !== null && last !== v[k]) { /* つづき */ } L.push([t, v[k]]); last = v[k]; } L.push([d, B[k] === undefined ? 0 : B[k]]); K[k] = L; }
     return K;
   }
-  const S = two.spear.idle, H = two.hammer.idle, R9 = PI / 2;
+  const S = two.spear.idle, H = two.hammer.idle, W = two.staff.idle, R9 = PI / 2;
   const anims = {
     // 突き：腰を右へひねって柄を引く → 腰をもどしながら一直線に突き出す（穂先まで いっぱいにのばして一瞬止める）→ 引きもどす
     //   pt は体の前かがみ（lean）の分だけ上へ向けて、穂先をまっすぐ（少し上へ）走らせる
@@ -188,6 +207,52 @@ window.ArmsKit = function (C) {
       [K.go + .13, { spin: 1.3, yw: 1.15, gx: .14, gz: .64, cz: .2 }],
       [K.go + .26, { spin: 1.34, yw: 1.3 }],
       [d - .12, { spin: .2, yw: .5, pt: -1.2, tz: .4, rl: .4, cx: 0, cz: 0, lean: 0, dsq: 0, fz0: 0, fz1: .04 }]], d),
+    // ----- 魔法の杖（手首と体のしなりで、結晶の先から魔法を出す） -----
+    // 火花：立てた杖の先を、前へ短くふる
+    wA1: (h, d) => seq(W, [
+      [h - .04, { spin: -.34, pt: -1.5, gx: -.42, gy: .72, gz: .46, sl: .1, lean: -.06, cx: -.08, dsq: -.04 }],
+      [h + .01, { spin: .18, yw: -.1, pt: -.5, gx: -.3, gy: .78, gz: .72, sl: .12, lean: .1, cx: .08, hx: -.06, dsq: .02, lhx: .6, lhy: .62, lhz: -.02 }],
+      [h + .08, { pt: -.62 }]], d),
+    // 2回目：左から右へ払うようにふる
+    wA2: (h, d) => seq(W, [
+      [h - .04, { spin: .36, yw: .62, pt: -1.1, gx: -.16, gy: .74, gz: .62, sl: .1, cz: .08 }],
+      [h + .01, { spin: -.2, yw: -.06, pt: -.46, gx: -.32, gy: .78, gz: .72, sl: .12, lean: .1, cz: -.08, cx: .06, lhx: .62, lhy: .6, lhz: .1 }],
+      [h + .08, { spin: -.34, yw: -.3, pt: -.6 }]], d),
+    // 3回目：体を1回ひねって、続けて2発
+    wA3: (h, d) => seq(W, [
+      [h - .05, { spin: -.7, yw: .3, pt: -1.55, gx: -.34, gy: .84, gz: .44, sl: .06, lean: -.14, cx: -.14, dsq: -.08, fz0: -.1, fz1: .12 }],
+      [h + .01, { spin: .3, yw: -.16, pt: -.44, gx: -.28, gy: .8, gz: .74, sl: .16, lean: .14, cx: .12, hx: -.1, dsq: .03, fz0: .1, fz1: .1, lhx: .62, lhy: .66, lhz: -.1 }],
+      [h + .05, { pt: -.8 }], [h + .1, { pt: -.4, spin: .36 }], [h + .2, { pt: -.6 }]], d),
+    // はなす：玉を杖ごとうしろへ引いて、両手で前へ押し出す。反動で のけぞる
+    wCs: (h, d) => seq(W, [
+      [h - .05, { spin: -.62, yw: .3, pt: -1.5, gx: -.3, gy: .86, gz: .4, sl: .1, lean: -.2, cx: -.2, hx: -.06, dsq: -.12, lhx: .2, lhy: 1.0, lhz: .56, fz0: -.22, fz1: .16, fx: .05 }],
+      [h + .01, { spin: .3, yw: -.12, pt: -.42, gx: -.26, gy: .8, gz: .78, sl: .26, lean: .26, cx: .18, hx: -.18, dsq: .04, lhx: .24, lhy: .86, lhz: .86, fz0: .1, fz1: .26 }],
+      [h + .09, { lean: -.12, cx: -.1, pt: -.78, gz: .66, dsq: -.08, hx: 0, lhx: .5, lhy: .8, lhz: .5 }],
+      [h + .24, { spin: 0, lean: -.02, cx: 0, pt: -1.1, dsq: -.03, fz0: -.04, fz1: .08 }]], d),
+    // ジャンプ攻撃：杖を高くかかげて ふわっと浮き、足をぶらぶらさせながら撃つ
+    wJa: (h, d) => seq(W, [
+      [h - .05, { spin: -.3, pt: -1.6, gx: -.3, gy: 1.02, gz: .42, sl: 0, lean: -.2, cx: -.16, dsq: .06, fz0: -.2, fz1: .1 }],
+      [h + .02, { spin: .16, yw: -.1, pt: -.32, gx: -.26, gy: .9, gz: .74, sl: .1, lean: .14, cx: .1, hx: .02, fz0: .16, fz1: -.14, lhx: .68, lhy: .82, lhz: .1 }],
+      [h + .1, { pt: -.62, fz0: -.12, fz1: .16 }], [h + .15, { pt: -.3 }], [h + .24, { pt: -.62, fz0: .16, fz1: -.12 }], [h + .29, { pt: -.3 }], [h + .4, { pt: -.7, fz0: 0, fz1: 0, lean: .04 }]], d),
+    // ダッシュ攻撃：杖に腹ばいで乗って、すべって体当たり（杖は体の下でまっすぐ前を向く）
+    wRa: (h, d) => seq(W, [
+      [h - .02, { spin: 0, yw: 0, pt: -1.42, gx: 0, gy: .78, gz: .57, rl: R9, sl: .1, h0: .2, h1: -.02, lw: 0, lean: 1.18, dsq: .02, hop: .5, cx: -.1, hx: -.46, fz0: -.3, fz1: -.3, fx: -.02 }],
+      [h + .22, { hop: .58, cz: .06 }], [h + .42, { hop: .46, lean: 1.12, cz: 0 }],
+      [h + .54, { lean: .3, hop: .1, pt: -1.0, gx: -.3, h0: 0, h1: 0, dsq: -.16, cx: .1, hx: 0, fz0: .1, fz1: .1, lw: 1 }]], d),
+    // 杖でたたく：大きな結晶で、上からポカン
+    wMel: (h, d) => seq(W, [
+      [h - .06, { spin: -.5, yw: .12, pt: -2.2, gx: -.28, gy: 1.02, gz: .34, sl: -.1, h0: -.1, h1: -.3, lw: 0, lean: -.2, cx: -.2, dsq: .04, fz0: -.14, fz1: .1 }],
+      [h + .02, { spin: .22, yw: -.12, pt: -.1, gx: -.14, gy: .74, gz: .74, sl: -.06, lean: .28, cx: .24, hx: -.1, dsq: -.1, fz0: .1, fz1: .18 }],
+      [h + .08, { pt: -.22, dsq: -.04 }], [h + .24, { spin: 0, pt: -.8, gx: -.36, h0: 0, h1: 0, lw: 1, lean: .04, cx: 0, hx: 0, dsq: 0, fz0: 0, fz1: .06 }]], d),
+    // ワープ：杖をだきしめて くるっと回りながら消え、回りながら出てくる
+    wWp: (h, d) => seq(W, [
+      [h, { spin: PI, gx: -.2, gy: .72, gz: .56, pt: -1.55, lhx: .16, lhy: .74, lhz: .58, dsq: .3, lean: 0, fx: -.03, hop: .12 }],
+      [h + .1, { spin: PI * 2, dsq: .1, hop: .06 }], [d - .01, { spin: PI * 2 + W.spin }]], d),
+    // 魔法陣：両手で杖をかかげて、石づきで床をドンとつく
+    wCirc: (h, d) => seq(W, [
+      [h - .07, { spin: 0, yw: 0, pt: -1.57, gx: -.05, gy: 1.12, gz: .54, sl: .2, h0: .08, h1: -.14, lw: 0, lean: -.14, dsq: .1, cx: -.16, hx: -.14, fz0: -.06, fz1: -.06 }],
+      [h, { gy: .72, sl: .16, lean: .1, dsq: -.16, cx: .12, hx: -.04, fz0: .06, fz1: .06, fx: .07 }],
+      [h + .06, { dsq: -.1 }], [h + .2, { dsq: -.06 }]], d),
     // 槍投げ：右手を高く引いて、左手でねらい、体を大きくひねって投げる。もどってきた槍を受けとる（投げている間、手は空）
     spThrow: (h, d) => seq(S, [
       [h - .1, { spin: -1.05, yw: 1.05, pt: -.02, gx: -.38, gy: 1.06, gz: .2, sl: .05, rl: R9, h0: .3, h1: 0, lw: 1, lhx: .34, lhy: 1.0, lhz: .78, lean: -.24, dsq: -.06, cx: -.2, hx: .1, fz0: -.24, fz1: .24 }],
@@ -204,14 +269,14 @@ window.ArmsKit = function (C) {
     if (s === 'attack') { const M = f.mvD(); keys(M._k || (M._k = anims[M.anim](M.hits[0].t, M.dur, M))); }
     else if (s === 'special') { keys(SPK().keysOf(f)); const v = SPK().shiver(f); P.pt += v; P.gx += v * .4; }
     else if (s === 'skill') { const K = f.SK; keys(K._k || (K._k = anims[SKA[K.kind]](K.t, K.dur, K))); }
-    else if (s === 'charge') { Object.assign(P, T.charge); if (f.chargeFull) { P.gz += sin(clock() * 70) * .012; P.pt += sin(clock() * 61) * .012; } }
+    else if (s === 'charge') { Object.assign(P, T.charge); if (f.wt === 'staff') knPose(f, P); if (f.chargeFull) { P.gz += sin(clock() * 70) * .012; P.pt += sin(clock() * 61) * .012; } }
     else if (s === 'rush') Object.assign(P, T.rush);
     else if (s === 'dodge') { P.dsq = -.2; P.lean = .4; }
     else if (s === 'stun') P.lean = -.4;
     else if (f.dash) P.lean = .22;
     return P;
   }
-  const SKA = { lance: 'spThrow', blocks: 'hBlocks' };
+  const SKA = { lance: 'spThrow', blocks: 'hBlocks', circle: 'wCirc' };
 
   // ===== 当たりの強さ（槍の穂先） =====
   // L：相手までの距離（体の大きさを引いた）。返す物：倍率。swing から
@@ -242,6 +307,7 @@ window.ArmsKit = function (C) {
     spSw: f => sfx('spin', f, .8),
     hA1: f => heavyFx(f, 1), hA2: f => heavyFx(f, 1), hBt: f => heavyFx(f, .7), hRa: f => { heavyFx(f, 1.1); sfx('spin', f, .6); },
     hA3: (f, r) => poundFx(f, r, 1.55, .9), hCs: (f, r) => poundFx(f, r * (f.mvLv === 2 ? 1.25 : 1), 1.75, f.mvLv === 2 ? 1.5 : 1.1),
+    wRa: f => { sfx('dash', f); sfx('magic', f, .6); }, wMel: f => { sfx('bash', f, .8); if (f.hidden) return; const p = f.pos.clone().add(V3(0, .7, 0)).addScaledVector(f.fwd(), 1.6); TF.burst(p, .5, el(f), 6); },
     hJa: (f, r) => { if (f.hidden) return; const p = f.pos.clone().addScaledVector(f.fwd(), .9); TF.shock(p, r + .3, el(f), { h: .7 }); TF.crackRound(p, 1.5, el(f), 1); TF.debris(p, 6, 5); },
   };
   // 重い横ふり：低い風の音と、頭が通ったあとの土けむり
@@ -334,6 +400,104 @@ window.ArmsKit = function (C) {
     return null;
   }
 
+  // ===== 魔法の杖：練る・飛ばす・魔法陣・ワープ =====
+  // 練る段（0 まだ・1 こぶし大・2 頭くらい・3 体くらい）。at その段になる秒（魔法陣の上は2倍・ローブは GIM の knead だけ速い）
+  //   s 玉の大きさ・r 当たる大きさ・spd 速さ・turn 相手へ曲がる速さ（ラジアン/秒）・life 飛ぶ秒・boom はじけて巻きこむ半径（edge はしの威力の割合）
+  const ORB = {
+    at: [.5, 1.1, 1.9], walk: .5, jump: 8.6, keep: 1,
+    1: { s: .17, r: .42, dmg: 8, kb: 3.5, spd: 16, turn: 0, life: .95, cw: .7 },
+    2: { s: .32, r: .6, dmg: 16, kb: 7.5, spd: 12.5, turn: 1.1, life: 1.35, cw: 1 },
+    3: { s: .62, r: .95, dmg: 28, kb: 11, spd: 7.6, turn: .55, life: 2.1, cw: 1, boom: 2.5, edge: .55 },
+  };
+  const CIRC = { r: 2.5, sec: 8, rate: 2 }, WARP = { d: 4.8, n: 16 };
+  const orbLv = f => { const T = f.orbT || 0; return T >= ORB.at[2] ? 3 : T >= ORB.at[1] ? 2 : T >= ORB.at[0] ? 1 : 0; };
+  // 今の大きさ（段の間は少しずつ育ち、段が上がるとポンと大きくなる）
+  const orbS = T => { const A = [.06, ORB[1].s, ORB[2].s, ORB[3].s], t = [0, ...ORB.at]; for (let i = 3; i >= 0; i--) if (T >= t[i]) { if (i === 3) return A[3]; const k = (T - t[i]) / (t[i + 1] - t[i]); return A[i] + (A[i + 1] - A[i]) * .3 * k; } return .05; };
+  const starG = () => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * PI * 2, r = i % 2 ? .56 : 1; return new THREE.Vector2(sin(a) * r, cos(a) * r); })), { depth: .22, bevelEnabled: true, bevelThickness: .16, bevelSize: .12, bevelSegments: 2, steps: 1 }); g.translate(0, 0, -.11); g.computeVertexNormals(); const q = g.index ? g.toNonIndexed() : g; return q; };
+  const orbStars = () => TF.join([0, 1, 2].map(i => { const g = starG(); g.scale(.17, .17, .17); g.rotateY(PI / 2); g.translate(0, (i - 1) * .22, 1.42); g.rotateY(i / 3 * PI * 2); return g; }));
+  // 練った玉の形：光る玉（紺のふち）・まわる輪2本・まわる小さい星3つ。段が上がるほど、輪と星がふえる
+  function orbMesh(e) {
+    const g = new THREE.Group(), b = TF.ink(TF.mesh(TF.geo('ball', () => new THREE.SphereGeometry(1, 18, 12)), TF.mat(3, e, { S: [3.2, 0], A: 6 }), 4), e), rg = () => TF.mesh(TF.geo('orbR', () => { const q = new THREE.TorusGeometry(1.34, .07, 6, 36); return q; }), TF.mat(7, [TF.pal('gold')[1], TF.pal('gold')[1], TF.pal('gold')[2], TF.pal('gold')[3]], {}), 5), r1 = rg(), r2 = rg(), s = TF.mesh(TF.geo('orbS', orbStars), TF.mat(3, 'gold', { S: [1, 0] }), 5);
+    g.add(b, r1, r2, s); g.userData = { b, r1, r2, s, t: rnd(0, 6) }; return g;
+  }
+  function orbLook(g, lv, s, dt) { const U = g.userData, t = U.t += dt; g.scale.setScalar(s * (1 + .05 * sin(t * 17))); U.r1.visible = lv > 1; U.r2.visible = lv > 2; U.s.visible = lv > 1; U.r1.rotation.set(1.2, t * 3.1, .5); U.r2.rotation.set(1.9, -t * 2.3, -.7); U.s.rotation.set(.25, t * 4.2, .1); }
+  const orbDrop = g => { scene.remove(g); for (const k of ['b', 'r1', 'r2', 's']) TF.drop(g.userData[k]); };
+  // 練る速さ
+  const onCirc = f => projs.some(p => p.circ && !p.dead && (p.owner === f || ally(p.owner, f)) && hypot(p.g.position.x - f.pos.x, p.g.position.z - f.pos.z) < CIRC.r + .3 && Math.abs(p.g.position.y - f.pos.y) < 1.2);
+  const knRate = f => (1 + GIM.hs(f, 'knead')) * (onCirc(f) ? CIRC.rate : 1);
+  // 玉を持つ場所：結晶のすぐ前
+  function orbAt(f, s) { const p = f.tipPos(), w = f.fwd(); p.addScaledVector(w, .1 + s * .75); p.y += .06 + s * .3; return p; }
+  const orbOff = f => { if (f.orbG) { orbDrop(f.orbG); f.orbG = null; } f.orbT = 0; };
+  const KEEP = { idle: 1, charge: 1, attack: 1, dodge: 1, skill: 1, guard: 1 };   // 玉を持ったままでいられる動き（ひるむ・つかまれる・登る・必殺技などでは消える）
+  // 練っている間（毎コマ・どの端末でも）。ひるむ・たおれると消える。回避で1段小さく、ワープと魔法陣では消えない
+  function orbTick(f, dt) {
+    if (f.wt !== 'staff') return orbOff(f);
+    const s = f.state, was = f.orbS0; f.orbS0 = s;
+    if (s === 'charge') { const a = orbLv(f); f.orbT = min(ORB.at[2] + .01, (f.orbT || 0) + dt * knRate(f)); const b = orbLv(f); if (b > a) { sfx('knead' + b, f); f.orbP = 1; if (!f.hidden) { const p = orbAt(f, ORB[b].s); TF.burst(p, ORB[b].s * 1.7, el(f), 5 + b * 3, { v: 3 }); TF.shock(f.pos, .8 + b * .35, el(f), { h: .25 }); } if (b === 3) f.chargeFull = true; } }
+    else if (f.orbT > 0) {
+      if (s === 'dodge' && was !== 'dodge') { const n = orbLv(f) - 1; f.orbT = n > 0 ? ORB.at[n - 1] + .01 : 0; }
+      else if (!f.alive || !KEEP[s]) { if (orbLv(f) && !f.hidden && f.orbG) TF.shards(f.orbG.position.clone(), 8 + 5 * orbLv(f), TF.hex(el(f)), { v: 5, up: 2, s: .13 }); if (orbLv(f)) sfx('fizz', f); f.orbT = 0; }
+      else if (!f.owned && (s === 'idle' || s === 'attack' && f.mv !== 'wp' && f.st > f.mvD().hits[0].t)) { if ((f.orbI = (f.orbI || 0) + dt) > .3) f.orbT = 0; } else f.orbI = 0;
+    }
+    const on = f.orbT > .02 && f.alive && !(s === 'attack' && f.mv === 'cs' && f.st > f.mvD().hits[0].t);
+    if (!on) { if (f.orbG) { orbDrop(f.orbG); f.orbG = null; } return; }
+    if (!f.orbG) { f.orbG = orbMesh(el(f)); scene.add(f.orbG); } const T = f.orbT; f.orbP = max(0, (f.orbP || 0) - dt * 4.5); const sz = orbS(T) * (1 + .4 * sin(f.orbP * PI)); f.orbG.position.copy(orbAt(f, orbS(T))); f.orbG.visible = !f.hidden && f.p.root.visible; orbLook(f.orbG, orbLv(f), sz, dt);
+    if (s === 'charge' && !f.hidden && Math.random() < dt * 26) TF.gather(f.orbG.position.clone(), 1, TF.hex(el(f)).slice(1, 3), .5 + sz * 1.6, .35);
+  }
+  // 練る間の姿勢：左のヒレを玉にかざす。大きくなるほど体を引いて、重そうに支える
+  function knPose(f, P) { const k = min(1, (f.orbT || 0) / ORB.at[2]), t = clock(); P.lean -= .12 * k; P.cx -= .12 * k; P.dsq -= .06 * k; P.gz += .04 * k; P.pt += .1 * k; P.lhy += .1 * sin(t * 3.1) * .4 + .1 * k; P.lhx += .05 * cos(t * 2.7) + .1 * k; P.gy += .015 * sin(t * 4); P.fx += .05 * k; }
+  // はなす：玉を飛ばす（moveHit の orb から）。練っていなければ false（火花になる）
+  function fireOrb(f) {
+    const lv = orbLv(f); if (!lv) return false; const O = ORB[lv], o = orbAt(f, O.s * .6), T = f.aimF && f.aimF.alive ? f.aimF : null; let d = f.fwd(); if (T) { const q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(o); if (q.clone().setY(0).normalize().dot(d) > .6) { q.normalize(); q.y = clamp(q.y, -.7, .5); d = q.normalize(); } } else if (!f.ground) d.y = -.12;
+    f.orbT = 0; f.orbP = 0; orbGo(f, lv, o, d, T); if (f.isPlayer && lv > 1) shake(.07 * lv);
+    if (f.owned) netEvent({ k: 'orb', f: f.id, l: lv, p: [o.x, o.y, o.z].map(v => Math.round(v * 100) / 100), v: [d.x, d.y, d.z].map(v => Math.round(v * 1000) / 1000), o: T && T.id !== undefined ? T.id : null }); return true;
+  }
+  function orbGo(f, lv, o, d, T) {
+    const O = ORB[lv], g = orbMesh(el(f)); g.position.copy(o); scene.add(g); f.orbT = 0; sfx('orb' + lv, f); if (!f.hidden) TF.burst(o.clone(), .5 + O.s, el(f), 6 + 3 * lv, { dir: d, k: .8, v: 6 });
+    projs.push({ g, vel: d.clone().multiplyScalar(O.spd * GIM.shot(f)), owner: f, owned: f.owned, own: orbFly, bat: true, bk: 'orb', lv, t: 0, life: O.life, r: O.r, el: f.el, pk: powTag(f), set: new Set(), T, dmg: O.dmg, kb: O.kb, cw: O.cw, shared: true });
+  }
+  function orbNet(f, e, who) { const l = clamp(e.l | 0, 1, 3), P = e.p, D = e.v; if (!Array.isArray(P) || !Array.isArray(D)) return; const d = V3(+D[0] || 0, +D[1] || 0, +D[2] || 0); if (d.lengthSq() < .1) return; orbGo(f, l, V3(+P[0] || 0, +P[1] || 0, +P[2] || 0), d.normalize(), who); }
+  function orbEnd(pr) {
+    const O = ORB[pr.lv], p = pr.g.position.clone(), f = pr.owner, e = pr.el === 'none' ? 'none' : pr.el; orbDrop(pr.g); pr.dead = true; TF.burst(p, O.s * 2.2 + .2, e, 8 + pr.lv * 5, { v: 5 + pr.lv * 2 }); sfx(pr.lv === 3 ? 'boom' : 'orbHit', { pos: p }, pr.lv === 3 ? .8 : .6 + .2 * pr.lv);
+    if (!O.boom) return true; TF.shock(p, O.boom * 1.15, e, { h: .9, life: .5, y: max(groundAt(p.x, p.z, p.y + .5), p.y - 1.4) }); TF.shards(p, 12, TF.hex('gold'), { v: 8, up: 4, s: .16 }); TF.dust(p, 14, 1, 4); const pl = C.player(); if (pl && pl.pos.distanceTo(p) < 9) shake(.28);
+    if (pr.owned) for (const o of hitList()) { if (o === f || !o.alive || ally(o, f) || pr.set.has(o)) continue; const dx = o.pos.x - p.x, dz = o.pos.z - p.z, L = max(0, hypot(dx, dz) - xr(o) - .4); if (L > O.boom || p.y < o.pos.y - 1.6 || p.y > topOf(o) + 1.6) continue; pr.set.add(o); hitOrb(pr, o, pr.dmg * (1 + (O.edge - 1) * L / O.boom), V3(dx, 0, dz)); }
+    return true;
+  }
+  function hitOrb(pr, o, dmg, kv) { const f = pr.owner, e = pr.lv === 3 ? rollElem(pr.el, 'roll') : null; if (kv.lengthSq() < 1e-4) kv.copy(pr.vel).setY(0); if (kv.lengthSq() < 1e-4) kv.set(0, 0, 1); const d = dmg * (pr.el === 'none' ? 1.1 : 1); if (applyHit(o, d, f, kv.setLength(e === 'blast' ? max(12, pr.kb) : pr.kb), e, pr.cw, false, null, pr.pk)) { f.addG(GAUGE.hit); if (e === 'drain') f.heal(d * .5); } }
+  function orbFly(pr, dt) {
+    const g = pr.g, O = ORB[pr.lv], a = g.position.clone(), T = pr.T; pr.t += dt; pr.life -= dt; if (pr.dfl) { orbLook(g, pr.lv, O.s, dt); g.position.addScaledVector(pr.vel, dt); return pr.life <= 0 ? orbEnd(Object.assign(pr, { owned: false })) : false; }
+    // 相手へ曲がる（段2・3）。通りすぎたら もう追わない
+    if (O.turn && T && T.alive && !T.unseen && T !== pr.owner) { const v = pr.vel.length(), q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(a); if (q.dot(pr.vel) > 0) { q.normalize(); const c = pr.vel.clone().divideScalar(v), an = Math.acos(clamp(c.dot(q), -1, 1)), k = an > 1e-3 ? min(1, O.turn * dt / an) : 0; pr.vel.copy(c.lerp(q, k).normalize().multiplyScalar(v)); } }
+    g.position.addScaledVector(pr.vel, dt); const p = g.position; orbLook(g, pr.lv, O.s * min(1, .55 + pr.t * 4), dt);
+    TF.dot(p.clone().add(V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(O.s * .7)), pick(TF.hex(pr.el === 'none' ? 'none' : pr.el).slice(1, 3)), V3(rnd(-.5, .5), rnd(-.2, .8), rnd(-.5, .5)), .35, .08 + O.s * .22, 0); if (pr.lv > 1 && Math.random() < .4) TF.PT.put(1, p.clone(), 0xffd84f, V3(rnd(-2, 2), rnd(-1, 2), rnd(-2, 2)), .4, .1, 3);
+    const sx = p.x - a.x, sz = p.z - a.z, sl = sx * sx + sz * sz;
+    for (const o of hitList()) { if (o === pr.owner || !o.alive || ally(o, pr.owner) || pr.set.has(o)) continue; const u = sl > 1e-8 ? clamp(((o.pos.x - a.x) * sx + (o.pos.z - a.z) * sz) / sl, 0, 1) : 1, y = a.y + (p.y - a.y) * u; if (hypot(o.pos.x - a.x - sx * u, o.pos.z - a.z - sz * u) > O.r + xr(o) || y < o.pos.y - O.r * .5 || y > topOf(o) + O.r * .5) continue; g.position.lerpVectors(a, p.clone(), u); if (pr.owned && !O.boom) hitOrb(pr, o, pr.dmg, pr.vel.clone().setY(0)); return orbEnd(pr); }
+    const y = groundAt(p.x, p.z, p.y + .3); if (p.y < y + O.s * .55) { if (p.y < y - .5) return orbEnd(pr); p.y = y + O.s * .55; if (pr.vel.y < 0) { if (pr.vel.y < -4) return orbEnd(pr); pr.vel.y = 0; } }
+    return pr.life <= 0 || insideSolid(p) ? orbEnd(pr) : false;
+  }
+  // 魔法陣：足もとに8秒。出した時に まわりを押しのける。上にいる間は練るのが2倍速い（味方も）
+  function circle(f) {
+    const K = f.SK; if (K.kind !== 'circle') return; for (const p of projs) if (p.circ && p.owner === f) p.t = max(p.t, CIRC.sec - .3); const y = groundAt(f.pos.x, f.pos.z, f.pos.y + .3), g = new THREE.Group(), e = el(f), P = TF.pal(e), GD = TF.pal('gold');
+    const a = TF.mesh(TF.geo('emblem', TF.emblem), TF.mat(7, [P[1], P[2], P[2], P[3]], { O: 0 }), 1), b = TF.mesh(TF.geo('circStar', () => circG()), TF.mat(7, [GD[1], GD[2], GD[2], GD[3]], { O: 0 }), 2), w = TF.mesh(TF.geo('tube', () => TF.tube(1, 1)), TF.mat(2, e, { S: [8, 3], A: 3, B: .9, O: 0 }), 2); a.position.y = .05; b.position.y = .07; w.position.y = .02; g.add(a, b, w); g.position.set(f.pos.x, y, f.pos.z); scene.add(g);
+    projs.push({ g, vel: V3(0, 0, 0), owner: f, owned: f.owned, own: circTick, circ: true, t: 0, a, b, w, e, shared: true }); sfx('slam', f, .6); sfx('magic', f); TF.shock(g.position, K.r * 1.15, e, { h: .8 }); TF.burst(g.position.clone().setY(y + .4), 1.1, e, 12, { up: 4 }); if (f.isPlayer) shake(.14); f.swing(K.r, 360, K.dmg, K.kb, 'roll', 'skill');
+  }
+  // 魔法陣のかざり：五角の星の線と、外の小さいひし形
+  const circG = () => { const v = [], ix = [], q = (a, b, w) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, n = v.length; v.push([a[0] + nx, 0, a[1] + nz, 0, .6], [a[0] - nx, 0, a[1] - nz, 0, .6], [b[0] + nx, 0, b[1] + nz, 0, .6], [b[0] - nx, 0, b[1] - nz, 0, .6]); ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }, P = i => { const a = i / 5 * PI * 2; return [sin(a) * .86, cos(a) * .86]; }; for (let i = 0; i < 5; i++) q(P(i), P(i + 2), .022); for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * PI * 2; q([sin(a) * .98, cos(a) * .98], [sin(a) * 1.1, cos(a) * 1.1], .03); } return TF.build(v, ix); };
+  function circTick(pr, dt) {
+    pr.t += dt; const f = pr.owner, k = min(1, pr.t / .22), o = min(k, (CIRC.sec - pr.t) / .4), s = CIRC.r * (1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * (k - 1) * (k - 1)), on = f.alive && hypot(f.pos.x - pr.g.position.x, f.pos.z - pr.g.position.z) < CIRC.r + .3; pr.a.scale.setScalar(max(.01, s)); pr.b.scale.setScalar(max(.01, s)); pr.a.rotation.y = pr.t * .35; pr.b.rotation.y = -pr.t * .7;
+    pr.w.scale.set(max(.01, s), .5 + (on ? .35 : 0) + .06 * sin(pr.t * 5), max(.01, s)); pr.a.material.uniforms.uO.value = max(0, o) * .9; pr.b.material.uniforms.uO.value = max(0, o); pr.w.material.uniforms.uO.value = max(0, o) * (on ? .75 : .4);
+    if (Math.random() < dt * 9) { const a = rnd(0, 6.28), r = CIRC.r * rnd(.3, 1); TF.PT.put(1, pr.g.position.clone().add(V3(sin(a) * r, .1, cos(a) * r)), pick(TF.hex(pr.e).slice(1, 3)), V3(0, rnd(1, 2.4), 0), .7, .1, 0); }
+    if (pr.t < CIRC.sec && f.alive) return false; for (const m of [pr.a, pr.b, pr.w]) TF.drop(m); pr.dead = true; return true;
+  }
+  // ワープ：スティックの向き（なければ相手と反対・うしろ）へ。壁はぬけない（少しずつ動かして、壁ぞいにすべる）。高い所の外へは落ちてもよい
+  function warp(f, own) {
+    warpFx(f.pos, el(f), f, 0); if (!own) return; const m = f.inMv, d = m && hypot(m.x, m.z) > .1 ? V3(m.x, 0, m.z).normalize() : f.wpD ? f.wpD.clone() : f.fwd().negate(), p = f.pos, y = p.y; for (let i = 0; i < WARP.n; i++) { p.addScaledVector(d, WARP.d / WARP.n); C.pushOut(p, .5, p.y); const g = groundAt(p.x, p.z, p.y + .45); if (g > p.y && g - p.y < .5) p.y = g; }
+    if (p.y < y - .01) p.y = y; f.vy = max(0, f.vy); warpFx(p, el(f), f, 1);
+  }
+  function warpFx(p0, e, f, end) { const p = p0.clone(); sfx(end ? 'warpIn' : 'warp', { pos: p }); if (f.hidden) return; TF.pillar(p, .55, 2.6, e, .3, { down: !end }); TF.shards(p.clone().setY(p.y + .9), 9, TF.hex(e).concat(0xffd84f), { v: 5, up: 1, s: .13, r: .4 }); const h = TF.mesh(TF.geo('emblem', TF.emblem), TF.mat(7, e, { O: 1 }), 1); h.position.set(p.x, groundAt(p.x, p.z, p.y + .4) + .05, p.z); TF.act(h, .4, (q, k) => { h.scale.setScalar(.95 * (end ? 1.2 - .5 * k : .6 + .6 * k)); h.rotation.y = q.t * 6; h.material.uniforms.uO.value = 1 - k * k; }); }
+  // 消えて出る間、体が細長くなる割合（0 ふつう 〜 1 線）
+  const thin = f => { if (f.state !== 'attack' || f.mv !== 'wp') return 0; const h = f.mvD().hits[0].t, t = f.st; return t < h ? ease(clamp((t - .02) / (h - .02), 0, 1)) : 1 - ease(clamp((t - h - .02) / .12, 0, 1)); };
+
   // ===== 打ち返し（ハンマーの武器ボタン） =====
   // bat の間、前から来た弾・ロケット・飛ぶ斬撃・爆弾を打ち返す。持ち主が打った人に替わり、撃った人へまっすぐ飛ぶ（速さ1.35倍・威力1.5倍）
   const BAT = { r: 2.5, cos: -.1, spd: 1.35, dmg: 1.5 };
@@ -341,9 +505,9 @@ window.ArmsKit = function (C) {
     const front = p => { const dx = p.x - f.pos.x, dz = p.z - f.pos.z, L = hypot(dx, dz); return L < BAT.r && Math.abs(p.y - f.pos.y - .8) < 1.8 && (L < .7 || (dx * sin(f.yaw) + dz * cos(f.yaw)) / L > BAT.cos); };
     const ok = (p, T) => { f.batN = f.atkId; sfx('counter', f); sfx('bash', f); if (!f.hidden) { TF.burst(p.clone(), 1, el(f), 14, { v: 9 }); TF.shock(p.clone().setY(f.pos.y), 1.6, el(f), { h: .4 }); dmgText(f, '打ち返し！', '#ffd54a'); } if (f.owned) { f.addG(GAUGE.block); f.hs = max(f.hs || 0, .07); } if (f.isPlayer) shake(.16); };
     for (const pr of projs) {
-      if (pr.own || pr.fist || pr.dfl || pr.owner === f || ally(pr.owner, f) || pr.batF === f || !front(pr.g.position)) continue; const p = pr.g.position, T = pr.owner; pr.batF = f; ok(p);
+      if (pr.own && !pr.bat || pr.fist || pr.dfl || pr.owner === f || ally(pr.owner, f) || pr.batF === f || !front(pr.g.position)) continue; const p = pr.g.position, T = pr.owner; pr.batF = f; ok(p);
       const q = T && T.alive ? V3(T.pos.x, midOf(T, .85), T.pos.z).sub(p) : f.fwd(), v = pr.vel.length() * BAT.spd; if (q.lengthSq() < .1) q.copy(f.fwd()); pr.vel.copy(q.setLength(v)); pr.owner = f; pr.owned = f.owned; pr.pk = powTag(f); pr.dmg = (pr.dmg || C.SHOT[pr.k].dmg) * BAT.dmg; pr.kb = max(pr.kb || 3, 5); pr.nf = 0; pr.cw = 1; if (pr.hitSet) pr.hitSet.length = 0; pr.grp = null; pr.life = max(pr.life, 1.4); if (pr.aiSeen) pr.aiSeen.length = 0;
-      if (pr.wv) { pr.yaw = Math.atan2(q.x, q.z); pr.g.rotation.y = pr.yaw; } else pr.g.quaternion.setFromUnitVectors(V3(0, 0, 1), q.clone().normalize());
+      if (pr.set) pr.set.clear(); if (pr.bat) { pr.T = T; pr.t = 0; } else if (pr.wv) { pr.yaw = Math.atan2(q.x, q.z); pr.g.rotation.y = pr.yaw; } else pr.g.quaternion.setFromUnitVectors(V3(0, 0, 1), q.clone().normalize());
     }
     for (const b of C.bombs) { if (b.batF === f || !b.vel || !front(b.g.position) || (b.owner && b.owner !== f && ally(b.owner, f))) continue; b.batF = f; ok(b.g.position); const d = f.fwd(); b.vel.set(d.x * 15, 5, d.z * 15); b.landed = false; b.fuse = .75; b.owner = f; b.owned = f.owned; b.pk = powTag(f, true); }
   }
@@ -355,6 +519,14 @@ window.ArmsKit = function (C) {
       const { L, n, sx, sz, dt } = q, sk = f.skill; if (f.state !== 'idle') return;
       if (q.react && f.sta > 30 && (q.bul || L < SPR.par) && Math.random() < .75 * sk * 2) { inp.dodge = inp.guard = false; inp.step = true; return; }
       if (L < 2.3) { inp.move = { x: -n.x * .8 + sx * .5, z: -n.z * .8 + sz * .5 }; if (L < 1.5 && f.sta > 34 && Math.random() < dt * 2.6 * sk) { inp.attack = false; inp.step = true; } else if (L < 1.5 && f.sta > 45 && Math.random() < dt * 1.2 * sk) inp.dodge = true; }
+    },
+    // 魔法の杖：遠くにいる間に練って撃つ。近づかれたらワープではなれる。余裕があれば魔法陣を出して、その上で練る
+    staff(f, t, inp, q) {
+      const { L, n, dt } = q, sk = f.skill; if (f.state !== 'idle') return; inp.dash = inp.dash && L > 13;
+      if (L < 3.4 && f.sta > 30 && Math.random() < dt * 3.2 * sk * 1.6) { inp.move = { x: -n.x + q.sx * .8, z: -n.z + q.sz * .8 }; inp.step = true; inp.attack = false; return; }
+      if (L < 5.5) inp.move = { x: -n.x * .8 + q.sx * .6, z: -n.z * .8 + q.sz * .6 };
+      if (f.gauge >= 1 && f.gauge < 2.6 && L > 5 && !onCirc(f) && Math.random() < dt * .5 * f.agg) { inp.skill = true; return; }
+      if (L > 3.2 && L < 14 && Math.random() < dt * 2.6 * f.agg) { inp.attack = false; inp.charge = true; f.ai.chargeT = (L > 7 ? rnd(1.2, 2.3) : rnd(.55, 1.4)) / knRate(f) + .05; }
     },
     // ハンマー：遅いので、相手が動けないとき・近づいてきたときをねらう。弾は打ち返す。遠ければ積み木
     hammer(f, t, inp, q) {
@@ -381,7 +553,7 @@ window.ArmsKit = function (C) {
   }
 
   // 武器の軌跡（毎コマ。anim のあと）：振る技の間だけ、刃の根元から先までの帯を足す
-  const RIB = { spA3: [-.1, .16, .75, 1.6], spSw: [-.1, .3, .4, 1.6], hA1: [-.1, .2, .5, 1.12, .2], hA2: [-.1, .2, .5, 1.12, .2], hA3: [-.1, .05, .5, 1.12, .2], hCs: [-.08, .05, .5, 1.3, .2], hRa: [-.14, .34, .5, 1.12, .22], hBt: [-.09, .16, .5, 1.12, .16] }, _a = V3(0, 0, 0), _b = V3(0, 0, 0);
+  const RIB = { spA3: [-.1, .16, .75, 1.6], spSw: [-.1, .3, .4, 1.6], hA1: [-.1, .2, .5, 1.12, .2], hA2: [-.1, .2, .5, 1.12, .2], hA3: [-.1, .05, .5, 1.12, .2], hCs: [-.08, .05, .5, 1.3, .2], hRa: [-.14, .34, .5, 1.12, .22], hBt: [-.09, .16, .5, 1.12, .16], wMel: [-.05, .06, .6, 1.4, .18] }, _a = V3(0, 0, 0), _b = V3(0, 0, 0);
   // ハンマーの頭の大きさ：ためると3回ポンと大きくなる。必殺技では もっと大きくなる
   function headTick(f, dt) {
     const h = f.p.wpn && f.p.wpn.userData.head; if (!h) return; let k = 1; const s = f.state;
@@ -389,11 +561,23 @@ window.ArmsKit = function (C) {
     else if (s === 'attack' && f.mv === 'cs' && f.st < f.mvD().hits[0].t + .55) k = f.mvLv === 2 ? 1.72 : 1.45; else if (s === 'special') k = SPK().headOf(f); else f.hdN = 0;
     f.hdK = (f.hdK || 1) + (k - (f.hdK || 1)) * min(1, dt * (k > (f.hdK || 1) ? 22 : 9)); f.hdP = max(0, (f.hdP || 0) - dt * 5); h.scale.setScalar(f.hdK * (1 + .22 * sin(f.hdP * PI)));
   }
+  // 杖に乗ってすべる間：杖のうしろから、光の帯2本と星が尾を引く（ほうき星）
+  function rideFx(f) {
+    const w = f.fwd(), sd = V3(w.z, 0, -w.x), q = f.pos.clone().add(V3(0, .5, 0)).addScaledVector(w, -.35), e = el(f), t = f.st * 16;
+    for (const k of [-1, 1]) { const c = q.clone().addScaledVector(sd, k * .2), h = .13 + .05 * sin(t + k); TF.ribAdd('ride' + k + f.slot, k < 0 ? 'gold' : e, c.clone().addScaledVector(sd, k * h).setY(c.y - .1), c.clone().addScaledVector(sd, -k * h).setY(c.y + .16), .3); }
+    for (let i = 0; i < 2; i++) TF.PT.put(1, q.clone().add(V3(rnd(-.35, .35), rnd(-.3, .4), rnd(-.35, .35))), pick([0xffd84f, 0xffb71e, 0xffb71e, TF.hex(e)[2]]), w.clone().multiplyScalar(-rnd(1, 4)).addScaledVector(sd, rnd(-1.6, 1.6)).setY(rnd(.4, 2.8)), .55, .17, 5);
+  }
   function trail(f, dt) {
-    headTick(f, dt);
-    if (f.hidden || f.state !== 'attack' || !f.p.wpn) return; const M = f.mvD(), R = RIB[M.anim]; if (!R) return; const h = M.hits[0].t; if (f.st < h + R[0] || f.st > h + R[1]) return;
+    headTick(f, dt); orbTick(f, dt); { const k = thin(f), r = f.p.root; if (k > 0 || f.thinW) { r.scale.set(1 - .93 * k, 1 + .55 * k, 1 - .93 * k); f.thinW = k > 0; } }
+    if (f.hidden || f.state !== 'attack' || !f.p.wpn) return; const M = f.mvD(), R = RIB[M.anim]; if (M.anim === 'wRa' && f.st < .56) rideFx(f); if (!R) return; const h = M.hits[0].t; if (f.st < h + R[0] || f.st > h + R[1]) return;
     f.p.root.updateMatrixWorld(); const w = f.p.wpn; TF.ribAdd('arm' + f.slot, el(f), _a.set(0, 0, R[2]).applyMatrix4(w.matrixWorld), _b.set(0, 0, R[3] * (f.hdK > 1.05 ? .7 + .3 * f.hdK : 1)).applyMatrix4(w.matrixWorld), R[4] || .15);
   }
 
-  return { two, anims, pose, reach, tipHit, fx, trail, parry, ai, shoot: { lance, blocks }, SPR, BAT, thrustFx };
+  // 練っている間の CPU：はなれながら歩く。近づかれたら、撃つか ワープ
+  function aiKnead(f, t, inp, q) {
+    const { L, n, sx, sz, dt } = q, sk = f.skill; if (L < 6.5) inp.move = { x: -n.x * .75 + sx * .6, z: -n.z * .75 + sz * .6 }; else if (L < 11) inp.move = { x: sx, z: sz };
+    if (L < 2.9) { if (orbLv(f) > 0 && Math.random() < dt * 4) f.ai.chargeT = 0; else if (f.sta > 30 && Math.random() < dt * 4 * sk) { inp.step = true; inp.move = { x: -n.x + sx * .7, z: -n.z + sz * .7 }; } }
+    else if (t.state === 'stun' && orbLv(f) > 1 && Math.random() < dt * 5) f.ai.chargeT = 0;
+  }
+  return { aiKnead, two, anims, pose, reach, tipHit, fx, trail, parry, ai, shoot: { lance, blocks, circle }, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
 };

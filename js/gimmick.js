@@ -26,6 +26,7 @@ window.GimKit = T => {
     // 体：ふつうの強化（.1 で 10%。頭より大きめ。動きが変わる体の、おまけの数字もここ）
     body: {
       cape: { atk: .12 }, kcape: { gauge: .25 }, zenmai: { rate: .1 }, armor: { def: .2, dodge: -.3 }, tread: { def: .15 }, body_toy_soldier: { spd: .15 }, body_block_armor: { dodge: -.8 }, body_pirate_vest: { push: .6 },
+      robe: { knead: .35 },   // 魔導ローブ：杖の魔法を練る速さ（2026-12-31 作者が決めた効果）
       body_rescue_vest: { burn: 1, spd: .1 }, body_cowboy_vest: { lock: .4, shot: .25 }, body_matsuri_happi: { sta: .4 },
     },
     // 頭：数字の強化（.1 で 10%。マイナスは下がる）。小さく上がるだけの物と、大きく上がって何かが下がる物の2種類。同じ名前のそろいの体と同じ効果にはしない
@@ -44,7 +45,7 @@ window.GimKit = T => {
   const HST = { atk: ['攻撃力', '攻撃力', '当てるダメージ'], def: ['守り', '守り', '受けるダメージ', 1], spd: ['足の速さ', '足の速さ', '足の速さ'], sta: ['スタミナの回復', 'スタミナの回復', 'スタミナの回復'], smax: ['スタミナの量', 'スタミナの量', 'スタミナの最大'],
     gauge: ['技ゲージのたまり', '技ゲージのたまり', '技ゲージのたまる速さ'], push: ['ふっとばす力', 'ふっとばす力', 'ふっとばす力'], kb: ['ふっとびにくい', 'ふっとびやすい', 'ふっとぶ距離', 1], potion: ['回復薬', '回復薬', '回復薬の回復量'],
     lock: ['ロックの距離', 'ロックの距離', 'ロックできる距離'], shot: ['弾の速さ', '弾の速さ', '弾の速さ'],
-    rate: ['攻撃の速さ', '攻撃の速さ', '攻撃の速さ'], dodge: ['回避が長い', '回避が短い', '回避の距離'], burn: ['やけどしない', 'やけど', 'やけどしない', 2] };   // 4つ目が 2：数字を書かない
+    knead: ['魔法を練る速さ', '魔法を練る速さ', '魔法の杖で練る速さ'], rate: ['攻撃の速さ', '攻撃の速さ', '攻撃の速さ'], dodge: ['回避が長い', '回避が短い', '回避の距離'], burn: ['やけどしない', 'やけど', 'やけどしない', 2] };   // 4つ目が 2：数字を書かない
   // 羽ごとの様子。wasG 前のコマで床にいたか・rv ローラーの速さ・run 走り続けた割合・dec 身代わりが出ている残り（通信のしるし）・jn 翼で跳んだ回数・flap 羽ばたきの残り・hidOn 消えようとしているか・hid 消えた割合・bx 箱がまだ受けられるダメージ・bs 箱のいたみ（0〜2）・brOn/br キャタピラが踏んばっているか・その割合・flOn/fl ダイバーが浮き輪にのっているか・その割合・sk/sa/sp ローラーのすべる姿勢（SK）の強さ・こぐ強さ・こぐ回り・rl よろけ（reel）・rw その姿勢の強さ・dg 回避していたか・skT ドリフトのまま手をはなしている秒
   const st = f => f.gm || (f.gm = { wasG: true, fly: 0, flying: false, out: false, glide: null, beat: 0, flash: 0, hit: 0, decCd: 0, lock: 0, dec: 0, jn: 0, flap: 0, hidOn: false, hid: 0, bx: lv(f, 'box') ? N.box.hp : 0, bs: 0, ch: 0, br: 0, brT: 0, brOn: false, fl: 0, flOn: false, sk: 0, skw: 0, sw: 0, rl: null, rw: 0, dg: false, skT: 0, drT: 0,
     rv: V3(0, 0, 0), run: 0, dr: 0, px: null, pz: 0, pdt: 0, pnt: 0, ps: V3(0, 0, 0), pOn: false, aim: null, near: 0, rT: 0, eT: 0, e2: 0, e4: 0, e5: 0, ld: 0, nf: 0 });

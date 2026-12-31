@@ -120,7 +120,7 @@ const fs = require('fs'), { chromium } = require('playwright');
       for (const h of HD) if (!t('head', h, true).length || t('head', h, true).length !== t('head', h).length) bad.push(h); for (const b of BD) { const a = t('body', b), f = t('body', b, true); if (!a.length !== !f.length) bad.push(b); }
       for (const [k, L] of [['head', HD], ['body', BD]]) for (const id of L) for (const f of [false, true]) for (const q of t(k, id, f)) if (/NaN|undefined|Infinity/.test(q[1]) || (f && q[1].length > 44) || !['up', 'down', 'sp'].includes(q[0])) bad.push(id + q[1]);
       ok(`文字：頭${HD.length}・能力のある体${BD.filter(b => t('body', b).length).length}`, !bad.length && HD.length === 24, bad);
-      const no = BD.filter(b => !t('body', b).length); ok('効果のない体は ローブだけ（魔法の杖ができるまで）', no.filter(b => b !== 'none' && b !== 'neck').join() === 'robe', no); ok('くわしく は多くて3行', !BD.some(b => t('body', b, true).length > 3)); }
+      const no = BD.filter(b => !t('body', b).length); ok('どの体にも効果がある（ローブは 魔法を練る速さ）', !no.filter(b => b !== 'none' && b !== 'neck').length && t('body', 'robe').length > 0, no); ok('くわしく は多くて3行', !BD.some(b => t('body', b, true).length > 3)); }
     // 外すと元どおり
     wear(); me.pos.x = -6; ok('外すと 元の速さ', Math.abs(run(30) - walk) < .02); wear(); me.pos.x = -6; ok('外すと 元のダッシュ', Math.abs(run(30, { dash: true }) - dash0) < .02);
     // ホームの明かりなどが残らない

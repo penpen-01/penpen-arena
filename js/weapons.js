@@ -1047,6 +1047,10 @@ window.WeaponKit = function (L) {
     blue_rod: {
       staff: { kit: 'blue', frame: M.gold, panel: M.navy, arm: M.dark, gem: M.sapphire, glow: M.plasma, grip: M.leather, shaft: M.scopeN },
     },
+    // ツノスリング：左右の叉がペンペンの金のツノ。赤いゴムと革の玉受け（毎コマ形が変わる）・まん中に大きな金のマークと小さい王冠・紺の羽
+    horn_sling: {
+      sling: { kit: 'horn', frame: M.gold, panel: M.navy, arm: M.dark, gem: M.sapphire, grip: M.leather, shaft: M.scopeN },
+    },
   };
 
 
@@ -1087,6 +1091,11 @@ window.WeaponKit = function (L) {
         return { g, off: null, tip, len: c.sw.len * GUN_S, shieldH: 0, edge: 0, pair: false, gun: true };
       }
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
+      if (c.sw.sling) {
+        // パチンコ：ゴムと玉受けは、持っている1つごとに形を持つ（引いた長さで毎コマ変わる。band.set）
+        const band = K2.slingBand(R.sling), m = new T.Mesh(band.geo, c.sw.parts[0].mat), o = new T.Mesh(band.geo, outlineM); o.userData.ol = true; g.add(m, o); band.mesh = m;
+        return { g, off: null, tip, len: c.sw.len, shieldH: 0, edge: 0, pair: false, hands: c.sw.hands.map(h => h.slice()), sling: true, band, hold: 0 };
+      }
       const head = c.sw.head ? meshes(c.sw.head) : null; if (head) { head.position.z = c.sw.hz; g.add(head); }   // ハンマーの頭：柄と別に大きくできる
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
       return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair, hands: c.sw.hands, head, polearm: !!c.sw.polearm, hold: c.sw.hold };

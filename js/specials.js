@@ -243,6 +243,26 @@ window.SpecialKit = function (K) {
         [T0 - .02, { dsq: -.32, gy: .74, lean: .04 }], [T0 + .14, { dsq: .18, gy: 1.16, gz: .4, pt: -1.8, rl: 0, lean: -.14, cx: -.3, hx: -.16, hop: 1.5, fz0: -.16, fz1: -.1 }], [e - .13, { hop: 2.1, pt: -1.95, dsq: .12, lean: -.2 }], [e - .04, { pt: -1.0, hop: 1.5, lean: .1 }],
         [e + .02, { pt: -.32, gy: .78, gz: .78, lean: .3, dsq: -.22, cx: .28, hx: -.12, hop: .35, fz0: .2, fz1: .2, fx: .14 }], [e + .12, { hop: .2, dsq: -.1 }], [e + .22, { hop: .3 }], [e + .5, { hop: .12, dsq: -.12, lean: .24 }]] }; },
     },
+    // ---- 魔法の杖：ビッグスター（空に大きな星が生まれて、ねらった場所へ回りながら落ち、小さい星になってはじける） ----
+    star: {
+      mark: S => [1, S.w], spot: true,
+      fire(T) {
+        const S = T.S, f = T.f, c = T.c, a = f.tipPos ? f.tipPos() : at(T, .5, 2), y = groundAt(c.x, c.z, c.y + 1), b = V3(c.x, y, c.z).add(fwd(T.yaw, -9)).add(V3(0, 19, 0)); TF.ray(a, b, .4, T.el, .35, { sp: 40 }); TF.burst(a, 1, T.el, 12, { up: 5 }); sfx('pierce', f, .7); sfx('starFall', { pos: c });
+        const g = new THREE.Group(), m = ink(mesh(geo('star', () => K.ARMS().starG()), mat(3, 'gold', { S: [1.4, 0], solid: true }), 5), 'gold'), h = mesh(geo('ball', () => new THREE.SphereGeometry(1, 18, 12)), mat(3, T.el, { S: [2, 0], A: 6, B: 1, O: .5 }), 4); g.add(m, h); g.position.copy(b); g.rotation.order = 'YXZ'; g.rotation.y = T.yaw + PI;
+        act(g, S.hit + .02, o => { const u = sat(o.t / S.hit), q = u * u * (.4 + .6 * u), z = S.w * .62; g.position.lerpVectors(b, V3(c.x, y + z * .7, c.z), q); const k = pop(sat(o.t / .2)); m.scale.setScalar(z * k); m.rotation.z = o.t * 7; m.rotation.y = Math.sin(o.t * 5) * .4; h.scale.setScalar(z * 1.25 * k); for (let i = 0; i < 3; i++) { const e = V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(z * .8); TF.PT.put(i ? 0 : 1, g.position.clone().add(e), i === 1 ? pick(hex(T.el).slice(1, 3)) : pick([0xffe583, 0xffb71e]), V3(rnd(-1, 1), rnd(1, 4), rnd(-1, 1)), .5, i ? .34 : .16, 0); } });
+        T.st = g;
+      },
+      up(T) {
+        const S = T.S, c = T.c; if (T.t < S.hit || T.done) return; T.done = 1; const y = groundAt(c.x, c.z, c.y + 1), p = V3(c.x, y, c.z);
+        TF.pillar(p, S.w * .7, 9, 'gold', .5); TF.shock(p, S.w * 1.9, 'gold', { h: 1.5, life: .6 }); TF.shock(p, S.w * 1.25, T.el, { h: 1, life: .42 }); TF.crackRound(p, S.w * 1.2, 'gold', 1.5); TF.burst(p.clone().setY(y + 1), 2.6, T.el, 22, { up: 7, v: 9 }); TF.shards(p.clone().setY(y + .6), 26, hex('gold'), { v: 10, up: 8, s: .2, r: S.w * .4 }); TF.dust(p, 24, S.w * .8, 6); sfx('boom', { pos: c }); sfx('slam', { pos: c }); sfx('magic', { pos: c }); if (near(c, 16)) shake(.55);
+        // 5つの小さい星が、放物線をえがいて とびちる
+        for (let i = 0; i < 5; i++) { const a = T.yaw + (i + .5) / 5 * PI * 2, m = ink(mesh(geo('star', () => K.ARMS().starG()), mat(3, 'gold', { S: [1.4, 0], solid: true }), 5), 'gold'), v = 5.2; m.position.set(p.x, y + 1, p.z); m.rotation.y = a; act(m, .85, (o, k) => { const t = o.t; m.position.set(p.x + Math.sin(a) * v * t, y + 1 + 7 * t - 9.5 * t * t, p.z + Math.cos(a) * v * t); m.scale.setScalar(.52 * (1 - k * k * k)); m.rotation.z = t * 11; }); }
+        for (const o of hitList()) if (inDisc(o, c, S.w, 4)) hit(T, o, S.dmg, away(o, c, S.kb, T.yaw), { once: 1 });
+      },
+      look(A, f, dt, k) { if (!A.sr) { A.sr = ink(mesh(geo('star', () => K.ARMS().starG()), mat(3, 'gold', { S: [1.4, 0], solid: true }), 5), 'gold'); A.sr.rotation.order = 'YXZ'; scene.add(A.sr); A.ex.push(A.sr); } const s = grow(k, [.24, .42, .66]); A.tip.copy(f.tipPos()); A.tip.y += .25 + s; A.sr.visible = !f.hidden; A.sr.position.copy(A.tip); A.sr.rotation.set(0, f.yaw + Math.sin(A.t * 2.2) * .5, A.t * 2.4); A.sr.scale.setScalar(s * (1 + .06 * Math.sin(A.t * 20))); A.r = s + .5; if (k > .4 && Math.random() < dt * 12) TF.PT.put(1, A.tip.clone().add(V3(rnd(-s, s), rnd(-s, s), rnd(-s, s))), pick([0xffe583, 0xffb71e]), V3(rnd(-1, 1), rnd(1, 3), rnd(-1, 1)), .5, .12, 0); },
+      staff: (T0, S) => ({ base: K.ARMS().two.staff.idle, fr: [[.35, { spin: -.3, pt: -1.45, gx: -.34, gy: .66, gz: .52, sl: .1, lean: .08, dsq: -.16, cx: .1, lhx: .5, lhy: .6, lhz: .5, fz0: -.06, fz1: .08, fx: .05 }], [.9, { spin: 0, pt: -1.62, gx: -.16, gy: 1.0, gz: .5, lw: 1, lhx: .5, lhy: 1.16, lhz: .4, lean: -.12, dsq: .02, cx: -.18, hx: -.16 }], [T0 - .5, { gy: 1.06, dsq: .06, cx: -.22, lean: -.14 }],
+        [T0 - .04, { gy: .9, dsq: -.16, pt: -1.8, lean: -.2 }], [T0 + .07, { pt: -1.05, gy: 1.1, gz: .66, dsq: .1, lean: .1, cx: .04, lhx: .6, lhy: 1.2, lhz: .5 }], [T0 + S.hit - .1, { pt: -1.25, dsq: .06 }], [T0 + S.hit + .02, { pt: -.4, gy: .78, gz: .78, lean: .28, cx: .2, hx: -.16, dsq: -.12, lhx: .34, lhy: .8, lhz: .8, fz0: .1, fz1: .24 }], [T0 + S.hit + .35, { pt: -.5, dsq: -.08, lean: .2 }]] }),
+    },
     // ---- 素手：ビッグおなか（体が3倍にふくらんで、おなかから倒れこむ） ----
     belly: {
       mark: S => [1, S.w], front: S => S.z,

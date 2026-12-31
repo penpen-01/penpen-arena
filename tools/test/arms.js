@@ -14,7 +14,7 @@ const fs = require('fs'), { chromium } = require('playwright');
       me, o,
       reset(w, dist, n = 12) {
         D.SPK.clear(); D.TF.clear(); for (const f of D.fighters) D.SPK.stop(f); D.fx(3); if (me.weapon !== w) me.setWeapon(w, true); for (const pr of D.projs) D.scene.remove(pr.g); D.projs.length = 0; for (const t of D.traps.splice(0)) if (t.g) D.scene.remove(t.g);
-        for (const f of [me, o]) Object.assign(f, { state: 'idle', st: 0, hp: 100, sta: 100, iT: 0, vy: 0, combo: 0, dodgeCd: 0, hs: 0, gauge: 0, stunDur: 0, blindT: 0, slowT: 0, burnT: 0, shockT: 0, alive: true, heldT: 0, buf: 0, sBuf: 0, ground: true, thru: null, flatT: 0 });
+        for (const f of [me, o]) Object.assign(f, { state: 'idle', st: 0, hp: 100, sta: 100, iT: 0, vy: 0, combo: 0, dodgeCd: 0, hs: 0, gauge: 0, stunDur: 0, blindT: 0, slowT: 0, burnT: 0, shockT: 0, alive: true, heldT: 0, buf: 0, sBuf: 0, ground: true, thru: null, flatT: 0, orbT: 0 });
         D.fighters.forEach((f, i) => { if (i > 1) f.pos.set(38 + i * 3, 0, 38); }); me.pos.set(0, 0, 14); me.yaw = Math.PI; me.kb.set(0, 0, 0); o.kb.set(0, 0, 0); o.pos.set(0, 0, 14 - dist); o.yaw = 0; D.setLock(o); for (const f of D.fighters) f.sync(); this.step(n);
       },
       step(n, inp, each) { for (let i = 0; i < n; i++) { D.step(1, i ? {} : inp || {}); o.update(1 / 60, nil); D.fx(1 / 60); if (each) each(i); } },
@@ -67,6 +67,33 @@ const fs = require('fs'), { chromium } = require('playwright');
       S.reset(w, 8); me.gauge = 1; S.step(1, { skill: true }); S.step(18); D.applyHit(me, 3, o, new THREE.Vector3(0, 0, 3), null); S.step(6); R.brk = D.projs.length; return R; }, w);
     console.log(JSON.stringify(q)); ok(q.flat[0] > .5 && q.flat[1] < .55, 'ぺちゃんこになる'); ok(q.slow < q.fast * .6 && q.back[0] === 0 && q.back[1] > .85, `その間は動きが遅い・もとにもどる（${q.slow} → ${q.fast}）`); ok(/a1 a2 a3/.test(q.combo), '3段つながる'); ok(q.head[0] < q.head[1] && q.head[1] < q.head[2] && q.head2 < 1.1, 'ためるほど頭が大きくなって、もどる ' + q.head);
     ok(q.no[0] > 0 && q.no[1] === 0 && q.bat[0] === 0 && q.bat[1] > q.no[0] * 1.2, `弾を打ち返す（なし ${q.no}・あり ${q.bat}）`); ok(q.blk[0] === 3 && q.blk[1] >= 1 && q.blk[3] === 0 && q.blk[4] === 'idle', '積み木が3つ飛んで当たる・のこらない'); ok(q.brk === 0, 'ひるむと積み木は くずれる');
+  }
+  if (want.includes('staff')) {
+    const w = 'blue_rod', r = await ev(w => { const M = __dbg.MOVES.staff, o = { grip: {}, m: {} }; for (const k of Object.keys(M)) o.grip[k] = S.grip(w, k); o.grip.sp = S.grip(w, '', { special: true }); o.grip.sk = S.grip(w, '', { skill: true });
+      o.m.a1 = S.move(w, 'a1', 5); o.m.a3 = S.move(w, 'a3', 5); o.m.mel = S.move(w, 'mel', 1.4); o.m.ra = S.move(w, 'ra', 3); o.m.ja = S.move(w, 'ja', 5, 1, true); o.m.wp = S.move(w, 'wp', 9); return o; }, w);
+    console.log(JSON.stringify(r.m)); console.log('手と柄のすきま ' + JSON.stringify(r.grip)); const m = r.m;
+    ok(Object.values(r.grip).every(q => q[0] < .12), '技の間ずっと右手（両手の技は左手も）が柄をつかんでいる'); ok(m.a1.d > 0 && m.a1.d < 3 && m.a3.d < 6, `火花は弱い（${m.a1.d}・3回目 ${m.a3.d}）`); ok(m.mel.d > 4 && m.mel.kb > .9, '近い相手は杖でたたいて離す'); ok(m.ra.d > 5 && m.ra.go > 4, '杖に乗って体当たり'); ok(m.wp.d === 0 && m.wp.go > 4 && m.wp.go < 5.4, `ワープで離れる（${m.wp.go}m）`);
+    const q = await ev(w => { const D = __dbg, me = S.me, o = S.o, R = {}, A = D.ARMS, hold = (t, inp) => { for (let i = 0; i < t * 60; i++) { D.step(1, Object.assign({ charge: true }, inp)); o.update(1 / 60, nil); D.fx(1 / 60); } }, nil = { move: { x: 0, z: 0 } };
+      // 練った長さで段が変わり、はなすと飛んで当たる
+      R.lv = [.3, .8, 1.4, 2.1].map(t => { S.reset(w, 6); hold(t); const lv = A.orbLv(me), z = o.pos.z; S.step(1); const mv = me.mv; let boom = 0; S.step(130); return [lv, mv, +(100 - o.hp).toFixed(1), +(z - o.pos.z).toFixed(1), D.projs.length]; });
+      // 大玉は まわりも巻きこむ
+      { S.reset(w, 6); const o2 = D.fighters[2]; o2.hp = 100; o2.alive = true; o2.iT = 0; o2.spawnT = 0; o2.pos.set(1.7, 0, 8); o2.sync(); hold(2.1); S.step(120); R.boom = [+(100 - o.hp).toFixed(1), +(100 - o2.hp).toFixed(1)]; }
+      // 練りながら歩ける・跳べる・空中で撃てる
+      S.reset(w, 9); hold(.6, { move: { x: 1, z: 0 } }); const x0 = me.pos.x; hold(.5, { move: { x: 1, z: 0 } }); R.walk = +((me.pos.x - x0) * 2).toFixed(2); S.reset(w, 6); hold(.8); D.step(1, { charge: true, jump: true }); hold(.2); R.air = [me.state, me.pos.y > .4, A.orbLv(me)]; S.step(1); R.air.push(me.mv); S.step(90); R.air.push(+(100 - o.hp).toFixed(1));
+      // ワープしても消えない・ひるむと消える・回避で1段小さく
+      S.reset(w, 7); hold(1.4); const a = A.orbLv(me); D.step(1, { charge: true, step: true, move: { x: 1, z: 0 } }); const mv = me.mv; hold(.15); const p1 = me.pos.clone(); hold(.3); R.warp = [a, mv, A.orbLv(me), me.state, +me.pos.x.toFixed(1)];
+      S.reset(w, 7); hold(1.4); D.applyHit(me, 4, o, new THREE.Vector3(0, 0, 4), null); S.step(4); R.hurt = [me.state, me.orbT]; S.reset(w, 7); hold(1.4); D.step(1, { charge: true, dodge: true, move: { x: 1, z: 0 } }); S.step(3); R.dodge = [me.state, A.orbLv(me)];
+      // 魔法陣：まわりを押しのける・上では2倍速い・8秒で消える・1羽1つ。ローブは速い
+      S.reset(w, 1.6); me.gauge = 1; const z0 = o.pos.z; S.step(1, { skill: true }); S.step(50); R.circ = [+(100 - o.hp).toFixed(1), +(z0 - o.pos.z).toFixed(1), D.projs.filter(q => q.circ).length]; o.pos.set(0, 0, 4); S.step(20); hold(.3); const T1 = me.orbT; me.orbT = 0; me.state = 'idle'; S.step(500); R.circ.push(D.projs.filter(q => q.circ).length); me.orbT = 0; me.state = 'idle'; hold(.3); R.circ.push(+(T1 / me.orbT).toFixed(2));
+      S.reset(w, 9); me.setGear('none', 'robe'); hold(.5); const T2 = me.orbT; me.setGear('none', 'none'); S.reset(w, 9); hold(.5); R.robe = +(T2 / me.orbT).toFixed(2);
+      // ワープは壁をぬけない
+      S.reset(w, 9); me.pos.set(0, 0, 20.5); me.sync(); D.step(1, { step: true, move: { x: 0, z: 1 } }); S.step(30); R.wall = +me.pos.z.toFixed(2);
+      // スタミナがないとワープできない・持ち替えると玉は消える・のこらない
+      S.reset(w, 9); me.sta = 5; S.step(1, { step: true }); R.noSta = me.state; S.reset(w, 9); hold(1.4); me.setWeapon('iron_sword', true); S.step(3); R.swap = [me.orbT, !!me.orbG]; me.setWeapon(w, true);
+      // ハンマーで打ち返せる
+      S.reset('heavy_hammer', 7); o.setWeapon(w, true); o.yaw = 0; o.orbT = .6; o.aimF = me; A.fireOrb(o); let n = 0; for (let i = 0; i < 90; i++) { const pr = D.projs[0]; if (pr && !n && pr.owner === o && pr.g.position.distanceTo(me.pos) < 5) { n = 1; S.step(1, { step: true }); } else S.step(1); } R.bat = [+(100 - me.hp).toFixed(1), +(100 - o.hp).toFixed(1)]; o.setWeapon('iron_sword', true); return R; }, w);
+    console.log(JSON.stringify(q)); ok(q.lv.map(v => v[0]).join() === '0,1,2,3' && q.lv[0][1] === 'a1' && q.lv[1][1] === 'cs', '練った長さで4段階'); ok(q.lv[0][2] < q.lv[1][2] && q.lv[1][2] < q.lv[2][2] && q.lv[2][2] < q.lv[3][2] && q.lv.every(v => !v[4]), `大きいほど強い（${q.lv.map(v => v[2]).join('・')}）・のこらない`); ok(q.boom[1] > 8, '大玉は まわりも巻きこむ'); ok(q.walk > 1.5, `練りながら歩ける（${q.walk}m/秒）`); ok(q.air[0] === 'charge' && q.air[1] && q.air[3] === 'ja' && q.air[4] > 6, '跳びながら練って、空中から撃てる');
+    ok(q.warp[0] === 2 && q.warp[1] === 'wp' && q.warp[2] === 2 && q.warp[3] === 'charge' && q.warp[4] > 3.5, 'ワープしても玉は消えず、続きから練る'); ok(q.hurt[1] === 0, 'ひるむと消える'); ok(q.dodge[0] === 'dodge' && q.dodge[1] === 1, '回避で1段小さく'); ok(q.circ[0] > 3 && q.circ[1] > .8 && q.circ[2] === 1 && q.circ[3] === 0 && q.circ[4] > 1.8, `魔法陣：押しのける・8秒で消える・上では ${q.circ[4]}倍速い`); ok(q.robe > 1.25, `ローブで ${q.robe}倍速い`); ok(q.wall < 23, `ワープは壁をぬけない（z ${q.wall}）`); ok(q.noSta !== 'attack', 'スタミナがないとワープできない'); ok(!q.swap[0] && !q.swap[1], '持ち替えると玉は消える'); ok(q.bat[0] === 0 && q.bat[1] > 6, `ハンマーで打ち返せる（${q.bat}）`);
   }
   console.log('NG: ' + ng); console.log(errs.length ? [...new Set(errs)].slice(0, 5).join('\n') : 'NO ERRORS'); await b.close(); process.exit(ng || errs.length ? 1 : 0);
 })();

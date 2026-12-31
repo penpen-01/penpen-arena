@@ -146,7 +146,69 @@ window.WeaponKit3 = function (W2) {
     pipe(B, dk, 0, [[.03, -.67, .4], [.044, -.64, 0], [.044, -.6, .1], [.03, -.57, -.3]], 8, { amp: .4 });
     pipe(B, gd, 0, [[.04, -.71, -.5], [.06, -.695, -.1], [.06, -.67, .2], [.042, -.655, .6]], 8, { amp: .4 }); tines(B, gd, -.695, .056, -.8, .066, 6, { v: .15 });
     gemDrop(B, R.gem, [[.034, -.695], [.048, -.75], [.04, -.8], [.012, -.85]]);
-    return { parts: B.done(), tipZ: ZC + .1, len: 2.31, hands: [[0, 0, 0]], hold: 0, polearm: true };
+    return { parts: B.done(), tipZ: ZC + .1, len: 2.31, hands: [[0, 0, 0], [0, 0, 0]], hold: 0, polearm: true };
+  }
+
+  // ===== ツノスリング（ペンペンのツノのパチンコ） =====
+  // 立てて持つ Y の字（z が上・y が左右・+x が撃つ向き）。左右の叉はペンペンの2本のツノ（金）。ゴムを結ぶ所は紺の帯。まん中に小さい王冠（ねらいの目印）と、紺をはめこんだ大きな金のマーク
+  // 柄は短く太い革の巻き。うしろのはしは下向きの金の王冠と青い石。赤いゴムと玉受けは毎コマ形が変わる（slingBand）
+  const SLA = { y: .3, z: .47 };   // ゴムを結ぶ所
+  function hornSling(R) {
+    const B = Bag(), gd = R.frame, nv = R.panel, dk = R.arm;
+    for (const s of [1, -1]) {
+      // ツノ：根元は太く、外へ張り出してから立ち上がり、先は少し内がわへ
+      sweep(B, gd, smo([[0, s * .03, .04, .075, .062], [0, s * .13, .085, .076, .06], [0, s * .232, .175, .068, .054], [0, s * .288, .3, .058, .046], [0, s * .302, .43, .046, .038], [0, s * .29, .54, .033, .028], [0, s * .262, .65, .016, .014], [0, s * .238, .715, 0, 0]], 2), 7, { a0: 0, cs: [.62, .08, -.55] });
+      // 根元の紺の袖と金の輪
+      sweep(B, dk, [[0, s * .1, .07, .086, .07], [0, s * .17, .115, .085, .068]], 8, { cs: [.5, 0, -.5] }); sweep(B, gd, [[0, s * .166, .112, .095, .076], [0, s * .196, .136, .093, .074]], 8, { cs: [.7, .2, -.5] });
+      // ゴムを結ぶ紺の帯（上下に金の細い輪）
+      sweep(B, nv, [[0, s * .301, .4, .06, .052], [0, s * .299, .5, .053, .046]], 8, { cs: [.4, 0, -.45] }); sweep(B, gd, [[0, s * .301, .375, .066, .057], [0, s * .302, .403, .066, .057]], 8, { cs: [.7, .2, -.5] }); sweep(B, gd, [[0, s * .298, .497, .058, .05], [0, s * .294, .522, .056, .048]], 8, { cs: [.7, .2, -.5] });
+      // 外がわの小さいトゲ
+      sweep(B, gd, [[0, s * .27, .215, .036, .03], [0, s * .345, .222, .022, .018], [0, s * .41, .27, 0, 0]], 6, { a0: 0, cs: [.55, 0, -.55] });
+      // 下へ流れる紺の羽（金のふち）
+      const m = (a, b, d) => [d, s * a, b]; m.f = [1, 0, 0]; leaf(B, m, smo([[.05, .06, .036, .032], [.115, .01, .05, .042], [.158, -.07, .034, .03], [.17, -.16, 0, 0]], 2), .034, [[gd, 1, 1.01, s > 0 ? .5 : .15, s > 0 ? -.35 : -.5], [nv, .64, .9, .25, -.3]]);
+    }
+    // まん中：鉄の台・金の輪・小さい王冠
+    pipe(B, dk, 0, [[.05, -.06, -.3], [.066, -.03, .1], [.07, .06, .15], [.06, .13, .4]], 8, { amp: .4 });
+    pipe(B, gd, 0, [[.05, .115, -.5], [.066, .128, -.1], [.07, .15, .2], [.062, .172, .6], [.03, .176, .8]], 8, { amp: .4 }); tines(B, gd, .155, .062, .255, .09, 6, { v: .12 });
+    gemDrop(B, R.gem, [[.034, .16], [.044, .2], [.03, .25], [.001, .275]]);
+    for (const x of [1, -1]) {
+      mark(B, place([x * .052, 0, .03], [x, 0, 0], [0, 0, 1]), .27, nv, { P: TUS, d: .05, ...UW });
+      tulip(B, place([x * .092, 0, .035], [x, 0, 0], [0, 0, 1]), TUL, .21, .008, .022, .038, gd, UW.U, UW.W); jewel(B, place([x * .124, 0, .012], [x, 0, 0], [0, 0, 1]), .031, .028, R.gem, gd, 8);
+    }
+    // にぎり：太い革の巻き・金の輪・下向きの王冠と石
+    pipe(B, R.shaft, 0, [[.044, -.33], [.047, -.05, .05]], 8, { amp: .5 }); wrapA(B, R.grip, -.27, -.07, .047, 5, { u: .008, n: 8 });
+    ring(B, gd, -.058, .06, .017, 8); ring(B, gd, -.284, .058, .015, 8);
+    pipe(B, dk, 0, [[.04, -.35, .4], [.056, -.33, 0], [.056, -.3, .1], [.044, -.28, -.3]], 8, { amp: .4 });
+    pipe(B, gd, 0, [[.05, -.39, -.5], [.07, -.375, -.1], [.07, -.35, .2], [.052, -.335, .6]], 8, { amp: .4 }); tines(B, gd, -.372, .066, -.475, .078, 6, { v: .15 });
+    gemDrop(B, R.gem, [[.04, -.375], [.056, -.43], [.046, -.48], [.014, -.53]]);
+    return { parts: B.done(), tipZ: .55, len: 1.25, hands: [[-.14, 0, .4], [0, 0, -.17]], hold: 0, sling: true };
+  }
+  // 赤いゴム2本と革の玉受け：点の数はそのままで、場所だけ毎コマ書きかえる。set(引いた長さ, 広がり)：引いた長さが 0 なら たるんで下がり、マイナスなら前へはじけた形
+  //   G { pl 引いた長さ（m）, wd ゴムを左右へ広げる（自分の体をはさむとき）, pz 玉受けの高さのずれ }
+  function slingBand(R) {
+    const N = 7, RB = { c: 0xe23a35, sh: 0xa8688e, gl: .6 }, LT = R.grip, pos = [], col = [], tsh = [], hx = c => { const q = new T.Color(c); return [q.r, q.g, q.b]; }, sh = m => [...hx(m.sh === undefined ? 0xc9d0e6 : m.sh), m.gl || 0];
+    const g = new T.BufferGeometry(), nB = 2 * (N - 1) * 8 * 3, nP = 3 * 8 * 3 + 12, n = nB + nP; for (let i = 0; i < n; i++) { const f = i / 6 | 0, side = f % 4; col.push(...hx(i < nB ? tone(RB, [.35, -.1, -.5, .1][side]) : tone(LT, [.35, -.1, -.45, .15][side]))); tsh.push(...sh(i < nB ? RB : LT)); }
+    const P = new Float32Array(n * 3), M = new Float32Array(n * 3), O = new Float32Array(n * 3); g.setAttribute('position', new T.BufferAttribute(P, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', new T.BufferAttribute(M, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('onrm', new T.BufferAttribute(O, 3).setUsage(T.DynamicDrawUsage));
+    g.setAttribute('tcol', new T.Float32BufferAttribute(col, 3)); g.setAttribute('tsh', new T.Float32BufferAttribute(tsh, 4)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(n * 2), 2)); g.boundingSphere = new T.Sphere(new T.Vector3(0, 0, .3), 3);
+    let k = 0; const put = (p, m, o) => { for (let e = 0; e < 3; e++) { P[k * 3 + e] = p[e]; M[k * 3 + e] = m[e]; O[k * 3 + e] = o[e]; } k++; };
+    // 四角い棒の1区切り：断面 a → b（4点ずつ。c は断面のまん中）
+    const seg = (a, b, ca, cb) => { for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, m = nrm(crs(sub(b[i], a[i]), sub(a[j], a[i]))), q = sub(mid(a[i], a[j]), ca), s = m[0] * q[0] + m[1] * q[1] + m[2] * q[2] < 0 ? -1 : 1, nn = [m[0] * s, m[1] * s, m[2] * s], oa = i => nrm(sub(a[i], ca)), ob = i => nrm(sub(b[i], cb)), V = s > 0 ? [[a[i], oa(i)], [b[i], ob(i)], [a[j], oa(j)], [b[i], ob(i)], [b[j], ob(j)], [a[j], oa(j)]] : [[a[i], oa(i)], [a[j], oa(j)], [b[i], ob(i)], [b[i], ob(i)], [a[j], oa(j)], [b[j], ob(j)]]; for (const [p, o] of V) put(p, nn, o); } }, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    let last = '';
+    function set(pl, wd = 0, pz = 0) {
+      const key = pl.toFixed(3) + wd.toFixed(3) + pz.toFixed(3); if (key === last) return; last = key; k = 0;
+      const slack = clamp(1 - Math.abs(pl) / .3, 0, 1), X = -pl, Z = SLA.z - .02 + pz - slack * .16, hw = .055, th = clamp(.017 - Math.abs(pl) * .008, .009, .017), bw = clamp(.036 - Math.abs(pl) * .012, .018, .036);
+      for (const s of [1, -1]) {
+        const A = [0, s * (SLA.y + .012), SLA.z], D = [X, s * hw, Z], C1 = [X * .5 - (wd ? 0 : 0), s * (mix(SLA.y, hw, .5) + wd), mix(A[2], D[2], .5) - slack * .1], L = []; if (wd) { C1[0] = X * .62; C1[1] = s * (SLA.y + wd * 1.5); }
+        for (let i = 0; i < N; i++) { const t = i / (N - 1), u = 1 - t, c = [0, 1, 2].map(e => u * u * A[e] + 2 * u * t * C1[e] + t * t * D[e]), d = nrm([0, 1, 2].map(e => 2 * u * (C1[e] - A[e]) + 2 * t * (D[e] - C1[e]))), w = nrm(crs(d, [0, 0, 1])), h = nrm(crs(w, d)); L.push([c, [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => [0, 1, 2].map(e => c[e] + w[e] * p * th + h[e] * q * bw))]); }
+        for (let i = 1; i < N; i++) seg(L[i - 1][1], L[i][1], L[i - 1][0], L[i][0]);
+      }
+      // 玉受け：まん中がうしろへくぼんだ革
+      const dp = pl >= 0 ? .03 : -.03, Y = [-hw - .02, -hw * .45, hw * .45, hw + .02], R4 = Y.map((y, i) => { const c = [X - (i === 1 || i === 2 ? dp : 0), y, Z], hh = i === 1 || i === 2 ? .062 : .04; return [c, [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => [c[0] + p * .013, y, c[2] + q * hh])]; });
+      for (let i = 1; i < 4; i++) seg(R4[i - 1][1], R4[i][1], R4[i - 1][0], R4[i][0]);
+      for (const [r, v] of [[R4[0], -1], [R4[3], 1]]) { const q = r[1]; for (const i of v > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) put(q[i], [0, v, 0], nrm(sub(q[i], r[0]))); }
+      for (const a of ['position', 'normal', 'onrm']) g.attributes[a].needsUpdate = true; return [X - dp * .4, 0, Z];
+    }
+    set(.12); return { geo: g, set, at: pl => { const slack = clamp(1 - Math.abs(pl) / .3, 0, 1); return [-pl, 0, SLA.z - .02 - slack * .16]; } };
   }
 
   // ===== 技で使う小物 =====
@@ -157,5 +219,5 @@ window.WeaponKit3 = function (W2) {
     cube: () => toy([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], TOY.blue, .5, .03), tri: () => toy([[-.46, -.62], [-.46, .62], [.62, 0]], TOY.red, .36, -.14), cyl: () => toy(ngonP(14, .55), TOY.yel, .52, .03),
   };
 
-  return { props, spear: { iron: ironSpear }, hammer: { heavy: heavyHammer }, staff: { blue: blueRod } };
+  return { props, slingBand, spear: { iron: ironSpear }, hammer: { heavy: heavyHammer }, staff: { blue: blueRod }, sling: { horn: hornSling } };
 };

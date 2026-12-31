@@ -101,6 +101,20 @@ window.Snd = (() => {
     chargeFull: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(96), dur: .25, vol: .2 }); osc(d, t + .04, { type: 'triangle', f: mtof(100), dur: .3, vol: .14 }); return .34; },
     // 必殺技：力がたまる音と、着地の地ひびき
     special: (d, t) => { osc(d, t, { type: 'sawtooth', f: 180, f2: 900, dur: .45, vol: .14, lp: 2400 }); arp(d, t + .05, [76, 79, 84, 88], .05, { type: 'triangle', dur: .18, vol: .14 }); return .5; },
+    // 魔法の杖：火花・練る段が上がる（1〜3）・玉を飛ばす（1〜3）・当たる・消える・魔法陣・ワープ（消える・出る）
+    spark: (d, t) => { osc(d, t, { type: 'triangle', f: 1400, f2: 2300, dur: .09, vol: .2 }); osc(d, t + .02, { f: 2800, dur: .08, vol: .1 }); return .12; },
+    knead1: (d, t) => { arp(d, t, [76, 83], .06, { type: 'triangle', dur: .2, vol: .18 }); return .3; },
+    knead2: (d, t) => { arp(d, t, [79, 83, 88], .055, { type: 'triangle', dur: .24, vol: .2 }); osc(d, t, { f: 330, f2: 500, dur: .3, vol: .16 }); return .4; },
+    knead3: (d, t) => { arp(d, t, [83, 88, 91, 95], .05, { type: 'triangle', dur: .34, vol: .2 }); osc(d, t, { f: 220, f2: 440, dur: .45, vol: .24 }); osc(d, t, { type: 'sawtooth', f: 110, f2: 220, dur: .4, vol: .07, lp: 900 }); return .55; },
+    orb1: (d, t) => { osc(d, t, { type: 'triangle', f: 900, f2: 420, dur: .16, vol: .3 }); noise(d, t, { f: 2600, f2: 1200, q: 1.2, dur: .12, vol: .4 }); return .18; },
+    orb2: (d, t) => { osc(d, t, { type: 'triangle', f: 620, f2: 260, dur: .26, vol: .36 }); osc(d, t, { f: 220, f2: 120, dur: .24, vol: .4 }); noise(d, t, { f: 1800, f2: 700, q: 1, dur: .22, vol: .6, a: .01 }); return .28; },
+    orb3: (d, t) => { osc(d, t, { f: 260, f2: 70, dur: .5, vol: .8 }); osc(d, t, { type: 'sawtooth', f: 420, f2: 140, dur: .4, vol: .12, lp: 1600 }); noise(d, t, { type: 'lowpass', f: 2400, f2: 300, dur: .45, vol: .8, a: .01 }); arp(d, t + .02, [88, 84, 79], .05, { type: 'triangle', dur: .2, vol: .12 }); return .52; },
+    orbHit: (d, t) => { osc(d, t, { type: 'triangle', f: 1200, f2: 300, dur: .2, vol: .32 }); noise(d, t, { f: 3200, f2: 900, q: .9, dur: .2, vol: .7 }); arp(d, t + .02, [91, 86], .05, { type: 'triangle', dur: .16, vol: .12 }); return .26; },
+    fizz: (d, t) => { osc(d, t, { type: 'triangle', f: 900, f2: 160, dur: .3, vol: .24 }); noise(d, t, { type: 'highpass', f: 2600, dur: .22, vol: .3, a: .01 }); return .32; },
+    magic: (d, t) => { arp(d, t, [72, 76, 79, 84, 88, 91], .04, { type: 'triangle', dur: .26, vol: .14 }); osc(d, t, { f: 180, f2: 360, dur: .4, vol: .2 }); return .5; },
+    warp: (d, t) => { osc(d, t, { type: 'triangle', f: 500, f2: 2600, dur: .16, vol: .26 }); noise(d, t, { f: 1200, f2: 5000, q: 1.5, dur: .16, vol: .5, a: .03 }); return .18; },
+    warpIn: (d, t) => { osc(d, t + .05, { type: 'triangle', f: 2400, f2: 700, dur: .18, vol: .26 }); osc(d, t + .16, { type: 'triangle', f: 1760, dur: .16, vol: .14 }); return .3; },
+    starFall: (d, t) => { osc(d, t, { type: 'triangle', f: 2600, f2: 380, dur: .7, vol: .26 }); osc(d, t, { f: 1300, f2: 190, dur: .7, vol: .2 }); noise(d, t, { f: 3000, f2: 700, q: .8, dur: .7, vol: .4, a: .1 }); return .72; },
     flat: (d, t) => { osc(d, t, { f: 520, f2: 70, dur: .2, vol: .6 }); noise(d, t, { type: 'lowpass', f: 900, f2: 200, dur: .16, vol: .7, a: .003 }); osc(d, t + .05, { type: 'triangle', f: 160, f2: 90, dur: .22, vol: .4 }); return .3; },   // ぺちゃんこ
     slam: (d, t) => { noise(d, t, { type: 'lowpass', f: 1800, f2: 100, dur: .7, vol: 1, a: .005 }); osc(d, t, { f: 95, f2: 32, dur: .55, vol: .95 }); osc(d, t, { type: 'square', f: 220, f2: 60, dur: .2, vol: .12, lp: 900 }); return .72; },
     hitIce: (d, t) => { SE.hit(d, t); osc(d, t + .02, { type: 'triangle', f: 2637, dur: .18, vol: .16 }); osc(d, t + .06, { type: 'triangle', f: 3520, dur: .22, vol: .12 }); return .3; },
