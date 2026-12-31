@@ -7578,7 +7578,7 @@ function soloStart(run) {
 // 終わる（why：'clear' クリア・'down' 倒された・'quit' やめた など、solo.js が決めてよい）。ホームの「ひとりで」のカードを開く
 function soloEnd(why, msg) {
   if (!SOLO.run) return; SOLO.why = why || 'end';
-  const r = SOLO.btn === 'solo-go' && (why === 'clear' || why === 'down') && player ? { win: why === 'clear', sec: clock - SOLO.t0, kills: player.kills } : null;
+  const r = SOLO.btn === 'solo-go' && (why === 'clear' || why === 'down') && player ? { win: why === 'clear', sec: clock - SOLO.t0, kills: player.kills, again: (SOLO.back | 0) + (SOLO.clockUsed ? 1 : 0) } : null;
   goHome(null, 'solo'); if (msg) { setMsg(msg); if (!$('#msg')) toast(msg); }   // 文字：カードに #msg があればそこ、なければまん中に少し出す
   if (r) soloResult(Object.assign(r, { loot: SOLO.loot }));
   else if (SOLO.loot && (SOLO.loot.gained || SOLO.loot.kept.length)) setMsg(`ペソ +${SOLO.loot.keep}${SOLO.loot.kept.length ? '・' + COOL.ITEMS[SOLO.loot.kept[0]].n + ' を もちかえった' : ''}（とちゅうで やめると、ペソは半分・アイテムは1つだけ）`);
@@ -7596,7 +7596,7 @@ function soloResult(r) {
   if (r.win) { S.n++; if (fresh) S.best = r.sec; writeSave(); }
   const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, bt = (id, c, t, p) => `<button class="pbt ${c}" id="${id}">${ic(p)}${t}</button>`, tx = r.win ? 'クリア！' : 'ざんねん…';
   const row = (p, n, v, x = '') => `<div class="srw">${ic(p)}<span>${n}</span><b>${v}</b>${x}</div>`;
-  $('#s-res').classList.toggle('lo', !!r.loot); $('#s-res').innerHTML = `<div class="rhd"><div class="res ${r.win ? 'win' : 'lose'}" data-t="${tx}">${tx}</div><div><p class="rchip">子供部屋</p></div></div>
+  $('#s-res').classList.toggle('lo', !!r.loot); $('#s-res').innerHTML = `<div class="rhd"><div class="res ${r.win ? 'win' : 'lose'}" data-t="${tx}">${tx}</div><div><p class="rchip">子供部屋${r.again ? `・つづけた ${r.again}回` : r.win ? '・いちども たおれなかった！' : ''}</p></div></div>
     <div class="srows"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>${row('<circle cx="12" cy="13.500" r="8.500"/><path d="M12 9v5l3 2M9.500 1.500h5M12 2v3"/>', 'タイム', mmss(r.sec), fresh ? '<em>NEW!</em>' : '')}${row('<path d="M4 3l13 13M20 3L7 16M3 14l7 7M21 14l-7 7"/>', 'たおした数', r.kills)}${row('<path class="f" d="M12 1.500l3.200 6.800 7.300 1-5.300 5.200 1.300 7.400L12 18.300l-6.500 3.600 1.300-7.400L1.500 9.300l7.300-1z"/>', 'ベスト', S.best ? mmss(S.best) : '--:--')}${lootRows(r)}</div>
     <div class="rbt">${bt('s-home', '', 'ホームへ', '<path class="f" d="M12 3L2.500 11.500H5V20h5v-5.500h4V20h5v-8.500h2.500z"/>')}${bt('s-st', '', 'ステージ', '<path d="M5 22V3"/><path class="f" d="M5 3h14l-4 5 4 5H5z"/>')}${bt('s-re', 'go1', 'もう一度', '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>')}</div>`;
   $('#s-home').addEventListener('click', () => goHome()); $('#s-st').addEventListener('click', () => goHome(null, 'solo'));

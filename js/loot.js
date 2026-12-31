@@ -188,7 +188,9 @@ window.PenLoot = (() => {
         if (want && ready && h2<r*r && (Math.abs(dy)<2.2 || (vac && q.life))) { q.pull = Math.min(1,(q.pull || 0)+dt*3.4); const l = Math.hypot(dx,dy,dz), v = (3+q.pull*17)*dt; if (l<R.take || v>=l) { if (take(q)) { items.splice(i,1); continue; } } else { q.x += dx/l*v; q.y += dy/l*v; q.z += dz/l*v; if (q.st===1) q.st = 2; } }
         if (q.life && q.life-q.t<4 && Math.floor(q.t*8)%2) continue;   // もうすぐ消える
         const far = h2>R.lod*R.lod, m = money ? q.kind<3 ? far ? coinsFar : coins : bills : foods[(q.kind==='big' ? 'heal' : q.kind)+(far ? 'F' : '')], k = money ? q.kind<3 ? far ? 'f' : 'c' : 'b' : (q.kind==='big' ? 'heal' : q.kind)+(far ? 'F' : ''); if (n[k]>=m.instanceMatrix.count) continue;
-        const s = money ? q.kind===2 ? 1.2 : 1 : q.kind==='big' ? 1.7 : 1; dummy.position.set(q.x,q.y+(q.st===1 ? 0 : money ? Math.sin(G.clock*2.4+q.a)*.05 : 0),q.z); dummy.rotation.set(0,money ? spin+q.a*.35 : G.clock*.9+q.a,0); dummy.scale.set(s,money ? s : s*(1+.05*Math.sin(G.clock*4+q.a)),s); dummy.updateMatrix(); m.setMatrixAt(n[k],dummy.matrix);
+        // 体力が満タンのときは取れないので、そばでは小さくなって画面をふさがない。カメラのすぐ前の物は描かない
+        if (!money) { q.sm = (q.sm ?? 1)+((!want && h2<7.3 ? .5 : 1)-(q.sm ?? 1))*Math.min(1,dt*7); const e = G.camera.position; if ((e.x-q.x)**2+(e.y-q.y-.4)**2+(e.z-q.z)**2<(q.kind==='big' ? 4.8 : 1.7)) continue; }
+        const s = money ? q.kind===2 ? 1.2 : 1 : (q.kind==='big' ? 1.7 : 1)*q.sm; dummy.position.set(q.x,q.y+(q.st===1 ? 0 : money ? Math.sin(G.clock*2.4+q.a)*.05 : 0),q.z); dummy.rotation.set(0,money ? spin+q.a*.35 : G.clock*.9+q.a,0); dummy.scale.set(s,money ? s : s*(1+.05*Math.sin(G.clock*4+q.a)),s); dummy.updateMatrix(); m.setMatrixAt(n[k],dummy.matrix);
         if (money) m.setColorAt(n[k],col.set(PESO[q.kind].c)); n[k]++;
       }
       for (const [m,k] of [[coins,'c'],[coinsFar,'f'],[bills,'b'],...Object.keys(foods).map(k => [foods[k],k])]) { if (m.count || n[k]) m.instanceMatrix.needsUpdate = true; m.count = n[k]; m.visible = n[k]>0; if (n[k] && (k==='c' || k==='f' || k==='b')) m.instanceColor.needsUpdate = true; }
