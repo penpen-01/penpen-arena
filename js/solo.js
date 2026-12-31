@@ -282,14 +282,21 @@
     arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20, },
     rug: { x: 71, z: 80, r: 14, goal: 2.5 },
     boss: {
-      x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1800, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
-      intro: 5, walk: 2, turn: 2.1, wait: .6,
-      slam: { tell: 1, rest: 1.5, reach: 3, radius: 2.6, dmg: 15 },
-      rush: { tell: 1, rest: 1.7, speed: 12, dmg: 14 },
+      x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1600, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
+      // stages 段が上がる体力・quick 予告と すきの長さ・pace 歩く速さ・roar ほえる秒・daze 目を回す秒。[ ] は段ごと（始め・2/3 から・1/3 から）
+      intro: 5, walk: 2, turn: 2.1, wait: .6, stages: [2/3, 1/3], quick: [1, .92, .84], pace: [1, 1.2, 1.4], roar: 1.9, daze: 3.4,
+      slam: { tell: 1, rest: 1.5, reach: 3, radius: 2.6, dmg: 14 },
+      // times 続ける回数・again 2回目からの予告・skid 向きなおる秒。よけて壁に ぶつけさせると目を回す
+      rush: { tell: 1, again: .72, rest: 1.7, speed: 12, dmg: 12, times: [1, 2, 3], skid: .42 },
       toss: { tell: .8, rest: 1.3, flight: 1.2, dmg: 8 },
-      triple: { tell: .8, gap: .25, stuck: 4, rest: .42, dmg: 10 },
-      jump: { tell: 1, rest: 1.6, height: 5, radius: 8, speed: 10, low: .42, dmg: 13 },
-      spin: { flank: 2, tell: .8, turn: .6, rest: 1.2, radius: 4, dmg: 12 },
+      triple: { tell: .8, gap: .25, stuck: 4, rest: .42, dmg: 9 },
+      jump: { tell: 1, again: .95, rest: 1.6, height: 5, radius: 8, speed: 10, low: .42, dmg: 11, times: [1, 1, 3] },
+      spin: { flank: 2, tell: .8, turn: .6, rest: 1.2, radius: 4, dmg: 11 },
+      // 転がす玉：kinds 0 ゴムまり（打ち返せる）1 鉄（よける）・near これより近ければ跳びのいてから・bounce 壁で はね返る回数・back 帰る速さ・bonk 当たった威力・watch 見ている秒
+      ball: { tell: .9, again: .7, rest: .7, near: 7, r: 1.05, speed: 10, fast: [1, 1.08, 1.16], dmg: 10, bounce: [0, 1, 1], life: 6, back: 21, bonk: 60, gap: .5, watch: 3.4, kinds: [[0], [0], [1, 0]] },
+      hop: { len: 8, t: .55, up: 2.4 },
+      // おもちゃの雨：waves 回数・n 1回の数・room すき間・fall おちてくる秒・every この回数ごとに・heal 段が上がるとき いっしょに おちてくる回復の数
+      rain: { tell: 1.15, rest: 1.2, waves: [0, 3, 4], n: [0, 7, 8], gap: .8, r: 1.6, room: .9, fall: .5, dmg: 8, heal: 2, every: [99, 6, 5] },
     },
   };
   const PI = Math.PI, TOP = MAP.desk.top;
@@ -383,7 +390,7 @@
         track = buildTrack(G, materials);
         rug = buildRug(G, materials);
         const prints = enemyPrints(tex);
-        boss = buildBoss(G, rug, prints);
+        boss = buildBoss(G, rug, prints, random(seed ^ 0x4b6));
         soldier = makeDanboru(G, tex, prints);
         gear = makeZenmai(G, tex);
         gunner = makeKeshigomu(G, tex);
@@ -3629,9 +3636,15 @@
       wing.scale.y = dir.length();
       wing.quaternion.setFromUnitVectors(up, dir.normalize());
     }
+    const stars = dizzyStars(G,body,7.1,.92); stars.scale.setScalar(1.7);
+    // おこるほど赤くなる
+    const calm = new T.Color(0xffffff), angry = new T.Color(0xff9d86);
+    function rage(k) { ink.uniforms.uColor.value.lerpColors(calm,angry,k*.8); }
     let roll = 0;
     function pose(t, step = 0, raise = 0, hit = 0, run = 0, throwUp = 0, stuck = 0, wobble = 0,
-      roar = 0, spin = 0, bounce = 0, travel = 0) {
+      roar = 0, spin = 0, bounce = 0, travel = 0, squash = 0, lean = 0) {
+      body.scale.set(1-.55*squash,1+squash,1-.55*squash); body.rotation.x = lean;
+      stars.visible = !!stuck; stars.rotation.y = 3.4*t;
       body.position.y = .05*Math.abs(step) - .24*run - .11*hit;
       body.rotation.z = .022*step + .115*wobble;
       roll += travel / .66;
@@ -3662,29 +3675,29 @@
       reach(right,hammer,-2.73,0); reach(left,shield,0,-.45);
     }
     pose(0);
-    return { mesh, pose, body, hammer, shield, toys, lid, crown, core, coil };
+    return { mesh, pose, rage, body, hammer, shield, toys, lid, crown, core, coil };
   }
 
   // 紹介の間は人形だけ。スキップでも最後まで見ても onEnd から同じ状態で戦い始める。
-  function buildBoss(G, rug, prints) {
+  function buildBoss(G, rug, prints, rand) {
     const b = MAP.boss, scale = b.scale, x = MAP.rug.x + b.x, z = MAP.rug.z + b.z;
     const name = 'おもちゃ箱キング', sub = '子供部屋の王さま';
     const yaw = Math.atan2(GATE.x - x, GATE.z - z), model = makeKing(G, prints);
     const stage = new G.THREE.Group();
     stage.position.set(x, 0, z); stage.rotation.y = yaw; stage.visible = false;
     stage.add(model.mesh); G.solo.root.add(stage);
-    const attack = kingAttacks(G, model);
+    const attack = kingAttacks(G, model, rand);
     let king, titled = false, downAt;
     function start() {
       if (!G.player.alive) return;
       stage.visible = false;
       rug.seal();
-      model.pose(0);
+      attack.reset(); model.pose(0);
       king = G.enemy.add({
         name, x, z, yaw, mesh: model.mesh, hp: b.hp, r: b.r * scale, h: b.h * scale, // 見上げるカメラの基準は王冠の先
         weight: 50, armor: true, bar: false, pose: false,
         data: attack.data, update: attack.update,
-        onHit(h) { if (h.player && h.front && model.core.visible) h.dmg *= 2; },
+        onHit: attack.onHit,
         onDie() {
           downAt = G.clock;
           attack.cancel();
@@ -3693,7 +3706,7 @@
           return false;
         },
       });
-      G.boss.show(king, { sub, marks: [.5] });
+      G.boss.show(king, { sub, marks: b.stages });
       G.fx.sfx('go');
     }
     function intro() {
@@ -3713,7 +3726,7 @@
     // 倒れて、もんの前から やりなおすとき：体力も攻撃も始めから
     function reset() {
       if (G.cine.active) G.cine.end();
-      attack.cancel(); G.boss.hide(); if (king) king.remove(); retire(); king = null; titled = false;
+      attack.reset(); G.boss.hide(); if (king) king.remove(); retire(); king = null; titled = false;
       model.mesh.position.set(0,0,0); model.pose(0); G.enemy.clear(); rug.release(); rug.king.visible = true;
     }
     function retire() {
@@ -3762,59 +3775,186 @@
     return { intro, update, retire, reset, get enemy() { return king; } };
   }
 
-  // 赤は予告だけ。どの攻撃も、光った瞬間にねらいを固定してから出す。
-  function kingAttacks(G, model) {
+  // 大ボスの攻撃（2026-12-31 作り直し）。赤は予告だけで、光った瞬間にねらいを固定する。
+  // 体力 2/3・1/3 で段（d.stage）が上がり、ほえる（その間は効かない。1発で段をとばせない）→ おもちゃの雨。技の回数がふえ、予告が短くなる。
+  // むねの はぐるま（正面だけ2倍）が出るのは3つ。どれも、ここまでの番人の おさらい：
+  //   ① 突進をよけて 壁に ぶつけさせた ② ゴムまりを 打ち返して 当てた（鉄の玉は打ち返せない） ③ 3連たたきの さいごに ハンマーが ささった
+  function kingAttacks(G, model, rand = Math.random) {
     const T = G.THREE, { V3, clamp, ease, toonMat, BX } = G.util;
-    const b = MAP.boss, { scale, slam, rush, toss, triple, jump, spin } = b, rug = MAP.rug;
+    const b = MAP.boss, { scale, slam, rush, toss, triple, jump, spin:whirl, ball, rain, hop } = b, rug = MAP.rug;
     const fx = new T.Group(); G.solo.root.add(fx);
     const warn = new T.MeshBasicMaterial({ color: 0xff362d, transparent: true, depthWrite: false });
     const circle = new T.RingGeometry(.91, 1, 36).rotateX(-PI / 2);
-    const ring = part(G, fx, 'king-target', circle, warn, 0, 0, 0);
-    const stripe = part(G, fx, 'king-line', BX(1, .02, 1), warn, 0, 0, 0);
+    const mark = discMark(G,'king-target'), ring = G.solo.root.getObjectByName('king-target');
+    const stripe = new T.Group(); stripe.name = 'king-line'; stripe.visible = false; fx.add(stripe);
+    const lane = laneMark(G,stripe,(b.r + .35) * scale * 2,1,0);
     const wave = part(G, fx, 'king-shock', circle, new T.MeshBasicMaterial({
       color: 0xffd954, transparent: true, depthWrite: false }), 0, 0, 0);
+    // 輪の中をうすくぬる（2026-12-28 作者「攻撃マークが見えない」。輪だけでは細い）。輪といっしょに動く。
+    const inside = new T.MeshBasicMaterial({ color: 0xff1829, transparent: true, opacity: .45, depthWrite: false }), disc = new T.CircleGeometry(.92, 36).rotateX(-PI / 2);
     const toys = [new T.SphereGeometry(.5, 10, 6), BX(.84, .84, .84)].map((geo, i) => {
       const target = part(G, fx, 'toy-target', circle, warn, 0, 0, 0);
-      target.scale.setScalar(.95 * scale);
+      target.scale.setScalar(.95 * scale); part(G, target, 'king-fill', disc, inside, 0, -.01, 0);
       const mesh = part(G, fx, 'toy-shot', geo, toonMat(i ? 0x53e2a7 : 0xffb22c), 0, 0, 0, true);
       mesh.scale.setScalar(scale);
       mesh.visible = target.visible = false;
       return { target, mesh, shot: null, onEnd() { target.visible = mesh.visible = false; fx.add(mesh); } };
     });
-    // 輪の中をうすくぬる（2026-12-28 作者「攻撃マークが見えない」。輪だけでは細い）。輪といっしょに動く。
-    const inside = new T.MeshBasicMaterial({ color: 0xff1829, transparent: true, opacity: .45, depthWrite: false }), disc = new T.CircleGeometry(.92, 36).rotateX(-PI / 2);
-    for (const m of [ring, ...toys.map(a => a.target)]) part(G, m, 'king-fill', disc, inside, 0, -.01, 0);
-    ring.visible = stripe.visible = wave.visible = false;
-    const d = { phase: 'walk', move: '', time: 0, count: 0 };
-    const point = V3(), from = V3(), velocity = V3(), takeoff = V3();
+    ring.visible = wave.visible = false;
+    const d = { phase: 'walk', move: '', time: 0, count: 0, stage: 0, next: null, dazed: 0, bats: 0 };
+    const point = V3(), from = V3(), velocity = V3(), takeoff = V3(), landing = V3();
     const strike = { r: (b.r + .35) * scale, arc: 160, dmg: rush.dmg, kb: 6, cd: 5 };
-    let waveTime = 0, stride = 0, sinceTriple = 0, flank = 0, repeats = 0;
-    let spinStart = 0, spent = false;
+    let waveTime = 0, hot = false, stride = 0, flank = 0, repeats = 0, since = 0, rained = 0, turning = false, struck = false, hint = 0;
+    let spinStart = 0, spent = false, steam = 0;
+    const by = list => list[Math.min(d.stage,list.length-1)], quick = t => t*by(b.quick);
+
+    // 形の動き：目標の数字へバネで動かす（重いハンマーや体が、少し行きすぎて もどる）
+    const P = { raise:0, hit:0, run:0, toss:0, shield:0, lean:0, roar:0, squash:0 }, X = { ...P }, V = { ...P };
+    const hard = k => k==='hit' ? 1100 : k==='squash' ? 300 : k==='lean' ? 150 : 420;
+    function still() { for (const k in P) P[k] = X[k] = V[k] = 0; }
+
     function cancel() {
       for (const a of toys) {
         if (a.shot?.alive) a.shot.end();
         a.target.visible = false;
       }
-      stripe.visible = ring.visible = wave.visible = model.core.visible = false;
-      G.solo.top = '';
+      for (const m of balls) drop(m);
+      drops.length = 0; drawRain();
+      lane.show(0); mark.hide(); stripe.visible = wave.visible = model.core.visible = hot = false;
+      open(false);
     }
+    function open(on) { G.solo.top = on ? 'まえの はぐるまを たたこう！ 2ばい' : ''; G.boss.open(on); }
     function phase(e, next) {
+      if (d.phase==='stuck' || d.phase==='daze') open(false);
       d.phase = next; d.time = 0;
-      e.state = next === 'tell' || next === 'charge' || next === 'spin' ? 'attack' : 'idle';
+      e.state = /tell|charge|spin|rain/.test(next) ? 'attack' : 'idle';
       e.vel.set(0, 0, 0);
     }
+    // 目を回す・ささって動けない：弱点が出る
+    function expose(e, name) { since = 0; phase(e,name); d.dazed++; open(true); G.fx.sfx('chargeFull', e); G.fx.slow(.35,.28); }
+
+    // ----- ゴムまり（打ち返せる）と 鉄の玉（よける）。まっすぐ転がり、壁で はね返る -----
+    const gores = [0xe8443a,0xfff4dc,0x2f78c8,0xffc93a], skin = toonMat(0xffffff,{ vcol:true, shade:0xb9abc8, gloss:.5 });
+    const balls = [
+      painted(T,Array.from({ length:8 },(_,i) => [new T.SphereGeometry(1,3,10,i*PI/4,PI/4),gores[i%4],0,0,0])),
+      painted(T,[[new T.SphereGeometry(1,18,10),0x59606c,0,0,0],[new T.TorusGeometry(.985,.075,5,22),0x9aa3b0,0,0,0],[new T.TorusGeometry(.985,.075,5,22).rotateY(PI/2),0x9aa3b0,0,0,0]]),
+    ].map((geo,iron) => {
+      const mesh = part(G,fx,iron ? 'king-iron' : 'king-ball',geo,skin,0,0,0,true), road = new T.Group(); mesh.visible = false; mesh.castShadow = true; mesh.scale.setScalar(ball.r); fx.add(road);
+      return { iron:!!iron, mesh, road, strip:laneMark(G,road,ball.r*1.9,1,0), pos:mesh.position, live:false, foe:null };
+    });
+    const axis = V3(), turn = new T.Quaternion();
+    let mercy = 0, clang = 0;
+    function drop(m) { m.live = m.mesh.visible = false; m.strip.show(0); if (m.foe) { m.foe.remove(); m.foe = null; } }
+    function pop(m) { const at = m.pos.clone(), color = m.iron ? 0xb8c0cc : 0xffd23a; G.fx.impact(at,color,true); G.fx.sparks(at,color,16,8); G.fx.sfx(m.iron ? 'iron' : 'bash',m,.8); drop(m); }
+    function roll(e, m) {
+      const u = Math.sin(e.yaw), v = Math.cos(e.yaw); drop(m);
+      Object.assign(m,{ live:true, by:null, fx:u, fz:v, v:ball.speed*by(ball.fast), vy:-7, t:0, bounce:by(ball.bounce), hurt:0, snd:0 });
+      m.pos.set(e.pos.x+u*(e.r+ball.r+.2),3.2,e.pos.z+v*(e.r+ball.r+.2)); m.mesh.visible = true;
+      m.foe = G.enemy.add({ name:m.iron ? 'てつの玉' : 'ゴムまり', x:m.pos.x, z:m.pos.z, y:0, r:ball.r+.2, h:ball.r*2+.3, hp:1e6, weight:1000, armor:true, grab:false, fly:true, solid:false, lock:false, bar:false, map:false, pose:false, onHit(h) { batted(e,m,h); } });
+      G.fx.sfx('go',e); G.fx.sfx('roll',e);
+    }
+    function batted(e, m, h) {
+      if (h.silent || !h.by || !m.live || m.by) return;
+      if (m.iron) { if (G.clock>clang) { clang = G.clock+.5; G.fx.sfx('iron',m,1); G.fx.sparks(m.pos.clone(),0xffd98a,10,6); G.fx.toast('てつの玉は かたい！ よけよう！'); } return; }
+      const x = e.pos.x-m.pos.x, z = e.pos.z-m.pos.z, l = Math.hypot(x,z) || 1;
+      Object.assign(m,{ by:h.by, fx:x/l, fz:z/l, v:ball.back, vy:4, t:0 }); d.bats++; m.strip.show(0);
+      G.fx.sfx('bash',m,1); G.fx.impact(m.pos.clone(),0xffd23a,true); G.fx.puff({ x:m.pos.x, y:0, z:m.pos.z },0xffe3a0,8); G.fx.shake(.14);
+    }
+    function rollBalls(dt, e) {
+      const me = G.player, p = me.pos, now = G.clock, K = HOCHO.back;
+      for (const m of balls) {
+        if (!m.live) continue;
+        m.t += dt; const ds = m.v*dt, r = ball.r;
+        m.pos.x += m.fx*ds; m.pos.z += m.fz*ds; m.vy -= 26*dt; m.pos.y += m.vy*dt;
+        if (m.pos.y<r) { m.pos.y = r; if (m.vy<-3) { G.fx.puff({ x:m.pos.x, y:0, z:m.pos.z },0xd9b98a,4); G.fx.sfx('slam',m,.35); m.vy *= m.iron ? -.15 : -.34; } else m.vy = 0; }
+        m.mesh.quaternion.premultiply(turn.setFromAxisAngle(axis.set(m.fz,0,-m.fx),ds/r));
+        const k = m.by ? 0 : K.ahead, f = m.foe;   // 当たりは床から玉の上まで（はねている間も たたける）
+        f.pos.set(m.pos.x+m.fx*k,0,m.pos.z+m.fz*k); f.h = m.pos.y+r+.3; f.vy = f.burnT = 0; f.hp = f.max;
+        const x = p.x-m.pos.x, z = p.z-m.pos.z; f.bat = !m.by && !m.iron && x*m.fx+z*m.fz>0;
+        // 帰ってきた玉が 王さまに当たる
+        const near = Math.hypot(e.pos.x-m.pos.x,e.pos.z-m.pos.z)<r+e.r;
+        if (m.by && near) { pop(m); bonk(e,m.by); if (!e.alive) return; continue; }
+        // ラグのふちの壁で はね返る（回数を使いきるか、王さまに さわると割れる）
+        const cx = m.pos.x-rug.x, cz = m.pos.z-rug.z, l = Math.hypot(cx,cz) || 1, out = (m.fx*cx+m.fz*cz)/l;
+        if (l>rug.r-r-.1 && out>0) {
+          if (m.by || m.bounce--<=0) { pop(m); continue; }
+          m.fx -= 2*out*cx/l; m.fz -= 2*out*cz/l; m.pos.x = rug.x+cx/l*(rug.r-r-.1); m.pos.z = rug.z+cz/l*(rug.r-r-.1);
+          // はね返りは、半分だけペンペンの方へ曲がる
+          const a = p.x-m.pos.x, c = p.z-m.pos.z, q = Math.hypot(a,c) || 1; m.fx += a/q*.8; m.fz += c/q*.8; const n = Math.hypot(m.fx,m.fz) || 1; m.fx /= n; m.fz /= n;
+          G.fx.sfx('slam',m,.7); G.fx.sparks(m.pos.clone(),0x9ae8ff,10,6); m.hurt = 0;
+        }
+        if (m.t>ball.life || (!m.by && near && m.t>.8)) { pop(m); continue; }
+        // ペンペンに当たる（玉へ向けて ふり始めているときと、通りすぎた玉は当たらない）
+        if (!m.by && me.alive && m.hurt<now && mercy<now && x*x+z*z<(r+.45)**2 && p.y<m.pos.y+r*.7 && x*m.fx+z*m.fz>-.35*r) {
+          const swing = !m.iron && me.state==='attack' && me.st<K.late && -(x*Math.sin(me.yaw)+z*Math.cos(me.yaw))>.5*Math.hypot(x,z);
+          if (!swing) {
+            if (G.enemy.area({ x:m.pos.x, y:p.y+.8, z:m.pos.z },r+1.1,{ dmg:ball.dmg, kb:8.5, up:6, from:f, hgt:3, ub:m.iron })) { mercy = now+1.2; G.fx.shake(.2); if (!m.iron) { pop(m); continue; } }
+            else if (me.state==='guard') { pop(m); continue; }
+            else m.hurt = now+.12;
+          }
+        }
+        // 前の床の赤い帯
+        const dot = cx*m.fx+cz*m.fz, len = Math.min(m.v*.7,Math.sqrt(Math.max(0,dot*dot+(rug.r-.3)**2-l*l))-dot);
+        if (!m.by && len>.6) { m.road.position.set(m.pos.x,.02,m.pos.z); m.road.rotation.y = Math.atan2(m.fx,m.fz); m.strip.show(1,len); } else m.strip.show(0);
+        if (now>=m.snd) { m.snd = now+.2; G.fx.sfx('roll',m,.7); }
+      }
+    }
+    function bonk(e, who) {
+      G.fx.impact(point.copy(e.pos).setY(3.4),0xffe08a,true); G.fx.sfx('bash',e); G.fx.shake(.34);
+      V.squash = -5; V.lean = -3; e.damage(ball.bonk,who); if (!e.alive || turning || d.phase==='roar') return;
+      d.move = 'ball'; expose(e,'daze'); hintOnce('めを まわした！ いまだ！');
+    }
+    function hintOnce(text) { if (!hint) { hint = 1; G.fx.toast(text); } }
+
+    // ----- おもちゃの雨：赤い丸に おもちゃが ふってくる。1つは ペンペンの足もと、ほかは すき間をあけて -----
+    const RN = 21, drops = [], flat = new T.Matrix4(), at = V3(), size = V3(), face = new T.Quaternion(), spinE = new T.Euler(), dye = new T.Color();
+    const many = (name,geo,mat,order) => { const m = new T.InstancedMesh(geo,mat,RN); m.name = name; m.frustumCulled = false; m.renderOrder = order; m.visible = false; fx.add(m); return m; };
+    const spots = [many('rain-area',new T.CircleGeometry(1,28).rotateX(-PI/2),markPaint(G,0xff1829,.34),1), many('rain-fill',new T.CircleGeometry(1,28).rotateX(-PI/2),markPaint(G,0xff1829,.5),2), many('rain-rim',new T.RingGeometry(.95,1,36).rotateX(-PI/2),markPaint(G,0xfff0dc,.85),3)];
+    const plain = G.util.M(0xffffff), falls = [many('rain-cube',BX(1.25,1.25,1.25),plain,0),many('rain-ball',new T.SphereGeometry(.78,10,8),plain,0)], hues = [0xe8443a,0x2f78c8,0xffc93a,0x46b26a,0xf08a3c,0x9a6ad0];
+    for (const m of falls) m.setColorAt(0,dye.set(0xffffff));
+    function drawRain() {
+      const on = drops.length>0; for (const m of [...spots,...falls]) { m.visible = on; m.count = 0; } if (!on) return;
+      const put = (m,x,y,z,s,sy,q) => { m.setMatrixAt(m.count++,flat.compose(at.set(x,y,z),q || face.identity(),size.set(s,sy,s))); };
+      for (const o of drops) {
+        const k = o.t/o.len, u = clamp((o.t-o.len+rain.fall)/rain.fall,0,1), after = (o.t-o.len)/.4;
+        if (k<1) { put(spots[0],o.x,.06,o.z,rain.r,1); put(spots[1],o.x,.075,o.z,rain.r*Math.max(.01,k),1); put(spots[2],o.x,.09,o.z,rain.r,1); }
+        const m = falls[o.kind], y = k<1 ? .6+15*(1-u*u) : .6+1.7*Math.sin(PI*Math.min(1,after)), s = k<1 ? (u>0 ? 1.1 : 0) : 1.1*(1-Math.max(0,after)**2);
+        if (s>.01) { m.setColorAt(m.count,dye.set(o.color)); put(m,o.x,y,o.z,s,s,new T.Quaternion().setFromEuler(spinE.set(o.t*5,o.t*3+o.x,0))); }
+      }
+      for (const m of [...spots,...falls]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    }
+    function pour(e) {
+      const p = G.player.pos, wave = [], put = (x,z) => { const o = { x, z, t:0, len:quick(rain.tell), kind:drops.length%2, color:hues[Math.floor(rand()*hues.length)], hit:false }; wave.push(o); drops.push(o); };
+      put(p.x,p.z);
+      for (let i=0; i<60 && wave.length<by(rain.n) && drops.length<RN; i++) {
+        // 近くに多く落とす（遠くに落ちても こわくない）
+        const a = rand()*2*PI, q = 2.6+rand()*8, x = p.x+q*Math.sin(a), z = p.z+q*Math.cos(a);
+        if (Math.hypot(x-rug.x,z-rug.z)<rug.r-rain.r && Math.hypot(x-e.pos.x,z-e.pos.z)>e.r+1 && wave.every(o => Math.hypot(o.x-x,o.z-z)>rain.r*2+rain.room)) put(x,z);
+      }
+      G.fx.sfx('charge',e,.5);
+    }
+    // 段が上がったときの雨には、回復が まざっている
+    let gift = 0;
+    function gifts(e) { const u = Math.atan2(G.player.pos.x-e.pos.x,G.player.pos.z-e.pos.z); LOOT?.spill('heal',e.pos.x+Math.sin(u)*2.6,6,e.pos.z+Math.cos(u)*2.6,{ dir:u, wide:1.2, v:5, up:7 }); }
+    function fallRain(dt, e) {
+      for (const o of drops) {
+        o.t += dt;
+        if (!o.hit && o.t>=o.len) { o.hit = true; at.set(o.x,0,o.z); G.enemy.area({ x:o.x, y:0, z:o.z },rain.r-.35,{ from:e, dmg:rain.dmg, kb:4.5 }); G.fx.puff({ x:o.x, y:0, z:o.z },0xffe0a0,5); G.fx.sfx('slam',at.clone(),.35); }
+      }
+      for (let i=drops.length-1; i>=0; i--) if (drops[i].t>drops[i].len+.4) drops.splice(i,1);
+      drawRain();
+    }
+
+    // ----- 予告 -----
+    const laneLength = (x, z, u, v) => { const px = x-rug.x, pz = z-rug.z, dot = px*u+pz*v; return Math.sqrt(Math.max(.01,dot*dot+rug.r**2-px*px-pz*pz))-dot; };   // 半直線と円の交点まで
     function warnMove(e) {
       phase(e, 'tell');
       d.count++;
       const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
       point.copy(e.pos); point.y = .09;
       if (d.move === 'rush') {
-        // 半直線と円の交点まで帯を伸ばす。
-        const x = point.x - rug.x, z = point.z - rug.z, dot = x * dx + z * dz;
-        const length = Math.sqrt(dot * dot + rug.r ** 2 - x * x - z * z) - dot;
-        stripe.position.set(point.x + dx * length / 2, .08, point.z + dz * length / 2);
-        stripe.scale.set(strike.r * 2, 1, length);
-        stripe.rotation.y = e.yaw; stripe.visible = true;
+        const length = laneLength(point.x,point.z,dx,dz); struck = false;
+        stripe.position.set(point.x,.03,point.z); stripe.rotation.y = e.yaw; stripe.scale.z = length; stripe.visible = true; lane.show(.01,1);
         point.x += dx * e.r; point.z += dz * e.r;
       } else if (d.move === 'jump' || d.move === 'spin') {
         spent = false;
@@ -3825,9 +3965,7 @@
           point.set(rug.x + x*k, .09, rug.z + z*k);
           takeoff.copy(e.pos);
         }
-        ring.position.copy(point);
-        ring.scale.setScalar(d.move === 'jump' ? e.r : spin.radius * scale);
-        ring.visible = true;
+        aim(point,d.move === 'jump' ? e.r : whirl.radius * scale);
       } else if (d.move === 'toss') {
         const p = G.player.pos, offset = (d.count % 2 ? 3 : -3) * scale;
         for (let i = 0; i < toys.length; i++) {
@@ -3838,16 +3976,20 @@
           target.visible = true;
         }
         point.copy(toys[0].target.position);
+      } else if (d.move === 'ball') {
+        point.x += dx*(e.r+1); point.z += dz*(e.r+1);
       } else {
         point.x += dx * slam.reach * scale; point.z += dz * slam.reach * scale;
-        ring.position.copy(point); ring.scale.setScalar(slam.radius * scale);
-        ring.visible = true;
+        aim(point,slam.radius * scale);
       }
       // 頭が画面から切れていても、足もとの予告は見える高さにする。
       point.y = 1;
       G.enemy.tell(point, true);
       G.fx.sfx('charge', e, .6);
     }
+    const spot = V3(); let spotR = 1;
+    function aim(p, r) { spot.copy(p); spotR = r; mark.aim(p.x,.03,p.z,r,.01); }
+    const tellTime = () => { const m = b[d.move], again = d.count>1 && m.again ? m.again : m.tell; return quick(again); };
     function throwToys(e) {
       // 着地点から初速を逆算。弾が消えるまで次を出さず、同時に2個まで。
       const grav = 20 * scale, t = toss.flight;
@@ -3866,168 +4008,235 @@
     }
     // ジャンプの衝撃は広がる輪が通る瞬間に一度だけ判定する。
     function expand(dt, e) {
-      const landing = d.move === 'jump';
-      const duration = landing ? jump.radius / jump.speed : .43;
-      const radius = scale * (landing ? jump.radius : slam.radius);
+      const land = wave.userData.land;
+      const duration = land ? jump.radius / jump.speed : .43;
+      const radius = scale * (land ? jump.radius : slam.radius);
       const before = wave.scale.x;
       waveTime = Math.max(0,waveTime - dt);
       wave.visible = waveTime > 0;
       wave.material.opacity = Math.min(1, 2*waveTime/duration);
       wave.scale.setScalar(radius*(1-waveTime/duration));
-      if (!landing || spent) return;
+      if (!hot) return;
       const p = G.player.pos, c = wave.position, dist = Math.hypot(p.x-c.x,p.z-c.z);
       if (dist < before-.45 || dist > wave.scale.x+.45) return;
-      spent = true;
+      hot = false;
       G.enemy.area(c,wave.scale.x,{ from:e, dmg:jump.dmg, kb:6, hgt:jump.low*scale });
     }
+    function shock(land, t) { wave.userData.land = hot = land; wave.position.copy(spot).setY(.09); wave.scale.setScalar(land ? 0 : .01); wave.visible = true; wave.material.opacity = 1; waveTime = t; }
     function land(e) {
-      ring.visible = false;
-      wave.position.copy(ring.position); wave.scale.setScalar(0);
-      wave.visible = true; wave.material.opacity = 1; waveTime = jump.radius / jump.speed;
+      mark.hide(); shock(true,jump.radius / jump.speed); V.squash = -4.5;
       G.fx.shake(.23); G.fx.sfx('slam',e); G.fx.puff(e.pos,0xffdc82,12);
-      phase(e,'rest');
+      if (d.count < by(jump.times) && !turning) phase(e,'land');
+      else phase(e,'rest');
     }
     function smash(e) {
       const multi = d.move === 'triple';
-      ring.visible = false;
-      wave.position.copy(ring.position); wave.scale.setScalar(.01); wave.visible = true; waveTime = .43;
-      G.enemy.area(ring.position, slam.radius * scale, { from: e, dmg: multi ? triple.dmg : slam.dmg, kb: 5.5 });
+      mark.hide(); shock(false,.43); P.hit = X.hit = 1; V.hit = 0; V.squash = -2.2; V.lean = 1.6;
+      G.enemy.area(spot, slam.radius * scale, { from: e, dmg: multi ? triple.dmg : slam.dmg, kb: 5.5 });
       G.fx.shake(.19); G.fx.sfx('slam', e);
-      G.fx.sparks(ring.position, 0xffc948, 12, 6);
+      G.fx.sparks(spot, 0xffc948, 12, 6); G.fx.puff(spot,0xffdc82,7);
       if (!multi) phase(e, 'rest');
       else if (d.count < 3) phase(e, 'gap');
-      else {
-        phase(e, 'stuck');
-        G.solo.top = 'まえの はぐるまを たたこう！ 2ばい';
-        G.fx.sfx('chargeFull', e);
+      else expose(e,'stuck');
+    }
+
+    // ----- つぎの技。さっきの技は くじを減らし、続けて2回まで。弱点の出る技が4回来なければ、かならず出す -----
+    function choose(e, dist, counter) {
+      const S = d.stage, near = dist <= (slam.reach + slam.radius * .84) * scale, last = d.move, bag = [];
+      const put = (m, n) => { if (m===last && repeats>=2) return; for (let i=0; i<(m===last ? 1 : n); i++) bag.push(m); };
+      if (counter) return 'spin';
+      if (S && rained>=by(rain.every)) return 'rain';
+      if (since>=4) { if (near && S) put('triple',3); else put('rush',2); put('ball',1); }
+      else if (near) { put('slam',4); if (S) put('triple',4); put('ball',1); put('jump',S ? 3 : 2); put('rush',2); if (!S) put('toss',1); }
+      else { put('rush',4); put('ball',3); put(S ? 'jump' : 'toss',3); if (!S) put('jump',2); }
+      return bag.length ? bag[Math.floor(rand()*bag.length)] : near ? 'slam' : 'rush';
+    }
+    function begin(e, move, dist) {
+      repeats = move === d.move ? repeats + 1 : 1;
+      since++; rained++; d.move = move; d.count = 0; flank = 0;
+      if (move === 'rain') { rained = 0; phase(e,'rain'); return; }
+      // 玉は、近いときは うしろへ跳んで間合いを作ってから
+      if (move === 'ball' && dist < ball.near) { leap(e); return; }
+      warnMove(e);
+    }
+    function leap(e) {
+      const p = G.player.pos, away = Math.atan2(e.pos.x-p.x,e.pos.z-p.z); let best = -1; takeoff.copy(e.pos);
+      for (const w of [0,.5,-.5,1,-1,1.5,-1.5,2.1,-2.1]) {
+        const x = e.pos.x+hop.len*Math.sin(away+w)-rug.x, z = e.pos.z+hop.len*Math.cos(away+w)-rug.z, k = Math.min(1,(rug.r-e.r-.6)/(Math.hypot(x,z) || 1)), ax = rug.x+x*k, az = rug.z+z*k, q = Math.hypot(ax-p.x,az-p.z);
+        if (q>best+.1) { best = q; landing.set(ax,0,az); }
+      }
+      phase(e,'hop'); V.squash = 3; G.fx.sfx('jump',e); G.fx.puff(e.pos,0xffdc82,8);
+    }
+    // 段が上がる：ほえている間は効かない
+    function rage(e) { turning = false; cancel(); phase(e,'roar'); d.stage++; gift = rain.heal; G.fx.sfx('special',e); G.fx.shake(.3); G.fx.slow(.4,.3); G.fx.toast(d.stage>1 ? '王さまが カンカンだ！ ここが がんばりどころ！' : '王さまが おこった！ おもちゃの雨が くるぞ！'); }
+    function onHit(h, e) {
+      if (d.phase==='roar') return false;
+      if (h.player && h.front && model.core.visible) h.dmg *= 2;
+      if (d.stage<2) {   // 1発で次の段を とびこえない
+        const floor = e.max*b.stages[d.stage]; if (turning) return false;
+        if (e.hp-h.dmg<=floor) { h.dmg = Math.max(.01,e.hp-floor); turning = true; }
       }
     }
+
     function update(dt, e) {
       const p = G.player.pos, x = p.x - e.pos.x, z = p.z - e.pos.z, dist = Math.hypot(x, z);
       e.vel.set(0, 0, 0);
       if (!G.player.alive || e.busy) {
-        e.fly = false; flank = 0;
+        e.fly = false; flank = 0; still();
         model.pose(G.clock);
         cancel(); phase(e, 'walk'); return;
       }
       d.time += dt;
       if (wave.visible) expand(dt,e);
-      let step = 0, raise = 0, hit = 0, run = 0, throwUp = 0, stuck = 0, wobble = 0, swingShield = 0, bounce = 0;
+      if (drops.length) fallRain(dt,e);
+      rollBalls(dt,e); if (!e.alive) return;
+      if (turning && !e.fly && d.phase!=='charge') rage(e);
+      let step = 0, stuck = 0, wobble = 0, bounce = 0;
       const t = d.time, move = d.move;
+      for (const k in P) P[k] = 0;
       // 横と後ろに居続けた時間。攻撃中なら終わってから反撃し、正面に戻れば取り消す。
       // 正面の左右70度はコアをねらえる範囲。そこから外に回り込んだら数える。
-      const atSide = dist <= spin.radius * scale && x * Math.sin(e.yaw) + z * Math.cos(e.yaw) < .34 * dist;
-      flank = atSide && d.phase !== 'spin' && !e.fly ? flank + dt : 0;
+      const atSide = dist <= whirl.radius * scale && x * Math.sin(e.yaw) + z * Math.cos(e.yaw) < .34 * dist;
+      flank = atSide && !/spin|stuck|daze|roar/.test(d.phase) && !e.fly ? flank + dt : 0;
       if (d.phase === 'walk') {
         const counter = flank > 0 && !(move === 'spin' && repeats >= 2);
         const angle = counter ? PI : e.face(p.x, p.z, b.turn, dt);
         if (dist > 3.7 * scale && angle < .55) {
-          e.vel.set(x, 0, z).setLength(b.walk * scale);
+          e.vel.set(x, 0, z).setLength(b.walk * by(b.pace) * scale);
           const before = Math.floor(stride / PI);
-          stride += dt * 5;
+          stride += dt * 5 * by(b.pace);
           step = Math.sin(stride);
-          if (Math.floor(stride / PI) !== before) { G.fx.shake(.05); G.fx.sfx('slam', e, .28); }
+          if (Math.floor(stride / PI) !== before) { G.fx.shake(.05); G.fx.sfx('slam', e, .28); V.squash -= .6; }
         }
-        if (t + 1e-6 >= b.wait && (angle < .14 || counter && flank + 1e-6 >= spin.flank)) {
-          const close = dist <= (slam.reach + slam.radius * .84) * scale;
-          if (counter) d.move = 'spin';
-          else if (move === 'toss') d.move = 'jump';
-          else if (e.hp <= e.max / 2 && move !== 'triple' && (close || sinceTriple >= 2)) d.move = 'triple';
-          else if (close && move !== 'slam' && move !== 'triple') d.move = 'slam';
-          else if (move === 'rush' || move === 'slam' || move === 'triple') d.move = 'toss';
-          else d.move = 'rush';
-          repeats = move === d.move ? repeats + 1 : 1;
-          sinceTriple = d.move === 'triple' ? 0 : sinceTriple + 1;
-          d.count = 0;
-          warnMove(e);
+        if (t + 1e-6 >= quick(b.wait) && (angle < .14 || counter && flank + 1e-6 >= quick(whirl.flank))) {
+          const next = d.next || choose(e,dist,counter); d.next = null; begin(e,next,dist);
         }
       } else if (d.phase === 'tell') {
-        const k = Math.min(1, (t + 1e-6) / b[move].tell);
+        const k = Math.min(1, (t + 1e-6) / tellTime());
         warn.opacity = .62 + .28 * Math.sin(k * 16);
         if (move === 'rush') {
-          run = ease(k);
-          if (k === 1) { stripe.visible = false; phase(e, 'charge'); G.fx.sfx('go', e); }
+          lane.show(Math.max(.01,k),1); P.run = ease(k); P.lean = -.1*k; wobble = Math.sin(t*40)*.09*k;
+          if (k === 1) { lane.show(0); stripe.visible = false; phase(e, 'charge'); V.lean = 2; V.squash = -1.5; G.fx.sfx('go', e); }
         } else if (move === 'jump') {
           // 最初の2割で縮み、残りを放物線で移動。体の当たりも一緒に上げる。
           const u = Math.max(0,(k-.2)/.8);
-          run = Math.min(1,k*5) * (1-u);
+          P.run = Math.min(1,k*5) * (1-u); P.squash = u>0 ? .07*(1-u) : -.12; P.lean = .06;
           e.fly = k < 1; e.vy = 0;
-          if (u > 0) e.pos.lerpVectors(takeoff,ring.position,ease(u));
+          if (u > 0) e.pos.lerpVectors(takeoff,spot,ease(u));
           e.pos.y = 4*u*(1-u)*jump.height*scale;
           bounce = Math.min(e.pos.y/scale,1.65)*(1-u*.8);
+          mark.aim(spot.x,.03,spot.z,spotR,k);
           if (k === 1) land(e);
         } else if (move === 'spin') {
-          run = ease(k);
-          swingShield = ease(Math.max(0,4*k-3));
+          P.run = ease(k); P.lean = -.05*k;
+          P.shield = ease(Math.max(0,4*k-3)); mark.aim(spot.x,.03,spot.z,spotR,k);
           if (k === 1) {
             spinStart = e.yaw;
-            ring.visible = false; phase(e,'spin'); G.fx.sfx('swing',e);
+            mark.hide(); phase(e,'spin'); G.fx.sfx('swing',e);
           }
-        } else if (move === 'toss') {
-          throwUp = ease(k);
+        } else if (move === 'toss' || move === 'ball') {
+          P.toss = ease(k); P.lean = -.07*k;
           wobble = Math.sin(t * 30) * .26;
-          if (k === 1) throwToys(e);
+          if (move === 'ball') {   // 転がる道を先に見せる。さいごの 0.25秒は向きを変えない
+            if (t < tellTime()-.25) e.face(p.x,p.z,b.turn*1.6,dt);
+            const m = balls[by(ball.kinds)[d.count-1]], u = Math.sin(e.yaw), v = Math.cos(e.yaw), ax = e.pos.x+u*(e.r+.2), az = e.pos.z+v*(e.r+.2); m.road.position.set(ax,.02,az); m.road.rotation.y = e.yaw; m.strip.show(Math.max(.01,k),Math.max(.5,laneLength(ax,az,u,v)-.4));
+          }
+          if (k === 1) {
+            if (move === 'toss') throwToys(e);
+            else { const list = by(ball.kinds); roll(e,balls[list[d.count-1]]); V.lean = 2.4; V.squash = 2; phase(e,d.count<list.length ? 'gap' : 'watch'); }
+          }
         } else {
           const swing = ease(clamp((k - .72) / .28, 0, 1));
-          raise = ease(Math.min(1, k * 1.8)) * (1 - swing);
-          hit = swing + (move === 'triple' && d.count > 1 ? 1 - ease(Math.min(1, k * 2)) : 0);
+          P.raise = ease(Math.min(1, k * 1.8)) * (1 - swing); P.lean = -.08*P.raise+.05*swing;
+          P.hit = swing + (move === 'triple' && d.count > 1 ? 1 - ease(Math.min(1, k * 2)) : 0);
+          mark.aim(spot.x,.03,spot.z,spotR,k);
           if (k === 1) { smash(e); stuck = +(d.phase === 'stuck'); }
         }
+      } else if (d.phase === 'hop') {
+        const k = Math.min(1,(t+1e-6)/hop.t); e.fly = k<1; e.vy = 0; e.pos.lerpVectors(takeoff,landing,ease(k)); e.pos.y = 4*k*(1-k)*hop.up; bounce = Math.min(e.pos.y,1.2); P.lean = -.06;
+        e.face(p.x,p.z,6,dt);
+        if (k===1) { V.squash = -3.5; G.fx.sfx('slam',e,.6); G.fx.shake(.12); G.fx.puff(e.pos,0xffdc82,8); e.yaw = Math.atan2(p.x-e.pos.x,p.z-e.pos.z); warnMove(e); }
+      } else if (d.phase === 'land') {
+        P.run = .5; P.squash = -.04; if (t>=.32) warnMove(e);
       } else if (d.phase === 'spin') {
-        const k = Math.min(1,(t+1e-6)/spin.turn);
+        const k = Math.min(1,(t+1e-6)/whirl.turn);
         e.yaw = spinStart + 2*PI*k;
-        run = 1-ease(Math.min(1,k*6));
-        swingShield = 1;
+        P.run = 1-ease(Math.min(1,k*6));
+        P.shield = X.shield = 1;
         // 盾が通ったときだけ。当たらなくても、ガード・回避した相手を再判定しない。
         const facing = x*Math.cos(e.yaw) - z*Math.sin(e.yaw);
-        if (!spent && dist <= spin.radius*scale+.45 && facing >= .91*dist) {
+        if (!spent && dist <= whirl.radius*scale+.45 && facing >= .91*dist) {
           spent = true;
-          G.enemy.area(e.pos,spin.radius*scale,{ from:e, dmg:spin.dmg, kb:6, hgt:2 });
+          G.enemy.area(e.pos,whirl.radius*scale,{ from:e, dmg:whirl.dmg, kb:6, hgt:2 });
         }
         if (k === 1) { e.yaw = spinStart; phase(e,'rest'); }
       } else if (d.phase === 'charge') {
-        const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
-        run = 1; step = Math.sin(t * 17);
-        G.enemy.strike(e, strike);
+        const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw), more = d.count < by(rush.times) && !turning;
+        P.run = 1; P.lean = .09; step = Math.sin(t * 17);
+        if (G.enemy.strike(e, strike)) struck = true;
         // 本体の押し合いは地形の判定より後。壁との間にいるペンペンを押し出さない。
-        const speed = rush.speed * scale, nx = e.pos.x - rug.x + dx * speed * dt, nz = e.pos.z - rug.z + dz * speed * dt;
-        const pinned = dist < e.r + 1.5 && x * dx + z * dz > 0 && nx * dx + nz * dz > 0 &&
-          Math.hypot(nx, nz) + e.r + 1 > rug.r;
-        if (pinned || (e.wall && e.wall.x * dx + e.wall.z * dz < 0)) {
-          phase(e, 'rest');
-          G.fx.shake(.24); G.fx.sfx('bash', e);
-          G.fx.puff(e.pos, 0x77ddff, 10);
+        const speed = rush.speed * scale, nx = e.pos.x - rug.x + dx * speed * dt, nz = e.pos.z - rug.z + dz * speed * dt, out = nx * dx + nz * dz > 0, far = Math.hypot(nx, nz) + e.r;
+        const pinned = dist < e.r + 1.5 && x * dx + z * dz > 0 && out && far + 1 > rug.r;
+        if (more && out && far + 1.6 > rug.r) { phase(e,'skid'); G.fx.sfx('swing',e); G.fx.puff(e.pos,0xe8d2a0,10); }
+        else if (pinned || (e.wall && e.wall.x * dx + e.wall.z * dz < 0)) {
+          G.fx.shake(.3); G.fx.sfx('bash', e); V.squash = -5; V.lean = -3.4;
+          G.fx.puff(e.pos, 0x77ddff, 12); G.fx.sparks(point.set(e.pos.x+dx*e.r,2.6,e.pos.z+dz*e.r),0x9ae8ff,18,8);
+          if (pinned || struck) phase(e, 'rest'); else { expose(e,'daze'); hintOnce('かべに ぶつかった！ いまだ！'); }
         } else e.vel.set(dx, 0, dz).multiplyScalar(speed);
+      } else if (d.phase === 'skid') {
+        // すべりながら向きなおって、もう一度
+        const k = t/rush.skid; P.run = 1; P.lean = -.1; wobble = Math.sin(t*36)*.12;
+        e.face(p.x,p.z,9,dt); if (k>=1) { e.yaw = Math.atan2(x,z); warnMove(e); }
       } else if (d.phase === 'flight') {
-        throwUp = 1 - ease(Math.min(1, t / toss.flight));
+        P.toss = 1 - ease(Math.min(1, t / toss.flight));
         if (!toys[0].shot.alive && !toys[1].shot.alive) {
           if (d.count < 2) warnMove(e);
           else phase(e, 'rest');
         }
+      } else if (d.phase === 'watch') {
+        // 転がした玉を見ている。割れるか、時間がたつまで
+        P.toss = Math.max(0,.5-t); e.face(p.x,p.z,b.turn,dt); P.lean = .03*Math.sin(t*5);
+        if ((!balls[0].live && !balls[1].live) || t>=ball.watch) phase(e,'rest');
+      } else if (d.phase === 'rain') {
+        const n = by(rain.waves), all = n*rain.gap; P.toss = t<all ? 1 : 0; wobble = t<all ? Math.sin(t*32)*.24 : 0;
+        if (d.count<n && t>=.55+d.count*rain.gap) { d.count++; pour(e); if (gift>0) { gift--; gifts(e); } V.squash = 2.4; V.lean = -1; G.fx.sfx('jump',e); G.fx.sparks(point.set(e.pos.x,5.2,e.pos.z),0xffd23a,10,9); }
+        if (d.count>=n && !drops.length) phase(e,'rest');
+      } else if (d.phase === 'roar') {
+        const k = t/b.roar; P.roar = k<.85 ? 1 : 0; P.lean = -.1; P.squash = .05; wobble = Math.sin(t*27)*.28;
+        if (Math.floor(t*6)!==Math.floor((t-dt)*6)) { G.fx.shake(.1); G.fx.puff(point.set(e.pos.x,5.6,e.pos.z),0xffffff,4); }
+        if (k>=1) { d.move = ''; begin(e,'rain',dist); }
       } else if (d.phase === 'gap') {
-        hit = 1;
+        if (move==='triple') P.hit = 1; else P.toss = .6;
         e.face(p.x, p.z, 4, dt);
-        if (t + 1e-6 >= triple.gap) warnMove(e);
+        if (t + 1e-6 >= (move==='triple' ? triple.gap : ball.gap)) warnMove(e);
       } else if (d.phase === 'stuck') {
-        hit = stuck = 1;
-        if (t + 1e-6 >= triple.stuck) {
-          G.solo.top = ''; stuck = 0;
-          phase(e, 'rest');
-        }
+        P.hit = stuck = 1;
+        if (t + 1e-6 >= triple.stuck) { stuck = 0; phase(e, 'rest'); }
+      } else if (d.phase === 'daze') {
+        // はね返って、くるっとこちらを向いて 目を回す
+        const k = Math.min(1,t/.5); wobble = Math.sin(t*5.5)*.5; P.lean = .04*Math.sin(t*3.1);
+        if (t<.5) { const a = Math.atan2(e.pos.x-rug.x,e.pos.z-rug.z); e.face(p.x,p.z,11,dt); if (move==='rush') e.vel.set(-Math.sin(a),0,-Math.cos(a)).multiplyScalar(7*(1-k)); }
+        stuck = 1;
+        if (t + 1e-6 >= b.daze) { stuck = 0; phase(e,'rest'); }
       } else if (d.phase === 'rest') {
-        const k = Math.min(1, (t + 1e-6) / b[move].rest);
+        const len = b[move]?.rest*by(b.quick), k = Math.min(1, (t + 1e-6) / len);
         if (move === 'rush') {
-          run = 1 - ease(Math.min(1, k * 2));
+          P.run = 1 - ease(Math.min(1, k * 2));
           wobble = Math.sin(t * 11) * (1 - k);
-          if (k < .42) e.vel.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)).multiplyScalar(2.2);
-        } else if (move === 'spin') swingShield = 1 - ease(k);
-        else if (move === 'jump') run = .7*(1 - ease(k));
-        else if (move !== 'toss') hit = 1 - ease(k);
+          if (k < .42 && struck) e.vel.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)).multiplyScalar(2.2);
+        } else if (move === 'spin') P.shield = 1 - ease(k);
+        else if (move === 'jump') P.run = .7*(1 - ease(k));
+        else if (move === 'slam' || move === 'triple') P.hit = 1 - ease(k);
         if (k === 1) phase(e, 'walk');
       }
-      model.pose(G.clock, step, raise, hit, run, throwUp, stuck, wobble, 0, swingShield, bounce, e.vel.length()*dt/scale);
+      // さいごの段は、ふたから湯気
+      if (d.stage>1 && (steam -= dt)<0) { steam = .55; G.fx.puff(point.set(e.pos.x-Math.sin(e.yaw)*1.4,e.pos.y+5.6,e.pos.z-Math.cos(e.yaw)*1.4),0xffffff,3); }
+      spring(X,V,P,dt,hard);
+      model.rage(d.stage/2);
+      model.pose(G.clock, step, Math.max(0,X.raise), clamp(X.hit,0,1.04), clamp(X.run,-.05,1.08), clamp(X.toss,0,1.04), stuck, wobble, clamp(X.roar,0,1.1), clamp(X.shield,0,1.05), bounce, e.vel.length()*dt/scale, clamp(X.squash,-.24,.24), X.lean);
     }
-    return { data: d, update, cancel };
+    function reset() { cancel(); still(); Object.assign(d,{ phase:'walk', move:'', time:0, count:0, stage:0, next:null }); turning = struck = false; repeats = since = rained = flank = 0; model.rage(0); }
+    return { data: d, update, cancel, onHit, reset };
   }
 
   // 巨大ホッチキス獣。前は +z。青いカバーの後端のピンを軸に開き、ばねは金具の高さに合わせる。

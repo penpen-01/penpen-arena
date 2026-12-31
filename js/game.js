@@ -7306,6 +7306,7 @@ class Foe {
   }
   die(src) {
     if (!this.alive) return;
+    if (BOSS.e === this && !BOSS.e.meter) slowMo(.22, .85);   // ボスを倒した一撃は ゆっくり
     this.alive = false; this.hp = 0; this.state = 'dead'; this.deadT = 0; this.heldT = 0; this.vel.set(0, 0, 0);
     const by = src && src !== this ? src : this.lastBy && clock - this.lastByT < 5 ? this.lastBy : null;
     if (by && !by.foe) by.kills++;
@@ -7703,7 +7704,7 @@ function soloTick(dt) {
 const DOWN = { lose: .3, half: .5, safe: 2.6 };
 const soloLose = () => COOL.run ? Math.floor(Math.max(0, save.peso - COOL.run.peso) * DOWN.lose) : 0;   // 落とすのは、この冒険でひろった分から（貯金はへらない）
 function soloRise(how) {
-  const R = SOLO.run; if (!R || !player || player.alive) return; if (how === 'end') { soloEnd('down'); return; }
+  const R = SOLO.run; if (!R || !player || player.alive) return; if (how === 'end') { soloEnd('down', 'たおれてしまった…'); return; }
   const a = SOLO.at, here = how === 'clock';
   if (here) { SHOP.item.clock--; SOLO.clockUsed = true; writeSave(); } else { SOLO.tries--; SOLO.back++; save.peso -= soloLose(); if (R.back) soloCall(() => R.back(PenGame)); if (CINE.on) cineStop(false, true); }
   if (here) { player.home.copy(player.pos); player.homeYaw = player.yaw; } else { player.home.set(a.x, a.y, a.z); player.homeYaw = a.yaw; }
@@ -8058,7 +8059,7 @@ function bossShow(e, o) {
     const m = document.createElement('span'); m.className = 'bm'; m.style.left = (v * 100) + '%'; bb.appendChild(m);
   }
   if (e.tag) e.tag.style.display = 'none';
-  bossEl.classList.remove('out', 'hit', 'time', 'warn'); bossDraw();
+  bossEl.classList.remove('out', 'hit', 'time', 'warn', 'open'); bossDraw();
   document.body.removeAttribute('data-boss'); void bossEl.offsetWidth; document.body.setAttribute('data-boss', '');   // もう一度出すときも始めから
   return true;
 }
@@ -8142,7 +8143,7 @@ const PenGame = {
   // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)
   // quiet(true) で BGM を止める（1人用の回の中だけ。終わるともどる。v11。音楽そのものが合図になる仕掛けのため）
   // place(名前, ひとこと)（v15）：場所の名前を大きく出す。操作は止めない（2.6秒で消える）
-  fx: { sfx, toast, place: (name, sub = '') => { placeEl.innerHTML = ''; if (!SOLO.run || !name) return; const s = document.createElement('small'), b = document.createElement('b'), d = document.createElement('div'); s.textContent = sub; b.textContent = name; d.append(b, s); placeEl.append(d); }, shake, puff, sparks, impact, particle, quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
+  fx: { sfx, toast, slow: (k, sec) => slowMo(fnum(k, .3, .1, 1), fnum(sec, .3, 0, 1.2)), place: (name, sub = '') => { placeEl.innerHTML = ''; if (!SOLO.run || !name) return; const s = document.createElement('small'), b = document.createElement('b'), d = document.createElement('div'); s.textContent = sub; b.textContent = name; d.append(b, s); placeEl.append(d); }, shake, puff, sparks, impact, particle, quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
   // 敵（1人用の回の中だけ。終わると消える。v2）：add(o) で作る（返す敵の中身は docs/solo.md「5. 敵」）・list いまの敵・敵の攻撃 strike/area/shot・予告の光 tell・見えるか sees・clear 全部消す・FOE 数字
   enemy: {
     add: soloOnly(o => foeAdd(o), '敵を出せません'), get list() { return foes.slice(); },
@@ -8189,7 +8190,7 @@ const PenGame = {
     get active() { return CINE.on; }, get left() { return CINE.on ? CINE.q.reduce((a, s) => a + s.t, CINE.cur ? Math.max(0, CINE.cur.t - CINE.t) : 0) : 0; },
   },
   // ボスの体力の棒（画面の上に名前と体力。1人用の回の中だけ。v5）：show(e, o) 出す・hide() 消す・enemy 出しているボス（なければ null）
-  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), get enemy() { return BOSS.e && !BOSS.e.meter ? BOSS.e : null; } },
+  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), open: on => { if (BOSS.e && !BOSS.e.meter) bossEl.classList.toggle('open', !!on); }, get enemy() { return BOSS.e && !BOSS.e.meter ? BOSS.e : null; } },
   // ゲージ（残り時間など。ボスの棒と同じ場所。1人用の回の中だけ。v12）：show({ name, get() 0〜1, text() 横の文字, warn 赤くなる割合 })・hide()
   meter: { show: soloOnly(o => meterShow(o), 'ゲージを出せません'), hide: () => meterHide() },
   // レーダーヘルメットがさがす物（鍵・宝箱など。v7）：add(mesh か {x, y, z})・remove(物)・clear()。visible が false の間はさがさない。root の子で名前が key で終わる物は、足さなくてもさがす
@@ -8205,13 +8206,15 @@ window.PenGame = PenGame;
 // ---------- loop ----------
 let last = performance.now(), clock = 0;
 let warm = 0;
+// 一瞬ゆっくり（1人用のボス戦の大事な所。k 速さの割合・sec 本当の秒）
+const SLOW = { t: 0, k: 1 }, slowMo = (k, sec) => { if (SOLO.run) Object.assign(SLOW, { k: clamp(k, .1, 1), t: Math.min(1.2, sec) }); };
 function frame(now) {
   requestAnimationFrame(frame);
   if (!save.opt.fps && now - last < 30) return;   // せってい：30コマ（電池がもつ）
   if (dbgFreeze) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // テスト用：時間を止めて、その瞬間を撮る
   if (paused || ((COOL.open || SHOP.open) && gs === 'play')) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // ポーズ：試合もゲームの時計も止める
   if (gs === 'play') resTick(now - last);
-  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  let dt = Math.min(.05, (now - last) / 1000); last = now; if (SLOW.t > 0) { SLOW.t -= dt; dt *= SLOW.k; } clock += dt;
   if (gs === 'count') {
     const n = Math.ceil((match.startAt - Net.now()) / 1000);
     if (n <= 0) beginPlay();

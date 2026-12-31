@@ -1,7 +1,7 @@
 // 仕事9。門の手前までだけ移動を省き、鍵、門、ムービー、戦いは本物の回で確かめる。
 const { chromium } = require('playwright');
 const fs = require('fs');
-const out = __dirname + '/out/solo-boss-';
+const out = __dirname + '/out/solo-boss-', run = n => !['move','story'].some(k => process.argv.includes(k)) || process.argv.includes(n);   // argv：move（形と技）・story（紹介から結果まで）・views（三面図だけ）
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -60,15 +60,16 @@ const out = __dirname + '/out/solo-boss-';
         return !!e && e === E.list[0] && E.list.length === 1 && e.name === 'おもちゃ箱キング' &&
           e.weight === 50 && e.armor && !e.bar && !e.pose && !e.tag && !G.cine.active &&
           __object('king-wall').visible && __object('rug-door').visible &&
-          document.querySelector('#boss .bm')?.style.left === '50%' && document.body.hasAttribute('data-boss');
+          [...document.querySelectorAll('#boss .bm')].map(m => Math.round(parseFloat(m.style.left))).join() === '67,33' && document.body.hasAttribute('data-boss');
       };
-      window.__fight = (distance = 4, half = false) => {
+      window.__fight = (distance = 4, half = false, next = null) => {
         __enter();
         document.querySelector('#cine-skip').click();
         const e = G.boss.enemy;
         window.__origin = e.pos.clone();
         G.player.pos.set(e.pos.x - distance, 0, e.pos.z);
-        if (half) e.damage(e.max / 2 + 1, G.player);
+        if (half) e.data.stage = 1;   // 技がふえる段（ほえる・おもちゃの雨は solo-king.js）
+        e.data.next = next;
         __tells.length = __hits.length = __shots.length = 0;
         return e;
       };
@@ -123,7 +124,7 @@ const out = __dirname + '/out/solo-boss-';
       return { ok: __check(), meshes, triangles, eye, height: max.y - min.y, hp: e.hp, r: e.r, h: e.h,
         textures: textures.size, visibleTextures: visible.size };
     });
-    ok(skip.ok && skip.hp === 1800 && skip.r === 2.4 && skip.h === 8 && Math.abs(skip.height - skip.h) < .02 &&
+    ok(skip.ok && skip.hp === 1600 && skip.r === 2.4 && skip.h === 8 && Math.abs(skip.height - skip.h) < .02 &&
       skip.eye >= 5.4 && skip.eye < 5.8 && skip.meshes <= 40 && skip.triangles <= 8000,
       'スキップ・キングの大きさと部品（輪郭こみ）・棒・壁・門', skip);
     ok(skip.textures > 0 && skip.textures <= 19, '模様は非表示の原型を含めて全体で19枚まで', skip.textures);
@@ -171,6 +172,7 @@ const out = __dirname + '/out/solo-boss-';
     });
     for (const [name,url] of Object.entries(views)) save(name,url);
     if (process.argv.includes('views')) return;
+    if (run('move')) {
     const walls = await ev(() => {
       const e = PenGame.boss.enemy, p = PenGame.player.pos;
       e.stun = 120;
@@ -188,7 +190,7 @@ const out = __dirname + '/out/solo-boss-';
     ok(walls[0] >= 13.49 && walls[1] <= 13.57, '門と全36か所で光の壁を跳び越せない', walls);
 
     const slams = await ev(() => ['hit', 'guard', 'dodge', 'jump', 'side'].map(action => {
-      const G = PenGame, e = __fight(), P = G.player;
+      const G = PenGame, e = __fight(4, false, 'slam'), P = G.player;
       __until(() => e.data.phase === 'tell');
       const warn = __object('king-target').visible && e.data.move === 'slam';
       const x = e.mesh.getObjectByName('hammer').position.y;
@@ -203,11 +205,11 @@ const out = __dirname + '/out/solo-boss-';
     }));
     // 直撃したときだけ本体が約0.1秒、当てた側も止める。
     ok(slams.every(a => a.warn && a.raised && a.shock && Math.abs(a.delay - 1) < .02 && Math.abs(a.rest - (a.action === 'hit' ? 1.6 : 1.5)) < .02) &&
-      slams[0].hp === 85 && slams.slice(1).every(a => a.hp === 100) && slams[1].sta < 100 && slams[2].inv > 0,
+      slams[0].hp === 86 && slams.slice(1).every(a => a.hp === 100) && slams[1].sta < 100 && slams[2].inv > 0,
       'ピコハンの予告、たたきつけ、すき。盾・回避の無敵・ジャンプ・横へ歩く', slams);
 
     const rush = await ev(() => ['hit', 'guard', 'side'].map(action => {
-      const e = __fight(10), P = PenGame.player;
+      const e = __fight(10, false, 'rush'), P = PenGame.player;
       __until(() => e.data.phase === 'tell');
       const warn = __object('king-line').visible && e.data.move === 'rush', angle = e.yaw;
       __step(60, { move: { x: 0, z: action === 'side' ? 1 : 0 } });
@@ -219,13 +221,13 @@ const out = __dirname + '/out/solo-boss-';
         if (e.wall) wall = true;
         max = Math.max(max, Math.hypot(P.pos.x - 71, P.pos.z - 80));
       }
-      return { warn, charge, straight, wall, max, rest: e.data.phase === 'rest', hp: P.hp, hits: __hits.length };
+      return { warn, charge, straight, wall, max, rest: e.data.phase === (action === 'side' ? 'daze' : 'rest'), hp: P.hp, hits: __hits.length };
     }));
     ok(rush.every(r => r.warn && r.charge && r.straight && r.rest && r.max < 13.56) &&
-      rush[2].wall && rush[0].hp === 86 && rush[0].hits === 1 && rush[1].hp === 100 && rush[2].hp === 100,
-      '突進の予告と方向固定、命中、盾、横よけ、壁で止まる', rush);
+      rush[2].wall && rush[0].hp === 88 && rush[0].hits === 1 && rush[1].hp === 100 && rush[2].hp === 100,
+      '突進の予告と方向固定、命中、盾、横よけ、壁で止まる（よけられたら目を回す）', rush);
     const toss = await ev(() => {
-      const G = PenGame, e = __fight(), P = G.player;
+      const G = PenGame, e = __fight(4, false, 'toss'), P = G.player;
       __until(() => e.data.phase === 'tell' && e.data.move === 'toss');
       const hp = P.hp, first = __tells.length;
       const targets = () => G.solo.root.children.flatMap(m => m.children.filter(t => t.name === 'toy-target' && t.visible));
@@ -248,9 +250,8 @@ const out = __dirname + '/out/solo-boss-';
       'ばらまきの予告と赤い輪、山なり、命中、同時2個まで', toss);
 
     const jumps = await ev(() => ['hit','guard','dodge','jump','outside'].map(action => {
-      const G = PenGame, e = __fight(), P = G.player;
-      __until(() => e.data.move === 'toss' && e.data.phase === 'rest', 900);
-      // 前のばらまきがやんだら正面へ。光ったときにいた場所から横へ離れる。
+      const G = PenGame, e = __fight(5, false, 'jump'), P = G.player;
+      // 光ったときにいた場所から横へ離れる。
       P.pos.set(e.pos.x-5,0,e.pos.z);
       __until(() => e.data.phase === 'tell');
       const ring = __object('king-target'), target = ring.position.clone(), start = __tells.at(-1);
@@ -281,14 +282,14 @@ const out = __dirname + '/out/solo-boss-';
     for (const r of jumps) delete r.image;
     ok(jumps.every(r => r.warn && r.high > 4.9 && r.spring && Math.abs(r.delay-1)<.02 && r.fixed && r.gone &&
       Math.abs(r.radius-1.67)<.05 && Math.abs(r.rest-1.6)<.12 && r.attempts===(r.action==='outside'?0:1)) &&
-      jumps[0].dmg===13 && jumps.slice(1).every(r=>!r.dmg) && jumps[1].sta<100 && jumps[2].inv>0 && jumps[3].y>1,
+      jumps[0].dmg===11 && jumps.slice(1).every(r=>!r.dmg) && jumps[1].sta<100 && jumps[2].inv>0 && jumps[3].y>1,
       'ばねジャンプは1秒予告、狙い固定。低い輪だけが命中、盾・回避・ジャンプ・範囲外、すき1.6秒',jumps);
 
     // 跳んでいる途中で倒しても、空中に残らず床まで落ちてくずれる（やけど・銃で起こる。Claude が足した）。
     const air = await ev(() => {
-      const e = __fight(), at = () => +e.mesh.getWorldPosition(new PenGame.THREE.Vector3()).y.toFixed(2);
+      const e = __fight(5, false, 'jump'), at = () => +e.mesh.getWorldPosition(new PenGame.THREE.Vector3()).y.toFixed(2);
       __until(() => { PenGame.player.hp = 100; return e.data.move === 'jump' && e.pos.y > 4.5; }, 1200);
-      e.damage(1e5, PenGame.player);
+      e.data.stage = 2; e.damage(1e5, PenGame.player);
       const from = at(), y = [];
       for (let i = 0; i < 3; i++) { __step(14); y.push(at()); }
       return { from, y, spring: __object('king-spring').visible };
@@ -322,7 +323,7 @@ const out = __dirname + '/out/solo-boss-';
     }));
     ok(spins.every(r=>r.wait===2 && r.warn && Math.abs(r.delay-.8)<.02 && r.low && r.angle>6 && r.angle<6.29 && r.back &&
       r.far>4.3 && r.attempts===(r.action==='outside'?0:1) && Math.abs(r.rest-1.2)<.02) &&
-      spins[0].dmg===12 && spins[1].sta<100 && spins[2].inv>0 && spins[3].dmg===12 &&
+      spins[0].dmg===11 && spins[1].sta<100 && spins[2].inv>0 && spins[3].dmg===11 &&
       !spins[1].dmg && !spins[2].dmg && !spins[4].dmg,
       '盾でぐるぐるは横・後ろに2秒、0.8秒予告、1回転して1度だけ命中、盾・回避・範囲外、すき1.2秒',spins);
 
@@ -340,7 +341,7 @@ const out = __dirname + '/out/solo-boss-';
     ok(counters[0] === 'spin' && counters[1] === 'spin' && counters[2] !== 'spin', '背後から誘っても盾の回転は連続2回まで', counters);
 
     const triple = await ev(() => {
-      const G = PenGame, e = __fight(4, true), core = __object('king-core');
+      const G = PenGame, e = __fight(4, true, 'triple'), core = __object('king-core');
       const damage = () => { const hp = e.hp; e.damage(5, G.player); return hp - e.hp; };
       const before = damage();
       __until(() => core.visible);
@@ -360,7 +361,7 @@ const out = __dirname + '/out/solo-boss-';
         times: __hits.map(([t], i) => t - __tells[i]), tells: __tells.length, damage: 100 - G.player.hp };
     });
     save('core', triple.image); delete triple.image;
-    ok(triple.tells === 3 && triple.times.length === 3 && triple.times.every(t => Math.abs(t - .8) < .02) &&
+    ok(triple.tells === 3 && triple.times.length === 3 && triple.times.every(t => Math.abs(t - .8*.92) < .02) &&
       triple.damage > 0 && triple.hammer < 1.8 && triple.moved < .01 && triple.before === 5 && triple.during === 10 &&
       triple.side === 5 && triple.back === 5 && triple.face && triple.normal && triple.after === 5 && Math.abs(triple.duration - 4) < .02, '3連打は毎回予告、3回目だけ4秒止まり正面だけ2倍、横と背中は等倍', triple);
 
@@ -372,7 +373,7 @@ const out = __dirname + '/out/solo-boss-';
     const sword = await ev(() => {
       const G = PenGame, e = __fight(3.7);
       G.player.setWeapon('iron_sword', true);
-      e.stun = 300;
+      e.stun = 300; e.data.stage = 2;
       const t = __dbg.clock;
       let hits = 0;
       for (let i = 0; i < 60 * 240 && e.alive; i++) {
@@ -383,8 +384,10 @@ const out = __dirname + '/out/solo-boss-';
       }
       return { time: +(__dbg.clock - t).toFixed(2), hits, hp: e.hp };
     });
-    ok(sword.hits > 0 && sword.hp === 0 && sword.time >= 80 && sword.time <= 90, '片手剣で足もとを叩き続けて倒す秒数（移動・反撃・弱点なし）', sword);
+    ok(sword.hits > 0 && sword.hp === 0 && sword.time >= 70 && sword.time <= 82, '片手剣で足もとを叩き続けて倒す秒数（移動・反撃・弱点なし）', sword);
 
+    }
+    if (!run('story')) { ok(!errors.length, 'エラーなし', errors); return; }
     // ムービー、HUD、倒した後の時間は本体の試合の時計で見る。
     const length = await ev(() => {
       __enter();
@@ -423,7 +426,7 @@ const out = __dirname + '/out/solo-boss-';
     await ev(() => __dbg.setLock(null));
     const dead = await ev(() => {
       const G = PenGame, e = G.boss.enemy;
-      e.damage(1e5, G.player);
+      e.data.stage = 2; e.damage(1e5, G.player);
       window.__dead = __dbg.clock;
       __dbg.freeze(false);
       return !e.alive && !!e.mesh.parent && __object('king-wall').visible;
@@ -466,10 +469,11 @@ const out = __dirname + '/out/solo-boss-';
     ok(lost.dead && lost.max < 14 && lost.moves.length >= 3 && !lost.moves.includes('triple') &&
       !lost.moves.some((m, i, a) => i >= 2 && m === a[i-1] && m === a[i-2]), '壁ぎわの連戦、同じ技は2回まで', lost);
     if (lost.dead) {
+      await wait(() => __dbg.SHOP.open); await ev(() => document.querySelector('#d-end').click());   // 倒れたときの えらぶ画面（solo-down.js）
       await wait(() => __dbg.gs === 'sres');
       ok(await ev(() => !PenGame.solo.running && !PenGame.boss.enemy && !PenGame.enemy.list.length &&
         document.querySelector('#solo-go') && document.querySelector('#msg')?.textContent === 'たおれてしまった…'),
-        'ペンペンが倒れたら通常どおりひとりでへ');
+        'ペンペンが倒れて「ここで おわる」を選ぶと結果へ', await ev(() => [PenGame.solo.running, !!PenGame.boss.enemy, PenGame.enemy.list.length, !!document.querySelector('#solo-go'), document.querySelector('#msg')?.textContent]));
     }
     ok(!errors.length, '最後までエラーなし', errors);
   } finally {
