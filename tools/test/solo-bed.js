@@ -235,16 +235,16 @@ if (require.main===module) room(async (page,ok) => {
         }
       }
     }
-    e.data.mad = true; e.damage(1000,P); __tickBed(105);
+    e.data.mad = true; e.damage(1000,P); const shown = G.cine.active; __tickBed(20); G.cine.end(); __tickBed(157);
     const text = G.solo.top;
     p.set(76.5,10,3.5); P.vy = 0; P.ground = true;
     __tickBed(42,{move:{x:1,z:0}});
     const bounce = p.x>78.5 && p.y>11;
     p.set(66,10,3.5); __tickBed(150);
-    return {before,trials,escapes:escapes.slice(0,4),after:boxes(),text,bounce,
+    return {shown,before,trials,escapes:escapes.slice(0,4),after:boxes(),text,bounce,
       done:!__bedPart('bed-wall').visible && !__bedPart('bed-line').visible && G.solo.top!==text};
   });
-  ok(bounds.before===4 && !bounds.escapes.length && !bounds.after && bounds.text==='ホッチキスじゅうを たおした！' &&
+  ok(bounds.shown && bounds.before===4 && !bounds.escapes.length && !bounds.after && bounds.text==='ホッチキスじゅうを たおした！' &&
     bounds.bounce && bounds.done,'四辺・すみから出られない。倒した後は跳ね台に乗れて再戦なし',bounds);
 
   }
@@ -423,7 +423,7 @@ if (require.main===module) room(async (page,ok) => {
       for (let j=0; j<v.count; j++) y = Math.min(y,vertex.fromBufferAttribute(v,j).applyMatrix4(m.matrixWorld).y);
       fallen.push(Math.abs(y-10));
     }
-    __tickBed(40);
+    G.cine.end(); __tickBed(112);
     let visible = 0;
     G.solo.root.traverseVisible(m => { if (pieces.has(m)) visible++; });
     return {at,clear,parts:fallen.length,error:Math.max(...fallen),

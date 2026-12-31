@@ -214,7 +214,7 @@
         rush:{ tell:.8, len:9, speed:12, width:2.4, dmg:18, kb:8, rest:1, stuck:2.5 },
         staple:{ tell:.7, spread:16, dmg:7, speed:13, life:1.6, gap:.5, rest:.8 },
         tail:{ flank:1.5, tell:.6, arc:200, r:3.4, dmg:10, kb:7.5, rest:.9 },
-        triple:{ again:.5, stuck:3 }, hop:{ len:4.4, t:.45, up:4.9, wait:.8 }, shake:.4, intro:3.3, down:1.5,
+        triple:{ again:.5, stuck:3 }, hop:{ len:4.4, t:.45, up:4.9, wait:.8 }, shake:.4, intro:3.3, down:2.7,
         // 体力が半分で おこる（mad 秒。その間は効かない）。そのあと とびかかりがふえる：tell のうち air がジャンプ・n 着地で飛びちる芯
         mad:1.3, pounce:{ tell:1.05, air:.5, up:3.6, r:3, dmg:12, kb:7, rest:1.2, n:6, speed:8.5, life:1, shot:6 } },
       lift:{ x:58.2, z:16, size:3, rail:1.1, low:.12, high:11, wait:2, speed:2.5 },
@@ -3769,6 +3769,13 @@
     return { intro, update, retire, reset, get enemy() { return king; } };
   }
 
+  // ボスを たおした時に見せるカメラの向き：out(x, z) がはみ出す長さ。ペンペンが前をふさがず、yaw0（今の正面）に近い所
+  function finishYaw(G, P, yaw0, d, out) {
+    const p = G.player.pos, near = Math.atan2(p.x-P.x,p.z-P.z), diff = (a,c) => Math.abs(Math.atan2(Math.sin(a-c),Math.cos(a-c))); let best = 1e9, yaw = yaw0;
+    for (let i=0; i<24; i++) { const a = i*PI/12, cost = Math.max(0,out(P.x+d*Math.sin(a),P.z+d*Math.cos(a)))*3+Math.max(0,.62-diff(a,near))*4+diff(a,yaw0)*.8; if (cost<best) { best = cost; yaw = a; } }
+    return yaw0+Math.atan2(Math.sin(yaw-yaw0),Math.cos(yaw-yaw0));
+  }
+
   // 大ボスを たおした時の動きとカメラ（2026-12-31）。t は たおしてからの秒。数字は MAP.boss.fall
   function kingFall(G, m) {
     const T = G.THREE, { V3, clamp, ease, BX } = G.util, F = MAP.boss.fall, rug = MAP.rug, scale = MAP.boss.scale, N = 34, C = 46;
@@ -3784,12 +3791,7 @@
     function start(king) {
       e = king; done = {}; bits = []; last = 0; over = false; P.copy(e.pos).setY(0); yaw0 = e.yaw;
       // カメラの向き：ラグの内がわで、ペンペンが前をふさがず、今の正面に近い所
-      const p = G.player.pos, near = Math.atan2(p.x-P.x,p.z-P.z), diff = (a,c) => Math.abs(Math.atan2(Math.sin(a-c),Math.cos(a-c))); let best = 1e9;
-      for (let i=0; i<24; i++) {
-        const a = i*PI/12, x = P.x+12.4*Math.sin(a)-rug.x, z = P.z+12.4*Math.cos(a)-rug.z, cost = Math.max(0,Math.hypot(x,z)-rug.r+1.4)*3+Math.max(0,.62-diff(a,near))*4+diff(a,yaw0)*.8;
-        if (cost<best) { best = cost; yaw1 = a; }
-      }
-      yaw1 = yaw0+Math.atan2(Math.sin(yaw1-yaw0),Math.cos(yaw1-yaw0)); D.set(Math.sin(yaw1),0,Math.cos(yaw1)); S.set(D.z,0,-D.x);
+      yaw1 = finishYaw(G,P,yaw0,12.4,(x,z) => Math.hypot(x-rug.x,z-rug.z)-rug.r+1.4); D.set(Math.sin(yaw1),0,Math.cos(yaw1)); S.set(D.z,0,-D.x);
       if (!G.cine.start({ onEnd(skipped) { over = !!skipped; } })) return;
       G.cine.shot({ from:cam(12.4,3.4,-2.2), to:cam(11.4,2.7,-.9), look:aim(4.1), lookTo:aim(4.2), fov:56, fovTo:53, t:F.pop });
       G.cine.shot({ to:cam(12.4,3.3,.4), lookTo:aim(6.6), fovTo:63, t:F.shut-F.pop-.1, ease:false });
@@ -4770,7 +4772,7 @@
       bits.push({m,start,end,scale:m.scale.clone(),q:m.quaternion.clone(),rotation});
     }
     return t => {
-      const k = Math.min(1,t/.7), size = 1-G.util.ease(G.util.clamp((t-1.1)/.4,0,1));
+      const k = Math.min(1,t/.7), size = 1-G.util.ease(G.util.clamp((t-MAP.bed.beast.down+.45)/.4,0,1));
       for (const b of bits) {
         const m = b.m;
         m.position.lerpVectors(b.start,b.end,k);
@@ -4803,12 +4805,19 @@
           attack.cancel();
           downAt = G.clock;
           scatter = scatterStapler(G,model);
-          G.fx.shake(.18);
-          LOOT.after(2.2,() => G.loot.grow(1));   // はじめて倒すと、クーラーボックスが 4×4 に広がる
+          G.fx.shake(.18); finish();
+          LOOT.after(b.down+.6,() => G.loot.grow(1));   // はじめて倒すと、クーラーボックスが 4×4 に広がる
           return false;
         },
       });
       G.boss.show(e,{sub,marks:[.5]});
+    }
+    // たおした時：文房具に ばらけて落ちるのを、1カットで見せる（スキップできる）
+    function finish() {
+      const P = e.pos, n = MAP.bed.nest, a = finishYaw(G,P,e.yaw,8.6,(x,z) => Math.max(n.west+1-x,x-n.east+1,n.north+1-z,z-n.south+1)), sx = Math.sin(a), sz = Math.cos(a);
+      G.fx.slow(.25,.4); if (!G.cine.start()) return;
+      G.cine.shot({ from:{ x:P.x+8.6*sx,y:h+3.1,z:P.z+8.6*sz }, to:{ x:P.x+7.4*sx,y:h+2.7,z:P.z+7.4*sz }, look:{ x:P.x,y:h+1.7,z:P.z }, lookTo:{ x:P.x,y:h-.4,z:P.z }, fov:52, fovTo:48, t:b.down-.35 });
+      LOOT.after(.75,() => { if (G.cine.active) G.cine.title('ホッチキスじゅうを たおした！','もとの 文房具に もどった',b.down-1.1); });
     }
     function begin(p) {
       const z = p.z>(b.north+b.south)/2 ? b.north : b.south;
@@ -4835,7 +4844,7 @@
       }
     }
     function update() {
-      if (G.cine.active) {
+      if (G.cine.active && introducing) {
         const t = b.intro-G.cine.left;
         if (t<.8) show([spot],t/.8,2.4);
         else {
@@ -6177,7 +6186,7 @@
   // level 台の高さ・inside(p,m) 台の上か・boss() 番人・mobs() 手下・muster() 並べなおす・fight() 戦いの間 毎コマ（まだ終わらせないなら true）・
   // reward(秒) かぎへの道を開く（終わったら true）・say { come, boss, rest, open, after } ことば
   function guardPost(G, { level:H, inside, reset, boss, mobs, muster, fight, reward, say }) {
-    let phase = 'away', since = 0, off = 0, now = 0, met = false, shown = false;
+    let phase = 'away', since = 0, off = 0, now = 0, met = false, shown = false, up = false;
     // 画面の上に番人の体力の棒。目を回している間は「1.5ばい！」（2026-12-31）
     function bar(on) {
       const e = boss(); on = on && !!e && e.alive;
@@ -6206,6 +6215,7 @@
           off = on ? 0 : off+dt;
           if (off>reset) { bar(false); muster(); phase = 'wait'; return; }
           bar(off<1.5);
+          if (boss().alive) up = true; else if (up) { up = false; G.fx.slow(.25,.45); G.fx.shake(.24); }   // 番人を たおした瞬間は、一瞬ゆっくり
           const busy = fight();
           for (const e of mobs()) if (e.alive && e.pos.y<H-1.5) e.damage(e.hp,G.player);
           if (boss().alive || busy || mobs().some(e => e.alive)) return on ? boss().alive ? say.boss : say.rest : undefined;
