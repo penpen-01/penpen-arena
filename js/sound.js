@@ -97,9 +97,11 @@ window.Snd = (() => {
     counter: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(88), dur: .1, vol: .22 }); osc(d, t + .06, { type: 'triangle', f: mtof(95), dur: .2, vol: .2 }); return .26; },
     // ため：はじめ（低くうなる）とためきり（キラン）
     charge: (d, t) => { osc(d, t, { type: 'sawtooth', f: 160, f2: 320, dur: .5, vol: .07, lp: 900 }); return .5; },
+    tip: (d, t) => { osc(d, t, { type: 'square', f: 2350, f2: 3500, dur: .05, vol: .1 }); osc(d, t + .01, { type: 'triangle', f: 3140, dur: .2, vol: .2 }); noise(d, t, { f: 6500, q: 1.5, dur: .05, vol: .5 }); return .22; },   // 槍：穂先で当てた
     chargeFull: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(96), dur: .25, vol: .2 }); osc(d, t + .04, { type: 'triangle', f: mtof(100), dur: .3, vol: .14 }); return .34; },
     // 必殺技：力がたまる音と、着地の地ひびき
     special: (d, t) => { osc(d, t, { type: 'sawtooth', f: 180, f2: 900, dur: .45, vol: .14, lp: 2400 }); arp(d, t + .05, [76, 79, 84, 88], .05, { type: 'triangle', dur: .18, vol: .14 }); return .5; },
+    flat: (d, t) => { osc(d, t, { f: 520, f2: 70, dur: .2, vol: .6 }); noise(d, t, { type: 'lowpass', f: 900, f2: 200, dur: .16, vol: .7, a: .003 }); osc(d, t + .05, { type: 'triangle', f: 160, f2: 90, dur: .22, vol: .4 }); return .3; },   // ぺちゃんこ
     slam: (d, t) => { noise(d, t, { type: 'lowpass', f: 1800, f2: 100, dur: .7, vol: 1, a: .005 }); osc(d, t, { f: 95, f2: 32, dur: .55, vol: .95 }); osc(d, t, { type: 'square', f: 220, f2: 60, dur: .2, vol: .12, lp: 900 }); return .72; },
     hitIce: (d, t) => { SE.hit(d, t); osc(d, t + .02, { type: 'triangle', f: 2637, dur: .18, vol: .16 }); osc(d, t + .06, { type: 'triangle', f: 3520, dur: .22, vol: .12 }); return .3; },
     burn: (d, t) => { for (let i = 0; i < 3; i++) noise(d, t + i * .03, { type: 'highpass', f: 3000, dur: .025, vol: .3 }); return .1; },

@@ -608,7 +608,9 @@ body[data-cer] #hp,body[data-cer][data-gs=end] #top,body[data-cer][data-gs=end] 
 #e-acts button{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center}#e-acts{gap:8px}#e-acts svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#e-acts svg .f{fill:#fff}#e-acts [data-v=atk]{background:radial-gradient(circle at 50% 28%,#ff6a55,#d9282f 75%);border-color:var(--ui-y)}#e-acts [data-v=atk] svg{stroke:var(--ui-line);stroke-width:1.4}
 .eacts button:active,.eacts button.tapping{transform:translateY(3px);box-shadow:none;filter:brightness(1.3)}
 .epick{position:absolute;right:0;width:500px;top:60px;bottom:0;padding:8px 12px 8px 13px;display:flex;flex-direction:column;gap:8px;z-index:0}.epick::before{content:"";position:absolute;z-index:-1;left:0;right:-90px;top:0;bottom:-60px;background:linear-gradient(#142954f2,#0f2147f7);border-left:3px solid #29508f}
-.ech{flex:none;display:flex;gap:5px}.scale .ech button{height:28px;padding:0 9px;border:0;border-radius:14px;background:#e4edfb;color:var(--ui-line);font-size:12px;font-weight:900;white-space:nowrap}.scale .ech .sel{background:var(--ui-y)}.ech button:active{filter:brightness(1.1)}
+.ech{flex:none;display:flex;flex-wrap:wrap;gap:5px}.scale .ech button{height:28px;padding:0 9px;border:0;border-radius:14px;background:#e4edfb;color:var(--ui-line);font-size:12px;font-weight:900;white-space:nowrap}.scale .ech .sel{background:var(--ui-y)}.ech button:active{filter:brightness(1.1)}
+/* 武器の一覧：種類のボタンが2段になるので、ボタンとカードを少し低くして、最初に15本見えるようにする */
+.epick .ech{gap:4px 5px}.scale .epick .ech button{height:24px;padding:0 10px}:is(#e-pick,#pz-pick) .ech~.grid{grid-auto-rows:76px;gap:7px 8px}:is(#e-pick,#pz-pick) .ech~.grid .cell{height:76px}:is(#e-pick,#pz-pick) .ech~.grid .cell .wth{height:43px}
 .ettl{flex:none;font-size:14px;font-weight:900;color:#ffe27a;line-height:28px}.ettl small{margin-left:10px;font-size:12px;color:#cfe0fa}
 :is(#e-pick,#z-pick,#pz-pick) .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:84px;gap:8px;padding:3px 4px;margin:0 -4px;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;scrollbar-width:thin;scrollbar-color:var(--ui-y) #0000}
 :is(#e-pick,#z-pick,#pz-pick) .cell{height:84px;border-radius:9px;border:3px solid #dfe9f8;background:linear-gradient(140deg,#5b7fb4 55%,#47699f 55%);justify-content:flex-start;overflow:hidden;box-shadow:0 0 0 2px var(--ui-line)}
@@ -716,7 +718,7 @@ body[data-gs=room] #c{visibility:hidden}
 .hops{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.hops div{display:flex;align-items:center;gap:9px;height:47px}
 .hops i{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #8fa9d6;background:var(--ui-off);display:grid;place-items:center}.hops svg{width:23px;height:23px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.hops svg .f{fill:#fff}
 .hops p{margin:0;font-size:11.5px;font-weight:800;line-height:1.3;color:#cfe0fa}.hops b{display:block;font-size:15.5px;font-weight:900;color:#ffe27a}.hops kbd{margin-left:7px;padding:1px 6px;border-radius:4px;background:#dfe9f8;color:var(--ui-line);font:900 11px var(--uf)}
-.hs .edet{gap:6px;overflow:visible;flex:none}.hs .edet>div{min-height:46px}.hs .edet.wide>div{min-height:39px;padding:3px 10px}.hs .edet.wide .k{width:74px}
+.hs .ech{gap:4px 5px}.scale .hs .ech button{height:25px}.hs .edet{gap:6px;overflow:visible;flex:none}.hs .edet>div{min-height:46px}.hs .edet.wide>div{min-height:39px;padding:3px 10px}.hs .edet.wide .k{width:74px}
 #pause .help2{height:250px;min-height:0;padding:8px 10px}#pause .hs .ech{flex-wrap:wrap}#pause .hops div{height:44px}
 .wipbig i{display:block;width:120px;height:120px;margin:0 auto 10px;opacity:.55;filter:grayscale(1)}.wipbig i>*{width:100%;height:100%;object-fit:contain}.wipbig span{display:inline-block;font-size:13px;font-weight:900;color:#fff;background:#e04b8acc;border-radius:12px;padding:3px 14px}
 /* タッチ操作の端末ではキーボードの説明とキー表示を隠す */
@@ -836,6 +838,7 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 <script src="js/gimmick.js"></script>
 <script src="js/techfx.js"></script>
 <script src="js/specials.js"></script>
+<script src="js/arms.js"></script>
 <script src="js/net.js"></script>
 <script src="js/cooler.js"></script>
 <script src="js/shop.js"></script>

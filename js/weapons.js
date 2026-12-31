@@ -1039,10 +1039,18 @@ window.WeaponKit = function (L) {
     iron_spear: {
       spear: { kit: 'iron', blade: { flat: M.steel, edge: M.edge, inlay: M.groove }, arm: M.dark, frame: M.gold, panel: M.navy, gem: M.sapphire, grip: M.leather, shaft: M.scopeN },
     },
+    // ヘビーハンマー：八角の太い頭（打つ面に大きな金のペンペンマーク）・金の帯・横に紺の台と青い石・上に王冠。頭は別の組（ためると大きくなる）
+    heavy_hammer: {
+      hammer: { kit: 'heavy', flat: M.gunmetal, steel: M.steel, plate: M.dark, frame: M.gold, panel: M.navy, gem: M.sapphire, grip: M.leather, shaft: M.scopeN },
+    },
+    // ブルーロッド：中が光る大きな青い結晶を、ツノの形の金の腕2本が抱く（先ぜんたいがペンペンマーク）。紺の羽・金の王冠・金のらせんの柄
+    blue_rod: {
+      staff: { kit: 'blue', frame: M.gold, panel: M.navy, arm: M.dark, gem: M.sapphire, glow: M.plasma, grip: M.leather, shaft: M.scopeN },
+    },
   };
 
 
-  const cache = {}, OLD = { sword, great, dual, gun, snipe, rocket, glove, shield };
+  const cache = {}, PC = {}, OLD = { sword, great, dual, gun, snipe, rocket, glove, shield };
   // 1本ぶんの形：レシピに kit があれば作り直した形（js/weapons2.js）、なければ上のひな形
   const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'spear', 'hammer', 'staff', 'sling', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
   return {
@@ -1079,9 +1087,12 @@ window.WeaponKit = function (L) {
         return { g, off: null, tip, len: c.sw.len * GUN_S, shieldH: 0, edge: 0, pair: false, gun: true };
       }
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
+      const head = c.sw.head ? meshes(c.sw.head) : null; if (head) { head.position.z = c.sw.hz; g.add(head); }   // ハンマーの頭：柄と別に大きくできる
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
-      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair, hands: c.sw.hands, polearm: !!c.sw.polearm };
+      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair, hands: c.sw.hands, head, polearm: !!c.sw.polearm, hold: c.sw.hold };
     },
+    // 技で使う小物（積み木など。js/weapons3.js の props）。形と材質は使い回すので、こわさない
+    prop(k) { return meshes(PC[k] || (PC[k] = K2.props[k]())); },
     // ロケットランチャーの筒の中のロケットと同じ形（飛ぶロケットに使う。形と材質は武器と使い回すので、こわさない）。z がロケットの先
     shell(id) {
       const R = RECIPES[id]; if (!R || !R.rocket) return null;

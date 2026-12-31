@@ -29,6 +29,7 @@ window.SpecialKit = function (K) {
   const stormBlades = () => geo('storm', () => TF.join(Array.from({ length: 7 }, (_, i) => { const y = .1 + i * .135, g = TF.crescent(.42, .05, 2.3), r = .4 + .58 * Math.pow(y, 1.2); g.translate(0, 0, .62); g.scale(r, r, r); g.rotateX((i % 2 ? .18 : -.16)); g.rotateY(i * 2.4); g.translate(0, y, 0); return g; })));
   const cluster = s => geo('rocks' + s, () => TF.join([[0, 0, 1, 0], [.52, .1, .6, .5], [-.5, -.06, .68, -.45]].map(([x, z, h, a], i) => { const g = TF.rock(s * 7 + i * 3 + 5); g.scale(.95 * (h * .5 + .5), h, .95 * (h * .5 + .5)); g.rotateZ(-a * .7); g.rotateX(.16); g.translate(x, 0, z); return g; })));
   const crystals = s => geo('crys' + s, () => { const g = TF.crystal(s * 11 + 3); g.scale(1.5, 1, 1.5); return g; });
+  const DENT = [0xb98a55, 0x8f6238, 0x6a4325, 0x4a2c16].map(h => new THREE.Color(h)), DENT2 = [0x6a4325, 0x553319, 0x44270f, 0x351d0a].map(h => new THREE.Color(h));   // スタンプの くぼみ
   const GOLD = [0xffefad, 0xffd84f, 0xffb01a, 0x8a4a00].map(h => new THREE.Color(h));
   const STONE = [0xfff0cf, 0xd6b083, 0xa17a52, 0x55392a].map(h => new THREE.Color(h)), LAVA = [0xffd85a, 0xff7a1a, 0x7a2716, 0x2c0b08].map(h => new THREE.Color(h));
   // 突き出る岩の1かたまり（氷は結晶）
@@ -64,6 +65,9 @@ window.SpecialKit = function (K) {
   // mark(S)：床の印 [形, 幅か半径, 長さ]・spot：場所をねらう技（true なら相手の足もと）・fire(T) 発動した瞬間・up(T, dt) 発動の間（T.t は発動からの秒）
   // look(A, f, dt, k)：かまえの間の武器の光（k 0〜3）・keys：体の動き（かまえ〜発動。T0 は発動の時刻）
   const at2 = (T, t) => T.t >= t && T.t0 < t;   // この1コマで t をこえた
+  // 光の槍（長さ1・先が下〔y=0〕）：とがった刃・左右のツノ・細い柄。空から降る槍と、かまえで頭の上を回る槍
+  const lanceD = () => { const L = [], b = new THREE.CylinderGeometry(.075, 0, .24, 4, 1), c = new THREE.CylinderGeometry(0, .075, .12, 4, 1); b.scale(1, 1, .5); c.scale(1, 1, .5); b.translate(0, .12, 0); c.translate(0, .3, 0); L.push(b, c); for (const s of [1, -1]) { const h = new THREE.CylinderGeometry(.03, 0, .2, 5, 1); h.scale(1, 1, .7); h.translate(0, .1, 0); h.rotateZ(-s * .34); h.translate(s * .055, .12, 0); L.push(h); const w = new THREE.CylinderGeometry(0, .03, .13, 5, 1); w.scale(1, 1, .7); w.translate(0, .065, 0); w.rotateZ(-s * .9); w.translate(s * .11, .3, 0); L.push(w); } const p = new THREE.CylinderGeometry(.018, .02, .66, 6, 1); p.translate(0, .67, 0); L.push(p); const e = new THREE.OctahedronGeometry(.04, 0); e.translate(0, 1, 0); L.push(e); const g = TF.join(L.map(q => q.index ? q.toNonIndexed() : q)); g.computeVertexNormals(); return g; };
+  const lanceM = el => ink(mesh(geo('lanceD', lanceD), mat(3, el, { solid: true, S: [6, 0] }), 4), el);
   const KIND = {
     // ---- 片手剣：ビッグクラウン（光の大剣を前へ振り下ろす） ----
     crown: {
@@ -194,6 +198,51 @@ window.SpecialKit = function (K) {
       look(A, f, dt, k) { ball(A, f, k); if (k > 1 && Math.random() < dt * 14 * k) fxBill(IMP.ring, A.tip.clone(), hex(A.el)[2], .3, .5 + .25 * k, true, .8); },
       snipe: T0 => ({ base: SN.idle, fr: [[.3, Object.assign({}, SN.aim, { pt: .2, dsq: -.2, lean: .1 })], [.85, Object.assign({}, SN.aim, { gx: -.2, gy: .74, gz: .52, yw: .5, pt: -.95, spin: -.5, dsq: -.1, lean: -.04, cx: -.14, hx: -.12, fz0: -.2, fz1: .2 })], [T0 - .5, { pt: -1.08, dsq: -.12, cx: -.2, hx: -.14, gz: .5 }], [T0 - .02, { pt: -1.1, dsq: -.16 }], [T0 + .05, { pt: -1.42, gz: .38, dsq: -.24, cx: -.3, lean: -.16 }], [T0 + .3, { pt: -1.12, gz: .5, dsq: -.12, cx: -.2, lean: -.04 }], [T0 + .75, { pt: -.8, dsq: -.08, cx: -.1 }]] }),
     },
+    // ---- 槍：ランスレイン（空にならんだ光の槍が、手前から奥へ順に降る。1羽に2本まで当たる） ----
+    rain: {
+      mark: S => [0, S.w, S.len],
+      fire(T) {
+        const S = T.S, f = T.f, a = f.tipPos ? f.tipPos() : at(T, .4, 2.2); TF.ray(a, a.clone().add(V3(0, 12, 0)), .4, T.el, .4, { sp: 40 }); TF.burst(a, .9, T.el, 14, { up: 6 }); sfx('pierce', f, .7); T.i = 0; T.cnt = new Map();
+        T.L = Array.from({ length: S.n }, (_, i) => { const z = 1.5 + i * (S.len - 2.4) / (S.n - 1), x = (i % 2 ? 1 : -1) * .5, p = at(T, z, 0, x), y = groundAt(p.x, p.z, p.y + 1.2), m = lanceM(T.el); m.position.set(p.x, y + 9, p.z); m.rotation.y = T.yaw; act(m, S.hit + S.n * S.tick + 1.5, o => {
+          const tt = T.t - (S.hit + i * S.tick), u = pop(sat((T.t - i * .025) / .16)), h = i === S.n - 1 ? 1.35 : 1; if (tt < 0) { const q = sat((tt + .13) / .13); m.position.y = y + 8.2 * (1 - q * q) + (1 - u) * -2; m.scale.setScalar(4.1 * h * u); m.rotation.y = T.yaw + (1 - u) * 6; }
+          else { const d = sat((tt - .75 - (S.n - i) * .02) / .3); m.position.y = y - .12 + Math.sin(tt * 60) * .04 * sat(1 - tt * 4); m.scale.set(4.1 * h * (1 - d), 4.1 * h, 4.1 * h * (1 - d)); }
+        }); return { x: p.x, y, z: p.z, d: z }; });
+      },
+      up(T) {
+        const S = T.S, st = (S.len - 2.4) / (S.n - 1);
+        while (T.i < S.n && T.t >= S.hit + T.i * S.tick) {
+          const i = T.i++, q = T.L[i], p = V3(q.x, q.y, q.z), last = i === S.n - 1; TF.shock(p, last ? 3.2 : 1.9, T.el, { h: last ? 1 : .5, life: last ? .5 : .32 }); TF.crackRound(p, last ? 1.7 : 1, T.el, .9); TF.shards(p.clone().setY(p.y + .3), last ? 16 : 7, hex(T.el), { v: 6, up: 5, s: .17, grav: 16 }); TF.dust(p, last ? 12 : 5, .5, 3.4); sfx(last ? 'boom' : 'slam', { pos: p }, last ? .8 : .42); sfx('tip', { pos: p }, .4); if (near(p, 9)) shake(last ? .35 : .14);
+          for (const o of hitList()) { const [x, z] = local(o, T.p, T.yaw), r = BR + xr(o), n = T.cnt.get(o) || 0; if (n > 1 || Math.abs(x) > S.w + r || z < q.d - st * .75 - r || z > q.d + st * .75 + r || Math.abs(o.pos.y - q.y) > 5) continue; if (hit(T, o, S.dmg, n ? fwd(T.yaw, S.kb) : fwd(T.yaw, .6), { cw: n ? 1 : .2, x: n ? null : { stg: .45 } })) T.cnt.set(o, n + 1); else T.cnt.set(o, n + .5); }
+        }
+      },
+      // かまえ：頭の上に光の槍が3本ずつ増えて、輪になって回る
+      look(A, f, dt, k) {
+        blade(A, 0, f.p.wpn, f, [1.02, 1.08, 1.16], [.62, .74, .9], k);
+        if (!A.ln) { A.ln = Array.from({ length: 6 }, () => { const m = lanceM(A.el); scene.add(m); A.ex.push(m); m.visible = false; return m; }); }
+        A.ln.forEach((m, i) => { const u = pop(sat((k - Math.floor(i / 2)) * 3 - (i % 2) * .4)), a = i / 6 * PI * 2 + A.t * 1.3; m.visible = u > .01; m.position.set(f.pos.x + Math.sin(a) * 1.25, f.pos.y + 1.75 + Math.sin(A.t * 2.4 + i) * .1, f.pos.z + Math.cos(a) * 1.25); m.rotation.y = a; m.scale.setScalar(1.25 * u); });
+      },
+      spear: T0 => ({ base: K.ARMS().two.spear.idle, fr: [[.35, { spin: -.5, yw: .7, pt: -.3, gx: -.24, gy: .56, gz: .56, sl: 0, dsq: -.22, lean: .12, cx: .12, fz0: -.14, fz1: .14, fx: .05 }], [.85, { spin: 0, yw: 0, pt: -1.6, gx: -.04, gy: .98, gz: .52, rl: 0, sl: 0, h0: .1, h1: -.1, dsq: .06, lean: -.04, cx: -.14, hx: -.06, fz0: -.06, fz1: .08, fx: .06 }],
+        [T0 - .5, { gy: 1.06, pt: -1.66, dsq: .08, cx: -.2, hx: -.12, lean: -.06 }], [T0 - .06, { gy: .9, dsq: -.16, cx: -.06, hx: -.04, lean: 0 }], [T0 + .06, { gy: 1.24, pt: -1.7, dsq: .17, cx: -.3, hx: -.2, lean: -.12, hop: .3 }], [T0 + .24, { gy: 1.2, hop: .1 }],
+        [T0 + .42, { gy: .74, gz: .72, pt: -.34, yw: -.1, spin: .16, sl: .5, h0: -.02, h1: -.24, rl: PI / 2, dsq: -.08, lean: .26, cx: .18, hx: -.14, hop: 0, fz0: -.2, fz1: .26 }], [T0 + 1.2, { gy: .74, lean: .22, dsq: -.06 }]] }),
+    },
+    // ---- ハンマー：ペンペンスタンプ（頭が巨大になる。跳び上がってたたきつけ、地面をペンペンマークの形にへこませる） ----
+    stamp: {
+      mark: S => [1, S.w], front: S => S.z, cam: 1.5,
+      fire(T) { sfx('jump', T.f); sfx('swingBig', T.f, .8); if (!T.f.hidden) TF.dust(T.p, 12, .6, 4); },
+      up(T) {
+        const S = T.S, c = T.c; if (T.t < S.hit || T.done) return; T.done = 1; const y = groundAt(c.x, c.z, c.y + 1);
+        // へこんだマーク：外の金のふち・中のこい茶色のくぼみ（少しずつ高さをずらして重ねる）。まん中から大きくなって、しばらく残る
+        [[1.1, .05, GOLD, 1], [1, .065, DENT, 1], [.8, .08, DENT2, 1]].forEach(([k, h, col, O], i) => { const m = mesh(geo('tulipF', TF.tulipF), mat(7, col, { O }), 1 + i); m.position.set(c.x, y + h, c.z); m.rotation.y = T.yaw; act(m, 2.6, (o, q) => { m.scale.setScalar(S.w * 1.02 * k * (.55 + .45 * pop(sat(o.t / .12)))); m.material.uniforms.uO.value = O * (1 - sat((q - .72) / .28)); }); });
+        TF.shock(c, S.w * 1.7, T.el, { h: 1.5, life: .6 }); TF.shock(c, S.w * 1.15, T.el, { h: .9, life: .4 }); TF.crackRound(c, S.w * 1.25, T.el, 1.8); TF.dust(c, 34, S.w * .85, 7); TF.debris(c, 16, 9); TF.shards(c, 22, hex('gold'), { v: 8, up: 7, s: .18, r: S.w * .5 }); TF.burst(c.clone().setY(y + .8), 2.2, T.el, 18, { up: 6, v: 9 }); sfx('slam', T.f); sfx('boom', { pos: c }); if (near(c, 16)) shake(.65);
+        for (const o of hitList()) if (inDisc(o, c, S.w, 3)) hit(T, o, S.dmg, away(o, c, S.kb, T.yaw), { once: 1, x: { gbk: 9, brk: 1, flat: 1 } });
+      },
+      look(A, f, dt, k) { const h = f.p.wpn && f.p.wpn.userData.head; if (h) h.getWorldPosition(A.tip); else A.tip.copy(f.pos).setY(f.pos.y + 2); A.tip.y += .3; A.r = .7 + .35 * k; if (k > .5 && Math.random() < dt * 10) TF.dust(f.pos, 1, .7, 1.4); },
+      // 頭の大きさ（倍）：1秒ごとに大きく → 跳んだ瞬間に いちばん大きく → たたきつけたあとに もどる
+      head: (t, T0, S) => t < T0 ? 1 + .5 * pop(sat((t - .4) / .3)) + .6 * pop(sat((t - 1.1) / .3)) + .8 * pop(sat((t - 2.1) / .3)) : t < T0 + S.hit + .55 ? mix(2.9, 5.2, pop(sat((t - T0) / .22))) : mix(5.2, 1, ease(sat((t - T0 - S.hit - .55) / .35))),
+      hammer: (T0, S) => { const e = T0 + S.hit; return { base: K.ARMS().two.hammer.idle, fr: [[.35, { spin: 0, yw: 0, pt: -1.75, gx: 0, gy: .7, gz: .56, rl: PI / 2, tz: 0, dsq: -.2, lean: .06, cx: .08, fz0: -.06, fz1: .08, fx: .08 }], [.9, { gy: .84, gz: .5, pt: -1.68, dsq: -.04, lean: -.08, cx: -.12, hx: -.1 }], [1.6, { gy: .86, dsq: -.12, lean: -.1, fx: .12 }], [T0 - .5, { gy: .84, dsq: -.18, cx: -.16, lean: -.12 }],
+        [T0 - .02, { dsq: -.32, gy: .74, lean: .04 }], [T0 + .14, { dsq: .18, gy: 1.16, gz: .4, pt: -1.8, rl: 0, lean: -.14, cx: -.3, hx: -.16, hop: 1.5, fz0: -.16, fz1: -.1 }], [e - .13, { hop: 2.1, pt: -1.95, dsq: .12, lean: -.2 }], [e - .04, { pt: -1.0, hop: 1.5, lean: .1 }],
+        [e + .02, { pt: -.32, gy: .78, gz: .78, lean: .3, dsq: -.22, cx: .28, hx: -.12, hop: .35, fz0: .2, fz1: .2, fx: .14 }], [e + .12, { hop: .2, dsq: -.1 }], [e + .22, { hop: .3 }], [e + .5, { hop: .12, dsq: -.12, lean: .24 }]] }; },
+    },
     // ---- 素手：ビッグおなか（体が3倍にふくらんで、おなかから倒れこむ） ----
     belly: {
       mark: S => [1, S.w], front: S => S.z,
@@ -293,7 +342,7 @@ window.SpecialKit = function (K) {
   const charging = f => f.state === 'special' && f.st < f.SP.ch && !!f.SP.ch, firing = f => f.state === 'special' && f.st >= (f.SP.ch || 0);
   function hurt(f, dmg, big) { f.chD = (f.chD || 0) + dmg; if (!big && f.chD < HOLD - 1e-6) return false; f.chD = HOLD; stop(f, true); f.gauge = Math.min(GAUGE.stock, f.gauge + GAUGE.special - GAUGE.skill); return true; }
   // カメラ：かまえは少し寄る・発動で少し引く（倍）。大きくなる技はその分はなれる
-  function camK(f) { if (f.state !== 'special' || !f.SP.ch) return 1; const S = f.SP, g = f.grow || 1; return (f.st < S.ch - .3 ? .88 : 1.22) * (1 + (g - 1) * .55); }
+  function camK(f) { if (f.state !== 'special' || !f.SP.ch) return 1; const S = f.SP, g = f.grow || 1; const c = KIND[S.kind].cam || 1; return (f.st < S.ch - .3 ? .88 * (1 + (c - 1) * clamp(f.st / S.ch, 0, 1)) : 1.22 * c) * (1 + (g - 1) * .55); }
   // 見下ろす角（足す分）：床の印と、のびていく技が、自分の体にかくれないように
   function camP(f) { return f.state !== 'special' || !f.SP.ch ? 0 : f.st < f.SP.ch - f.SP.fix ? .06 : .24; }
 
@@ -359,7 +408,7 @@ window.SpecialKit = function (K) {
   // 1本ぶんのキー：fr は [時刻, 値]（書いていない値はそのまま）。終わりは base（構え）へもどす
   const KEYC = {}, BD = { spin: 0, lean: 0, dsq: 0, hop: 0, push: 0, cx: 0, hx: 0, cz: 0, hz: 0, fz0: 0, fz1: 0, fx: 0 };
   function keysOf(f) {
-    const S = f.SP, q = KIND[S.kind], set = f.p.two ? (f.wt === 'snipe' ? 'snipe' : 'two') : f.p.dual ? 'dual' : f.p.glove ? 'glove' : f.wt === 'gun' ? 'gun' : 'keys', key = S.kind + set; if (KEYC[key]) return KEYC[key];
+    const S = f.SP, q = KIND[S.kind], set = q[f.wt] ? f.wt : f.p.two ? (f.wt === 'snipe' ? 'snipe' : 'two') : f.p.dual ? 'dual' : f.p.glove ? 'glove' : f.wt === 'gun' ? 'gun' : 'keys', key = S.kind + set; if (KEYC[key]) return KEYC[key];
     const fn = q[set] || (f.p.two ? q.two : q.keys) || q.keys, R = fn ? fn(S.ch, S) : { base: {}, fr: [] }, O = {}, end = Object.assign({}, BD, { ext: 1, bext: 1, wr: 0, bwr: 0, lx: 0, ly: 0, lz: 0, ax: -.5, ay: 0, az: 0, roll: 0, gb: 0 }, R.base);
     for (const [t, o] of R.fr) for (const c in o) (O[c] || (O[c] = [[0, null]])).push([t, o[c]]); for (const c in O) { const l = O[c][O[c].length - 1]; O[c].push([Math.min(S.dur - .22, Math.max(l[0], S.dur - .3)), l[1]], [S.dur, end[c]]); O[c] = O[c].filter((a, i, L) => !i || a[0] > L[i - 1][0] + 1e-6); } return (KEYC[key] = O);
   }
@@ -367,5 +416,7 @@ window.SpecialKit = function (K) {
   const shiver = f => { const S = f.SP; return f.st < S.ch ? Math.sin(f.st * 62) * .012 * (1 + Math.floor(f.st / S.ch * 3)) : 0; };
   const growOf = f => { const q = f.state === 'special' && KIND[f.SP.kind]; return q && q.grow ? q.grow(f.st, f.SP.ch, f.SP) : 1; };
 
-  return { KIND, techs, start, own, remote, onNet, stop, look, hurt, charging, firing, camK, camP, tick, clear, keysOf, shiver, growOf, moonAt, rockAt, auraOff, wave, skillFx, spreadFx, trapFx, jetFx, escape, bigSword, grow, blade, ball, hit, inLine, inDisc, local, HOLD, get live() { return techs.length; } };
+  // ハンマーの頭の大きさ（必殺技の間）
+  const headOf = f => { const q = KIND[f.SP.kind]; return q.head ? q.head(f.st, f.SP.ch, f.SP) : 1; };
+  return { headOf, KIND, techs, start, own, remote, onNet, stop, look, hurt, charging, firing, camK, camP, tick, clear, keysOf, shiver, growOf, moonAt, rockAt, auraOff, wave, skillFx, spreadFx, trapFx, jetFx, escape, bigSword, grow, blade, ball, hit, inLine, inDisc, local, HOLD, get live() { return techs.length; } };
 };

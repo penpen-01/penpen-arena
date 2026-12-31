@@ -40,6 +40,8 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/game.js` | ゲームの本体（データ・模型・戦闘・CPU・入力・画面・通信） |
 | `js/weapons.js` | 武器のレシピ（材質と `kit`）と組み立て（`build`）。`WeaponKit(...)`。前の形のひな形も残っている（作者の OK が出たら消す） |
 | `js/weapons2.js` | **作り直した武器の形**（`WeaponKit2`。装備の部品の道具 `GK.tools` を使う）。15本とも ここで作る（レシピの `kit` が作り方の名前。1本＝1つの関数）。材質は1つ（点ごとの色 `tcol`・影の色とつや `tsh`）で、手1つを3回で描く |
+| `js/weapons3.js` | **新しい種類の武器の形**（`WeaponKit3`。2026-12-31。槍・ハンマー…）と、技で使う小物 `props`（積み木）。道具は `weapons2.js` の物。`head` を返すと頭だけ別の組になる（ハンマー） |
+| `js/arms.js` | **新しい種類の武器の技**（2026-12-31）：技の表 `ARMS_MOVES`（`MOVES` に合流）・`ArmsKit` → `game.js` の `ARMS`：構えとキー `two`・`anims`、技の音と見た目 `fx`、軌跡 `trail`、飛ぶスキル `shoot`（槍投げ・積み木）、弾をはじく・打ち返す `parry`、CPU の使い方 `ai` |
 | `js/gear.js` | 頭と体の装備の部品キットとレシピ・布の道具 `Cloth`。`GearKit(...)`。仕様は `docs/gear.md` |
 | `js/gear2.js` | 2回目の装備15種の形（`GearKit2`。`gear.js` の表に合流する。`gear.js` より先に読む） |
 | `js/gimmick.js` | **装備の効果**（`GimKit` → `game.js` の `GIM`）。体＝動きが変わる能力（表 `BK`）か ふつうの強化（`N.body`）、頭＝数字の強化（`N.head`）。数字は `GIM.N`＝工房の `gim`、画面の文字は `GIM.text`。仕様は `docs/gear.md`「装備の効果」 |
@@ -119,6 +121,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 - **いらないテストは動かさない**。変えた所に関係するものだけ：
   - 技・モーション・武器の形 → `motion`（形を変えたら `"play.js q"` で重さも）。`MVLIST` に足したら `net` も
   - 武器の形の作り直し → ちらつき `flick.js`（0件が合格）・前と新しい形を並べるシート `wcmp.js`（前の形は `5f96aa6`）・全部を並べる `wall.js`・`weight.js`・`thumbs.js`・`edge.js`。**工房は今 使っていないので `kobo.js` は回さなくてよい**（2026-12-27 作者「いったん無視してもいい」。`js/admin.js` を変えたときだけ）
+  - 新しい種類の武器（`js/arms.js`・`js/weapons3.js`）→ `arms.js`（約5秒）・`"special.js <武器>"`。動きは `mseq.js` のコマ送り（うしろと横）で必ず見る
   - 必殺技・スキル（`js/specials.js`・`js/techfx.js`・`SPECIALS`・`SKILLS`）→ `special.js`（約10秒）・`netsp.js`・`"power.js"`。見た目は `tech.js` のシート、重さは `spw.js`
   - サブ武器 → `sub.js`。ロケラン・宝箱・4つ目のマス → `rocket.js`。グローブ → `glove.js`
   - 頭と体の装備（`js/gear.js`）→ `"gear.js <id>"`（お手本の絵と並べるシートは `gset.js`、監修のシートは `gshot.js`、地形の動きの途中は `gterr.js`、試合の動画は `gvid.js`。重なりと見た目は数字で見ない。決まりは `docs/gear.md` の「テスト」）

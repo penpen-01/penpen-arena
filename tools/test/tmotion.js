@@ -129,7 +129,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   ok(same(r0, r1), '滑ったあとの形は滑る前と同じ（片手剣）' + (same(r0, r1) ? '' : ' ' + JSON.stringify(r0) + ' → ' + JSON.stringify(r1)));
 
   // ---- 武器の種類ごと：しまう・もどる・形が元どおり ----
-  for (const id of ['heavy_blade', 'twin_fang', 'blue_blaster', 'blue_sniper', 'iron_knuckle', 'crown_bazooka', 'none']) {
+  for (const id of ['heavy_blade', 'twin_fang', 'blue_blaster', 'blue_sniper', 'iron_knuckle', 'crown_bazooka', 'iron_spear', 'none']) {
     await ev(id => { PenGame.player.setWeapon(id, true); __at(); __go(90); }, id);
     const a = await rest();
     n = await toSlope();

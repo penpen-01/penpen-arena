@@ -223,6 +223,8 @@ void main() { vC = aC; vec3 p = position;
     const T = TULIP.map(([x, y]) => [x, y - .38]), M = T.concat(T.slice(1, -1).reverse().map(([x, y]) => [-x, y])).map(([x, y]) => [x * 2.6, y * 2.6]); S(M, null, .72);
     return join(L);
   };
+  // ペンペンマークだけの面（床に置く。半径 1 の丸いっぱいの大きさ・+z が先。まん中ほど uv.y が大きい）
+  const tulipF = () => { const T = TULIP.map(([x, y]) => [x, y]), M = T.concat(T.slice(1, -1).reverse().map(([x, y]) => [-x, y])), ys = M.map(p => p[1]), y0 = (Math.max(...ys) + Math.min(...ys)) / 2, k = 1 / Math.max(...M.map(p => Math.hypot(p[0], p[1] - y0))), g = new THREE.ShapeGeometry(new THREE.Shape(M.map(([x, y]) => new THREE.Vector2(x * k, (y - y0) * k)))); g.rotateX(PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0, .5); return g; };
   // 炎のしずく（長さ1・+z が先。うしろが丸い）。武器を包む光に使う
   const drop1 = () => { const N = 14, H = 12, v = [], ix = []; for (let j = 0; j <= H; j++) for (let i = 0; i <= N; i++) { const z = j / H, a = i / N * PI * 2, r = Math.sqrt(Math.max(0, Math.sin(PI * Math.pow(z, .6)))) * (1 - z * .45); v.push([Math.sin(a) * r, Math.cos(a) * r, z, i / N, z]); if (i && j) { const p = (j - 1) * (N + 1) + i, q = j * (N + 1) + i; ix.push(p - 1, p, q - 1, p, q, q - 1); } } return build(v, ix); };
 
@@ -298,6 +300,6 @@ void main() { vC = aC; vec3 p = position;
     }
   }
 
-  const API = { THREE, PAL, spike, pal, hex, mat, free, drop, ink, mesh, act, tick, clear, PT, dot, shards, gather, dust, G, geo, build, join, crescent, iceMoon, wake, sword, crown, tube, funnel, ringG, wall, rock, crystal, crack, crackR, bolt, emblem, drop1, mark, shock, pillar, burst, ray, zap, crackLine, crackRound, debris, ribAdd, live, ribs, mix, sat, pop, seed, K };
+  const API = { THREE, PAL, spike, pal, hex, mat, free, drop, ink, mesh, act, tick, clear, PT, dot, shards, gather, dust, G, geo, build, join, crescent, iceMoon, wake, sword, crown, tube, funnel, ringG, wall, rock, crystal, crack, crackR, bolt, emblem, tulipF, drop1, mark, shock, pillar, burst, ray, zap, crackLine, crackRound, debris, ribAdd, live, ribs, mix, sat, pop, seed, K };
   return API;
 };

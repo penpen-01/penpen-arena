@@ -130,7 +130,7 @@ const SP = __dirname + '/out', SHOT = process.env.SHOT !== '0';
   }
 
   // ---- 武器の種類ごと：しまう・もどる・形が元どおり ----
-  for (const id of ['heavy_blade', 'twin_fang', 'blue_blaster', 'blue_sniper', 'iron_knuckle', 'crown_bazooka', 'none']) {
+  for (const id of ['heavy_blade', 'twin_fang', 'blue_blaster', 'blue_sniper', 'iron_knuckle', 'crown_bazooka', 'iron_spear', 'none']) {
     await ev(id => { PenGame.player.setWeapon(id, true); __at(0); __go(90); }, id);
     const a = await rest();
     n = await ev(() => __toLedge(0));
