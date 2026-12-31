@@ -25,12 +25,13 @@ function bed() {
     if (G.cine.active) document.querySelector('#cine-skip').click();
     const e = G.boss.enemy;
     if (stopAt===4) return e;
-    e.damage(1000,G.player);
+    e.data.mad = true; e.damage(1000,G.player);
     __bedWait(() => !__bedPart('bed-wall').visible);
   };
 }
 module.exports = bed;
 
+const run = n => !['base','orders'].some(k => process.argv.includes(k)) || process.argv.includes(n);   // argv：base（形・波・技）・orders（戦い方4通り×5つの種）・views（三面図だけ）。なしなら全部
 if (require.main===module) room(async (page,ok) => {
   const save = (name,url) => fs.writeFileSync(__dirname+'/out/solo-bed-'+name+'.png',Buffer.from(url.split(',')[1],'base64'));
   await page.evaluate(bed);
@@ -112,6 +113,7 @@ if (require.main===module) room(async (page,ok) => {
   });
   save('compare',compare);
   if (process.argv.includes('views')) return;
+  if (run('base')) {
   // 1コマ送りでは映画の時計が進まないため、ここだけ本物の再生でカメラも確認する。
   const start = await page.evaluate(() => {
     __fightBed(3080,'intro',-5);
@@ -233,7 +235,7 @@ if (require.main===module) room(async (page,ok) => {
         }
       }
     }
-    e.damage(1000,P); __tickBed(105);
+    e.data.mad = true; e.damage(1000,P); __tickBed(105);
     const text = G.solo.top;
     p.set(76.5,10,3.5); P.vy = 0; P.ground = true;
     __tickBed(42,{move:{x:1,z:0}});
@@ -245,6 +247,7 @@ if (require.main===module) room(async (page,ok) => {
   ok(bounds.before===4 && !bounds.escapes.length && !bounds.after && bounds.text==='ホッチキスじゅうを たおした！' &&
     bounds.bounce && bounds.done,'四辺・すみから出られない。倒した後は跳ね台に乗れて再戦なし',bounds);
 
+  }
   await page.evaluate(() => {
     const G = PenGame, E = G.enemy, {tell,shot} = E;
     window.__tells = []; window.__shots = [];
@@ -262,7 +265,7 @@ if (require.main===module) room(async (page,ok) => {
       const e = __fightBed(), d = e.data;
       __tells.length = __shots.length = 0;
       __place(e,x,z,yaw,move==='tail' ? -2.6 : move==='staple' ? 9 : 4.3);
-      if (move==='triple') e.damage(350,G.player);
+      if (move==='triple') { d.mad = true; e.damage(350,G.player); }
       d.hopped = true; d.repeat = 2; d.last = move==='staple' ? 'rush' : 'staple';
       if (move==='tail') G.player.yaw = yaw;
       d.t = 0;
@@ -271,6 +274,7 @@ if (require.main===module) room(async (page,ok) => {
       return e;
     };
   });
+  if (run('base')) {
   for (const [move,tell,dmg] of [['rush',48,18],['staple',42,7],['tail',36,10],['triple',48,18]]) {
     const result = await page.evaluate(({move,tell}) => ['hit','guard','dodge'].map(action => {
       const e = __attack(move), P = PenGame.player, d = e.data;
@@ -290,6 +294,15 @@ if (require.main===module) room(async (page,ok) => {
       result[0].hp===100-dmg && result[1].hp===100 && result[1].sta<100 && result[2].hp===100 && result[2].inv,
       move+' 予告・命中・ガード・回避',result);
   }
+
+  const angry = await page.evaluate(() => ['stand','away','jump'].map(action => {
+    const G = PenGame, e = __fightBed(), P = G.player, d = e.data; __tells.length = __shots.length = 0; __place(e,69,-3,0,5);
+    e.damage(1000,P); const o = { action, half:e.hp }; __tickBed(2); o.mad = d.phase; const h = e.hp; e.damage(50,P); o.guard = h-e.hp; __bedWait(() => d.phase==='walk');
+    d.hopped = true; d.repeat = 2; d.last = 'rush'; let i = 0; for (; i<900 && !(d.move==='pounce' && d.phase==='tell'); i++) { P.hp = 100; P.iT = 1; if (d.phase==='walk') { d.last = 'rush'; d.repeat = 0; } __tickBed(1); }
+    P.iT = 0; P.hp = 100; __shots.length = 0; o.ring = __bedPart('stapler-pounce').visible; const at = __bedPart('stapler-pounce').position; o.near = +Math.hypot(at.x-P.pos.x,at.z-P.pos.z).toFixed(1); let top = 0;
+    for (i=0; i<200 && d.phase==='tell'; i++) { __tickBed(1,{ move:{ x:action==='away' ? 1 : 0,z:0 },jump:action==='jump' && i===46 }); top = Math.max(top,e.pos.y-10); }
+    o.t = i; o.top = +top.toFixed(1); o.n = __shots.length; o.hp = P.hp; o.land = d.phase; o.y = +(e.pos.y-10).toFixed(2); return o; }));
+  ok(angry.every(o => o.half===350 && o.mad==='mad' && !o.guard && o.ring && o.near<.6 && o.t===63 && o.top>3.4 && o.n===6 && o.land==='rest' && !o.y) && angry[0].hp===88 && angry[1].hp===100 && angry[2].hp===100,'半分で怒る（その間は効かない）・とびかかり：1秒の予告・12ダメージ・歩く・ジャンプでよけられる・芯が6本',angry);
 
   const wall = await page.evaluate(() => [[69,11,0],[69,-5,Math.PI],[70,3,Math.PI/2],[68,3,-Math.PI/2]].map(([x,z,a]) => {
     const e = __attack('rush',x,z,a), P = PenGame.player, d = e.data;
@@ -341,6 +354,8 @@ if (require.main===module) room(async (page,ok) => {
     d===7 && Math.abs(s-13)<.01 && Math.abs(a-(i-1)*16)<.01 && m==='staple') && volley.n===6 &&
     volley.yaw<-.2 && Math.abs(volley.gap-1.2)<.01 && volley.rest==='rest','芯の間を抜ける・向き直して2射目',volley);
 
+  }
+  if (run('orders')) {
   // 戦い方を変えて40秒ずつ。はりついて追いかける人の前で何もしなくなる・同じ順番をくり返す、を見のがさない。
   const orders = await page.evaluate(() => {
     const G = PenGame, out = {};
@@ -376,6 +391,8 @@ if (require.main===module) room(async (page,ok) => {
   ok(Object.values(orders).every(o => o.idle<6 && !o.bad && o.least>=7 && o.kinds>=4 && !o.three) && orders.close.hops>0,
     '立つ・はりつく・中くらい・遠くの4通り×5つの種。攻撃が止まらない（6秒まで）・3回続けない・順番が固まらない・跳びのいても戦う場所の中',orders);
 
+  }
+  if (!run('base')) return;
   const deaths = await page.evaluate(() => ['skip','walk','hop','tell','charge','stuck','shot'].map(at => {
     const G = PenGame;
     const e = at==='skip' || at==='walk' || at==='hop' ? __fightBed() : __attack(at==='shot' ? 'staple' : at==='stuck' ? 'triple' : 'rush');
@@ -395,7 +412,7 @@ if (require.main===module) room(async (page,ok) => {
     if (at==='shot') __bedWait(() => __dbg.foeShots.some(s => s.e===e));
     // 目は上あごに付いたまま。ばらけた各部品の頂点で、布団から浮く・埋まるの両方を測る。
     const vertex = new G.THREE.Vector3();
-    e.damage(1000,G.player);
+    e.data.mad = true; e.damage(1000,G.player);
     const clear = !__bedPart('stapler-marks').visible && !__dbg.foeShots.some(s => s.e===e);
     __tickBed(56);
     const fallen = [];

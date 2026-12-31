@@ -8190,7 +8190,7 @@ const PenGame = {
     get active() { return CINE.on; }, get left() { return CINE.on ? CINE.q.reduce((a, s) => a + s.t, CINE.cur ? Math.max(0, CINE.cur.t - CINE.t) : 0) : 0; },
   },
   // ボスの体力の棒（画面の上に名前と体力。1人用の回の中だけ。v5）：show(e, o) 出す・hide() 消す・enemy 出しているボス（なければ null）
-  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), open: on => { if (BOSS.e && !BOSS.e.meter) bossEl.classList.toggle('open', !!on); }, get enemy() { return BOSS.e && !BOSS.e.meter ? BOSS.e : null; } },
+  boss: { show: soloOnly((e, o) => bossShow(e, o), 'ボスの体力の棒を出せません'), hide: () => bossHide(), open: (on, text = '2ばい！') => { if (BOSS.e && !BOSS.e.meter) { bossEl.classList.toggle('open', !!on); if (on) bossEl.dataset.x = text; } }, get enemy() { return BOSS.e && !BOSS.e.meter ? BOSS.e : null; } },
   // ゲージ（残り時間など。ボスの棒と同じ場所。1人用の回の中だけ。v12）：show({ name, get() 0〜1, text() 横の文字, warn 赤くなる割合 })・hide()
   meter: { show: soloOnly(o => meterShow(o), 'ゲージを出せません'), hide: () => meterHide() },
   // レーダーヘルメットがさがす物（鍵・宝箱など。v7）：add(mesh か {x, y, z})・remove(物)・clear()。visible が false の間はさがさない。root の子で名前が key で終わる物は、足さなくてもさがす

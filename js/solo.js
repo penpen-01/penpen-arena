@@ -214,7 +214,9 @@
         rush:{ tell:.8, len:9, speed:12, width:2.4, dmg:18, kb:8, rest:1, stuck:2.5 },
         staple:{ tell:.7, spread:16, dmg:7, speed:13, life:1.6, gap:.5, rest:.8 },
         tail:{ flank:1.5, tell:.6, arc:200, r:3.4, dmg:10, kb:7.5, rest:.9 },
-        triple:{ again:.5, stuck:3 }, hop:{ len:4.4, t:.45, up:4.9, wait:.8 }, shake:.4, intro:3.3, down:1.5 },
+        triple:{ again:.5, stuck:3 }, hop:{ len:4.4, t:.45, up:4.9, wait:.8 }, shake:.4, intro:3.3, down:1.5,
+        // 体力が半分で おこる（mad 秒。その間は効かない）。そのあと とびかかりがふえる：tell のうち air がジャンプ・n 着地で飛びちる芯
+        mad:1.3, pounce:{ tell:1.05, air:.5, up:3.6, r:3, dmg:12, kb:7, rest:1.2, n:6, speed:8.5, life:1, shot:6 } },
       lift:{ x:58.2, z:16, size:3, rail:1.1, low:.12, high:11, wait:2, speed:2.5 },
       pad:{ x:80, z:3.5, r:1.5, thick:.39, bounce:16 },
       shelf:{ x:86.5, z:3.5, d:13, h:14, thick:.5, chest:{ x:87.7, z:.5, yaw:Math.PI, p:1, min:1 } },
@@ -4436,7 +4438,7 @@
   // 予告は部屋の座標。壁までの長さ、芯の向き、しっぽの扇は当たりと同じ数字から出す。
   function beastAttacks(G,model,rand) {
     const T = G.THREE, { V3,toonMat,clamp,ease } = G.util;
-    const { beast:b,nest:c,h } = MAP.bed, { rush,staple,tail,hop } = b;
+    const { beast:b,nest:c,h } = MAP.bed, { rush,staple,tail,hop,pounce } = b;
     const marks = new T.Group();
     marks.name = 'stapler-marks'; marks.visible = false; G.solo.root.add(marks);
     const red = new T.MeshBasicMaterial({color:0xff1829,transparent:true,opacity:.69,depthWrite:false});
@@ -4457,8 +4459,15 @@
       m.visible = false;
       return m;
     });
-    const shots = [], from = V3(), dir = V3();
+    const shots = [], from = V3(), dir = V3(), takeoff = V3(), spot = V3();
+    const ring = discMark(G,'stapler-pounce'), stars = dizzyStars(G,G.solo.root,0,.95); let hint = false, open2 = false;
+    // 正面が2倍の間：体力の棒と、頭の星で知らせる
+    function weak(on, e) {
+      if (on===open2) return; open2 = on; stars.visible = on; G.boss.open(on);
+      if (on) { G.fx.slow(.4,.2); if (!hint) { hint = true; G.fx.toast('キバが ささった！ まえから たたこう！ 2ばい'); } }
+    }
     function cancel() {
+      ring.hide(); weak(false);
       marks.visible = model.flash.visible = false;
       for (const s of shots) s.end();
       shots.length = 0;
@@ -4477,12 +4486,13 @@
       e.state = name==='tell' || name==='charge' ? 'attack' : 'idle';
     }
     function tell(e,again=false) {
-      const d = e.data, shot = d.move==='staple', sweep = d.move==='tail';
+      const d = e.data, shot = d.move==='staple', sweep = d.move==='tail', leapt = d.move==='pounce';
       if (!sweep) e.yaw = Math.atan2(G.player.pos.x-e.pos.x,G.player.pos.z-e.pos.z);
       d.fx = Math.sin(e.yaw); d.fz = Math.cos(e.yaw);
-      phase(e,'tell',sweep ? tail.tell : shot ? staple.tell : again ? b.triple.again : rush.tell);
+      phase(e,'tell',leapt ? pounce.tell : sweep ? tail.tell : shot ? staple.tell : again ? b.triple.again : rush.tell);
       marks.position.set(e.pos.x,h+.055,e.pos.z); marks.rotation.y = e.yaw;
-      marks.visible = true; fan.visible = sweep; lane.visible = !shot && !sweep;
+      marks.visible = true; fan.visible = sweep; lane.visible = !shot && !sweep && !leapt;
+      if (leapt) { const p = G.player.pos, q = e.r+.35; takeoff.copy(e.pos); spot.set(clamp(p.x,c.west+q,c.east-q),h,clamp(p.z,c.north+q,c.south-q)); ring.aim(spot.x,h,spot.z,pounce.r,.01); e.solid = false; }
       if (lane.visible) lane.scale.set(rush.width,1,Math.max(.1,Math.min(rush.len,distance(e.pos,e.yaw,e.r))));
       model.flash.visible = shot;
       if (shot) from.set(d.fx*1.15,2.52,d.fz*1.15).add(e.pos);
@@ -4504,6 +4514,23 @@
       G.fx.sfx('guard',e);
       if (d.index++===0) phase(e,'gap',staple.gap);
       else phase(e,'rest',staple.rest);
+    }
+    // とびかかって着地：まわりに当たり、芯が床ぞいに飛びちる（跳ぶ・すき間・ガード）
+    function pounceLand(e) {
+      ring.hide(); e.fly = false; e.pos.y = h; e.solid = true; shots.length = 0;
+      G.enemy.area({ x:e.pos.x,y:h,z:e.pos.z },pounce.r,{ from:e,dmg:pounce.dmg,kb:pounce.kb });
+      G.fx.sfx('slam',e); G.fx.shake(.24); G.fx.puff(e.pos,0x77b2ac,12);
+      for (let i=0; i<pounce.n; i++) {
+        const a = e.yaw+(i+.5)*2*PI/pounce.n, mesh = stock[i]; mesh.visible = true;
+        from.set(Math.sin(a)*1.4,.75,Math.cos(a)*1.4).add(e.pos); dir.set(Math.sin(a),0,Math.cos(a));
+        shots.push(G.enemy.shot(e,{ from,dir,mesh,r:.21,spd:pounce.speed,life:pounce.life,dmg:pounce.shot }));
+      }
+      phase(e,'rest',pounce.rest);
+    }
+    function onHit(hit, e) {
+      const d = e.data; if (d.phase==='mad') return false;
+      if (hit.player && hit.front && d.phase==='stuck') hit.dmg *= 2;
+      if (!d.mad) { if (d.turn) return false; if (e.hp-hit.dmg<=b.hp/2) { hit.dmg = Math.max(.01,e.hp-b.hp/2); d.turn = true; } }   // 半分で1回おこる。1発でとばせない
     }
     function finishRush(e,wall) {
       const d = e.data;
@@ -4534,7 +4561,7 @@
     }
     function choose(e,dt) {
       const d = e.data, p = G.player.pos, dx = p.x-e.pos.x, dz = p.z-e.pos.z, dist = Math.hypot(dx,dz);
-      const half = e.hp<=b.hp/2, behind = d.flank>0;
+      const half = d.mad, behind = d.flank>0;
       const angle = behind ? PI : e.face(p.x,p.z,b.turn,dt);
       // 3連も突進の仲間。同じ技は続けて2回まで。
       const allow = move => d.last!==move || d.repeat<2;
@@ -4547,6 +4574,7 @@
         else if (angle<.18) {
           if (dist>(d.hopped ? 1.2 : 3) && allow('rush')) put('rush');
           if (dist>(d.hopped ? 2 : 5) && allow('staple')) put('staple');
+          if (d.mad && allow('pounce')) put('pounce');
         }
         d.stall = pool.length || (behind && allow('tail')) ? 0 : (d.stall || 0)+dt;
         if (d.stall>=hop.wait || (pool.length && dist<=5 && !d.hopped)) put('hop');
@@ -4581,7 +4609,11 @@
     function update(dt,e) {
       const d = e.data, p = G.player.pos, dx = p.x-e.pos.x, dz = p.z-e.pos.z;
       e.vel.set(0,0,0);
-      if (!G.player.alive || e.busy) { cancel(); return; }
+      if (!G.player.alive || e.busy) { cancel(); e.fly = false; return; }
+      if (d.turn && !d.mad && e.ground && d.phase!=='charge' && d.phase!=='hop') {
+        cancel(); d.mad = true; e.solid = true; phase(e,'mad',b.mad); G.fx.sfx('special',e); G.fx.shake(.24); G.fx.slow(.4,.25); G.fx.toast('ホッチキスじゅうが おこった！ とびかかって くるぞ！');
+      }
+      weak(d.phase==='stuck',e); if (open2) { stars.position.set(e.pos.x,e.pos.y+4.15,e.pos.z); stars.rotation.y += dt*3.6; }
       d.t -= dt;
       const dist = Math.hypot(dx,dz);
       d.flank = dist<=tail.r+.45 && dx*Math.sin(e.yaw)+dz*Math.cos(e.yaw)<=dist*Math.cos(PI-arc/2) ? d.flank+dt : 0;
@@ -4592,6 +4624,7 @@
           e.yaw += PI; G.enemy.strike(e,tail); e.yaw -= PI;
           phase(e,'rest',tail.rest);
         } else if (d.move==='staple') fire(e);
+        else if (d.move==='pounce') pounceLand(e);
         else {
           phase(e,'charge',rush.len/rush.speed);
           e.solid = false;
@@ -4616,7 +4649,7 @@
         e.solid = true;
         if (d.phase==='shake' && d.move==='triple' && d.index<2) {
           d.index++; tell(e,true);
-        } else phase(e,'walk',e.hp<=b.hp/2 ? b.fast : b.wait);
+        } else phase(e,'walk',d.mad ? b.fast : b.wait);
       }
       let open=.48, low=0, raise=0, sweep=0, shake=0;
       const k = ease(clamp(1-d.t/d.duration,0,1));
@@ -4629,19 +4662,24 @@
         G.enemy.strike(e,pass);
         low = 1; open = .82-.72*clamp(1-d.t/.09,0,1);
       } else if (d.phase==='tell') {
-        if (d.move==='tail') raise = k;
+        if (d.move==='pounce') {   // しゃがんで、大きく跳ぶ
+          const q = clamp((pounce.tell-d.t-(pounce.tell-pounce.air))/pounce.air,0,1), u = ease(q); ring.aim(spot.x,h,spot.z,pounce.r,1-d.t/d.duration);
+          low = q>0 ? 0 : Math.min(1,k*2.4); open = q>0 ? .3+.6*q : .4; e.fly = q>0 && d.t>1e-6;
+          if (q>0) { e.vy = 0; e.pos.x = takeoff.x+(spot.x-takeoff.x)*u; e.pos.z = takeoff.z+(spot.z-takeoff.z)*u; e.pos.y = h+4*q*(1-q)*pounce.up; }
+        } else if (d.move==='tail') raise = k;
         else if (d.move==='staple') model.flash.scale.setScalar(.25+k);
         else { low = k; open += .33*k; }
       } else if (d.phase==='stuck') {
         low = 1; open = .76;
       } else if (d.phase==='shake') shake = 1-k;
+      else if (d.phase==='mad') { shake = 1; open = .95; raise = .5*Math.sin(PI*k); }
       else if (d.phase==='gap' || d.phase==='rest') {
         if (d.move==='tail') sweep = Math.sin(PI*Math.min(1,k*2)*2);
         else open = .09+.4*Math.min(1,k*3);
       }
       model.pose(G.clock,e,open,low,+(d.phase==='stuck'),raise,sweep,shake);
     }
-    return { update,cancel };
+    return { update,cancel,onHit };
   }
 
   // 部品ごとに、倒された瞬間の姿勢から床に寝る姿勢へ。回し終えた形の一番低い点で止める。
@@ -4694,7 +4732,7 @@
         r:b.r,h:b.h,hp:b.hp,weight:b.weight,armor:true,pose:false,bar:false,
         data:{ phase:'walk',t:b.wait,duration:b.wait,flank:0,triple:true,side:rand()<.5 ? 1 : -1 },
         update:attack.update,
-        onHit(hit) { if (hit.player && hit.front && e.data.phase==='stuck') hit.dmg *= 2; },
+        onHit:attack.onHit,
         onDie() {
           attack.cancel();
           downAt = G.clock;
@@ -6073,7 +6111,13 @@
   // level 台の高さ・inside(p,m) 台の上か・boss() 番人・mobs() 手下・muster() 並べなおす・fight() 戦いの間 毎コマ（まだ終わらせないなら true）・
   // reward(秒) かぎへの道を開く（終わったら true）・say { come, boss, rest, open, after } ことば
   function guardPost(G, { level:H, inside, reset, boss, mobs, muster, fight, reward, say }) {
-    let phase = 'away', since = 0, off = 0, now = 0, met = false;
+    let phase = 'away', since = 0, off = 0, now = 0, met = false, shown = false;
+    // 画面の上に番人の体力の棒。目を回している間は「1.5ばい！」（2026-12-31）
+    function bar(on) {
+      const e = boss(); on = on && !!e && e.alive;
+      if (on!==shown) { shown = on; if (on) G.boss.show(e,{ sub:say.sub,marks:[.5] }); else if (!e || G.boss.enemy===e && e.alive) G.boss.hide(); }
+      if (shown) G.boss.open(/^(dizzy|daze|stick)$/.test(e.data.act),'1.5ばい！');
+    }
     return {
       get phase() { return phase; },
       get open() { return phase==='open'; },
@@ -6094,7 +6138,8 @@
         }
         if (phase==='fight') {
           off = on ? 0 : off+dt;
-          if (off>reset) { muster(); phase = 'wait'; return; }
+          if (off>reset) { bar(false); muster(); phase = 'wait'; return; }
+          bar(off<1.5);
           const busy = fight();
           for (const e of mobs()) if (e.alive && e.pos.y<H-1.5) e.damage(e.hp,G.player);
           if (boss().alive || busy || mobs().some(e => e.alive)) return on ? boss().alive ? say.boss : say.rest : undefined;
