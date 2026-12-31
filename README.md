@@ -136,6 +136,7 @@ Three.js（r128）で動きます。公開ページ：https://penpen-01.github.i
 - `js/cooler.js`：1人用のクーラーボックス（冷凍アイテム16この表・箱の画面・保存・効き目）
 - `js/shop.js`：1人用のショップ（めざましどけい・武器・装備をペソで買う。決まりは `docs/shop.md`）
 - `js/loot.js`：1人用で拾う物（ペソ・回復・宝箱の形と動き）
+- `js/stage.js`：対戦の舞台（おもちゃ箱ステージ。どれで戦うかは試合の前に選ぶ）
 - `js/solo.js`：1人用（ダンジョン）。子供部屋のマップ・敵・番人・大ボス。GPT（Codex）と Claude が作る。本体とは `js/game.js` の `window.PenGame`（1人用の接続口）だけでつながる。説明は `docs/solo.md`。GPT は `solo` の枝で作って PR を出す
 - `docs/design.md`：企画書 第2版（決まったこと・未定のこと・作る順番）
 - `AGENTS.md`：GPT（Codex）への決まり（さわってよいファイル・枝と PR・見た目の決まり〔色・材質・重さ・大きさ〕・テスト）

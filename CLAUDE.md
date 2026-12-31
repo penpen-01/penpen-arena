@@ -44,6 +44,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/motion.js` | **今ある武器のモーションの仕上げ**（`MotionKit` → `game.js` の `MO`。2026-12-31）：技のキーに体の骨のキーを重ねる `lay`（表 `B`。時刻・腕・剣の向きは変えない）・技をしていない時の体の動き `bend`（息・歩き・ため・ガード・のけぞり）・刃の跡 `trail`（表 `RIB`・こぶしは `FIST`）・素手の技 `nR`/`nL`/`nCs`/`nRa`・片手剣のスキル `swWave`。**技の時刻や腕を直すのは `game.js` の `ANIMS`、体の力の入り方を直すのはここ** |
 | `js/arms.js` | **新しい種類の武器の技**（2026-12-31）：技の表 `ARMS_MOVES`（`MOVES` に合流）・`ArmsKit` → `game.js` の `ARMS`：構えとキー `two`・`anims`、技の音と見た目 `fx`、軌跡 `trail`、飛ぶスキル `shoot`（槍投げ・積み木・魔法陣）、**杖の練る玉**（`f.orbT` 秒 → 段 `orbLv`。数字 `ORB`・`CIRC`・`WARP`。毎コマ `orbTick`・飛ばす `fireOrb`）、**パチンコの玉** `MB`（`shootMarble`・`marbleFly`・`bounce`）・自分を飛ばす `fling`・ビー玉ばらまき `SCT`、弾をはじく・打ち返す `parry` |
 | `js/cpu.js` | **CPU の頭**（`CpuKit` → `game.js` の `AI`。2026-12-31）：強さ4段階の表 `LV`（席ごと。`save.cpu.lv`・`cpuLv`・Fighter の `lv`）・間合い `move`・攻め `offence`/`chain`/`ranged`・守り `defend`（反応は相手の技1回につき1回 `once`）。体力・威力は変えない |
+| `js/stage.js` | **対戦の舞台**（`StageKit` → `game.js` の `STK`・`STG`。2026-12-31）：表 `LIST`（0 つくえの上＝今までの `buildWorld`・1 おもちゃ箱。**末尾に足すだけ**。通信で番号を送る）。舞台の形・当たり・宝箱の場所・表彰の場所・CPU が登る道 `up`。えらぶ所は `stgBtn`・`stgBox`・`save.cpu.stg`、入れかえは `STG.use`（ホームと1人用では必ず 0 にもどす）、回る台は `STG.tick`（角度は試合の始めからの秒だけで決める） |
 | `js/gear.js` | 頭と体の装備の部品キットとレシピ・布の道具 `Cloth`。`GearKit(...)`。仕様は `docs/gear.md` |
 | `js/gear2.js` | 2回目の装備15種の形（`GearKit2`。`gear.js` の表に合流する。`gear.js` より先に読む） |
 | `js/gimmick.js` | **装備の効果**（`GimKit` → `game.js` の `GIM`）。体＝動きが変わる能力（表 `BK`）か ふつうの強化（`N.body`）、頭＝数字の強化（`N.head`）。数字は `GIM.N`＝工房の `gim`、画面の文字は `GIM.text`。仕様は `docs/gear.md`「装備の効果」 |
@@ -127,6 +128,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 体の動きの仕上げ（`js/motion.js`）→ `motion`（刃の向き `edge.js` は必ず）・`tbone.js`・地形の動きの4つ・`"prac.js ph"`。見た目は `mseq.js` のコマ送り（うしろと横）。すべり・ほふく（`holdHead`・`p.ub`・`SLD.hd`・`CRW.hd`）→ `prone.js` のシート（装備つきも）・`tmotion.js`・`tcrawl.js`
   - 新しい種類の武器（`js/arms.js`・`js/weapons3.js`）→ `arms.js`（約5秒）・`"special.js <武器>"`。動きは `mseq.js` のコマ送り（うしろと横）で必ず見る
   - 必殺技・スキル（`js/specials.js`・`js/techfx.js`・`SPECIALS`・`SKILLS`）→ `special.js`（約10秒）・`netsp.js`・`"power.js"`。見た目は `tech.js` のシート、重さは `spw.js`
+  - 対戦の舞台（`js/stage.js`・`STG`）→ `stage.js`（約15秒）・`"stage.js flick"`（ちらつき0件）・`"stage.js cpu"`・`netstg.js`。見た目は `"stage.js shot"`・`"stage.js play"`・`"stage.js pick"`、重さは `"stage.js cost"`、小さな絵は `"stage.js ui"`
   - サブ武器 → `sub.js`。ロケラン・宝箱・4つ目のマス → `rocket.js`。グローブ → `glove.js`
   - 頭と体の装備（`js/gear.js`）→ `"gear.js <id>"`（お手本の絵と並べるシートは `gset.js`、監修のシートは `gshot.js`、地形の動きの途中は `gterr.js`、試合の動画は `gvid.js`。重なりと見た目は数字で見ない。決まりは `docs/gear.md` の「テスト」）
   - 装備の特殊能力（`js/gimmick.js`・`GIM`）→ `gimmick.js`（約5秒。見た目のシートは `gimshot.js`、形とお手本を並べるのは `gset2.js`）。`Fighter.update`・`hurt`・`applyHit` の呼ぶ所を変えたら `motion`・`net` も

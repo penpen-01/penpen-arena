@@ -164,6 +164,10 @@ window.SfxKit = T => {
   S.step = (d, t) => { whoosh(d, t, { f: 2200, m: 3600, e: 1300, q: 1.3, dur: .11, vol: .9, at: .3 }); return .13; };
   S.throw = (d, t) => { whoosh(d, t, { f: 500, m: 2000, e: 800, q: 1.2, dur: .24, vol: 1 }); return .26; };
 
+  // 舞台「おもちゃ箱」：はね台のバネ・もっきんの坂（下から ド〜高いレ。木の板の「ポン」）
+  S.hane = (d, t) => { osc(d, t, { type: 'triangle', f: 150, f2: 520, dur: .2, vol: .5, a: .003 }); fm(d, t, { f: 210, f2: 640, ratio: .5, i: 3, i2: .4, dur: .26, vol: .22, a: .003 }); thump(d, t, 170, 60, .12, .6); return .28; };
+  [72, 74, 76, 77, 79, 81, 83, 84, 86].forEach((m, i) => { S['xylo' + i] = (d, t) => { const f = mtof(m); osc(d, t, { f, dur: .34, vol: .42, a: .001 }); osc(d, t, { f: f * 3.93, dur: .09, vol: .16, a: .001 }); osc(d, t, { f: f * 9.2, dur: .03, vol: .07, a: .001 }); noise(d, t, { f: 1700, q: 1.2, dur: .016, vol: .45, a: .001 }); return .36; }; });
+
   // 大きさ：tools/test/snd.js で測って、めあての大きさ（種類ごと）にそろえる倍率。書いてなければ 1
   const LV = {
     hitFire: 1.2, hitShock: 1.04, guard: 0.99, guardBreak: 0.57, bash: 0.84, charge: 1.27, chargeFull: 1.2, starFall: 0.87, slam: 0.64, hitIce: 1.02,
@@ -175,7 +179,7 @@ window.SfxKit = T => {
     he_fire: 0.69, he_ice: 1.24, he_thunder: 0.59, he_wind: 0.58, he_light: 1.14, he_dark: 0.65, kama1: 1.39, kama2: 1.07, kama3: 0.96, kamaBreak: 0.96,
     lockon: 1.59, spGo: 1.03, gunL: 0.78, gun_none: 1.1, gunH_none: 0.91, gunC_none: 0.61, gun_light: 1.19, gunH_light: 0.99, gunC_light: 0.61,
     gun_wind: 0.81, gunH_wind: 0.93, gunC_wind: 0.65, rack: 1.16, ballHit: 1.27, ballRoll: 1.71, ready: 0.76, waveGo: 0.65, fangX: 0.95, lanceGo: 0.61,
-    storm: 0.67, jetFist: 0.77, block: 0.7,
+    xylo0: 0.6, xylo1: 0.56, xylo2: 0.52, xylo3: 0.51, xylo4: 0.48, xylo5: 0.46, xylo6: 0.44, xylo7: 0.43, xylo8: 0.42, storm: 0.67, jetFist: 0.77, block: 0.7,
   };
   const done = new Map(); for (const k in S) { const f = S[k], g = LV[k] || LV[Object.keys(LV).find(n => S[n] === f)]; if (!g) continue; if (!done.has(f)) done.set(f, (d, t) => { const n = T.ctx().createGain(); n.gain.value = g; n.connect(d); return f(n, t); }); }
   for (const k in S) if (done.has(S[k])) S[k] = done.get(S[k]);   // 同じ音の別の名前も いっしょにそろえる

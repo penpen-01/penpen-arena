@@ -82,7 +82,7 @@ window.CpuKit = K => {
     ai.see = { x: t.pos.x, z: t.pos.z };
     inp.face = GIM.afloat(t) ? null : t;   // 浮き輪で泳ぐダイバー：追いかけては来るが、ロックははずれる（攻撃は進む向きへ出る）
     const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z, L = hyp(dx, dz), n = L > .01 ? { x: dx / L, z: dz / L } : { x: 0, z: 1 }, W = WT[f.wt], act = W.act, mel = melee(f);
-    const s = { x: -n.z * ai.strafe, z: n.x * ai.strafe }, q = { f, ai, lv, inp, dt, t, L, n, s, W, act, hostile, clock, stop, gap: open(t) };
+    const s = { x: -n.z * ai.strafe, z: n.x * ai.strafe }, q = { f, ai, lv, inp, dt, t, L, n, s, W, act, hostile, clock, stop, gap: open(t), mel };
     const go = (a, b, k = 1) => { let x = n.x * a + s.x * b, z = n.z * a + s.z * b; const m = hyp(x, z) || 1; if (m > 1) { x /= m; z /= m; } inp.move = { x: x * k * lv.walk, z: z * k * lv.walk }; }; q.go = go;
     if (ai.wait === undefined) ai.wait = rnd(.2, .8); if (f.state === 'idle' || f.state === 'guard') ai.wait -= dt;
 
@@ -97,16 +97,25 @@ window.CpuKit = K => {
     if (f.state === 'attack' || f.state === 'rush') { chain(q); return inp; }
     if (f.state === 'skill' || f.state === 'special') { go(mel ? .8 : -.4, .6); return inp; }
 
-    move(q);
+    if (!climb(q)) move(q);
     // 見切りのあと：うでがよければ、すぐ攻撃して斬り抜ける
     if (f.mkT > 0 && rate(12 * lv.aim, dt)) { start(q); return inp; }
     if (f.state === 'guard') { guard(q); return inp; }
     if (defend(q)) return inp;
-    if (f.state === 'idle') { if (f.wt === 'rocket') rocket(q); else if (offence(q)) ; items(q); }
+    if (f.state === 'idle' && !(q.up && (mel || L < 5))) { if (f.wt === 'rocket') rocket(q); else if (offence(q)) ; items(q); }
     // 進めない：跳ぶ・横へ
     if (hyp(inp.move.x, inp.move.z) > .3 && f.state === 'idle' && f.pos.distanceTo(ai.last) < dt * 1.5) { if ((ai.stuck += dt) > .3) { inp.jump = true; ai.stuck = 0; ai.strafe *= -1; } } else ai.stuck = 0;
-    if (t.pos.y > f.pos.y + .7 && f.ground && f.state === 'idle' && L < 7 && rate(2.2, dt)) inp.jump = true;   // 相手が上にいる：跳んで上がる
+    if (!q.up && t.pos.y > f.pos.y + .7 && f.ground && f.state === 'idle' && L < 7 && rate(2.2, dt)) inp.jump = true;   // 相手が上にいる：跳んで上がる
     ai.last.copy(f.pos); return inp;
+  }
+
+  // 高い所（舞台の表の up）にいる相手：上がる道のうち、近い所から順に通って登る。弱いCPUは坂だけ・普通は坂と積み木・強いCPUは はね台も使う
+  function climb(q) {
+    const { f, ai, lv, inp, t } = q, up = K.stage().up; if (!up) return false; const on = (o, u, m = 0) => o.pos.x > u.box[0] - m && o.pos.x < u.box[2] + m && o.pos.z > u.box[1] - m && o.pos.z < u.box[3] + m;
+    const u = up.find(u => t.pos.y > 1.9 && on(t, u, .3)); if (!u || (f.pos.y > 1.9 && on(f, u, .3)) || (q.mel === false && lv.near < 1 && q.L > 5)) { ai.way = null; return false; }
+    if (!ai.way || ai.way.u !== u || (ai.way.t += q.dt) > 6) { let b = null, bs = 1e9; u.ways.slice(0, lv.near === 0 ? 1 : lv.near < 1 ? 2 : 3).forEach((w, i) => { const s = hyp(f.pos.x - w[0][0], f.pos.z - w[0][1]) + (ai.way && ai.way.w === w ? 8 : 0) + (i ? 1 : 0); if (s < bs) { bs = s; b = w; } }); ai.way = { u, w: b, i: 0, t: 0 }; }
+    const y = ai.way, p = y.w[Math.min(y.i, y.w.length - 1)], dx = p[0] - f.pos.x, dz = p[1] - f.pos.z, d = hyp(dx, dz); if (d < .7 && f.ground) { if (y.i < y.w.length - 1) y.i++; y.t = 0; }
+    if (d > .05) inp.move = { x: dx / d * lv.walk, z: dz / d * lv.walk }; if (p[2] && f.ground && d < 2.2 && d > .5 && f.state === 'idle') inp.jump = true; if (d > 5 && f.sta > 40) inp.dash = true; q.up = true; return true;
   }
 
   // ===== 間合い =====

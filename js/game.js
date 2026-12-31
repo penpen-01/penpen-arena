@@ -757,7 +757,7 @@ const save = (() => {
   s.shop = window.PenShop.fix(s.shop, s.own, s.eq, (k, id) => k === 'weapon' && !!(WEAPONS[id] && WEAPONS[id].start));   // ショップ（消耗品・開店いわい・前に使った持ち物。js/shop.js）。買った武器と装備は own
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
-  s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1), lv: [0, 1, 2].map(i => Array.isArray(c.lv) && Number.isInteger(c.lv[i]) && c.lv[i] >= 0 && c.lv[i] < 4 ? c.lv[i] : 1) };
+  s.cpu = { stg: c.stg === 'r' || Number.isInteger(c.stg) ? c.stg : 0, rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1), lv: [0, 1, 2].map(i => Array.isArray(c.lv) && Number.isInteger(c.lv[i]) && c.lv[i] >= 0 && c.lv[i] < 4 ? c.lv[i] : 1) };
   return s;
 })();
 // ?prev=武器：工房の見た目のプレビュー（そうび画面をその武器で開く。保存はしない）
@@ -4615,9 +4615,12 @@ function explode(b) {
 
 // ---------- chests ----------
 let chests = [];
-function buildChests() {
-  const wood = M(0x8a5a2b);
-  chests = [[-12, 2], [11, -1], [1, -6], [-5, 18], [17, -18]].map(([x, z]) => {
+// 宝箱：舞台ごとに場所と数が違う（STG.at.chests）。箱は使い回す
+const chestPool = []; let chestWood = null;
+function buildChests(list) {
+  const wood = chestWood || (chestWood = M(0x8a5a2b)); for (const c of chestPool) c.g.visible = false;
+  chests = list.map(([x, z], i) => {
+    const c = chestPool[i]; if (c) { c.g.position.set(x, 0, z); return Object.assign(c, { x, z, active: true, open: 0, respawn: 0 }); }
     const g = new THREE.Group();
     add(new THREE.Mesh(BX(1, .6, .7), wood), 0, .3, 0, g);
     const lid = new THREE.Group(); lid.position.set(0, .6, -.35); g.add(lid);
@@ -4625,7 +4628,7 @@ function buildChests() {
     add(new THREE.Mesh(BX(1.04, .08, .74), goldM), 0, .2, .35, lid);
     add(new THREE.Mesh(BX(.18, .22, .06), goldM), 0, .52, .37, g);
     g.position.set(x, 0, z); scene.add(g);
-    return { g, lid, x, z, active: true, open: 0, respawn: 0 };
+    return chestPool[i] = { g, lid, x, z, active: true, open: 0, respawn: 0 };
   });
 }
 function openChest(c) { if (!c || !c.active) return; c.active = false; c.open = .6; sparks(V3(c.x, .8, c.z), 0xffe27a, 16, 4); sfx('chest', { pos: V3(c.x, 0, c.z) }); }
@@ -4861,7 +4864,7 @@ const ARMS = ArmsKit({ swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, eas
 const MO = MotionKit({ ANIMS, TF, V3, sfx, armPose, clock: () => clock, own: w => !!ARMS.two[w], unseen: f => GIM.unseen(f) });
 const SPK = SpecialKit({ swSnd, elSnd, ARMS: () => ARMS, pushOut, fence: () => mode === 'solo' ? 0 : A, THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag: (f, i) => powTag(f, i), sfx, shake, dmgText, netEvent: e => netEvent(e), toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN, buildWeapon,
   plate: spPlate, unplate(o) { o.el.remove(); const i = plates.indexOf(o); if (i >= 0) plates.splice(i, 1); }, online: () => online, get player() { return player; } });
-const AI = CpuKit({ V3, rnd, pick, clamp, WT, MOVES, STA, STEP, GAUGE, RKT, GIM, SPK, ARMS, ally, projs, chests: () => chests, fighting, fighters: () => fighters, clock: () => clock, fence: () => mode === 'solo' ? 0 : A });   // CPU の頭
+const AI = CpuKit({ V3, rnd, pick, clamp, WT, MOVES, STA, STEP, GAUGE, RKT, GIM, SPK, ARMS, ally, projs, chests: () => chests, stage: () => STG.at, fighting, fighters: () => fighters, clock: () => clock, fence: () => mode === 'solo' ? 0 : A });   // CPU の頭
 
 // ---------- lock-on & camera ----------
 const lockEl = $('#lock');
@@ -5304,7 +5307,7 @@ function updateHud() {
   // minimap：試合は舞台の全部。1人用は自分をまん中に SOLO.map m まで（近くのマスの当たりだけ描く。高さは自分の足もとからくらべる）
   const solo = mode === 'solo', S = mapC.width, half = solo ? SOLO.map : A + 1, mcx = solo ? player.pos.x : 0, mcz = solo ? player.pos.z : 0, py = solo ? player.pos.y : 0;
   const k = S / (2 * half), X = x => (x - mcx + half) * k, Z = z => (z - mcz + half) * k;
-  mx.fillStyle = '#c99f68'; mx.fillRect(0, 0, S, S);
+  mx.fillStyle = solo ? '#c99f68' : STG.at.map; mx.fillRect(0, 0, S, S);
   const cl = solo ? colNear(mcx - half, mcz - half, mcx + half, mcz + half).filter(c => c.h > py - .5).sort((a, b) => a.h - b.h) : colliders;
   for (const c of cl) {
     const r = c.h - py; mx.fillStyle = r > 1.2 ? '#f6f1e2' : solo && r <= .4 ? '#dcc08e' : '#7a5a35';
@@ -5512,7 +5515,7 @@ function spawnRoster(list) {
 function beginCam() { runOff(); const C = CAM; cam.yaw = player.yaw; cam.pitch = C.pitch; Object.assign(cam, { dist: C.dist, side: C.side, up: C.up, fwd: C.fwd, d: null, dH: 0, po: 0, lift: 0 }); cam.look.copy(player.pos).add(V3(0, 1.5, 0)); }
 function startLocal(m) {
   online = false; match = null; mode = m; PRAC.foe = null; GD.use();
-  rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150;
+  rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150; STG.use(STG.roll());
   spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); resStart(); gs = 'play'; timeLeft = matchLen;
   syncGs();
   toast(m === 'practice' ? 'れんしゅう：装備は ポーズで変えられる' : rule === RULES.duel ? '1対1：相手を倒せ！'
@@ -5721,10 +5724,11 @@ function scoreEnd() {
 const CER_AT = { 1: [[0, 1]], 2: [[-1.1, 1], [1.1, 1]] }, CER_LOSE = [[-2.7, -1.3], [2.7, -1.3], [-4.5, -2.4], [4.5, -2.4]];
 function placeCeremony() {
   if (cer.ord) cer.ord.forEach((id, i) => { const f = byId(id); f.place = i + 1; f.winT = f.loseT = 0; });
-  cer.set = true; cerCam.pos.set(0, 1.95, 5.4); cerCam.look.set(0, 1.05, 1);
+  const [cx, cz] = STG.at.cer || [0, 0];   // 舞台ごとの、表彰の場所
+  cer.set = true; cerCam.pos.set(cx, 1.95, cz + 5.4); cerCam.look.set(cx, 1.05, cz + 1);
   const others = (rule.re ? ranking() : fighters.slice().sort((a, b) => a.place - b.place)).filter(f => !cer.win.includes(f)), W = cer.win.length ? cer.win : [];
   const put = (f, x, z) => {
-    if (!f.alive) f.revive();
+    x += cx; z += cz; if (!f.alive) f.revive();
     Object.assign(f, { state: 'idle', st: 0, vy: 0, spawnT: 0, iT: 0, dash: false, hs: 0, burnT: 0, slowT: 0, flatT: 0, slipT: 0, shockT: 0, blindT: 0, flash: 0 });
     f.kb.set(0, 0, 0); f.pos.set(x, groundAt(x, z, 0), z); f.yaw = 0; f.p.root.visible = true; f.sync();
   };
@@ -5741,7 +5745,7 @@ const cerCam = { pos: V3(0, 1.95, 5.4), look: V3(0, 1.05, 1) };
 function ceremonyCamera(dt) {
   setFov(50); setFog(48, 100);
   const sx = gs === 'end' ? (cer.win.length > 1 ? 2.35 : 1.9) : 0, k = Math.min(1, dt * 3);
-  cerCam.pos.lerp(V3(sx, 1.95, 5.4), k); cerCam.look.lerp(V3(sx, 1.05, 1), k);
+  const [cx, cz] = STG.at.cer || [0, 0]; cerCam.pos.lerp(V3(cx + sx, 1.95, cz + 5.4), k); cerCam.look.lerp(V3(cx + sx, 1.05, cz + 1), k);
   camera.position.copy(cerCam.pos); camera.lookAt(cerCam.look);
 }
 // ---------- 勝利画面の演出（2026-12-17 作者と決めた） ----------
@@ -6097,15 +6101,31 @@ const ped = new THREE.Group();
   blob.rotation.x = -Math.PI / 2; blob.position.y = .008; ped.add(blob);
   ped.visible = false; scene.add(ped);
 }
-function captureStage() { STAGE = scene.children.filter(o => !o.isLight && o !== ped && o !== sun.target); }
+function captureStage() { STAGE = scene.children.filter(o => !o.isLight && o !== ped && o !== sun.target); STG.base = colliders.slice(); buildChests(STG.at.chests); }
+// ---------- 対戦の舞台をえらぶ（2026-12-31。docs/battle.md の 9。形は js/stage.js） ----------
+// 0 番は今までの舞台（buildWorld）。ほかの舞台は、はじめて使う時に作って とっておき、選んだ物だけ見せて、当たり・宝箱・空の色を入れかえる。試合のほか（ホーム・1人用）では必ず 0 番にもどす
+// 回る台などは STG.tick が毎コマ動かす。角度は「試合の始めからの秒」だけで決める（通信では部屋の時計なので、みんな同じ角度になる）
+const STK = window.StageKit({ THREE, V3, makeCol, canvasTex, A, clamp, spin: .2, shd: () => SHD, sfx: (n, f, v) => sfx(n, f, v), fighters: () => fighters, mover: o => { const m = new Mover(o); m.live = true; movers.push(m); return m; } });
+const STG = { i: 0, at: STK.LIST[0], cur: null, made: [], base: null, t0: 0,
+  // えらんでいる舞台（save.cpu.stg）：番号か 'r'（おまかせ＝試合ごとに どれか）
+  want() { const v = save.cpu.stg; return v === 'r' ? 'r' : STK.LIST[v] ? v : 0; }, roll() { const v = STG.want(); return v === 'r' ? Math.floor(Math.random() * STK.LIST.length) : v; },
+  use(i) {
+    STG.t0 = clock; if (i === STG.i) return; if (STG.cur) { STG.cur.leave(); STG.cur.root.visible = false; }
+    STG.i = i; STG.at = STK.LIST[i]; STG.cur = null;
+    if (i) { let s = STG.made[i]; if (!s) { s = STG.made[i] = STK.make(i); scene.add(s.root); seeAdd(s.root, SEE.base); } STG.cur = s; setCols(s.cols.slice()); s.enter(); } else setCols(STG.base.slice());
+    buildChests(STG.at.chests); const m = scenery; scenery = ''; setScenery(m); if (i && !STG.cur.warm) { STG.cur.warm = true; STG.cur.root.visible = true; seeWarm(); STG.cur.root.visible = m === 'full'; }
+  },
+  tick(dt) { if (STG.cur) STG.cur.tick(dt, online && match ? (Net.now() - match.startAt) / 1000 : clock - STG.t0); } };
 // 舞台の見せ方：full（試合：全部）・clean（タイトル・ホーム・部屋：床とものさしだけ残して、うしろをすっきり）・studio（そうび・ずかん）・solo（1人用：試合の舞台は全部隠す）
 let scenery = 'full';
 function setScenery(m) {
   if (m === scenery) return; scenery = m; studioOn = m === 'studio';
-  for (const o of STAGE) o.visible = m === 'full' || (m === 'clean' && !!o.userData.base);
-  if (m === 'full') for (const c of chests) c.g.visible = c.active;
-  scene.background = studioOn ? studioBg : new THREE.Color(m === 'solo' ? SOLO.sky : SKY);
-  scene.fog.color.set(m === 'solo' ? SOLO.sky : SKY);
+  for (const o of STAGE) o.visible = (m === 'full' && !STG.i) || (m === 'clean' && !!o.userData.base);
+  if (STG.cur) STG.cur.root.visible = m === 'full';
+  for (const c of chests) c.g.visible = m === 'full' && c.active;
+  const sky = m === 'solo' ? SOLO.sky : m === 'full' ? STG.at.sky : SKY;
+  scene.background = studioOn ? studioBg : new THREE.Color(sky);
+  scene.fog.color.set(sky);
   ped.visible = studioOn;
 }
 // 霧：タイトルとホームでは近めにかけて、うしろのごちゃごちゃを薄くする
@@ -6129,7 +6149,7 @@ function syncGs() {
   setScenery(gs === 'equip' || gs === 'zukan' || gs === 'sres' ? 'studio' : isMenu() ? 'clean' : mode === 'solo' ? 'solo' : 'full');
   document.body.toggleAttribute('data-solo', mode === 'solo' && !isMenu());   // 1人用の試合中（solo.js が CSS で使える）
   // ページの背景色（iPhone のステータスバーのあたりに透けて見える色）を、画面の色に合わせる
-  const bg = gs === 'title' ? '#dac6a5' : gs === 'home' || gs === 'room' ? '#0f2147' : studioOn ? '#17335d' : '#f1dfc2';
+  const bg = gs === 'title' ? '#dac6a5' : gs === 'home' || gs === 'room' ? '#0f2147' : studioOn ? '#17335d' : mode === 'solo' ? '#f1dfc2' : '#' + new THREE.Color(STG.at.sky).getHexString();
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (!VIEW() && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') setPause(false);
@@ -6148,7 +6168,7 @@ function homeRoster() { return [Object.assign(offlineRoster()[0], { x: 0, z: 1, 
 // card：開いておくカード（部屋から出たときは「たいせん」に戻る）
 function goHome(msg, card) {
   if (SOLO.run) soloTeardown();
-  online = false; match = null; mode = 'cpu'; rule = RULES.surv; GD.use();
+  online = false; match = null; mode = 'cpu'; rule = RULES.surv; GD.use(); STG.use(0);
   spawnRoster(homeRoster()); Object.assign(lob, { a: -.42, p: .16, zoom: 1, idle: 0 });
   gs = 'home'; renderHome(); closeCard();
   if (msg || card) { openCard(card || 'fri'); setMsg(msg); }
@@ -6170,6 +6190,12 @@ const PH = {   // 絵がまだないカードの仮のしるし（作者が絵�
   prac: '<svg viewBox="0 0 48 48"><g stroke="#0d1c3c" stroke-width="2.5"><circle cx="24" cy="24" r="19" fill="#fff"/><circle cx="24" cy="24" r="12.500" fill="#e63946"/><circle cx="24" cy="24" r="6" fill="#ffd426"/></g></svg>',
 };
 const phCard = (id, ph, cls, name, tags) => `<button class="vc wide" id="${id}"><span class="fr"><span class="ph ${cls}">${PH[ph]}</span></span><span class="tx"><b class="nm">${name}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
+// 舞台をえらぶボタンと窓（たいせん・れんしゅう・友だちとの部屋で同じ物を使う）。選んだ物は save.cpu.stg
+let stgPop = false;
+const stgName = v => v === 'r' ? 'おまかせ' : STK.LIST[v].n, stgImg = v => v === 'r' ? `<i class="sgr">${STK.LIST.map(s => `<img src="img/ui/stg-${s.id}.webp" alt="">`).join('')}</i>` : `<img src="img/ui/stg-${STK.LIST[v].id}.webp" alt="">`;
+const stgBtn = () => { const v = STG.want(); return `<button class="cpusel stgb" data-sg="open" aria-expanded="${stgPop}" aria-label="舞台をえらぶ：${stgName(v)}">${stgImg(v)}<small>舞台</small><span>${stgName(v)}</span></button>`; };
+const stgBox = () => !stgPop ? '' : `<div class="stgpop" role="group" aria-label="舞台">${STK.LIST.map((_, i) => i).concat('r').map(v => `<button data-sg="${v}" class="${STG.want() === v ? 'on' : ''}" aria-pressed="${STG.want() === v}">${stgImg(v)}<b>${stgName(v)}</b><small>${v === 'r' ? '試合のたびに どれかになる' : STK.LIST[v].note}</small></button>`).join('')}</div>`;
+function bindStg(el, redraw) { el.querySelectorAll('[data-sg]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.sg; if (v === 'open') stgPop = !stgPop; else { save.cpu.stg = v === 'r' ? 'r' : +v; stgPop = false; writeSave(); } cpuPop = false; cpuOpen = -1; redraw(); })); }
 const vsTabs = k => `<div class="vtabs">${[['cpu', 'cpu', 'CPUと対戦'], ['fri', 't-fri', 'ともだちと対戦'], ['prac', 't-prac', 'れんしゅう']].map(([t, id, n]) => `<button id="${id}" data-tab="${t}" class="${VTAB[k] === t ? 'on' : ''}" aria-pressed="${VTAB[k] === t}">${n}</button>`).join('')}</div>`;
 const bindTabs = cb => cb.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== cardK) openCard(b.dataset.tab); }));
 // ----- あそびかた（スーパーUI。2026-12-24）：せってい と同じ形（左にタブ、右に中身）。ホームの「？」とポーズで同じもの。文はなるべく短く -----
@@ -6196,14 +6222,14 @@ function renderHelp(el) {
   else if (helpTab === 'wpn') h = `<div class="ech">${Object.keys(HELPW).map(k => `<button class="${k === helpW ? 'sel' : ''}" data-hw="${k}" aria-pressed="${k === helpW}">${WT[k].name}</button>`).join('')}</div><div class="edet">${['攻撃', 'ため', 'ボタン', 'コツ'].map((n, i) => row(n, HELPW[helpW][i])).join('')}</div>`;
   else if (helpTab === 'elem') h = `<div class="edet wide">${Object.keys(ELEM).filter(k => WLIST.some(w => wElem(w) === k)).map(k => row(ELEM[k].name, ELEM[k].note, k === 'none' ? '#dfe9f8' : '#' + ELEM[k].col.toString(16).padStart(6, '0'))).join('')}</div>`;
   else if (helpTab === 'sp') h = `<div class="edet wide">${row('出し方', '技ゲージが3つたまったら、スキルを長押し。武器ごとに ちがう必殺技が出る')}${row('かまえ', '3秒かまえてから出る。その間は動けない。まわりを回る光が3段まで大きくなる')}${row('床の印', '必殺技が当たる場所。出たら もう向きは変わらないので、外へ走ればよけられる')}${row('止める', 'かまえている相手に 15ダメージ当てるか、大きくふっとばすと止まる')}${row('失敗', '止められても、なくなるゲージは1つだけ。2つはもどる')}</div>`;
-  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '画面に映っていない敵の向き。赤は攻撃してくるところ、大きい赤は必殺技のかまえ')}</div>`; }
+  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${row('舞台', '試合の前にえらべる。「おもちゃ箱」は、まん中がゆっくり回り、坂・積み木・はね台から高い橋へ上がれる')}${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '画面に映っていない敵の向き。赤は攻撃してくるところ、大きい赤は必殺技のかまえ')}</div>`; }
   el.innerHTML = `<div class="stabs">${Object.keys(HELPT).map(k => `<button data-ht="${k}" aria-pressed="${k === helpTab}"${k === helpTab ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${HELPT[k][1]}</svg>${HELPT[k][0]}</button>`).join('')}</div>
     <div class="srows help2"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="hs scroll">${h}</div></div>`;
   el.querySelectorAll('[data-ht]').forEach(b => b.addEventListener('click', () => { helpTab = b.dataset.ht; renderHelp(el); }));
   el.querySelectorAll('[data-hw]').forEach(b => b.addEventListener('click', () => { helpW = b.dataset.hw; renderHelp(el); }));
 }
 function openCard(k) {
-  if (k === 'vs') k = 'cpu';
+  if (k === 'vs') k = 'cpu'; if (k !== cardK) stgPop = false;
   cardK = k; const cb = $('#h-cb'), full = !!VTAB[k] || k === 'set' || k === 'help' || k === 'solo';
   const T = { solo: 'ひとりで', set: 'せってい', help: 'あそびかた', news: 'おしらせ' };
   $('#h-ct').textContent = VTAB[k] ? 'たいせん' : T[k];
@@ -6215,8 +6241,8 @@ function openCard(k) {
     $('#mk').addEventListener('click', createRoom);
     $('#tojoin').addEventListener('click', () => openCard('join'));
   } else if (k === 'prac') {
-    cb.innerHTML = `${vsTabs(k)}<div class="vbody"><div class="vgrid">${phCard('prac', 'prac', 'g', 'れんしゅう', ['時間なし', '途中で装備を変えられる'])}</div></div>`;
-    $('#prac').addEventListener('click', startPractice);
+    cb.innerHTML = `${vsTabs(k)}<div class="vbody"><div class="vgrid">${phCard('prac', 'prac', 'g', 'れんしゅう', ['時間なし', '途中で装備を変えられる'])}</div></div>${stgBox()}<div class="vbar">${stgBtn()}</div>`;
+    $('#prac').addEventListener('click', startPractice); bindStg(cb, () => openCard('prac'));
   } else if (k === 'join') {
     // 部屋番号は、ゲームの中のテンキーで入れる（スマホのキーボードを出さない。縦持ちで回しているときに横向きになるため）
     codeIn = '';
@@ -6268,10 +6294,10 @@ function renderCpuCard(cb) {
   cb.innerHTML = `${vsTabs('cpu')}
     <div class="vbody"><div class="vgrid">${['duel', 'surv', 'team', 'score'].map(r => `<button class="vc rule${r === k ? ' on' : ''}" data-k="rule:${r}" aria-pressed="${r === k}"><span class="fr"><img src="img/ui/rule-${r}.webp" alt=""></span><span class="tx"><b class="nm">${RULES[r].name}</b><span class="tg">${RTAG[r]().map(t => `<i>${t}</i>`).join('')}</span></span></button>`).join('')}</div></div>
     ${cpuPop ? `<div class="cpupop"><div class="seats">${R.seats.map((lab, i) => `<button class="seat${cpuOpen === i ? ' open' : ''}" data-k="seat:${i}" aria-expanded="${cpuOpen === i}"><em${R.team && i === 0 ? ' class="ally"' : ''}>${lab}</em><span>${esc(cname(st[i]))}</span><b class="lv l${cpuLv(i)}">${AI.LV[cpuLv(i)].name}</b></button>`).join('')}</div>${cpuOpen >= 0 && cpuOpen < R.seats.length ? `<div class="clv" role="group" aria-label="つよさ"><i>つよさ</i>${AI.LV.map((L, l) => `<button class="l${l}${cpuLv(cpuOpen) === l ? ' on' : ''}" data-k="lv:${cpuOpen}:${l}" aria-pressed="${cpuLv(cpuOpen) === l}">${L.name}<small>${L.about}</small></button>`).join('')}</div>` : ''}${cpuOpen >= 0 && cpuOpen < R.seats.length ? `<div class="cpick">${[-1].concat(CPUS.map((_, c) => c)).map(c => `<button class="${st[cpuOpen] === c ? 'on' : ''}" data-k="pick:${cpuOpen}:${c}">${esc(cname(c))}<small>${esc(cw(c))}</small></button>`).join('')}</div>` : ''}</div>` : ''}
-    <div class="vbar"><button class="cpusel" id="cpusel" aria-expanded="${cpuPop}"><small>相手のCPU</small><span>${esc(who)}</span><b class="lvs">${R.seats.map((_, i) => cpuLv(i)).filter((v, i, a) => i === 0 || a.some(x => x !== a[0])).map(v => `<i class="lv l${v}">${AI.LV[v].name}</i>`).join('')}</b></button>
+    ${stgBox()}<div class="vbar"><button class="cpusel" id="cpusel" aria-expanded="${cpuPop}"><small>相手のCPU</small><span>${esc(who)}</span><b class="lvs">${R.seats.map((_, i) => cpuLv(i)).filter((v, i, a) => i === 0 || a.some(x => x !== a[0])).map(v => `<i class="lv l${v}">${AI.LV[v].name}</i>`).join('')}</b></button>${stgBtn()}
       <button class="btlbtn" id="cpugo">${ICO.vs}<span>バトル開始！<small>${esc(R.name)} ／ ${mmss(RULE_N[R.sec])}</small></span></button></div>`;
-  bindTabs(cb);
-  $('#cpusel').addEventListener('click', () => { cpuPop = !cpuPop; cpuOpen = cpuPop ? 0 : -1; renderCpuCard(cb); });
+  bindTabs(cb); bindStg(cb, () => renderCpuCard(cb));
+  $('#cpusel').addEventListener('click', () => { stgPop = false; cpuPop = !cpuPop; cpuOpen = cpuPop ? 0 : -1; renderCpuCard(cb); });
   cb.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
     const [t, a, c] = b.dataset.k.split(':');
     if (t === 'rule') { save.cpu.rule = a; cpuOpen = -1; cpuPop = false; }
@@ -6906,7 +6932,7 @@ function renderRoom() {
   pn.innerHTML = `<div class="full ehd"><div class="chd"><button class="back" id="leave" aria-label="${room.host ? '部屋を閉じる' : '部屋を出る'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>友だちと対戦</b></div></div>
     <div class="rmb"><div class="rmc"><span>部屋番号</span><div class="code">${[...String(room.code)].map(c => `<i>${c}</i>`).join('')}</div><span>友だちに伝えてね</span></div>
     <ul class="seats4">${rows}</ul>
-    <div class="rmf">${room.host ? `<span class="cf">空いた席にCPU<button class="tog${room.cpu ? ' on' : ''}" id="cpuf" aria-pressed="${!!room.cpu}" aria-label="空いている席はCPUにする"><span>${room.cpu ? 'ON' : 'OFF'}</span></button></span>` : ''}<p id="msg" role="status"></p>${room.host ? `<button class="btlbtn" id="go" ${total >= 2 ? '' : 'disabled'}>${ICO.vs}<span>バトル開始！</span></button>` : ''}</div></div>`;
+    <div class="rmf">${room.host ? `<span class="cf">空いた席にCPU<button class="tog${room.cpu ? ' on' : ''}" id="cpuf" aria-pressed="${!!room.cpu}" aria-label="空いている席はCPUにする"><span>${room.cpu ? 'ON' : 'OFF'}</span></button></span>${stgBtn()}` : ''}<p id="msg" role="status"></p>${room.host ? `<button class="btlbtn" id="go" ${total >= 2 ? '' : 'disabled'}>${ICO.vs}<span>バトル開始！</span></button>` : ''}${room.host ? stgBox() : ''}</div></div>`;
   setMsg(room.host ? (total < 2 ? 'あと1羽で始められます' : room.msg) : room.msg || (me && me.slot >= 0 ? 'ホストが始めるのを待っています…' : '席を用意しています…'));
   syncGs(); $('#ov').style.display = 'grid';
   // 友だちがいる部屋をホストが閉じるときは2回押し（みんなが追い出されるため）
@@ -6917,7 +6943,7 @@ function renderRoom() {
   });
   if (room.host) {
     $('#cpuf').addEventListener('click', () => quiet(Net.set(`${room.path}/cpu`, !room.cpu)));
-    $('#go').addEventListener('click', hostStart);
+    $('#go').addEventListener('click', hostStart); bindStg(pn, renderRoom);
   }
 }
 async function hostStart() {
@@ -6934,7 +6960,7 @@ async function hostStart() {
     // 前の試合の位置情報とイベントを消してから、3.5秒後に全員同時に始める
     await Promise.all([Net.remove(`${room.path}/st`), Net.remove(`${room.path}/ev`)]);
     // gd：部屋を作った人の工房の数字（みんなこれにそろえる）
-    await Net.update(room.path, { state: 'play', match: { id: Net.newKey(`${room.path}/ev`), startAt: Net.now() + 3500, roster, gd: GD.own } });
+    await Net.update(room.path, { state: 'play', match: { id: Net.newKey(`${room.path}/ev`), startAt: Net.now() + 3500, roster, gd: GD.own, sg: STG.roll() } });
   } catch (e) { console.error(e); setMsg('開始できませんでした：' + (e.message || e)); busy(false); }
 }
 function startOnline(m) {
@@ -6942,6 +6968,7 @@ function startOnline(m) {
   if (!list.some(r => r.id === Net.uid)) { room.msg = 'この試合には参加できませんでした'; if (gs === 'room') renderRoom(); return; }
   unsub(matchSubs); match = m; online = true; mode = 'online'; rule = RULES.surv; matchLen = 150;   // 友だちとの対戦は今までのルール
   GD.use(m.gd || {});   // 部屋を作った人の数字にそろえる（なければコードの数字）
+  STG.use(STK.LIST[m.sg] ? m.sg : 0);   // 舞台も、部屋を作った人が選んだ物
   spawnRoster(list.map(r => Object.assign({}, r.cpu ? seatCpu(r.slot, r.c) : ROSTER[r.slot], r.id === Net.uid ? save.eq : {}, {
     id: r.id, name: r.name, slot: r.slot, cpu: !!r.cpu, lv: cpuLv(r.slot - 1),   // 空いた席のCPU：部屋を作った人が「たいせん」で決めた強さ
     player: r.id === Net.uid,
@@ -7442,7 +7469,7 @@ function soloStart(run) {
   if (SOLO.run) soloTeardown();
   online = false; match = null; mode = 'solo'; rule = RULES.surv; GD.use();
   Object.assign(SOLO, { run, top: '', downAt: null, why: '', sky: run.sky != null ? run.sky : SKY, fog: run.fog || [48, 100], map: run.map || 18 });
-  SOLO.arena = [colliders.slice(), ladders.slice()]; setCols([], []); foeClear();
+  STG.use(0); SOLO.arena = [colliders.slice(), ladders.slice()]; setCols([], []); foeClear();
   Object.assign(SOLO, { buffs: [], staT: 0, onFoe: null, loot: null, at: null, tries: run.tries | 0, back: 0, clockUsed: false, pack: null }); if (run.loot) COOL.runStart();   // loot：冷凍アイテムとペソを拾う回（子供部屋）
   SOLO.pw = powZero(); SOLO.pwRaw = powZero(); powSet({}, false);   // 強さの倍率は回ごとに入れる（build の中か回の途中）
   SOLO.root = new THREE.Group(); SOLO.root.name = 'solo'; scene.add(SOLO.root);
@@ -7668,13 +7695,14 @@ class Mover {
     const x0 = this.x, y0 = this.y, z0 = this.z, da = yaw - this.yaw, dt = clock - this.t;
     // ① 乗っている者を集める（動かす前の床で調べる）
     const R = this.riders; R.length = 0;
-    if (!warp && SOLO.run) {
+    const live = SOLO.run || this.live;   // live：対戦の舞台の動く床（1人用のほか）
+    if (!warp && live) {
       for (const f of fighters) if (f.owned && !f.clb && !f.lad && !f.hng && !(f.heldT > 0) && (f.ground || f.vy <= 0) && this.ride(f, f.ground ? f.gc : null)) R.push(f);
       for (const e of foes) if (e.g && !e.fly && !(e.heldT > 0) && this.ride(e, null)) R.push(e);
     }
     // よじ登っている途中で、登る先がこの床の上（動いている列車に登る）：始めと登る先も床といっしょに動かす
     const CL = [];
-    if (!warp && SOLO.run) for (const f of fighters) if (f.clb && !f.clb.rev && this.cols.some(c => onTop(c, f.clb.x1, f.clb.y1, f.clb.z1))) CL.push(f);
+    if (!warp && live) for (const f of fighters) if (f.clb && !f.clb.rev && this.cols.some(c => onTop(c, f.clb.x1, f.clb.y1, f.clb.z1))) CL.push(f);
     // ② 床を動かす
     this.x = x; this.y = y; this.z = z; this.yaw = yaw;
     this.parts.forEach((P, i) => colPlace(this.cols[i], this.world(P), P.k));
@@ -7696,7 +7724,7 @@ class Mover {
       if (dt > 1e-4) f.cv.set(0, 0, 0); f.cvT = clock; f.sync();
     }
     // ④ 横からぶつかった者を押し出す（乗っている者は動かさない）
-    if (!warp && SOLO.run) {
+    if (!warp && live) {
       let x0b = Infinity, z0b = Infinity, x1b = -Infinity, z1b = -Infinity;
       for (const k of this.cols) { x0b = Math.min(x0b, k.x0); z0b = Math.min(z0b, k.z0); x1b = Math.max(x1b, k.x1); z1b = Math.max(z1b, k.z1); }
       const near = (p, r) => p.x > x0b - r && p.x < x1b + r && p.z > z0b - r && p.z < z1b + r;
@@ -8127,7 +8155,7 @@ function frame(now) {
     }
     if (act && (foes.length || foeShots.length)) updateFoes(dt);   // 1人用の敵
     separate(); updateProjs(dt); SPK.tick(dt); updateBombs(dt); if (mode !== 'solo') updateChests(dt); updateTraps(dt); GIM.tick(dt);   // 宝箱は試合の舞台のもの
-    if (mode === 'solo') { soloTick(dt); cineTick(dt); }
+    if (mode === 'solo') { soloTick(dt); cineTick(dt); } else STG.tick(dt);
     if (online && !(cer && cer.set)) for (const f of fighters) if (f.owned) sendState(f);
     if (mode === 'practice') { for (const f of fighters) if (!f.alive && f.st > 2.4) f.revive(); }
     else if (gs === 'play' && mode !== 'solo') {
@@ -8139,7 +8167,7 @@ function frame(now) {
     if (cer && !cer.set && (cer.t += dt) > .9) placeCeremony();   // タイムアップの少しあとで、勝利画面に並べる
     if (gs === 'ending' && (endT -= dt) <= 0) { if (roundBrk) nextRound(); else showResult(); }
   } else if (isMenu()) lobbyTick(dt);
-  else if (gs === 'end') for (const f of fighters) if (f.alive && (f.winT || f.loseT)) { f.anim(dt, 0); f.sync(); }   // 結果画面の後ろで勝者が喜び続ける（負けた羽はしょんぼり）
+  else if (gs === 'end') { STG.tick(dt); for (const f of fighters) if (f.alive && (f.winT || f.loseT)) { f.anim(dt, 0); f.sync(); } }   // 結果画面の後ろで勝者が喜び続ける（負けた羽はしょんぼり）
   const draw3d = (gs !== 'home' && gs !== 'title' && gs !== 'room') || PREV !== null;   // タイトル・ホーム・部屋は2Dの絵だけ（3Dは描かないので軽い。電池ももつ）
   if (draw3d) for (const f of fighters) f.gearTick(dt);
   syncGs();
@@ -8152,15 +8180,15 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); TF.tick(dt); }, TF, SPK, SHOT, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
   shLite: liteOf,   // 影の間に使う かるい形（weight.js）
   // sim：描かずに、全員を CPU の頭で n コマ動かす（強さ・バランスを測るテスト balance.js 用）
-  sim(n, dt = 1 / 60) { for (let i = 0; i < n && gs === 'play'; i++) { clock += dt; for (const f of fighters) f.update(dt, f.alive ? aiInput(f, dt) : still); separate(); updateProjs(dt); SPK.tick(dt); updateBombs(dt); if (mode !== 'solo') updateChests(dt); updateTraps(dt); GIM.tick(dt); timeLeft -= dt; if (i % 6 === 0) { updateFx(dt * 6); updateTrails(dt * 6); TF.tick(dt * 6); updateLabels(dt * 6); } } return clock; }, AI, get timeLeft() { return timeLeft; }, set timeLeft(v) { timeLeft = v; }, seatCpu, startLocal, spawnRoster,
-  step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); SPK.tick(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); GIM.tick(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); player.gearTick(1 / 60); } } };
-function init() { const had = new Set(scene.children); buildWorld(); bakeWorld(had); for (const o of scene.children) if (!had.has(o)) seeAdd(o, SEE.base); buildChests(); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
+  sim(n, dt = 1 / 60) { for (let i = 0; i < n && gs === 'play'; i++) { clock += dt; for (const f of fighters) f.update(dt, f.alive ? aiInput(f, dt) : still); STG.tick(dt); separate(); updateProjs(dt); SPK.tick(dt); updateBombs(dt); if (mode !== 'solo') updateChests(dt); updateTraps(dt); GIM.tick(dt); timeLeft -= dt; if (i % 6 === 0) { updateFx(dt * 6); updateTrails(dt * 6); TF.tick(dt * 6); updateLabels(dt * 6); } } return clock; }, AI, get timeLeft() { return timeLeft; }, set timeLeft(v) { timeLeft = v; }, seatCpu, startLocal, spawnRoster,
+  step(n, inp, solo) { inp = inp || {}; for (let i = 0; i < n; i++) { clock += 1 / 60; player.update(1 / 60, Object.assign({ move: inp.move || { x: 0, z: 0 }, face: lockT }, i === 0 ? inp : {})); updateFoes(1 / 60); separate(); updateProjs(1 / 60); SPK.tick(1 / 60); updateBombs(1 / 60); updateTraps(1 / 60); GIM.tick(1 / 60); if (solo && mode === 'solo') soloTick(1 / 60); else if (mode !== 'solo') STG.tick(1 / 60); player.gearTick(1 / 60); } } };
+function init() { const had = new Set(scene.children); buildWorld(); bakeWorld(had); for (const o of scene.children) if (!had.has(o)) seeAdd(o, SEE.base); captureStage(); renderTitle(); upDone(); if (PREV !== null) startPrev(); requestAnimationFrame(frame); dispatchEvent(new Event('penpen-ready')); }   // 1人用（solo.js）に知らせる
 // 工房（admin.html）が読む：元の数字（GD.base）・元の色（GD.lookBase）・装備の名前
 window.PP = { GD, WK, HEADS, BODIES, WLIST, GIML: GIM.LABEL };
 function startPrev() {

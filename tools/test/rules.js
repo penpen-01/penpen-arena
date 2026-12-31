@@ -30,7 +30,7 @@ const SP = __dirname + '/out';
   ok(await p.$$eval('.cpick button', a => a.length) === 10, '席を押すと候補が10（ランダム＋9羽）');
   await shot('card');
   await p.tap('[data-k="pick:0:3"]'); await p.waitForTimeout(150);
-  ok(JSON.stringify(await ev(() => __dbg.save.cpu)) === '{"rule":"team","seats":[3,-1,-1],"lv":[3,1,1]}', '選んだルールと席を保存');
+  ok(JSON.stringify(await ev(() => __dbg.save.cpu)) === '{"stg":0,"rule":"team","seats":[3,-1,-1],"lv":[3,1,1]}', '選んだルールと席を保存');
   const vis = await p.$eval('#cpugo', e => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top > 0; });
   ok(vis, 'はじめるボタンが画面の中に見える');
   // チーム戦
