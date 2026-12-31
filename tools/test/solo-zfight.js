@@ -1,6 +1,6 @@
 // 1人用の部屋で、描いた画面が ちらつく所を探す（2026-12-31）。奥行きの計算をほんの少し変えて（far を変えて）描き、色が変わる点のかたまりを数える。
 // 面の計算だけの solo-flick.js では見つからない、遠くから見たときのちらつき・動く物・ガラスも見つかる。
-// argv：floor（床の格子）・high（高い所）・loot（コインや回復が置いてある道すじ）・何番目・いくつに分けるか。例「solo-zfight.js floor 0 3」（1つ約40秒。4つ同時に動かす）。名前のあとに keep で、見つかった所の画像を out/zf-*.png に残す
+// argv：floor（床の格子）・high（高い所）・loot（コインや回復が置いてある道すじ）・何番目・いくつに分けるか。例「solo-zfight.js floor 0 3」（1つ約40秒。4つ同時に動かす）。名前のあとに after で、鍵3本と人形の家のクリアのあとの部屋。keep で、見つかった所の画像を out/zf-*.png に残す
 const room=require('./solo-room.js'), OUT=__dirname+'/out/zf-';
 const args=process.argv.slice(2), SET=args[0]||'high', part=+args[1]||0, parts=+args[2]||1, keep=args.includes('keep');
 const P={ floor:[], high:[] };
@@ -21,6 +21,17 @@ room(async (page, ok) => {
         out.push({x,z,y,k,cnt,top:top.map(Math.round),at:p0.toArray().map(q=>+q.toFixed(2)),hs}); } }
     return out; }; });
   await page.evaluate(()=>{ __start(-16.5,35); __loot().items.length=0; __step(4); while(PenGame.cine.active) PenGame.cine.end(); });
+  // after：鍵3本・人形の家のクリア・門のあとの部屋（ひらいた道・はしご・あたらしい敵の組・宝箱）
+  if(args.includes('after')) { await page.evaluate(require('./doll-bot.js')); const st=await page.evaluate(()=>{ const P=()=>PenGame.player;
+    window.__doll = () => PenGame.solo.root.getObjectByName('dollhouse').userData.doll;
+    window.__until = (f, n = 900, inp = () => [0, 0]) => { let i = 0; for (; i < n && !f(); i++) __step(1, ...inp()); return i; };
+    window.__put = (M, u, v, y) => { const P = PenGame.player; P.pos.set(M.map.X(u), y, M.map.Z(v)); P.vy = 0; P.vel.set(0, 0, 0); P.kb.set(0, 0, 0); P.cv.set(0, 0, 0); };
+    window.__enter = (M, film) => { if (!film) M.shown = true; __put(M, 16, 14.5, 0); __step(2); __until(() => M.live, 200, () => [0, -1]); return M.live; };
+    window.__give = M => { const n = M.cur, S = M.storeys[n], d = S.F.doll, w = S.F.start, play = () => { __until(() => M.phase !== 'play', 400); __until(() => M.phase === 'play', 400); }; for (const q of S.goods) { __until(() => M.phase === 'play', 400); __put(M, q.u, q.v, n * 4 + q.h + .05); __until(() => q.st === 1, 60); } play(); __put(M, d[0] + Math.sign(w[0] - d[0]) * 1.5, d[1] + Math.sign(w[1] - d[1]) * 1.5, n * 4 + .05); __until(() => M.cur > n || M.won, 900); __until(() => !M.trip && PenGame.player.ground, 300); };
+    const M=__doll(), film=()=>{ for(let i=0;i<20;i++){ __step(3); while(PenGame.cine.active) PenGame.cine.end(); } }; P().hp=P().max; __enter(M); for(let i=0;i<6&&!M.won&&M.live;i++) __give(M); film(); P().pos.set(-42,12.1,10); film();
+    const G=PenGame, K={}; const at={ castle:[21.3,11.4,48], dresser:[80,26.1,40], tower:[-31,30,64] };
+    for(const n in at){ let q; G.solo.root.traverse(g=>{ if(g.name===n+'-key') q=g.position; }); const was=G.solo.at.name; for(let i=0;i<260&&G.solo.at.name===was;i++){ const p=P(); p.hp=p.max; if(i>60&&i%3===0) p.pos.set(q.x,q.y-.6,q.z); else p.pos.set(...at[n]); p.kb.set(0,0,0); p.vy=0; __step(10); while(G.cine.active) G.cine.end(); for(const e of [...G.enemy.list]) if(e.alive&&Math.abs(e.pos.y-p.pos.y)<4&&Math.hypot(e.pos.x-p.pos.x,e.pos.z-p.pos.z)<22) e.damage(9999,p); } K[n]=G.solo.at.name; G.boss.hide(); film(); }
+    __loot().items.length=0; return { won:M.won, K, top:G.solo.top }; }); ok(st.won&&Object.values(st.K).every(v=>/かぎ/.test(v)),'人形の家のクリアと 鍵3本のあとの部屋',st); }
   if(SET==='loot') P.loot=await page.evaluate(()=>{ __start(-16.5,35); const L=[]; for(const i of __loot().items){ const p=i.p||i.pos||i; if(!p||p.x===undefined) continue; if(L.every(q=>Math.hypot(q[0]-p.x,q[1]-p.z,(q[2]-p.y)*2)>5.2)) L.push([+p.x.toFixed(1),+p.z.toFixed(1),+Math.max(0,p.y-.4).toFixed(2)]); } __loot().items.length=0; return L; });
   const list=P[SET].filter((_,i)=>i%parts===part); if(!list.length) console.log('NO POINTS');
   const all=[]; for(const [x,z,y] of list){ const r=await page.evaluate(a=>__zf(...a),[x,z,y]); for(const q of r) { all.push(q); if(keep) { await page.evaluate(([k])=>{ __dbg.setCamYaw(k*Math.PI/2+.35); __dbg.camTick(40); __dbg.fx(.0001); PenGame.renderer.render(PenGame.scene,PenGame.camera); },[q.k]); await page.screenshot({path:`${OUT}${SET}-${x}_${z}_${y}_${q.k}.png`}); } } }
