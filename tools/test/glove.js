@@ -129,15 +129,6 @@ const SC = __dirname + '/out/';
     && rp3[2].length === 2 && rp3[2][0][0] === 'L' && rp3[2][1][0] === 'R' && rp3[2].every(x => x[1] > .95 && x[2] > .9), [rp1, rp2, rp3]);
   await W(500);
 
-  // 10) 百裂パンチ（必殺技）：近くの相手へ走りより、20発 → アッパー → とどめのストレート（ダウン）
-  await set(4, 3, true); await W(100);
-  await p.keyboard.down('KeyK'); await W(600);
-  const bz1 = await E(() => [__dbg.player.state, __dbg.player.SP.kind]);
-  await p.keyboard.up('KeyK'); await W(700);
-  await p.screenshot({ path: SC + 'gl-bar.png' });
-  await p.waitForFunction(() => __dbg.player.state !== 'special', null, { timeout: 30000, polling: 16 });
-  const bz2 = [await lost(), await E(() => [__dbg.fighters[1].stunDur, __dbg.fighters[1].alive])];
-  check('glove barrage', bz1[0] === 'special' && bz1[1] === 'barrage' && bz2[0] >= 25 && bz2[1][0] === .6, [bz1, bz2]);
   await W(500);
 
   await E(() => { for (const o of __dbg.fighters.slice(1)) { o.update = o.__u; delete o.__u; o.__inp = null; } __dbg.setLock(null); __dbg.player.setWeapon('iron_sword'); });

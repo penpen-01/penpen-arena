@@ -43,6 +43,8 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/gear.js` | 頭と体の装備の部品キットとレシピ・布の道具 `Cloth`。`GearKit(...)`。仕様は `docs/gear.md` |
 | `js/gear2.js` | 2回目の装備15種の形（`GearKit2`。`gear.js` の表に合流する。`gear.js` より先に読む） |
 | `js/gimmick.js` | **装備の効果**（`GimKit` → `game.js` の `GIM`）。体＝動きが変わる能力（表 `BK`）か ふつうの強化（`N.body`）、頭＝数字の強化（`N.head`）。数字は `GIM.N`＝工房の `gim`、画面の文字は `GIM.text`。仕様は `docs/gear.md`「装備の効果」 |
+| `js/techfx.js` | **技の見た目の道具**（`TechFx` → `game.js` の `TF`。2026-12-31）。光の刃・三日月・帯・地割れ・光の柱・竜巻・はじける輪・かけら・床の印 `mark`・まとめて1回で描く粒 `PT`（`particle` もこれ）。形は `geo(名前, 作り方)` で1回だけ作り、材質は `mat(mode, 属性か色4つ, …)` で借りて使い回す。**床が明るいクリーム色なので、加算合成・うすい色は使わない（濃い色と濃いふち）** |
+| `js/specials.js` | **必殺技**（`SpecialKit` → `SPK`）。かまえ・中止・印・発動・通信の共通部分と、技ごとの中身 `KIND`（`mark` 印の形・`fire`/`up` 発動・`look` かまえの光・体のキー `keys`/`two`/`dual`/`glove`/`gun`/`snipe`）。スキルの見た目（`wave` 飛ぶ斬撃・`skillFx`・`spreadFx`・`trapFx`・`jetFx`）もここ。数字は `game.js` の `SPECIALS` |
 | `img/gear/` | そうび・ずかんの小さな絵。**頭・体・武器の形や色を変えたら `bash tools/test/run.sh thumbs.js` で作り直す**（絵の端を測って四角にぴったり入れる `thumb`。武器の置き方は、ずかんと同じ `layWeapon`） |
 | `js/sound.js` | 効果音とBGM（ブラウザで合成。曲は `SONGS`：`home`・`battle`・1人用の探検 `room`・大ボス `boss`。切りかえは `pickBgm` と `bossShow` の `bgm`） |
 | `js/net.js` | Firebase の接続。`?mock` で `tools/fake-firebase.js` |
@@ -67,11 +69,12 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 
 - 表：`WT`（武器の種類）・`ELEM`（属性）・`SKILLS`/`SPECIALS`・`WEAPONS`（1本ずつ）・`MOVES`（技の表）・`STA`（スタミナ）・`GAUGE`（技ゲージ。ストック 0〜3）
 - `buildPenguin`：+z が前。右のヒレ＝-x（`p.arm`/`p.hand`）、左のヒレ＝+x（`p.lf`/`p.lhand`）。剣は右手、盾は左手。組は `model` → `sl` → `torso`・足（`sl` と `model` の大きさは お腹で滑るときだけ使う。`restPose` で戻す）
-- **骨**（2026-12-19）：表 `BONE`。体はお腹 → 胸 → 頭（`p.bc`・`p.bh`）、ヒレは付け根 → 中ほど（`F.fm`）。効き方は高さの割合（`bodyW`）。頭の骨についていく部品は組 `p.up` の中（目・くちばし・ヒレの付け根・装備）。曲げる `bendBody`/`bendFlip`、0 にもどす `unbend`（毎コマ `anim` の始め）。**曲げるのは地形の動きのモーションだけ**（武器のモーションでは曲げない）。骨つきの形（体とヒレ）は材質を骨のない形と分ける（`skin: true`・輪郭線は `outlineSM`）。体の点の位置をテストで測るときは `boneTransform` を使う
+- **骨**（2026-12-19）：表 `BONE`。体はお腹 → 胸 → 頭（`p.bc`・`p.bh`）、ヒレは付け根 → 中ほど（`F.fm`）。効き方は高さの割合（`bodyW`）。頭の骨についていく部品は組 `p.up` の中（目・くちばし・ヒレの付け根・装備）。曲げる `bendBody`/`bendFlip`、0 にもどす `unbend`（毎コマ `anim` の始め）。武器の技でも曲げる（2026-12-31 作者。キーの `cx`・`hx` 胸・頭の前後、`cz`・`hz` 左右、`fz0`・`fz1` 右足・左足を前へ、`fx` 足幅。表 `BDK`・Fighter の `bd`。書かなければ 0）。骨つきの形（体とヒレ）は材質を骨のない形と分ける（`skin: true`・輪郭線は `outlineSM`）。体の点の位置をテストで測るときは `boneTransform` を使う
 - **頭と体の装備**（2026-12-24）：`GK`（`js/gear.js`）・`buildGear`/`clearGear`・`P.gear`。動く所（布など）は `Fighter.gearTick` が `frame` の描く直前に1コマ1回だけ動かす。**モーションのコードに装備のことを書かない**（前の `P.cape` はなくした）。小さな絵は `gearThumb`。**頭の装備はツノの見え方をどの角度でも固定にする**（2026-12-25 作者。鉢をツノより細く作り、つば・帯で根元を隠して、決まった所だけを通りぬける。シルクハットと同じ。見る角度でツノをずらして描く・ツノを避けて帽子を曲げる は禁止。数字は `docs/gear.md`「頭の装備とツノの決まり」）。
 - **装備の効果**（2026-12-25）：`GIM`（`js/gimmick.js`）。`Fighter` から `pre`・`move`・`fall`・`dodge`・`dodgeK`（回避の長さ）・`skill`・`take`（受ける）・`vis`（見た目。`gearTick` から）・`draw`（姿を消した羽を、描く間だけ影の材質にする）・`unseen`（見えない相手。`aimOk` などが見る）、`applyHit` から `deal`・`push`・`landed`、`hurt` から `guard`（受けるダメージ）、毎コマ `tick`・片づけ `clear`。羽ごとの様子は `f.gm`。似た名前の `GM` は古い兜の材質の入れ物（別の物）
 - `ANIMS` と `keyAt`：モーションのキー（null は技の始めの姿勢）。武器ごとの構えと腕の道具：`armPose`/`armMix`（片手）・`G2`/`twoHands`/`setTwo`（両手。**左のヒレの開きは `setTwo` より先に戻す**）・`DUAL`（双剣）・`GUN`・`SN`（スナイパー）・`RK`（ロケットランチャー）・`GLOVE`/`GP`/`PK`/`glWrist`（グローブ）
 - `class Fighter`：`update`・`hurt`・`block`・`swing`・`anim`（姿勢を体に当てる）・`cerAnim`（勝利画面だけの動き。**試合の動きは `anim` に入れる**）
+- **必殺技のしくみ**（2026-12-31 作り直し。`docs/battle.md` の 2）：ストック3つで、かまえ約3秒（3段階）→ 最後の0.5秒で向きと場所が止まって床に印 → 発動。かまえの間に合計15ダメージか大きいふっとばしで中止（ゲージは1つだけ減る）。本体は動かない・発動したら止まらない。新しい必殺技は `KIND` と `SPECIALS` に足して、`special.js`・`spw.js` を回す
 - `aiInput`（CPU）・`playerInput`（長押し `HOLD`）・`CPUS`
 - **末尾に足すだけ（順番を変えない）**：`STATES`・`WLIST`・`MVLIST`・`CPUS`（古い端末と番号がずれる）。通信は `sendState`・`applyHit`・`onEvent`
 - `SHARED`（使い回す形と材質。消さない）
@@ -116,6 +119,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 - **いらないテストは動かさない**。変えた所に関係するものだけ：
   - 技・モーション・武器の形 → `motion`（形を変えたら `"play.js q"` で重さも）。`MVLIST` に足したら `net` も
   - 武器の形の作り直し → ちらつき `flick.js`（0件が合格）・前と新しい形を並べるシート `wcmp.js`（前の形は `5f96aa6`）・全部を並べる `wall.js`・`weight.js`・`thumbs.js`・`edge.js`。**工房は今 使っていないので `kobo.js` は回さなくてよい**（2026-12-27 作者「いったん無視してもいい」。`js/admin.js` を変えたときだけ）
+  - 必殺技・スキル（`js/specials.js`・`js/techfx.js`・`SPECIALS`・`SKILLS`）→ `special.js`（約10秒）・`netsp.js`・`"power.js"`。見た目は `tech.js` のシート、重さは `spw.js`
   - サブ武器 → `sub.js`。ロケラン・宝箱・4つ目のマス → `rocket.js`。グローブ → `glove.js`
   - 頭と体の装備（`js/gear.js`）→ `"gear.js <id>"`（お手本の絵と並べるシートは `gset.js`、監修のシートは `gshot.js`、地形の動きの途中は `gterr.js`、試合の動画は `gvid.js`。重なりと見た目は数字で見ない。決まりは `docs/gear.md` の「テスト」）
   - 装備の特殊能力（`js/gimmick.js`・`GIM`）→ `gimmick.js`（約5秒。見た目のシートは `gimshot.js`、形とお手本を並べるのは `gset2.js`）。`Fighter.update`・`hurt`・`applyHit` の呼ぶ所を変えたら `motion`・`net` も

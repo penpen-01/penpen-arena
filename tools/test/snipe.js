@@ -137,45 +137,6 @@ const SC = __dirname + '/out/';
   check('trap placed', !!tr1 && tr1.n === 1, tr1);
   check('trap shocks and disappears', tr2.n === 0 && tr2.shock && tr2.st === 'stun' && tr2.dmg > 0, tr2);
   await W(800);
-  // 11) つらぬきの一撃：長い光の線でねらってから、線の上の相手を全部つらぬく（壁も）
-  await E(() => {
-    const me = __dbg.player, [, a, b2] = __dbg.fighters; me.gauge = 3; me.pos.set(0, 0, 8); me.yaw = Math.PI; me.state = 'idle';
-    a.pos.set(0, 0, 2); b2.pos.set(0, 0, -6); for (const o of [a, b2]) { o.hp = o.max; o.state = 'idle'; o.iT = 0; o.alive = true; }
-    window.__hp2 = [a.hp, b2.hp];
-  });
-  await p.keyboard.down('KeyK'); await W(520); await p.keyboard.up('KeyK');
-  await W(500);
-  const sp1 = await E(() => { const me = __dbg.player; return { st: me.state, kind: me.SP.kind, laser: !!(me.p.laser && me.p.laser.visible) }; });
-  await p.screenshot({ path: SC + 'snipe-pierce.png' });
-  await W(1100);
-  const sp2 = await E(() => { const [, a, b2] = __dbg.fighters; return [window.__hp2[0] - a.hp, window.__hp2[1] - b2.hp]; });
-  check('pierce aims with a long line', sp1.st === 'special' && sp1.kind === 'pierce' && sp1.laser, sp1);
-  check('pierce hits everyone on the line', sp2[0] >= 30 && sp2[1] >= 30, sp2);
-  await W(800);
-  await W(900);
-  // 11b) つらぬきの一撃は、撃つ少し前に線が止まる（fix）。止まってから線の外へ出ればよけられる（2026-12-17 作者「確定で当たる」）
-  await E(() => {
-    const me = __dbg.player, [, a, b2, c] = __dbg.fighters; me.gauge = 3; me.pos.set(0, 0, 8); me.yaw = Math.PI; me.state = 'idle';
-    a.pos.set(0, 0, 2); a.hp = a.max; a.state = 'idle'; a.iT = 0; b2.pos.set(22, 0, 22); c.pos.set(-22, 0, 22); window.__hp = a.hp;
-  });
-  await p.keyboard.down('KeyK'); await W(520); await p.keyboard.up('KeyK');
-  await p.waitForFunction(() => { const me = __dbg.player, S = me.SP; return me.state === 'special' && me.st >= S.t0 - S.fix + .08; }, null, { timeout: 30000, polling: 16 });
-  const fx0 = await E(() => { const me = __dbg.player; __dbg.fighters[1].pos.set(1.7, 0, 2); return me.aimY; });   // 線が止まってから横へ1.7m出た
-  await p.waitForFunction(() => __dbg.player.state !== 'special' || __dbg.player.hitI >= 1, null, { timeout: 30000, polling: 16 });
-  const fx1 = await E(() => ({ aimY: __dbg.player.aimY, dmg: window.__hp - __dbg.fighters[1].hp }));
-  check('pierce line stops before firing and can be dodged', Math.abs(fx1.aimY - fx0) < .005 && fx1.dmg === 0, [fx0, fx1]);
-  await W(1200);
-  // 11c) 銃の極太ビームは、ゆっくりしか向きを変えない（1秒に0.45 rad。横へ走ればぬけられる）
-  await E(() => { const me = __dbg.player, a = __dbg.fighters[1]; me.setWeapon('blue_blaster'); me.gauge = 3; me.pos.set(0, 0, 8); me.yaw = Math.PI; me.state = 'idle'; a.pos.set(0, 0, 0); a.hp = a.max; a.state = 'idle'; __dbg.setLock(a); });   // ロック中は相手を追う
-  await W(200);
-  await p.keyboard.down('KeyK'); await W(520); await p.keyboard.up('KeyK');
-  await p.waitForFunction(() => { const me = __dbg.player; return me.state === 'special' && me.st >= me.SP.t0 + .1; }, null, { timeout: 30000, polling: 16 });
-  const by0 = await E(() => { __dbg.fighters[1].pos.set(8, 0, 0); return [__dbg.player.yaw, __dbg.clock]; });
-  await W(400);
-  const by1 = await E(() => [__dbg.player.yaw, __dbg.clock]);
-  const bturn = Math.abs(Math.atan2(Math.sin(by1[0] - by0[0]), Math.cos(by1[0] - by0[0]))), brate = bturn / (by1[1] - by0[1]);
-  check('blaster beam turns slowly', bturn > .03 && brate < .6, { bturn, brate });
-  await p.waitForFunction(() => __dbg.player.state !== 'special', null, { timeout: 30000, polling: 30 });
   await E(() => { __dbg.setLock(null); __dbg.player.setWeapon('blue_sniper'); });
   await W(300);
   // 12) CPUのスナイパー：スコープでねらうと、ねらいの線が相手に向く（相手の画面で見える）

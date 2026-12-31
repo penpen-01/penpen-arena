@@ -24,7 +24,7 @@ const TABS = [
   ['bullets', '弾'], ['system', 'スタミナ・ゲージ'], ['look', '色'], ['cpus', 'CPU'], ['news', 'おしらせ'], ['publish', '公開'],
 ];
 // どのタブがどの表を見ているか（変えた数のバッジ用）
-const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'xshot', 'bul', 'boom', 'rkt', 'rp'], system: ['sta', 'step', 'gauge', 'rule', 'scope', 'beta', 'gim'], cpus: ['cpus'] };
+const TAB_TBL = { weapons: ['weapons'], types: ['wt'], moves: ['moves'], skills: ['skills', 'specials'], elem: ['elem'], bullets: ['shot', 'bul', 'boom', 'rkt', 'rp'], system: ['sta', 'step', 'gauge', 'rule', 'scope', 'beta', 'gim'], cpus: ['cpus'] };
 const TBL_NAME = { wt: '種類', weapons: '武器', moves: '技', skills: 'スキル', specials: '必殺技', elem: '属性', sta: 'スタミナ', step: 'ステップ', gauge: '技ゲージ', shot: '飛ぶ斬撃', xshot: 'X字の斬撃', bul: '弾', boom: 'ためうちの爆発', rkt: 'ロケット', rp: 'ロケットパンチ', cpus: 'CPU', rule: '試合のルール', scope: 'スコープ', beta: 'ベータの鍵' };
 const MV_NAME = { a1: '連続1段目', a2: '連続2段目', a3: '連続3段目', a4: '連続4段目', a5: '連続5段目', a6: '連続6段目', gr: 'つかみ投げ', cs: 'ため攻撃', ctr: 'カウンター', ra: 'ダッシュ攻撃', ja: 'ジャンプ攻撃', mel: 'なぐる（近い相手）' };
 const RP_FL = { spd: '飛ぶ速さ', out: '前へ飛ぶ時間（秒）', back: 'もどる速さ', r: '当たる大きさ', dmg: '威力', stg: '当たった相手がひるむ秒', near: '引きよせたあとの相手との距離' };
@@ -182,7 +182,7 @@ R.moves = () => `<p class="hint">技ごとの1回ずつの当たり。威力・�
 R.skills = () => {
   const one = (tb, k) => `<div class="card"><h3>${esc(curVal([tb, k, 'name']))}<small>${tb === 'skills' ? 'スキル' : '必殺技'}・${esc(k)}</small>${changed([tb, k]) ? resetBtn([tb, k]) : ''}</h3><div class="grid">
     ${fld([tb, k, 'name'], '名前', 'text')}${numGrid(leaves([tb, k])).replace(/^<div class="grid">|<\/div>$/g, '')}${fld([tb, k, 'note'], '説明', 'area', { cls: 'wide' })}</div></div>`;
-  return `<p class="hint">飛ぶ斬撃とX字斬りの威力は「弾」タブにあります。CPUが使う距離は、CPUがその技を選ぶ相手との距離です。</p><h2>スキル</h2>`
+  return `<p class="hint">飛ぶ斬撃の威力は「弾」タブにあります。CPUが使う距離は、CPUがその技を選ぶ相手との距離です。</p><h2>スキル</h2>`
     + Object.keys(BASE.skills).map(k => one('skills', k)).join('') + '<h2>必殺技</h2>' + Object.keys(BASE.specials).map(k => one('specials', k)).join('');
 };
 R.elem = () => `<p class="hint">属性の効果は、スキルで当てたときにこの確率で出ます（必殺技は必ず出る。ふつうの攻撃では出ない）。</p>`
@@ -190,7 +190,6 @@ R.elem = () => `<p class="hint">属性の効果は、スキルで当てたとき
     ${fld(['elem', e, 'name'], '名前', 'text')}${fld(['elem', e, 'p'], FL.p, 'pct')}${fld(['elem', e, 'note'], '説明', 'area', { cls: 'wide' })}</div></div>`).join('');
 R.bullets = () => `<p class="hint">飛んでいく物の数字。弾の威力は「技の数字」タブの銃の技で決まります（ここの弾は、速さ・飛ぶ時間・当たりの大きさ）。</p>`
   + `<div class="card"><h3>飛ぶ斬撃（片手剣のスキル）</h3>${Object.keys(BASE.shot).map(e => `<h4>${esc(curVal(['elem', e, 'name']))}</h4><div class="grid">${fld(['shot', e, 'dmg'], FL.dmg)}${fld(['shot', e, 'spd'], FL.spd)}</div>`).join('')}</div>`
-  + `<div class="card"><h3>X字の斬撃（双剣のスキル）</h3>${numGrid(leaves(['xshot']))}</div>`
   + `<div class="card"><h3>銃の弾</h3>${Object.keys(BASE.bul).map(k => `<h4>${esc(BUL_NAME[k] || k)}</h4>${numGrid(leaves(['bul', k]))}`).join('')}</div>`
   + `<div class="card"><h3>ためうちの爆発（ためきったとき）</h3>${numGrid(leaves(['boom']))}</div>`
   + `<div class="card"><h3>ロケット（ロケットランチャー）</h3><p class="hint">威力は爆風のまん中の値（はしへ行くほど弱くなる）。自分の爆風は自分にも当たります。弾の数は「種類」タブのロケットランチャーの「弾の数」。</p>${numGrid(leaves(['rkt']))}</div>`

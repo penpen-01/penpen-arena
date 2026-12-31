@@ -48,6 +48,14 @@ body[data-scope] #lock{border-color:#ff4d3d66;box-shadow:none}
 .oarr{position:absolute;display:none;width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:26px solid #ff8a00;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 4px #000)}
 .oarr.hot{border-left-color:#ff3b2f;animation:oarr .3s ease-in-out infinite alternate}
 @keyframes oarr{to{filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 8px #ff3b2f)}}
+.oarr.sp{border-top-width:20px;border-bottom-width:20px;border-left-width:38px;border-left-color:#ff1f4b;animation:oarr .22s ease-in-out infinite alternate}
+/* 必殺技の名前（かまえている羽の頭の上。js/game.js の spPlate）。点は段（1秒ごとに1つ） */
+.spn{position:absolute;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap;animation:spn .28s cubic-bezier(.2,1.6,.4,1)}
+.spn b{font:900 20px/1 var(--uf);color:#fff;letter-spacing:.03em;padding:5px 12px 6px;background:var(--d);border:2.5px solid #fff;border-radius:7px;transform:skewX(-9deg);box-shadow:0 3px 0 rgba(10,18,44,.55),inset 0 -5px 0 var(--c)}
+.spn.foe b{border-color:#ffd3c8}
+.spn span{display:flex;gap:4px}.spn i{width:20px;height:7px;background:rgba(12,20,46,.6);border:1.5px solid #fff;border-radius:2px;transform:skewX(-20deg)}
+.spn i.on{background:#ffd23e}.spn[data-lv="3"] i.on{background:#ff4a2a;animation:oarr2 .16s linear infinite alternate}@keyframes oarr2{to{opacity:.45}}
+@keyframes spn{0%{scale:.3;opacity:0}100%{scale:1;opacity:1}}
 .tag{position:absolute;transform:translate(-50%,-100%);font:800 12px/1.2 var(--uf);color:#fff;text-align:center;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000;white-space:nowrap}
 .tag .bar{width:64px;height:6px;margin:3px auto 0}
 .tag .bar i{background:linear-gradient(#ff7a6a,#d33a2c)}
@@ -821,10 +829,13 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/weapons.js"></script>
+<script src="js/weapons3.js"></script>
 <script src="js/weapons2.js"></script>
 <script src="js/gear2.js"></script>
 <script src="js/gear.js"></script>
 <script src="js/gimmick.js"></script>
+<script src="js/techfx.js"></script>
+<script src="js/specials.js"></script>
 <script src="js/net.js"></script>
 <script src="js/cooler.js"></script>
 <script src="js/shop.js"></script>

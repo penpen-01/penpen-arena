@@ -71,8 +71,8 @@ const { chromium } = require('playwright'); const fs = require('fs');
   r = await ev(() => ({ base: __hit('iron_sword', { skill: true }, 50, null, 5), up: __hit('iron_sword', { skill: true }, 50, { skill: .5, special: 1 }, 5) }));
   ok(r.base > 0 && near(r.up / r.base, 1.5), 'スキル（飛ぶ斬撃の弾）：+50% で 1.5 倍（必殺技の倍率は効かない） ' + JSON.stringify(r));
 
-  // 5 必殺技（剣の大ジャンプ斬り）：必殺技 +0.3・近い +0.2 で 1.5 倍
-  r = await ev(() => ({ base: __hit('iron_sword', { special: true }, 110, null, 2), up: __hit('iron_sword', { special: true }, 110, { special: .3, melee: .2, skill: 1 }, 2) }));
+  // 5 必殺技（剣のビッグクラウン）：必殺技 +0.3・近い +0.2 で 1.5 倍
+  r = await ev(() => ({ base: __hit('iron_sword', { special: true }, 260, null, 4), up: __hit('iron_sword', { special: true }, 260, { special: .3, melee: .2, skill: 1 }, 4) }));
   ok(r.base > 0 && near(r.up / r.base, 1.5), '必殺技：必殺技 +30%・近い +20% で 1.5 倍（スキルは効かない） ' + JSON.stringify(r));
 
   // 6 遠い武器：銃の弾・ロケット（爆風）。遠い +0.2 で 1.2 倍、近い武器の倍率は効かない

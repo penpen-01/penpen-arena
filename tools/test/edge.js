@@ -65,9 +65,8 @@ const OK_LEAD = .3;   // これより小さいと NG（峰から当たって見�
       };
       const MV = __dbg.MOVES[f.wt] || {};
       for (const k in MV) sweep('技 ' + k + '（' + MV[k].anim + '）', 'attack', k, MV[k].dur, hitWin(MV[k]));
-      const spin = k => k === 'whirl' || k === 'cyclone';
+      const spin = k => k === 'whirl';
       sweep('スキル ' + f.SK.name, 'skill', 'a1', f.SK.dur, hitWin(f.SK, spin(f.SK.kind)));
-      sweep('必殺技 ' + f.SP.name, 'special', 'a1', f.SP.dur, hitWin(f.SP, spin(f.SP.kind)));
       return out;
     });
     if (!rows) { console.log(id, '両刃なので見ない'); continue; }

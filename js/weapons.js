@@ -1034,12 +1034,17 @@ window.WeaponKit = function (L) {
     iron_knuckle: {
       glove: { kit: 'crown', frame: M.gold, metal: M.steel, plate: M.silver, palm: M.navy, strap: M.leather, gem: M.sapphire },
     },
+    // ===== 新しい4種（2026-12-31。形は js/weapons3.js） =====
+    // アイアンスピア：穂先ぜんたいが大きなペンペンマーク（まん中は鋼の刃、左右は金のツノ）。金の王冠が刃をつかむ。こい紺の柄
+    iron_spear: {
+      spear: { kit: 'iron', blade: { flat: M.steel, edge: M.edge, inlay: M.groove }, arm: M.dark, frame: M.gold, panel: M.navy, gem: M.sapphire, grip: M.leather, shaft: M.scopeN },
+    },
   };
 
 
   const cache = {}, OLD = { sword, great, dual, gun, snipe, rocket, glove, shield };
   // 1本ぶんの形：レシピに kit があれば作り直した形（js/weapons2.js）、なければ上のひな形
-  const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
+  const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'spear', 'hammer', 'staff', 'sling', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
   return {
     K2, meshes,   // 見本のシート用
     has: id => !!RECIPES[id],
@@ -1075,7 +1080,7 @@ window.WeaponKit = function (L) {
       }
       const g = meshes(c.sw.parts), tip = new T.Object3D(); tip.position.z = c.sw.tipZ; g.add(tip);
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
-      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair };
+      return { g, off, tip, len: c.sw.len, shieldH: c.sh ? c.sh.h : 0, edge: c.sw.edge || 0, pair: !!c.sw.pair, hands: c.sw.hands, polearm: !!c.sw.polearm };
     },
     // ロケットランチャーの筒の中のロケットと同じ形（飛ぶロケットに使う。形と材質は武器と使い回すので、こわさない）。z がロケットの先
     shell(id) {

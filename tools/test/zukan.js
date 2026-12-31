@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const ev = (f, a) => p.evaluate(f, a), shot = n => p.screenshot({ path: `${__dirname}/out/zk-${n}.png` });
   await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, null, { timeout: 30000 }); await p.tap('#t-tap'); await p.waitForTimeout(300);
   await p.tap('#h-help'); await p.waitForSelector('#helps [data-ht]');
-  for (const t of ['ctl', 'elem', 'rule', 'wpn']) { await p.tap(`[data-ht=${t}]`); await shot('help-' + t); const o = await ev(() => { const e = document.querySelector('.hs'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); ok(o[0] <= 1 && o[1] <= 1, `あそびかた ${t}：1画面に入る ${o}`); }
+  for (const t of ['ctl', 'elem', 'sp', 'rule', 'wpn']) { await p.tap(`[data-ht=${t}]`); await shot('help-' + t); const o = await ev(() => { const e = document.querySelector('.hs'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); ok(o[0] <= 1 && o[1] <= 1, `あそびかた ${t}：1画面に入る ${o}`); }
   for (const w of await ev(() => [...document.querySelectorAll('[data-hw]')].map(e => e.dataset.hw))) { await p.tap(`[data-hw=${w}]`); const o = await ev(() => { const e = document.querySelector('.hs'); return [e.scrollHeight - e.clientHeight, document.querySelectorAll('.hs .edet>div').length]; }); ok(o[0] <= 1 && o[1] === 4, `武器 ${w} ${o}`); }
   await p.tap('#h-close'); await p.tap('#h-zukan'); await p.waitForSelector('#z-list .cell'); await p.waitForTimeout(700); await shot('main');
   for (const t of ['head', 'body', 'weapon']) {

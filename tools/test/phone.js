@@ -55,7 +55,7 @@ const D = { 13: [844, 390, 47, 21], 15: [852, 393, 59, 21], lt: [740, 360, 0, 0]
   ok(await ev(() => /ベスト/.test(document.querySelector('[data-st=room]').textContent)), 'カードに クリアとベスト'); await look('solo-clear');
   await tap('#h-close');
   await tap('#h-set'); for (const t of ['snd', 'scr', 'ctl', 'data']) { await tap('#st-' + t); await look('set-' + t); } await tap('#h-close');
-  await tap('#h-help'); for (const t of ['ctl', 'wpn', 'elem', 'rule']) { await tap(`[data-ht=${t}]`); await look('help-' + t); } await tap('#h-close');
+  await tap('#h-help'); for (const t of ['ctl', 'wpn', 'elem', 'sp', 'rule']) { await tap(`[data-ht=${t}]`); await look('help-' + t); } await tap('#h-close');
   await tap('#h-zukan', 900); await look('zk'); let s = await swipe('#z-list'); ok(s[1] <= 1 || s[0] > 40, `ずかんの一覧がスライドできる ${s}`);
   for (const t of ['head', 'body']) { await tap(`[data-z=${t}]`, 900); await look('zk-' + t); ok(await ev(() => !!__dbg.zk.turn && __dbg.player.hidden), `ずかん ${t}：品物だけ`); }
   await tap('#z-hold', 700); await look('zk-body-on'); ok(await ev(() => !__dbg.zk.turn && !__dbg.player.hidden), '着けてみる');

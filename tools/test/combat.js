@@ -110,14 +110,14 @@ const SC = __dirname + '/out/';
   const sp2 = await E(() => __dbg.player.state);
   await p.screenshot({ path: SC + out + '-special.png' });   // 撮っている間もゲームは進むので、確かめてから撮る
   check('special', sp[0] === 'special' && sp[1] < .1 && sp2 === 'special' && hud[0] === 3 && hud[1] && hud[2], [sp, sp2, hud]);
-  await W(1300);
+  await p.waitForFunction(() => __dbg.player.state !== 'special', null, { timeout: 40000, polling: 60 });
   // ストックの表示：2.5 なら金色が2つ、3つ目は半分くらいまで青
   await E(() => { __dbg.player.gauge = 2.5; });
   await W(60);
   const pm = await E(() => [document.querySelectorAll('#gau svg.on').length, +document.querySelectorAll('#gau .pf')[2].getAttribute('height')]);
   check('stock marks', pm[0] === 2 && pm[1] > 12 && pm[1] < 20, pm);
   // 8) ロックオン中のダッシュ攻撃：相手が少し遠いと走って近づいてから攻撃
-  await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; me.state = 'idle'; me.sta = 100; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 6); me.yaw = Math.PI; __dbg.setLock(o); });
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; if (!o.alive) o.revive(); o.hp = o.max; me.state = 'idle'; me.sta = 100; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 6); me.yaw = Math.PI; __dbg.setLock(o); });
   await W(200);
   await p.keyboard.press('KeyJ'); await W(40);
   const r1 = await E(() => [__dbg.player.state, Math.round(__dbg.player.sta), __dbg.fighters[2].alive]);
@@ -143,13 +143,13 @@ const SC = __dirname + '/out/';
   const wk = await E(() => {
     const me = __dbg.player, r = [];
     for (const id of ['none', 'iron_sword', 'heavy_blade']) { me.setWeapon(id); r.push(me.SK.name + '/' + me.SP.name); }
-    __dbg.WEAPONS.frost_sword.skill = 'whirl'; __dbg.WEAPONS.frost_sword.sp = 'cyclone'; delete __dbg.WS.frost_sword;
+    __dbg.WEAPONS.frost_sword.skill = 'whirl'; __dbg.WEAPONS.frost_sword.sp = 'gaia'; delete __dbg.WS.frost_sword;
     me.setWeapon('frost_sword'); r.push(me.SK.name + '/' + me.SP.name);
     delete __dbg.WEAPONS.frost_sword.skill; delete __dbg.WEAPONS.frost_sword.sp; delete __dbg.WS.frost_sword;
     me.setWeapon('frost_sword'); r.push(me.SK.name + '/' + me.SP.name);
     me.setWeapon('iron_sword'); return r;
   });
-  check('weapon skills', wk.join() === '体当たり/ジャンプたたきつけ,飛ぶ斬撃/大ジャンプ斬り,回転斬り/大回転,回転斬り/大回転,飛ぶ斬撃/大ジャンプ斬り', wk);
+  check('weapon skills', wk.join() === '体当たり/ビッグおなか,飛ぶ斬撃/ビッグクラウン,回転斬り/ガイアクラック,回転斬り/ガイアクラック,飛ぶ斬撃/ビッグクラウン', wk);
   // 9) 属性：ふつうの攻撃では燃えない。必殺技は必ず燃える
   const el = await E(() => {
     const me = __dbg.player, o = __dbg.fighters[1]; me.setWeapon('burning_sword');
@@ -234,24 +234,15 @@ const SC = __dirname + '/out/';
   const mk3 = await E(() => [__dbg.player.mv, __dbg.player.mvLv]);
   check('dual mikiri', mk[0] === false && mk[1] && mk[2] && mk[3] && mk2[0] === 'rush' && mk2[1] && mk2[2] === 3 && mk3[0] === 'ra' && mk3[1] === 3, [mk, mk2, mk3]);
   await W(800);
-  // 16) X字斬り：ストックを1つ使って、X字の斬撃を飛ばす（前の相手に当たる）
-  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.state = 'idle'; me.gauge = 1.2; me.pos.set(0, 0, 14); me.yaw = Math.PI; o.alive = true; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.pos.set(0, 0, 10.5); __dbg.setLock(o); });
+  // 16) はさみ牙：ストックを1つ使って、目の前を2本ではさみ斬る（飛ばない）
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.state = 'idle'; me.gauge = 1.2; me.pos.set(-3.2, 0, 12.3); me.yaw = Math.PI; o.alive = true; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.pos.set(-3.2, 0, 10.8); __dbg.setLock(o); });
   await W(60); await p.keyboard.press('KeyK'); await W(40);
   const xs1 = await E(() => __dbg.player.state);
   await W(600);
   const xs2 = await E(() => Math.round(__dbg.fighters[1].max - __dbg.fighters[1].hp));
-  check('dual x-slash', xs1 === 'skill' && xs2 === 10, [xs1, xs2]);
+  check('dual scissor fang', xs1 === 'skill' && xs2 === 13, [xs1, xs2]);
   await W(500);
-  // 17) 乱れ牙：相手のまわりを回りながら8回斬って、最後にたたきつける（回っている間は無敵）
-  await E(() => { const me = __dbg.player, o = __dbg.fighters[2]; if (!o.alive) o.revive(); o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; me.state = 'idle'; me.gauge = 3; me.pos.set(o.pos.x, o.pos.y, o.pos.z + 3); me.yaw = Math.PI; __dbg.setLock(o); });
-  await W(60); await p.keyboard.down('KeyK'); await W(600);
-  const bz1 = await E(() => [__dbg.player.state, __dbg.player.iT > 0]);
-  await p.keyboard.up('KeyK'); await W(250);
-  await p.screenshot({ path: SC + out + '-blitz.png' });
-  await W(1500);
-  const bz2 = await E(() => [__dbg.player.state, Math.round(__dbg.fighters[2].max - __dbg.fighters[2].hp), __dbg.fighters[2].stunDur]);
-  check('dual blitz', bz1[0] === 'special' && bz1[1] && bz2[0] === 'idle' && bz2[1] === 27 && bz2[2] > .5, [bz1, bz2]);
-  // 18) 雷と風の双剣：雷の効果はしびれ（0.8秒動けない）。風のX字斬りは必ず大きくふっとばす（ダウン）
+  // 18) 雷と風の双剣：雷の効果はしびれ（0.8秒動けない）。風のはさみ牙は必ず大きくふっとばす（ダウン）
   await W(300);
   const th = await E(() => {
     const me = __dbg.player, o = __dbg.fighters[1]; if (!o.alive) o.revive();
@@ -259,13 +250,12 @@ const SC = __dirname + '/out/';
     me.swing(4, 360, 10, 5, 'always', false);
     return [me.el, o.state, o.stunDur, o.shockT > 0];
   });
-  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.setWeapon('gale_fang'); me.state = 'idle'; me.gauge = 1.2; me.pos.set(0, 0, 14); me.yaw = Math.PI; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; o.stunDur = 0; o.kb.set(0, 0, 0); o.shockT = 0; o.pos.set(0, 0, 10.5); __dbg.setLock(o); });
+  await E(() => { const me = __dbg.player, o = __dbg.fighters[1]; me.setWeapon('gale_fang'); me.state = 'idle'; me.gauge = 1.2; me.pos.set(-3.2, 0, 12.3); me.yaw = Math.PI; o.hp = o.max; o.iT = 0; o.state = 'idle'; o.combo = 0; o.stunDur = 0; o.kb.set(0, 0, 0); o.shockT = 0; o.pos.set(-3.2, 0, 10.8); __dbg.setLock(o); });
   await W(300);
-  await E(() => { const o = __dbg.fighters[1]; o.state = 'idle'; o.iT = 0; o.combo = 0; o.stunDur = 0; o.pos.set(0, 0, 10.5); });
+  await E(() => { const o = __dbg.fighters[1]; o.state = 'idle'; o.iT = 0; o.combo = 0; o.stunDur = 0; o.pos.set(-3.2, 0, 10.8); });
   await W(60); await p.keyboard.press('KeyK'); await W(40);
   const ws = await E(() => __dbg.player.state);
   await W(700);
-  // ふつうのX字斬りなら少しひるむだけ（0.22秒）。大きくふっとばされたときだけダウン（0.6秒）になる
   const wd = await p.evaluate(ws => { const me = __dbg.player, o = __dbg.fighters[1]; return [me.el, ws, Math.round(o.max - o.hp), o.stunDur]; }, ws);
   check('dual thunder/wind', th[0] === 'thunder' && th[1] === 'stun' && th[2] >= .8 && th[3] && wd[0] === 'wind' && wd[1] === 'skill' && wd[2] > 0 && wd[3] === .6, [th, wd]);
   // 19) 銃：弾は15発。攻撃3回で3発撃つ（1発ごとに0.3秒あける。3発目は強い弾）。ふつうの弾は相手をひるませない。武器ボタンでリロード、弾が0なら攻撃で自動リロード。
@@ -321,14 +311,6 @@ const SC = __dirname + '/out/';
   await W(800);
   sg.push(await lost(), await E(() => __dbg.fighters[1].pos.z));
   check('gun spread', sg[0] === 'skill' && sg[1] >= 7 && sg[2] < 10.5, sg);
-  // 必殺技：極太ビーム。少しためてから、太い光線で何回も当てて、最後にふっとばす
-  await gr(6, 3); await W(100);
-  await p.keyboard.down('KeyK'); await W(600); await p.keyboard.up('KeyK');
-  const bm = [await E(() => [__dbg.player.state, __dbg.player.SP.kind])];
-  await W(900); await p.screenshot({ path: SC + out + '-beam.png' });
-  await W(2000);
-  bm.push(await E(() => __dbg.player.state), await lost());
-  check('gun beam', bm[0][0] === 'special' && bm[0][1] === 'beam' && bm[1] === 'idle' && bm[2] === 32, bm);
   // ダッシュ中に攻撃：スライディングしながら2発撃つ
   await gr(8, 0); await W(100);
   await p.keyboard.down('KeyA'); await p.keyboard.down('ShiftLeft'); await W(400); await p.keyboard.press('KeyJ'); await W(60);
