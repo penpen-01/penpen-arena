@@ -54,6 +54,7 @@ body[data-scope] #lock{border-color:#ff4d3d66;box-shadow:none}
 .bar{width:min(calc(var(--vw,1vw)*34),220px);height:12px;background:#0008;border-radius:6px;overflow:hidden;border:1px solid #fff7}
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(#8ee865,#3cae2a);transition:width .15s}
 .dmg{position:absolute;transform:translate(-50%,-50%);font:900 22px/1 var(--uf);text-shadow:0 0 3px #000,0 2px 0 #000}
+.dmg.weak{font-size:33px;text-shadow:0 0 3px #5a1200,0 0 6px #c84400,0 2px 0 #5a1200;animation:weakpop .22s ease-out}@keyframes weakpop{0%{scale:1.9}100%{scale:1}}
 #lock{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:3px dashed #ff4d3d;border-radius:50%;box-shadow:0 0 12px #ff4d3d99;display:none;animation:spin 3s linear infinite}
 @keyframes spin{to{rotate:360deg}}
 /* プレイ中（スーパーUI。2026-12-24）：紺の斜めの枠＋黄。文字は Noto Sans JP（--uf）。斜めの枠は ::before だけ傾けて、中の文字はまっすぐ */

@@ -90,6 +90,7 @@ window.Snd = (() => {
     },
     hitShock: (d, t) => { SE.hit(d, t); for (let i = 0; i < 4; i++) osc(d, t + .02 + i * .035, { type: 'square', f: 1800 - i * 300, f2: 900, dur: .03, vol: .1, lp: 5000 }); return .2; },
     // ガード：盾に当たる金属音。ガードブレイク：割れるような低い音
+    weak: (d, t) => { osc(d, t, { type: 'triangle', f: mtof(91), dur: .16, vol: .2 }); osc(d, t + .045, { type: 'triangle', f: mtof(98), dur: .24, vol: .18 }); return .3; },   // 弱点に入った
     guard: (d, t) => { osc(d, t, { type: 'triangle', f: 1250, f2: 1150, dur: .22, vol: .26 }); osc(d, t, { type: 'triangle', f: 1870, dur: .14, vol: .14 }); noise(d, t, { type: 'highpass', f: 2500, dur: .06, vol: .5 }); return .24; },
     guardBreak: (d, t) => { noise(d, t, { type: 'lowpass', f: 2600, f2: 300, dur: .35, vol: .9 }); osc(d, t, { type: 'square', f: 400, f2: 90, dur: .35, vol: .16, lp: 1500 }); return .36; },
     bash: (d, t) => { noise(d, t, { type: 'lowpass', f: 1400, f2: 300, dur: .1, vol: 1 }); osc(d, t, { f: 160, f2: 70, dur: .12, vol: .5 }); return .13; },

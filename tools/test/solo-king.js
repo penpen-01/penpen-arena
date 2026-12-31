@@ -1,4 +1,4 @@
-// おもちゃ箱キングの新しい戦い（2026-12-31）。argv：move（技ごと）・bot（ロボットが9回あそぶ。上手さ3つ）・shot（画像 out/king-*.png）。なしなら move と bot。
+// おもちゃ箱キングの新しい戦い（2026-12-31）。argv：move（技ごと）・cam（弱点をたたく間のカメラ）・bot（ロボットが9回あそぶ。上手さ3つ）・shot（画像 out/king-*.png）。なしなら move と bot。
 const { chromium } = require('playwright'), fs = require('fs'), out = __dirname+'/out/king-', run = n => process.argv.length<3 || process.argv.includes(n);
 (async () => {
   const b = await chromium.launch({ args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] }); let ng = 0; const errs = [], ok = (c,t,v = '') => { console.log(c ? 'OK' : 'NG',t,JSON.stringify(v)); if (!c) ng++; };
@@ -60,10 +60,16 @@ const { chromium } = require('playwright'), fs = require('fs'), out = __dirname+
         return R; });
       for (const g of games) console.log('  ',JSON.stringify(g)); const w = n => games.filter(g => g.name===n && g.win).length; const cut = n => Math.round(games.filter(g => g.name===n).reduce((s,g) => s+1600-g.left,0)/3); ok(cut('うまい')>=950 && cut('うまい')>cut('ふつう') && games.filter(g => g.name==='うまい').every(g => g.stage>0 && g.open.daze+g.open.stuck>1),'1羽ぶんで けずった体力（よけるだけ・スキルとガードなし・強化なし・アイアンソード。前のキングでは 720・520・390）と、弱点が出た回数',{ うまい:cut('うまい'),ふつう:cut('ふつう'),へた:cut('へた'),win:[w('うまい'),w('ふつう'),w('へた')] });
     }
+    if (run('cam')) {   // 前（2倍）でたたいている間、自分が画面に入っているか。8つの向きの壁ぎわで、走って近づいて2秒
+      const r = await ev(() => { const G = PenGame, R = []; for (let k=0; k<8; k++) { const e = __fight(9), P = G.player, a = k*Math.PI/4; __dbg.setLock(e); e.pos.set(71-6*Math.sin(a),0,80-6*Math.cos(a)); __e.data.next = 'rush'; __until(d => d.move==='rush' && d.phase==='tell',900,() => { P.pos.set(71+3*Math.sin(a),0,80+3*Math.cos(a)); P.hp = 100; return {}; }); __step(40); P.pos.set(71-9*Math.sin(a+.7),0,80-9*Math.cos(a+.7)); __until(d => d.phase==='daze' || d.phase==='rest'); __step(25); P.pos.set(e.pos.x+8*Math.sin(e.yaw+.5),0,e.pos.z+8*Math.cos(e.yaw+.5)); __dbg.camTick(20);
+        let low = 9, high = -9, bad = 0, n = 0; for (let i=0; i<200 && e.data.phase==='daze'; i++) { const tx = e.pos.x+4.1*Math.sin(e.yaw), tz = e.pos.z+4.1*Math.cos(e.yaw), dx = tx-P.pos.x, dz = tz-P.pos.z, l = Math.hypot(dx,dz); __step(1,{ move:l>.4 ? { x:dx/l,z:dz/l } : { x:0,z:0 } }); __dbg.camTick(1); if (l>1) continue; const V = P.pos.clone().setY(.75).project(__dbg.camera); n++; if (V.y<low) low = V.y; if (V.y>high) high = V.y; if (V.y<-.86 || Math.abs(V.x)>.9 || V.z>1) bad++; } R.push([k,n,+low.toFixed(2),+high.toFixed(2),bad]); } return R; });
+      ok(r.every(v => v[4]===0 && v[1]>60),'前でたたいている間、自分が画面に入っている [向き, コマ, いちばん下, いちばん上, はみ出し]',r);
+    }
     if (run('shot')) {
       const pic = async (n,f) => { await ev(f); await page.waitForTimeout(120); await page.screenshot({ path:out+n+'.png' }); };
       await ev(() => { window.__cam = keep => { PenGame.player.hp = 100; __dbg.setLock(__e); __dbg.camTick(70); __dbg.fx(.02); if (!keep) __dbg.toast(''); __dbg.updateHud(); __dbg.updateHud(); }; __fight(8); });
       await pic('rush',() => { __force('rush'); __step(38); __cam(); }); await pic('daze',() => { PenGame.player.pos.z += 5; __until(d => d.phase==='daze'); __step(50); const a = __e.yaw; PenGame.player.pos.set(__e.pos.x+5*Math.sin(a+.3),0,__e.pos.z+5*Math.cos(a+.3)); __cam(true); });
+      await pic('weak',() => { const P = PenGame.player, a = __e.yaw; P.pos.set(__e.pos.x+4.4*Math.sin(a+.25),0,__e.pos.z+4.4*Math.cos(a+.25)); P.yaw = a+Math.PI; for (let i=0; i<60; i++) { __step(1,{ move:{ x:0,z:0 } }); __dbg.camTick(1); } __cam(true); __dbg.applyHit(__e,22,P,__e.pos.clone().sub(P.pos).setY(0).normalize().multiplyScalar(5),null,1); __dbg.fx(.12); __dbg.updateLabels?.(.05); __dbg.updateHud(); });
       await pic('road',() => { __fight(10); __force('ball'); __step(44); __cam(); }); await pic('ball',() => { __until(() => __balls().length>0); __step(22); __cam(); }); await pic('roar',() => { __e.damage(1e5,PenGame.player); __until(d => d.phase==='roar'); __step(50); __cam(true); });
       await pic('rain',() => { __until(d => d.phase==='rain' && d.count>=2); __step(24); __cam(); }); await pic('iron',() => { __fight(9,2); __force('ball'); __until(() => __balls().some(m => m.name==='king-iron')); __step(12); __cam(); });
       await pic('slam',() => { __until(d => d.phase==='walk'); PenGame.player.pos.set(__e.pos.x-5,0,__e.pos.z); __force('slam'); __step(24); __cam(); }); await pic('hit',() => { __until(d => d.phase==='rest'); __step(3); __cam(); });

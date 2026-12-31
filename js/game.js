@@ -1810,12 +1810,13 @@ const shake = t => { shakeT = Math.max(shakeT, t); };
 const pv = new THREE.Vector3();
 function toScreen(v) { pv.copy(v).project(camera); return { x: (pv.x + 1) / 2 * GW, y: (1 - pv.y) / 2 * GH, ok: pv.z < 1 && pv.z > -1 }; }
 const pops = [];
-function dmgText(f, v, color) {
+// at：数字を出す所（なければ頭の上）。weak：弱点に入った（金色で大きく）
+function dmgText(f, v, color, at, weak) {
   if (!save.opt.dmg) return;
-  const el = document.createElement('div'); el.className = 'dmg'; el.style.opacity = 0;   // 場所が決まる（updateLabels）まで見せない。画面の左上のかどに一瞬出ていた
+  const el = document.createElement('div'); el.className = weak ? 'dmg weak' : 'dmg'; el.style.opacity = 0;   // 場所が決まる（updateLabels）まで見せない。画面の左上のかどに一瞬出ていた
   el.textContent = typeof v === 'number' ? Math.max(1, Math.round(v)) : v; el.style.color = color;
   labels.appendChild(el);
-  pops.push({ el, pos: f.pos.clone().add(V3(rnd(-.3, .3), f.foe ? f.h + .15 : 1.7, rnd(-.3, .3))), t: 0 });
+  pops.push({ el, pos: (at || f.pos.clone().setY(f.pos.y + (f.foe ? f.h + .15 : 1.7))).add(V3(rnd(-.3, .3), 0, rnd(-.3, .3))), t: 0 });
 }
 const toastEl = $('#toast'); let toastT = 0;
 function toast(msg) { toastEl.textContent = msg; toastEl.style.opacity = 1; toastT = 2.2; }
@@ -7256,6 +7257,7 @@ class Foe {
   hurt(dmg, src, silent, kbv, effect, cw, nf, x) {
     if (!this.alive || isMenu() || gs !== 'play' || this.iT > 0 || (src && src.foe)) return false;   // 敵どうしは当たらない
     // solo.js が当たる前に見る（盾で防ぐ・弱点で増やす など）：h.dmg を書きかえるとそのダメージ、false を返す（か dmg を 0 にする）と防いだ（ガードの火花）
+    const plain = dmg;
     if (this.onHit) {
       const pull = x && x.pull, kx = kbv && !pull ? -kbv.x : src ? src.pos.x - this.pos.x : 0, kz = kbv && !pull ? -kbv.z : src ? src.pos.z - this.pos.z : 0, kl = Math.hypot(kx, kz);
       const H = { dmg, by: src || null, player: !!src && src === player, front: kl > 1e-4 && (Math.sin(this.yaw) * kx + Math.cos(this.yaw) * kz) / kl > .34, effect: effect || null,
@@ -7266,10 +7268,13 @@ class Foe {
     }
     this.hp = Math.max(0, this.hp - dmg); this.hitT = clock;
     if (src && src !== this) { src.dealt = (src.dealt || 0) + dmg; this.lastBy = src; this.lastByT = clock; }
-    dmgText(this, dmg, silent ? '#ffae5c' : '#ffffff');
+    // 大きい敵は、頭の上だと画面の外や体力の棒のうしろになるので、当てた所の近くに出す。onHit で 1.2倍より増えていたら弱点（1.5倍・2倍）
+    const weak = !silent && dmg > plain * 1.2, by = src && src !== this ? src.pos : null; let at = null;
+    if (this.h > 2.6 && by) { const dx = by.x - this.pos.x, dz = by.z - this.pos.z, l = Math.hypot(dx, dz) || 1; at = V3(this.pos.x + dx / l * this.r, this.pos.y + Math.min(this.h + .15, Math.max(1.9, by.y - this.pos.y + 2.3)), this.pos.z + dz / l * this.r); }
+    dmgText(this, dmg, weak ? '#ffd83a' : silent ? '#ffae5c' : '#ffffff', at, weak);
     if (silent) sfx('burn', this, .7);
     else {
-      hitSnd(this, effect);
+      hitSnd(this, effect); if (weak) sfx('weak', this);
       const c = this.pos.clone().setY(midOf(this, 0)), sd = src && src !== this ? src.pos.clone().sub(this.pos).setY(0) : null, strong = (kbv && kbv.length() > 7) || dmg >= 9;
       sparks(c, EFX_COL[effect] || 0xfff2b0, 10, 5);
       impact(c.clone().addScaledVector(sd && sd.lengthSq() > 1e-4 ? sd.normalize() : V3(0, 0, 0), this.r), EFX_COL[effect] || 0xffe08a, strong);
