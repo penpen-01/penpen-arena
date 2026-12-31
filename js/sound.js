@@ -7,7 +7,7 @@ window.Snd = (() => {
   const LEVEL = [0, .35, .7, 1];         // 音量の段階：なし・小・中・大
   const BASE = { bgm: .32, se: .9 };     // 「大」のときの大きさ
   const lv = { bgm: 2, se: 2 };
-  let ctx = null, bus = {}, NB = null, want = null, cur = null, voices = 0;
+  let ctx = null, bus = {}, NB = null, want = null, cur = null, pace = 1, voices = 0;
   const last = {};                       // 同じ音が一度に重なりすぎないように、最後に鳴らした時刻を覚える
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -218,6 +218,36 @@ window.Snd = (() => {
       ],
       drums: { k: 'x.......x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' }, fill: { s: '....x.......xxxx' }, dv: .8,
     },
+    // 1人用の探検（おもちゃの行進。ブン・チャッの明るい曲。長くいるので、うるさくしない）：G → Em → C → D、まん中は C → G → Am → D
+    room: {
+      bpm: 116, bars: 16, vol: 1,
+      tracks: [
+        { i: 'bell', u: 2, s: `G5 . B5 . D6 - B5 . | E5 . G5 . B5 - G5 . | C6 B5 A5 . G5 . E5 . | D5 . F#5 . A5 - . . |
+                              G5 . B5 . D6 - B5 . | E6 D6 B5 . G5 - . . | A5 . C6 . B5 A5 F#5 . | G5 - . D5 G5 - . . |
+                              E6 - D6 C6 E6 - . . | D6 - C6 B5 D6 - . . | C6 - B5 A5 C6 - . . | A5 B5 C6 B5 A5 - . . |
+                              E6 - D6 C6 E6 - G6 - | D6 - B5 G5 B5 - . . | A5 . C6 . E6 . C6 . | D6 C6 A5 F#5 D5 - . .` },
+        { i: 'bass', u: 4, s: `G2 . D3 . | E2 . B2 . | C3 . G2 . | D3 . A2 . | G2 . D3 . | E2 . B2 . | A2 . D3 . | G2 . D3 G2 |
+                              C3 . G2 . | B2 . G2 . | A2 . E3 . | D3 . A2 . | C3 . E3 . | G2 . B2 . | A2 . C3 . | D3 . D2 .` },
+        { i: 'pluck', u: 4, s: `. G3+B3+D4 . G3+B3+D4 | . G3+B3+E4 . G3+B3+E4 | . G3+C4+E4 . G3+C4+E4 | . A3+D4+F#4 . A3+D4+F#4 |
+                               . G3+B3+D4 . G3+B3+D4 | . G3+B3+E4 . G3+B3+E4 | . A3+C4+E4 . A3+C4+F#4 | . G3+B3+D4 . . |
+                               . G3+C4+E4 . G3+C4+E4 | . G3+B3+D4 . G3+B3+D4 | . A3+C4+E4 . A3+C4+E4 | . A3+D4+F#4 . A3+D4+F#4 |
+                               . G3+C4+E4 . G3+C4+E4 | . G3+B3+D4 . G3+B3+D4 | . A3+C4+E4 . A3+C4+E4 | . A3+C4+F#4 . A3+C4+F#4` },
+      ],
+      drums: { k: 'x.......x.......', h: '....x.......x.x.' }, dv: .55,
+    },
+    // 大ボス おもちゃ箱キング（重くて急ぐ曲。体力がへると少しずつ速くなる）：Dm → B♭ → A、まん中は Gm → Dm → A
+    boss: {
+      bpm: 156, bars: 16, vol: 1.4,
+      tracks: [
+        { i: 'lead', u: 2, s: `D5 - F5 - A5 - D6 - | C#6 D6 C#6 A5 F5 - D5 - | Bb5 - A5 Bb5 D6 - Bb5 - | A5 - C#6 - E6 - C#6 A5 |
+                              D6 - A5 - D6 E6 F6 - | F6 E6 C6 - A5 - C6 - | D6 - Bb5 - E6 - C6 - | C#6 - E6 - A6 - . . |
+                              G6 - F6 D6 Bb5 - D6 - | F6 - D6 A5 F5 - A5 - | G5 Bb5 D6 G6 F6 - D6 - | E6 - C#6 - A5 - . . |
+                              Bb5 D6 F6 - D6 Bb5 D6 - | C6 E6 G6 - E6 C6 E6 - | F6 - E6 D6 F6 - A6 - | G6 F6 E6 D6 C#6 - - -` },
+        { i: 'sbass', u: 2, s: ['D2', 'D2', 'Bb2', 'A2', 'D2', 'F2', 'Bb2/C3', 'A2', 'G2', 'D2', 'G2', 'A2', 'Bb2', 'C3', 'D2', 'A2'].map(b => { const up = n => n.slice(0, -1) + (+n.slice(-1) + 1), h = n => `${n} ${n} ${up(n)} ${n}`, [x, y = x] = b.split('/'); return h(x) + ' ' + h(y); }).join(' | ') },
+        { i: 'arp', u: 1, s: ['D4 F4 A4 F4', 'D4 F4 A4 F4', 'D4 F4 Bb4 F4', 'C#4 E4 A4 E4', 'D4 F4 A4 F4', 'C4 F4 A4 F4', 'D4 F4 Bb4 F4/E4 G4 C5 G4', 'C#4 E4 A4 E4', 'D4 G4 Bb4 G4', 'D4 F4 A4 F4', 'D4 G4 Bb4 G4', 'C#4 E4 A4 E4', 'D4 F4 Bb4 F4', 'E4 G4 C5 G4', 'D4 F4 A4 F4', 'C#4 E4 A4 E4'].map(b => { const [x, y = x] = b.split('/'); return `${x} ${x} ${y} ${y}`; }).join(' | ') },
+      ],
+      drums: { k: 'x..x..x.x..x..x.', s: '....x.......x..x', h: 'x.x.x.x.x.x.x.x.' }, fill: { s: '....x.x.x.xxxxxx' }, dv: .85,
+    },
   };
   // 楽譜を「16分音符ごとの出来事」の表にする
   function compile(S) {
@@ -238,7 +268,7 @@ window.Snd = (() => {
     const S = SONGS[name]; if (!S) return null;
     S.ev = S.ev || compile(S);
     const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(S.vol, ctx.currentTime + .4); g.connect(bus.bgm);
-    return { name, S, g, step: 0, t: ctx.currentTime + .08, dt: 60 / S.bpm / 4, len: S.bars * 16 };
+    return { name, S, g, step: 0, t: ctx.currentTime + .08, dt: 60 / S.bpm / 4 / pace, len: S.bars * 16 };
   }
   function stopSong(c) { if (!c) return; c.g.gain.setTargetAtTime(0, ctx.currentTime, .18); setTimeout(() => c.g.disconnect(), 1500); }
   function playStep(c, i, t) {
@@ -279,8 +309,8 @@ window.Snd = (() => {
       voices++;
       setTimeout(() => { voices--; v.disconnect(); if (p) p.disconnect(); }, (len + .3) * 1000);
     },
-    // BGM を切り替える（'home'・'battle'・null で止める）。音を出せるようになったら鳴り始める
-    bgm(name) { want = name || null; },
+    // BGM を切り替える（'home'・'battle'・1人用の 'room'・'boss'・null で止める）。音を出せるようになったら鳴り始める
+    bgm(name, k = 1) { want = name || null; pace = clamp(+k || 1, .8, 1.4); if (cur && cur.name === want) cur.dt = 60 / cur.S.bpm / 4 / pace; },   // k：速さ（1＝ふつう）
     jingle(name) {
       want = null;
       if (!ctx || ctx.state !== 'running' || !JINGLE[name]) return;

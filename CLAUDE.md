@@ -44,7 +44,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/gear2.js` | 2回目の装備15種の形（`GearKit2`。`gear.js` の表に合流する。`gear.js` より先に読む） |
 | `js/gimmick.js` | **装備の効果**（`GimKit` → `game.js` の `GIM`）。体＝動きが変わる能力（表 `BK`）か ふつうの強化（`N.body`）、頭＝数字の強化（`N.head`）。数字は `GIM.N`＝工房の `gim`、画面の文字は `GIM.text`。仕様は `docs/gear.md`「装備の効果」 |
 | `img/gear/` | そうび・ずかんの小さな絵。**頭・体・武器の形や色を変えたら `bash tools/test/run.sh thumbs.js` で作り直す**（絵の端を測って四角にぴったり入れる `thumb`。武器の置き方は、ずかんと同じ `layWeapon`） |
-| `js/sound.js` | 効果音とBGM（ブラウザで合成） |
+| `js/sound.js` | 効果音とBGM（ブラウザで合成。曲は `SONGS`：`home`・`battle`・1人用の探検 `room`・大ボス `boss`。切りかえは `pickBgm` と `bossShow` の `bgm`） |
 | `js/net.js` | Firebase の接続。`?mock` で `tools/fake-firebase.js` |
 | `js/solo.js` | 1人用（ダンジョン）。**GPT（Codex）のファイル**（2026-12-28 からは Claude も直す）。本体とは `window.PenGame` だけでつながる。大事な表は `MAP`（下の「1人用の部屋」） |
 | `js/cooler.js` | **クーラーボックス**（`CoolerKit`）。冷凍アイテム16この表 `ITEMS`・箱の画面・保存（`save.ice`）・効き目。決まりは `docs/cooler.md` |

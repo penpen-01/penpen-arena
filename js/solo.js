@@ -3694,6 +3694,7 @@
     const fall = kingFall(G, model);
     let king, titled = false, downAt, gift = false, lost = 0;   // lost：王さまに負けて もんから やり直した回数
     function start() {
+      G.fx.quiet(false);
       if (!G.player.alive) return;
       stage.visible = false;
       rug.seal();
@@ -3706,19 +3707,20 @@
         onDie() {
           downAt = G.clock; gift = false;
           attack.cancel();
-          G.fx.shake(.26); G.fx.slow(.25,.4); fall.start(king);
+          G.fx.shake(.26); G.fx.slow(.25,.4); G.fx.quiet(true); fall.start(king);
           LOOT.after(1.5,() => LOOT.vacuum());   // 箱が広がる・レジェンドは必ず
           return false;
         },
       });
       if (lost) { king.hp = b.hp*(1-b.tired*lost); G.fx.toast('王さまも つかれている！ つぎは いける！'); }
-      G.boss.show(king, { sub, marks: b.stages });
+      G.boss.show(king, { sub, marks: b.stages, bgm: 'boss' });
       G.fx.sfx('go');
     }
     function intro() {
       rug.king.visible = false;
       stage.visible = true;
       G.solo.top = '';
+      G.fx.quiet(true);   // 紹介の間は しずかに。終わると戦いの曲が始まる
       G.cine.start({ face: { x, z }, onEnd: start });
       // 門を動かしても正面に回りこむ。最初は足もとから、次に王冠まで見上げる。
       const point = (u, h, v) => ({ x: x + scale * (u * Math.cos(yaw) + v * Math.sin(yaw)), y: h * scale,
@@ -3800,7 +3802,7 @@
     }
     // ふき出す おもちゃと紙ふぶき（カメラのほうへは とばさない）
     function burst() {
-      G.fx.shake(.5); G.fx.sfx('boom',e); G.fx.sfx('win'); G.fx.impact(at.set(P.x,4.4,P.z),0xffe08a,true);
+      G.fx.shake(.5); G.fx.sfx('boom',e); G.fx.sfx('powerup'); G.fx.impact(at.set(P.x,4.4,P.z),0xffe08a,true);
       fx.visible = true; m.crown.getWorldPosition(from); G.solo.root.attach(m.crown); home.copy(P).setY(0);
       for (let i=0; i<N; i++) { const a = yaw1+rnd(.95,2*PI-.95), v = rnd(1.6,6.4); bits.push({ q:kinds[i%2], x:P.x+rnd(-.9,.9), y:3.9+rnd(0,.8), z:P.z+rnd(-.9,.9), vx:v*Math.sin(a), vz:v*Math.cos(a), vy:rnd(8.5,16.5), g:21, r:.42, s:rnd(.75,1.25), w:rnd(3,8), a, color:hues[i%6], wait:rnd(0,.42), life:rnd(1.7,2.5) }); }
       for (let i=0; i<C; i++) { const a = yaw1+rnd(.5,2*PI-.5), v = rnd(1,7); bits.push({ q:paper, x:P.x, y:4.6, z:P.z, vx:v*Math.sin(a), vz:v*Math.cos(a), vy:rnd(9,15), g:9, drag:1.9, r:.04, s:rnd(.8,1.5), w:rnd(5,11), a, color:hues[(i*5+1)%6], wait:0, life:rnd(2.6,3.6) }); }
@@ -3839,7 +3841,7 @@
       const L = F.crown-F.pop, k = clamp(u/L,0,1), top = F.small*scale*TOP, g = 13, v = (top-from.y+g*L*L/2)/L, q = 1-.52*ease(k);
       m.crown.position.set(from.x+(home.x-from.x)*k,k<1 ? from.y+v*u-g*u*u/2 : top+Math.abs(land)*.42,from.z+(home.z-from.z)*k); m.crown.rotation.set(0,yaw1+(1-k)*2.4,(1-k)*PI*4); m.crown.scale.setScalar(scale*q);
       if (k>=1) once('crown',() => { G.fx.sfx('bash',e); G.fx.sparks(m.crown.position,0xffe08a,14,4); });
-      if (t>F.name) once('name',() => { if (G.cine.active) G.cine.title('クリア！','ただの おもちゃ箱に もどった',F.free-F.name); });
+      if (t>F.name) once('name',() => { G.fx.sfx('chest'); if (G.cine.active) G.cine.title('クリア！','ただの おもちゃ箱に もどった',F.free-F.name); });
     }
     const TOP = 4.75, SHUT = 1.45;   // ふたを閉めた箱の高さ（大きさ1のとき）・閉めた角度
     return { start, update, get skip() { return over; } };
@@ -4138,7 +4140,7 @@
       phase(e,'hop'); V.squash = 3; G.fx.sfx('jump',e); G.fx.puff(e.pos,0xffdc82,8);
     }
     // 段が上がる：ほえている間は効かない
-    function rage(e) { turning = false; cancel(); phase(e,'roar'); d.stage++; gift = rain.heal; G.fx.sfx('special',e); G.fx.shake(.3); G.fx.slow(.4,.3); G.fx.toast(d.stage>1 ? '王さまが カンカンだ！ ここが がんばりどころ！' : '王さまが おこった！ おもちゃの雨が くるぞ！'); }
+    function rage(e) { turning = false; cancel(); phase(e,'roar'); d.stage++; G.fx.pace(1+.06*d.stage); gift = rain.heal; G.fx.sfx('special',e); G.fx.shake(.3); G.fx.slow(.4,.3); G.fx.toast(d.stage>1 ? '王さまが カンカンだ！ ここが がんばりどころ！' : '王さまが おこった！ おもちゃの雨が くるぞ！'); }
     function onHit(h, e) {
       if (d.phase==='roar') return false;
       if (h.player && h.front && model.core.visible) h.dmg *= 2;
@@ -4679,7 +4681,7 @@
       e.vel.set(0,0,0);
       if (!G.player.alive || e.busy) { cancel(); e.fly = false; return; }
       if (d.turn && !d.mad && e.ground && d.phase!=='charge' && d.phase!=='hop') {
-        cancel(); d.mad = true; e.solid = true; phase(e,'mad',b.mad); G.fx.sfx('special',e); G.fx.shake(.24); G.fx.slow(.4,.25); G.fx.toast('ホッチキスじゅうが おこった！ とびかかって くるぞ！');
+        cancel(); d.mad = true; G.fx.pace(1.08); e.solid = true; phase(e,'mad',b.mad); G.fx.sfx('special',e); G.fx.shake(.24); G.fx.slow(.4,.25); G.fx.toast('ホッチキスじゅうが おこった！ とびかかって くるぞ！');
       }
       weak(d.phase==='stuck',e); if (open2) { stars.position.set(e.pos.x+.5*Math.sin(e.yaw),e.pos.y+3.35,e.pos.z+.5*Math.cos(e.yaw)); stars.rotation.y += dt*3.6; }
       d.t -= dt;
@@ -8609,7 +8611,7 @@ key(keys) { if (off()) return false; if (!keys.complete) { G.fx.place('かぎ '+
     function thud(k) { const y = storeys[k].y0; G.fx.sfx('bash',me(),1); G.fx.shake(.22); for (const [u,v] of [[0,E],[W,E],[W/2,E],[W,0],[W,-E]]) G.fx.puff({ x:map.X(u), y:y-.1, z:map.Z(v) },0xfff3e6,6); }
     function arrive() {
       const L = run.laps; L.push(+(now-run.go-L.reduce((a,b) => a+b,0)).toFixed(1)); run.rest.push(+wind.toFixed(1)); raise(1); build(storeys[cur+1],true); cur++;
-      if (cur===3) { run.done = now; ph = 'done'; if (room) { won = true; clear(); thanks = now+6; gift.open(); } else { G.fx.quiet(false); view(); } G.fx.sfx('win',me()); G.fx.sfx('chest',me(),1); G.fx.sparks(me().pos.clone().setY(me().pos.y+1.5),0xffe27a,26,6); } else enter();
+      if (cur===3) { run.done = now; ph = 'done'; if (room) { won = true; clear(); thanks = now+6; gift.open(); } else { G.fx.quiet(false); view(); } G.fx.jingle('win'); G.fx.sfx('chest',me(),1); G.fx.sparks(me().pos.clone().setY(me().pos.y+1.5),0xffe27a,26,6); } else enter();
     }
     const bye = () => `おめかし かんりょう！ ${(run.done-run.go).toFixed(1)}びょう・みつかった ${run.seen}かい`;
     // 遊んでいない間（room）：近くにいると人形がおどる（音は出さない。BGM と重なるため）。ドアから中へ入ると始まる

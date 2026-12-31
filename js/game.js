@@ -5602,7 +5602,7 @@ let online = false, room = null, match = null, spect = false, countN = 0;
 let mode = 'cpu';
 // 1人用：mod（js/solo.js が登録したもの）・run（いま遊んでいる回）・root（1人用の世界の形を入れる箱）・arena（しまっておく試合の舞台の当たり）
 // sky/fog 空の色と霧・top 上の帯の文字・map ミニマップに映す広さ（まん中から端まで m）・downAt 自分が倒れた時刻・why 終わった訳
-const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null, btn: '', st: 'room', t0: 0, buffs: [], staT: 0, onFoe: null, loot: null };   // pw・pwRaw：強さの倍率（powSet）
+const SOLO = { mod: null, run: null, root: null, arena: null, sky: SKY, fog: [48, 100], top: '', map: 18, downAt: null, why: '', view: null, pw: null, pwRaw: null, btn: '', st: 'room', quiet: false, song: null, pace: 1, t0: 0, buffs: [], staT: 0, onFoe: null, loot: null };   // pw・pwRaw：強さの倍率（powSet）
 const subs = [], matchSubs = [];
 const unsub = a => { while (a.length) a.pop()(); };
 const byId = id => fighters.find(f => f.id === id);
@@ -6258,7 +6258,7 @@ function setFog(n, f) { if (scene.fog.near !== n || scene.fog.far !== f) { scene
 let gsShown = '', onlineShown = null;
 const themeMeta = document.querySelector('meta[name=theme-color]');
 // BGM：メニューの画面はホームの曲、試合は対戦の曲。試合が終わったら止める（結果画面で勝ち負けの短い曲）。1人用の回は quiet で止められる
-function pickBgm() { if (gs !== 'end' && gs !== 'sres') Snd.bgm(isMenu() ? 'home' : (gs === 'ending' && !roundBrk) || (SOLO.run && SOLO.quiet) ? null : 'battle'); }
+function pickBgm() { if (gs !== 'end' && gs !== 'sres') Snd.bgm(isMenu() ? 'home' : (gs === 'ending' && !roundBrk) || (SOLO.run && SOLO.quiet) ? null : SOLO.run ? SOLO.song || 'room' : 'battle', SOLO.run ? SOLO.pace : 1); }   // 1人用：ふだんは探検の曲。ボスの体力の棒が出ている間は戦いの曲（bossShow の bgm）
 function syncGs() {
   if (onlineShown !== online) { onlineShown = online; document.body.toggleAttribute('data-online', online); }
   if (gs === gsShown) return;
@@ -7620,7 +7620,7 @@ function soloTeardown() {
   for (const e of [topEl, toastEl, $('#boss'), $('#notes'), placeEl]) e.style.top = e.style.transform = e.style.fontSize = e.style.width = e.style.visibility = ''; topW = 0; midKey = ''; bossEl.classList.remove('say');
   camera.near = .1; camera.updateProjectionMatrix();
   const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); if (SHOP.open) SHOP.close(); if (SOLO.pack) { SHOP.unpack(player ? player.inv : SOLO.pack); SOLO.pack = null; } SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
-  if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
+  if (SOLO.quiet || SOLO.song) { SOLO.quiet = false; pickBgm(); } SOLO.song = null; SOLO.pace = 1; SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide(); PenGame.notes(null); placeEl.innerHTML = '';
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   seeSet(false); SEE.k = 0; SEE.list = [];
@@ -8068,13 +8068,14 @@ function bossShow(e, o) {
     const m = document.createElement('span'); m.className = 'bm'; m.style.left = (v * 100) + '%'; bb.appendChild(m);
   }
   if (e.tag) e.tag.style.display = 'none';
+  SOLO.song = o.bgm || 'battle'; SOLO.pace = 1; pickBgm();
   bossEl.classList.remove('out', 'hit', 'time', 'warn', 'open'); bossDraw();
   document.body.removeAttribute('data-boss'); void bossEl.offsetWidth; document.body.setAttribute('data-boss', '');   // もう一度出すときも始めから
   return true;
 }
 function bossHide() {
   if (!BOSS.e) return false;
-  BOSS.e = null; document.body.removeAttribute('data-boss'); bossEl.classList.remove('out', 'hit');
+  BOSS.e = null; document.body.removeAttribute('data-boss'); bossEl.classList.remove('out', 'hit'); if (SOLO.song) { SOLO.song = null; SOLO.pace = 1; pickBgm(); }
   return true;
 }
 // ゲージ（v12。2026-12-28。ドールハウスの「ぜんまい」＝残り時間）：ボスの棒と同じ場所と形で、金色。1つだけ出せる（ボスの棒とは入れかわる）
@@ -8132,7 +8133,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 16,
+  v: 17,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -8152,7 +8153,9 @@ const PenGame = {
   // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)
   // quiet(true) で BGM を止める（1人用の回の中だけ。終わるともどる。v11。音楽そのものが合図になる仕掛けのため）
   // place(名前, ひとこと)（v15）：場所の名前を大きく出す。操作は止めない（2.6秒で消える）
-  fx: { sfx, toast, slow: (k, sec) => slowMo(fnum(k, .3, .1, 1), fnum(sec, .3, 0, 1.2)), place: (name, sub = '') => { placeEl.innerHTML = ''; if (!SOLO.run || !name) return; const s = document.createElement('small'), b = document.createElement('b'), d = document.createElement('div'); s.textContent = sub; b.textContent = name; d.append(b, s); placeEl.append(d); }, shake, puff, sparks, impact, particle, quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
+  fx: { sfx, toast, slow: (k, sec) => slowMo(fnum(k, .3, .1, 1), fnum(sec, .3, 0, 1.2)), place: (name, sub = '') => { placeEl.innerHTML = ''; if (!SOLO.run || !name) return; const s = document.createElement('small'), b = document.createElement('b'), d = document.createElement('div'); s.textContent = sub; b.textContent = name; d.append(b, s); placeEl.append(d); }, shake, puff, sparks, impact, particle, jingle: name => { if (SOLO.run) { Snd.jingle(name); setTimeout(() => pickBgm(), 2600); } },   // 勝ちの短い曲（'win'・'lose'）。2.6秒後に元の曲へ
+    pace: k => { SOLO.pace = fnum(k, 1, .8, 1.4); pickBgm(); },   // 戦いの曲の速さ（ボスの棒が出ている間。1＝ふつう）
+    quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
   // 敵（1人用の回の中だけ。終わると消える。v2）：add(o) で作る（返す敵の中身は docs/solo.md「5. 敵」）・list いまの敵・敵の攻撃 strike/area/shot・予告の光 tell・見えるか sees・clear 全部消す・FOE 数字
   enemy: {
     add: soloOnly(o => foeAdd(o), '敵を出せません'), get list() { return foes.slice(); },
