@@ -124,7 +124,7 @@ const out = __dirname + '/out/solo-boss-', run = n => !['move','story'].some(k =
       return { ok: __check(), meshes, triangles, eye, height: max.y - min.y, hp: e.hp, r: e.r, h: e.h,
         textures: textures.size, visibleTextures: visible.size };
     });
-    ok(skip.ok && skip.hp === 1600 && skip.r === 2.4 && skip.h === 8 && Math.abs(skip.height - skip.h) < .02 &&
+    ok(skip.ok && skip.hp === 1300 && skip.r === 2.4 && skip.h === 8 && Math.abs(skip.height - skip.h) < .02 &&
       skip.eye >= 5.4 && skip.eye < 5.8 && skip.meshes <= 40 && skip.triangles <= 8000,
       'スキップ・キングの大きさと部品（輪郭こみ）・棒・壁・門', skip);
     ok(skip.textures > 0 && skip.textures <= 19, '模様は非表示の原型を含めて全体で19枚まで', skip.textures);
@@ -384,7 +384,7 @@ const out = __dirname + '/out/solo-boss-', run = n => !['move','story'].some(k =
       }
       return { time: +(__dbg.clock - t).toFixed(2), hits, hp: e.hp };
     });
-    ok(sword.hits > 0 && sword.hp === 0 && sword.time >= 70 && sword.time <= 82, '片手剣で足もとを叩き続けて倒す秒数（移動・反撃・弱点なし）', sword);
+    ok(sword.hits > 0 && sword.hp === 0 && sword.time >= 57 && sword.time <= 67, '片手剣で足もとを叩き続けて倒す秒数（移動・反撃・弱点なし）', sword);
 
     }
     if (!run('story')) { ok(!errors.length, 'エラーなし', errors); return; }

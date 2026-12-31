@@ -37,7 +37,7 @@ room(async (page, ok) => {
   await page.click('#d-point'); a = await ev(() => { const r = __at(); __go(3); return { ...r, boss:!!PenGame.boss.enemy, foes:PenGame.enemy.list.length, bar:document.body.hasAttribute('data-boss') }; });
   ok(a.alive && near(a,a.at) && /もん/.test(a.at.name) && a.tries===0 && !a.boss && !a.foes,'もんの前から やりなおし（大ボスは いなくなる）',a);
   a = await ev(() => { const G = PenGame, P = G.player; for (let i=0; i<120 && !G.boss.enemy; i++) { P.hp = P.max; if (P.pos.x<66) P.pos.x += .6; P.pos.z = 86-(P.pos.x-50.5)*.35; __go(1,6); } const e = G.boss.enemy; __go(60); return { hp:e && e.hp, max:e && e.max, moved:e && +Math.hypot(e.pos.x-76.5,e.pos.z-80).toFixed(1), vis:e && e.mesh && e.mesh.visible, st:G.solo.top }; });
-  ok(a.hp===a.max && a.hp>1000,'大ボスは 体力まんたんで もう一度 始まる',a); await page.screenshot({ path:OUT+'again.png' });
+  ok(Math.abs(a.hp-a.max*.85)<1 && a.hp>1000,'大ボスは 体力が15%へって もう一度 始まる',a); await page.screenshot({ path:OUT+'again.png' });
   // 3回目：もう起きられない → 結果へ
   q = await ev(() => { __free(); const bomb = PenGame.player.inv.bomb; const f = __fall(); __go(40); return { f, bomb, gs:__dbg.gs, peso:__dbg.save.peso, item:{ ...__dbg.SHOP.item }, txt:document.querySelector('#s-res')?.textContent }; });
   ok(!q.f.open && !q.f.run && q.gs==='sres','2回つづけたあとは、結果の画面へ',q); ok(q.item.potion===5 && q.item.bomb===1,'使わなかった回復薬と爆弾は もどる',q.item); await page.screenshot({ path:OUT+'end.png' });

@@ -284,9 +284,9 @@
     arena: { x: 70.5, z: 79.5, w: 39, d: 41, h: 10, thick: 2, gate: 6.5, opening: 8, door: 20, },
     rug: { x: 71, z: 80, r: 14, goal: 2.5 },
     boss: {
-      x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1600, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
-      // stages 段が上がる体力・quick 予告と すきの長さ・pace 歩く速さ・roar ほえる秒・daze 目を回す秒。[ ] は段ごと（始め・2/3 から・1/3 から）
-      intro: 5, walk: 2, turn: 2.1, wait: .6, stages: [2/3, 1/3], quick: [1, .92, .84], pace: [1, 1.2, 1.4], roar: 1.9, daze: 3.4,
+      x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1300, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
+      // stages 段が上がる体力・quick 予告と すきの長さ・pace 歩く速さ・roar ほえる秒・daze 目を回す秒・tired 負けて やり直すたびに へる体力の割合。[ ] は段ごと（始め・2/3 から・1/3 から）
+      intro: 5, walk: 2, turn: 2.1, wait: .6, stages: [2/3, 1/3], quick: [1, .92, .84], pace: [1, 1.2, 1.4], roar: 1.9, daze: 3.4, tired: .15,
       slam: { tell: 1, rest: 1.5, reach: 3, radius: 2.6, dmg: 14 },
       // times 続ける回数・again 2回目からの予告・skid 向きなおる秒。よけて壁に ぶつけさせると目を回す
       rush: { tell: 1, again: .72, rest: 1.7, speed: 12, dmg: 12, times: [1, 2, 3], skid: .42 },
@@ -3689,7 +3689,7 @@
     stage.position.set(x, 0, z); stage.rotation.y = yaw; stage.visible = false;
     stage.add(model.mesh); G.solo.root.add(stage);
     const attack = kingAttacks(G, model, rand);
-    let king, titled = false, downAt;
+    let king, titled = false, downAt, lost = 0;   // lost：王さまに負けて もんから やり直した回数
     function start() {
       if (!G.player.alive) return;
       stage.visible = false;
@@ -3708,6 +3708,7 @@
           return false;
         },
       });
+      if (lost) { king.hp = b.hp*(1-b.tired*lost); G.fx.toast('王さまも つかれている！ つぎは いける！'); }
       G.boss.show(king, { sub, marks: b.stages });
       G.fx.sfx('go');
     }
@@ -3725,8 +3726,9 @@
       G.cine.shot({ from: point(-2, 1.95, 12.5), to: point(1.2, 2.5, 11.1), look: point(-.55, 4.85, 0),
         lookTo: point(0, 5.05, 0), fov: 63, fovTo: 61, t: b.intro * .63 });
     }
-    // 倒れて、もんの前から やりなおすとき：体力も攻撃も始めから
+    // 倒れて、もんの前から やりなおすとき：攻撃は始めから。体力は、負けるたびに少しへって始まる（tired。3回目の負けで冒険ぜんぶが終わるのは つらいため）
     function reset() {
+      if (king) lost++;
       if (G.cine.active) G.cine.end();
       attack.reset(); G.boss.hide(); if (king) king.remove(); retire(); king = null; titled = false;
       model.mesh.position.set(0,0,0); model.pose(0); G.enemy.clear(); rug.release(); rug.king.visible = true;
