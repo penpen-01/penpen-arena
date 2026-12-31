@@ -2428,7 +2428,7 @@
     const chest = buildChest(G,group,WORLD,{ ...D.chest, x:D.x, z:D.stage-.05, yaw:-PI/2 },.17,true);
 
     // ----- 遊び -----
-    let phase = 'sleep', at = 0, round = 0, seq = [], k = 0, last = null, lastT = 0, hits = [], met = false, foes = false, won = false, call = 0, from = new T.Vector3(D.x,2,D.z-1), now = G.clock, blow = null, say = '', eyed = false, lastSeq = [];
+    let phase = 'sleep', at = 0, round = 0, seq = [], k = 0, last = null, lastT = 0, hits = [], met = false, foes = false, won = false, call = 0, hush = false, from = new T.Vector3(D.x,2,D.z-1), now = G.clock, blow = null, say = '', eyed = false, lastSeq = [];
     const to = new T.Vector3(), [x0,x1,z0,z1] = D.inside, go = q => { phase = q; at = G.clock; };
     const isIn = p => p.y<3.5 && p.x>x0 && p.x<x1 && p.z>z0 && p.z<z1;
     function boom(d,vol = 1) { d.t = 0; G.fx.sfx('drum'+d.i,{ pos:d.pos },vol); }
@@ -2461,6 +2461,7 @@
       retire() { sleep(); board(null); },
       update(p) {
         const dt = clamp(G.clock-now,0,.1), door = Math.hypot(p.x-D.door[0],p.z-D.door[1]), inside = isIn(p), t = G.clock-at; now = G.clock;
+        if (hush!==(inside && !won)) { hush = !hush; G.fx.quiet(hush); }   // 遊んでいる間は、曲を止めて たいこの音だけにする
         noren.visible = p.y<7 && door<34; group.visible = p.y<5 && (inside || door<11); if (!group.visible && phase==='sleep') { sleep(); if (eyed) { eyed = false; G.roomCam(null); } return ''; }
         draw(dt); const near = !G.cine.active;
         // 部屋のカメラ：入口の上の高い所から、4つの たいこが いつも全部見えるように（うしろのカメラだと、壁に押されて2つしか見えなかった）

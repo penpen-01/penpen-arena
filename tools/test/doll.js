@@ -88,7 +88,7 @@ let ng = 0; const ok = (p, l, v = '') => { console.log(p ? 'OK' : 'NG', l, v ===
     while (Date.now() - t < 9000 && ![/リビング/, /とまれ/, /うごくな/].every(r => [...seen].some(s => r.test(s)))) { seen.add(await ev(() => document.body.innerText.split('\n').filter(s => /リビング|とまれ|うごくな/.test(s)).join('|'))); await page.waitForTimeout(80); }
     const quiet = await ev(() => { const a = __bgm.slice(-1)[0]; __dbg.freeze(true); return a; }), back = await (async () => { await ev(() => { __bgm.push('（呼ばれていない）'); PenGame.player.pos.set(0, 0, 0); __tick({}, 5); __dbg.freeze(false); }); await page.waitForTimeout(500); return ev(() => { __dbg.freeze(true); return __bgm.slice(-1)[0]; }); })();
     await ev(() => { window.__wound = false; }); ok([/リビング/, /とまれ/, /うごくな/].every(r => [...seen].some(s => r.test(s))), '画面の上に「とまれ！」「うごくな！」が出る', [...seen].filter(Boolean)); const red = await ev(() => { __in(); __m.wind = 8; __dbg.freeze(false); return new Promise(f => setTimeout(() => { __dbg.freeze(true); f([document.querySelector('#boss').classList.contains('warn'), document.querySelector('#boss small').textContent]); }, 400)); }); ok(red[0] && /^あと \dびょう$/.test(red[1]), 'ぜんまいは残り10秒で赤くなる', red);
-    ok(quiet === null && back === 'battle', '遊んでいる間は BGM を止めて、はなれるともどす', [quiet, back]);
+    ok(quiet === null && back === 'room', '遊んでいる間は BGM を止めて、はなれるともどす', [quiet, back]);
   }
 
   // good が1回まで見つかるのはよい：音楽が止まる寸前に跳んだ時と、ネズミの通り道で止まった時（見られている間も走る仕様）。12回に2回ほどある

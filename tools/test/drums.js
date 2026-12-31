@@ -27,6 +27,7 @@ room(async (page, ok) => {
   const r = await page.evaluate(() => {
     const G = PenGame, out = {}; let P = __start(26.1, 53); G.enemy.clear(); __tk({}, 5);
     // 外から：のれんをくぐって歩いて入れる（ほふく）。コインが道しるべ。始めはムービー
+    { const bg = Snd.bgm.bind(Snd); Snd.bgm = (n, k) => { window.__bgm = n; bg(n, k); }; }
     const peso = G.loot.peso, foes0 = G.enemy.list.length; __till(() => P.pos.z < 45.8, 400, () => ({ move: { x: 0, z: -1 }, crouch: true })); out.walk = [+P.pos.z.toFixed(1), G.loot.peso - peso, foes0, G.cine.active]; __till(() => !G.cine.active, 400); __copy(); out.greet = [__room().phase, __room().seq.length, G.enemy.list.length, G.solo.top];
     // 全部まねできると、おりが開いて、宝箱が開く
     const t0 = G.clock; out.beats = []; for (let q = 0; q < 3; q++) { __copy(); const R = __room(), S = [...R.seq]; out.beats.push(S.map(i => __beat(i))); } out.sec = +(G.clock - t0).toFixed(1); out.won = [__room().won, G.cine.active, P.hp]; if (G.cine.active) G.cine.end(); __till(() => __room().chest.c.live, 300); const p0 = G.loot.peso;
@@ -38,7 +39,7 @@ room(async (page, ok) => {
     // 手が止まると、お手本をもう一度（同じ順）
     S = R.seq.join(); __till(() => R.phase === 'show', 700); out.idle = [R.phase, S === R.seq.join()]; __copy();
     // 出ると終わる。入りなおすと1回目から（ムービーなし）
-    for (const i of [...R.seq]) __beat(i); __till(() => R.round === 1 && R.phase === 'copy', 900); const mid = R.round; P.pos.set(26.1, .02, 52); __tk({}, 200); out.leave = [mid, R.phase, G.enemy.list.filter(e => e.name === 'たいこ').length]; P.pos.set(26.1, .02, 45.6); __tk({}, 3); out.back = [G.cine.active, R.phase, R.round];
+    for (const i of [...R.seq]) __beat(i); __till(() => R.round === 1 && R.phase === 'copy', 900); const mid = R.round, song = [__bgm]; P.pos.set(26.1, .02, 52); __tk({}, 200); song.push(__bgm); out.song = song; out.leave = [mid, R.phase, G.enemy.list.filter(e => e.name === 'たいこ').length]; P.pos.set(26.1, .02, 45.6); __tk({}, 3); out.back = [G.cine.active, R.phase, R.round];
     // 武器ごと：ねらった たいこだけが鳴る
     const kit = w => ({ weapon: w, sub: null, head: null, body: null }); out.arms = ['iron_sword', 'heavy_blade', 'twin_fang', 'blue_blaster', 'blue_sniper', 'iron_knuckle'].map(w => { P.refit(kit(w)); __copy(); let n = ''; for (let i = 0; i < 4; i++) { __copy(); const S2 = R.seq; S2.splice(0, S2.length, i, (i + 1) % 4, i); P.hp = 100; const k = R.step; __beat(i, true, w === 'blue_sniper' ? 2.6 : 1.45); n += R.phase === 'copy' && R.step === k + 1 ? 1 : R.phase === 'copy' ? '-' : 0; P.pos.set(26.1, .02, 45); __till(() => R.phase !== 'copy', 700); } return [w, n]; });
     // 重さ
@@ -52,6 +53,7 @@ room(async (page, ok) => {
   ok(r.wrong[0] === -12 && r.new.join() === '0,3,-12', 'まちがえると 12 ダメージで、新しい お手本', [r.wrong, r.new]);
   ok(r.idle.join() === 'show,true', '手が止まると、同じ お手本をもう一度', r.idle);
   ok(r.eye.length === 5 && r.eye.every(v => v < 1) && r.eyeOff < 6, '部屋のカメラ：どこに立っても4つの たいこが見える。出ると もどる', [r.eye.map(v => +v.toFixed(2)), r.eyeOff]);
+  ok(r.song[0] === null && r.song[1] === 'room', '遊んでいる間は曲を止めて、出るともどす', r.song);
   ok(r.leave.join() === '1,sleep,0' && !r.back[0] && r.back[2] === 0, '出ると終わる。入りなおすと1回目から', [r.leave, r.back]);
   ok(r.arms.every(a => a[1] === '1111'), '武器6種類：ねらった たいこだけが鳴る（1.45m から。スナイパーは部屋のまん中から）', r.arms);
   ok(r.cost.every(([c, t]) => c <= 400 && t <= 150000), '重さ', r.cost);
