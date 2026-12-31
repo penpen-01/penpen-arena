@@ -1811,7 +1811,7 @@ function toScreen(v) { pv.copy(v).project(camera); return { x: (pv.x + 1) / 2 * 
 const pops = [];
 function dmgText(f, v, color) {
   if (!save.opt.dmg) return;
-  const el = document.createElement('div'); el.className = 'dmg';
+  const el = document.createElement('div'); el.className = 'dmg'; el.style.opacity = 0;   // 場所が決まる（updateLabels）まで見せない。画面の左上のかどに一瞬出ていた
   el.textContent = typeof v === 'number' ? Math.max(1, Math.round(v)) : v; el.style.color = color;
   labels.appendChild(el);
   pops.push({ el, pos: f.pos.clone().add(V3(rnd(-.3, .3), f.foe ? f.h + .15 : 1.7, rnd(-.3, .3))), t: 0 });
@@ -7585,7 +7585,7 @@ function soloTeardown() {
   topEl.style.transform = topEl.style.fontSize = ''; topW = 0;
   const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
   if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
-  cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide();
+  cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide(); PenGame.notes(null); placeEl.innerHTML = '';
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
   seeSet(false); SEE.k = 0; SEE.list = [];
   foeClear(); moverClear();
@@ -8026,6 +8026,7 @@ function bossHide() {
 }
 // ゲージ（v12。2026-12-28。ドールハウスの「ぜんまい」＝残り時間）：ボスの棒と同じ場所と形で、金色。1つだけ出せる（ボスの棒とは入れかわる）
 // o：{ name 名前, get() 0〜1 の量, text() 名前の横の小さい文字, warn この割合より少なくなると赤く点めつ }
+const placeEl = $('#place'), noteEl = $('#notes'), NOTE = ['<circle r="7"/>', '<path d="M0-8 8 6H-8z"/>', '<rect x="-6.4" y="-6.4" width="12.8" height="12.8"/>', '<path d="M0-9 2.6-3 9-2.6 4 1.6 5.6 8 0 4.4-5.6 8-4 1.6-9-2.6-2.6-3z"/>']; let noteKey = '';   // 順番のしるし（PenGame.notes）
 function meterShow(o) {
   if (!SOLO.run) { console.error('[solo.js] ゲージは1人用の回の中だけ出せます'); return false; }
   if (!o || typeof o.get !== 'function') { console.error('[solo.js] ゲージには get（0〜1 を返す関数）がいります'); return false; }
@@ -8078,7 +8079,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 14,
+  v: 15,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -8097,7 +8098,8 @@ const PenGame = {
   },
   // 効果と音：sfx(名前, 位置〔{pos} か null〕, 大きさ)・toast(文字)・shake(秒)・puff/sparks(位置, 色, 数)・impact(位置, 色, 大きいか)
   // quiet(true) で BGM を止める（1人用の回の中だけ。終わるともどる。v11。音楽そのものが合図になる仕掛けのため）
-  fx: { sfx, toast, shake, puff, sparks, impact, particle, quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
+  // place(名前, ひとこと)（v15）：場所の名前を大きく出す。操作は止めない（2.6秒で消える）
+  fx: { sfx, toast, place: (name, sub = '') => { placeEl.innerHTML = ''; if (!SOLO.run || !name) return; const s = document.createElement('small'), b = document.createElement('b'), d = document.createElement('div'); s.textContent = sub; b.textContent = name; d.append(b, s); placeEl.append(d); }, shake, puff, sparks, impact, particle, quiet: on => { const q = !!on && !!SOLO.run; if (q !== SOLO.quiet) { SOLO.quiet = q; pickBgm(); } } },
   // 敵（1人用の回の中だけ。終わると消える。v2）：add(o) で作る（返す敵の中身は docs/solo.md「5. 敵」）・list いまの敵・敵の攻撃 strike/area/shot・予告の光 tell・見えるか sees・clear 全部消す・FOE 数字
   enemy: {
     add: soloOnly(o => foeAdd(o), '敵を出せません'), get list() { return foes.slice(); },
@@ -8127,6 +8129,9 @@ const PenGame = {
   },
   // つるす（クレーンのアームなど。v9）：take({ view }) 自分をつるす・set({ x, y, z, yaw, ax, az, view }) 毎コマの場所とかたむき・drop({ x, y, z }) はなす（その速さで飛ぶ）・active・input スティック { x, z } と jump（押したか。読むと消える）
   // 部屋のカメラ（v14）：roomCam({ at: [x, y, z], look: [x, y, z], yaw, tan }) の間、カメラをそこに置く（毎コマ呼んで動かしてよい）。roomCam(null) でもどす
+  // 順番のしるし（v15）：notes([{ shape: 0〜3, color, state }]) を画面の上（ボスの棒の場所）に出す。notes(null) で消す。shape 0 まる・1 さんかく・2 しかく・3 ほし。state：hide「？」・now いま・on 見えている・next つぎ・miss まちがい
+  notes: list => { const l = SOLO.run && Array.isArray(list) ? list : [], key = l.map(q => q.shape + q.state).join(); if (noteKey === key) return; noteKey = key;
+    noteEl.innerHTML = l.map(q => `<i class="${['hide', 'now', 'on', 'next', 'miss'].includes(q.state) ? q.state : 'hide'}" style="--c:#${new THREE.Color(q.color).getHexString()}">${q.state === 'hide' || q.state === 'next' ? '？' : `<svg viewBox="-10 -10 20 20">${NOTE[q.shape | 0] || NOTE[0]}</svg>`}</i>`).join(''); },
   roomCam: o => { const n = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite); if (!SOLO.run || !o) { SOLO.eye = null; return; } if (!n(o.at) || !n(o.look)) { console.error('[solo.js] roomCam は { at: [x, y, z], look: [x, y, z], yaw } で呼びます'); return; } SOLO.eye = { at: V3(...o.at), look: V3(...o.look), yaw: +o.yaw || 0, tan: o.tan > 0 ? +o.tan : 1.1 }; },
   carry: {
     take: soloOnly(o => CARRY.take(o), 'つるせません'), set: o => CARRY.set(o), drop: v => CARRY.drop(v), get active() { return !!(player && player.hng); },
