@@ -263,6 +263,29 @@ window.SpecialKit = function (K) {
       staff: (T0, S) => ({ base: K.ARMS().two.staff.idle, fr: [[.35, { spin: -.3, pt: -1.45, gx: -.34, gy: .66, gz: .52, sl: .1, lean: .08, dsq: -.16, cx: .1, lhx: .5, lhy: .6, lhz: .5, fz0: -.06, fz1: .08, fx: .05 }], [.9, { spin: 0, pt: -1.62, gx: -.16, gy: 1.0, gz: .5, lw: 1, lhx: .5, lhy: 1.16, lhz: .4, lean: -.12, dsq: .02, cx: -.18, hx: -.16 }], [T0 - .5, { gy: 1.06, dsq: .06, cx: -.22, lean: -.14 }],
         [T0 - .04, { gy: .9, dsq: -.16, pt: -1.8, lean: -.2 }], [T0 + .07, { pt: -1.05, gy: 1.1, gz: .66, dsq: .1, lean: .1, cx: .04, lhx: .6, lhy: 1.2, lhz: .5 }], [T0 + S.hit - .1, { pt: -1.25, dsq: .06 }], [T0 + S.hit + .02, { pt: -.4, gy: .78, gz: .78, lean: .28, cx: .2, hx: -.16, dsq: -.12, lhx: .34, lhy: .8, lhz: .8, fz0: .1, fz1: .24 }], [T0 + S.hit + .35, { pt: -.5, dsq: -.08, lean: .2 }]] }),
     },
+    // ---- パチンコ：ギガマーブル（巨大なビー玉が転がり、壁ではね返りながら進む） ----
+    giga: {
+      mark: S => [0, S.w, S.len],
+      fire(T) {
+        const S = T.S, f = T.f, r = S.w, p = at(T, 1.2 + r, 0); p.y = groundAt(p.x, p.z, T.p.y + 1) + r; T.b = K.ARMS().marble(0, r, true); T.b.position.copy(p); T.v = fwd(T.yaw, S.spd); T.h = new Map(); T.nb = 0; T.vy = 0;
+        act(T.b, S.roll + .5, () => {}, () => {}); sfx('slingC', f); sfx('slam', f); TF.burst(p.clone(), r * 1.3, T.el, 18, { v: 9 }); TF.shock(p, r * 2, T.el, { h: 1 }); if (near(T.p, 14)) shake(.35);
+      },
+      up(T, dt) {
+        const S = T.S, b = T.b, p = b.position, r = S.w; if (T.done || !b.parent) return; const V = T.v; T.sp = S.spd * (1 - .35 * sat(T.t / S.roll)); V.setLength(T.sp);
+        for (let i = 0; i < 2; i++) {
+          p.addScaledVector(V, dt / 2); const q = p.clone(); K.pushOut(q, r * .82, p.y - r + .25, 1.6); { const A = K.fence(), e = A - r * .82; if (A) { q.x = clamp(q.x, -e, e); q.z = clamp(q.z, -e, e); } } const nx = q.x - p.x, nz = q.z - p.z, l = Math.hypot(nx, nz);
+          if (l > 1e-4) { p.x = q.x; p.z = q.z; const d = (V.x * nx + V.z * nz) / l; if (d < 0) { V.x -= 2 * d * nx / l; V.z -= 2 * d * nz / l; T.nb++; sfx('boing', { pos: p }); sfx('slam', { pos: p }, .6); const w = V3(p.x - nx / l * r, p.y, p.z - nz / l * r); TF.burst(w, 1.2, 'gold', 12, { v: 8 }); TF.shock(V3(p.x, p.y - r, p.z), r * 1.8, T.el, { h: .6 }); if (near(p, 12)) shake(.25); } }
+        }
+        const y = groundAt(p.x, p.z, p.y - r + .7) + r; if (p.y > y + .02) { T.vy -= 26 * dt; p.y = Math.max(y, p.y + T.vy * dt); if (p.y === y && T.vy < -5) { sfx('slam', { pos: p }, .7); TF.dust(V3(p.x, y - r, p.z), 14, 1, 4); T.vy = 0; } } else { p.y += (y - p.y) * Math.min(1, dt * 18); T.vy = 0; }
+        b.rotateOnWorldAxis(V3(V.z, 0, -V.x).normalize(), T.sp * dt / r); const u = pop(sat(T.t / .16)); b.scale.setScalar(r * u);
+        if ((T.rt = (T.rt || 0) - dt) <= 0) { T.rt = .34; sfx('roll', { pos: p }, .8); } const g0 = V3(p.x, p.y - r, p.z).addScaledVector(V, -.06); TF.dust(g0, 1, r * .6, 2); if (Math.random() < .6) TF.PT.put(1, g0.clone().add(V3(rnd(-1, 1), .1, rnd(-1, 1))), pick([hex(T.el)[1], hex(T.el)[2], 0xffd84f]), V3(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), .5, .16, 9);
+        for (const o of hitList()) { if (!T.owned || Math.hypot(o.pos.x - p.x, o.pos.z - p.z) > r * .9 + BR + xr(o) || o.pos.y > p.y + r * .8 || topOf(o) < p.y - r) continue; const n = T.h.get(o); if (n && (n[0] >= 2 || T.t - n[1] < .8)) continue; const d = away(o, p, S.kb, Math.atan2(V.x, V.z)).add(V.clone().setY(0).setLength(S.kb * .8)); if (hit(T, o, n ? S.dmg2 : S.dmg, d)) T.h.set(o, [(n ? n[0] : 0) + 1, T.t]); }
+        if (T.t > S.roll) { T.done = 1; TF.burst(p.clone(), r * 1.5, T.el, 30, { v: 11, up: 5 }); TF.shards(p.clone(), 26, [0x2f86ff, 0xffffff, 0xbfe0ff, 0xffd84f], { v: 9, up: 6, s: .26, r: r * .5, grav: 16 }); TF.shock(V3(p.x, p.y - r, p.z), r * 2.2, T.el, { h: .8 }); sfx('hitIce', { pos: p }); sfx('boom', { pos: p }, .7); b.visible = false; if (near(p, 12)) shake(.25); }
+      },
+      look(A, f, dt, k) { if (!A.sr) { A.sr = K.ARMS().marble(0, .1, true); scene.add(A.sr); A.ex.push(A.sr); } const s = grow(k, [.3, .62, 1.0]), w = f.fwd(); A.tip.copy(f.pos).addScaledVector(w, 1.0 + s * 1.05); A.tip.y = f.pos.y + s + .04; A.sr.visible = !f.hidden; A.sr.position.copy(A.tip); A.sr.rotateOnWorldAxis(V3(w.z, 0, -w.x), dt * (2 + k * 3)); A.sr.scale.setScalar(s * (1 + .03 * Math.sin(A.t * 24))); A.r = s + .4; },
+      sling: (T0, S) => ({ base: K.ARMS().two.sling.idle, fr: [[.35, { spin: -.6, yw: .6, gx: .4, gy: .7, gz: .78, tz: 0, rw: 0, pl: .3, hr: .3, dsq: -.12, lean: -.02, fz0: -.1, fz1: .16, fx: .05 }], [1.2, { pl: .55, hr: .55, lean: -.12, cx: -.12, spin: -.8, yw: .8, gy: .76 }], [2.2, { pl: .74, hr: .74, lean: -.22, cx: -.18, dsq: -.18, spin: -.96, yw: .96, fz0: -.24, fz1: .24, fx: .08 }], [T0 - .5, { pl: .8, hr: .8, lean: -.26 }],
+        [T0 - .03, { pl: .92, hr: .92, lean: -.34, dsq: -.22 }], [T0 + .02, { pl: -.6, hr: 1.0, spin: -.5, yw: .5, lean: .26, cx: .18, dsq: .06, gz: .88, fz0: .06, fz1: .3 }], [T0 + .08, { pl: .24, rw: 1, rhx: -.84, rhy: 1.06, rhz: -.3 }], [T0 + .14, { pl: -.16 }], [T0 + .22, { pl: .05, lean: .1, cx: .06 }], [T0 + .5, { pl: .03, hr: .05, lean: -.06, cx: -.04 }], [T0 + .8, { dsq: .02 }]] }),
+    },
     // ---- 素手：ビッグおなか（体が3倍にふくらんで、おなかから倒れこむ） ----
     belly: {
       mark: S => [1, S.w], front: S => S.z,

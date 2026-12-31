@@ -199,7 +199,7 @@ window.WeaponKit3 = function (W2) {
       const slack = clamp(1 - Math.abs(pl) / .3, 0, 1), X = -pl, Z = SLA.z - .02 + pz - slack * .16, hw = .055, th = clamp(.017 - Math.abs(pl) * .008, .009, .017), bw = clamp(.036 - Math.abs(pl) * .012, .018, .036);
       for (const s of [1, -1]) {
         const A = [0, s * (SLA.y + .012), SLA.z], D = [X, s * hw, Z], C1 = [X * .5 - (wd ? 0 : 0), s * (mix(SLA.y, hw, .5) + wd), mix(A[2], D[2], .5) - slack * .1], L = []; if (wd) { C1[0] = X * .62; C1[1] = s * (SLA.y + wd * 1.5); }
-        for (let i = 0; i < N; i++) { const t = i / (N - 1), u = 1 - t, c = [0, 1, 2].map(e => u * u * A[e] + 2 * u * t * C1[e] + t * t * D[e]), d = nrm([0, 1, 2].map(e => 2 * u * (C1[e] - A[e]) + 2 * t * (D[e] - C1[e]))), w = nrm(crs(d, [0, 0, 1])), h = nrm(crs(w, d)); L.push([c, [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => [0, 1, 2].map(e => c[e] + w[e] * p * th + h[e] * q * bw))]); }
+        for (let i = 0; i < N; i++) { const t = i / (N - 1), u = 1 - t, c = [0, 1, 2].map(e => u * u * A[e] + 2 * u * t * C1[e] + t * t * D[e]), d = nrm([0, 1, 2].map(e => 2 * u * (C1[e] - A[e]) + 2 * t * (D[e] - C1[e]))), w = nrm(crs(d, [0, 0, 1])), h = nrm(crs(w, d)); L.push([c, [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => [0, 1, 2].map(e => c[e] + w[e] * p * s * th + h[e] * q * bw))]); }
         for (let i = 1; i < N; i++) seg(L[i - 1][1], L[i][1], L[i - 1][0], L[i][0]);
       }
       // 玉受け：まん中がうしろへくぼんだ革
