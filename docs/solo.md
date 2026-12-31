@@ -62,7 +62,7 @@
 - ポーズの窓には上の帯の文字（`G.solo.top`）が出る
 - `solo.js` の関数でエラーが出ても、ゲームは止まらない（コンソールに `[solo.js]` と出る。`update` はその回はもう呼ばれない）。テストではコンソールのエラーを見ること
 
-## 3. 窓口 `window.PenGame`（v17）
+## 3. 窓口 `window.PenGame`（v18）
 
 | 名前 | 中身 |
 |---|---|
@@ -82,6 +82,7 @@
 | `heal(n)` | 自分の HP を `n` 回復する（最大HPまで。紫の数字が出る。倒れているときは何もしない）。回復した量を返す。1人用の回の中だけ |
 | `fx` | 効果と音：`sfx(名前, 位置 {pos} か null, 大きさ)`・`toast(文字)`・`shake(秒)`・`puff(位置, 色, 数)` 土けむり・`sparks(位置, 色, 数, 速さ)`・`impact(位置, 色, 大きいか)`・`particle`・`quiet(true/false)`＝BGM を止める／もどす（音楽そのものが合図になる仕掛けのため。回が終わると、ひとりでにもどる。v11） |
 | `fx.place(名前, ひとこと)` | 場所の名前を、操作を止めずに 2.7秒出す（v15。ムービーのかわり） |
+| `run.won()` | 倒れた時に呼ぶ。`true` なら「大ボスと相打ち」＝勝ち（本体が、何も へらさずに起こす） |
 | `solo.register({ card, duel })` の `duel` | 「ボスだけ ためす」のボタン（v17）。`[{ id, name, start }]`。ためしの部屋を選んだときだけ帯に出る |
 | `fx.quiet(on)`・`fx.pace(k)`・`fx.jingle(名前)` | 曲（v17）。1人用は、ふだんが探検の曲 `room`、ボスの体力の棒が出ている間は戦いの曲（`boss.show` の `bgm`。書かなければ対戦と同じ `battle`、大ボスは `'boss'`）。`quiet(true)` で止める・`pace(1.1)` で速くする（棒が消えると1にもどる）・`jingle('win')` は勝ちの短い曲（2.6秒後に元の曲へ） |
 | `fx.slow(k, 秒)` | 一瞬ゆっくりにする（v16。`k` は速さの割合・秒は本当の秒。ボス戦の大事な所だけ） |
@@ -448,7 +449,7 @@ G.cine.start({ face: { x: boss.pos.x, z: boss.pos.z }, onEnd() { G.boss.show(bos
 | `LOOT.row(点の列, 間, 種類)`・`arc(a, b, 高さ, 数, 種類)`・`ring(x, y, z, r, 数, 種類)` | 道・弧・輪に並べる |
 | `LOOT.food(種類, x, y, z)` | `heal`（+20）・`big`（+50）・`sta`（スタミナが減らない14秒）・`atk`（攻撃 +40% 14秒） |
 | `buildChest(G, group, layout, { x, z, yaw, gold, item, min, p, peso }, y, hidden)` | 宝箱。`p` 冷凍アイテムが出る割合・`min` いちばん下のレアリティ。**回復は入れない** |
-| `G.loot` | `peso`・`pay(n)`・`gain(id)`・`roll(min)`・`grow(1か2)`（箱を広げる）・`onFoe(f)`（敵が倒れたとき） |
+| `G.loot` | `peso`・`pay(n)`・`gain(id)`・`roll(min)`・`grow(1か2, 静かに)`（箱を広げる。`true` ならカードを出さない → あとで `grown()` でカードだけ出す。v18）・`onFoe(f)`（敵が倒れたとき） |
 | `G.power.buff(o, 秒, 文字)` | 時間つきの強化。`o` は `power.set` と同じキー（`staFree: true` でスタミナが減らない） |
 
 ## 6.9 部屋のカメラ（`G.roomCam`。v14）

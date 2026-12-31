@@ -54,6 +54,9 @@ window.PenShop = (() => {
     // もどすのは、もっていった数まで（リュックで ふえた1つずつは店の袋に入れない。先に使ったことにする）
     function unpack(q) { const b = S.bag || {}; S.bag = null; for (const k of ['potion', 'bomb']) S.item[k] = Math.min(ITEMS[k].max, S.item[k] + Math.max(0, Math.min(b[k] | 0, q[k] | 0))); }
 
+    // 冒険の間の保存の中身：もっていった分は、いま のこっている数だけ
+    function asQuit(q) { const b = S.bag || {}, item = Object.assign({}, S.item); for (const k of ['potion', 'bomb']) item[k] += Math.min(b[k] | 0, q ? q[k] | 0 : b[k] | 0); return Object.assign({}, S, { item, bag: null }); }
+
     const btn = (id, c, t) => `<button class="pbt ${c}" id="${id}">${t}</button>`, on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
     const pic = (k, id) => k === 'item' ? ART[id] : gearIcon(k, id);
     function open(o = {}) {
@@ -95,7 +98,7 @@ window.PenShop = (() => {
       const ans = k => () => { if (!st.open) return; close(); o.pick(k); }; on('#d-clock', ans('clock')); on('#d-point', ans('point')); on('#d-end', ans('end'));
       if (!coarse) { const b = el.querySelector('.dbt:not(:disabled)'); if (b) b.focus({ preventScroll: true }); }
     }
-    return { get open() { return st.open; }, show: open, close, buy, down, has, priceOf, loadout, pack, unpack, left, nameOf, ITEMS, ART, LOCK, st, get item() { return S.item; } };
+    return { get open() { return st.open; }, show: open, close, buy, down, has, priceOf, loadout, pack, unpack, asQuit, left, nameOf, ITEMS, ART, LOCK, st, get item() { return S.item; } };
   }
   return Object.assign(Kit, { fix, ITEMS, PRICE });
 })();

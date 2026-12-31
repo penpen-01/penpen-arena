@@ -430,7 +430,7 @@
       won: () => area==='boss' && !!boss.enemy && !boss.enemy.alive,   // 大ボスを倒している（相打ちのとき、本体がただで起こす）
       // 倒れて中間地点へもどる直前：戦いの途中だった所を、始めにもどす（番人は、離れると自分で始めにもどる）
       back(G) {
-        doll.quit(); if (G.carry.active) G.carry.drop();
+        doll.quit(); if (G.carry.active) G.carry.drop(); if (only==='beast') nest.reset();
         if (area==='boss' && boss.enemy && !boss.enemy.alive) return;
         if (area==='boss') { boss.reset(); area = 'gate'; clearAt = G.clock-3; G.solo.top = '星のラグへ'; }
       },
@@ -463,6 +463,8 @@
         rooms.update(p, area === 'floor');
         const way = lift(p);
         keys.animate(p); LOOT.update(!!doll && doll.live); const boxed = LOOT.check(p);
+        // つばさの三段ジャンプで、戦いの途中に机の外へ出たら、始めの所へもどす（外では まだ何も始まっていないので、進めなくなる）
+        if (left && G.player.alive && p.y<TOP-.6) { p.set(SPAWN.x,SPAWN.y,SPAWN.z); G.player.vy = 0; G.player.kb.set(0,0,0); G.player.yaw = SPAWN.yaw; G.fx.toast('まだ てきが のこっているよ！'); }
         if (left || !G.player.alive) return;
         if (area === 'desk') {
           const elapsed = G.clock - clearAt;
@@ -1873,7 +1875,9 @@
       }
       return wave<c.waves.length ? 'てきを ぜんぶ たおそう '+(wave+1)+'/3' : 'ベッドの ぬしが くる！';
     }
-    return { update, get active() { return wall.visible; }, retire:beast.retire, skip() { wave = c.waves.length; }, get over() { return phase==='done' && G.clock>next+3; } };
+    return { update, get active() { return wall.visible; }, retire:beast.retire, skip() { wave = c.waves.length; },
+      reset() { if (phase==='wait' || phase==='done' || beast.down) return; clearWave(); beast.retire(); show([]); release(); line.visible = true; phase = 'wait'; },   // 「ボスだけ」で やり直すとき
+      get over() { return phase==='done' && G.clock>next+3; } };
   }
 
   function buildDresser(G, materials) {
@@ -4824,7 +4828,7 @@
           downAt = G.clock;
           scatter = scatterStapler(G,model);
           G.fx.shake(.18); finish();
-          LOOT.after(b.down+.6,() => G.loot.grow(1));   // はじめて倒すと、クーラーボックスが 4×4 に広がる
+          if (G.loot.grow(1,true)) LOOT.after(b.down+.6,() => G.loot.grown());   // はじめて倒すと、クーラーボックスが 4×4 に広がる（相打ちで終わっても のこるように、広げるのは すぐ・見せるのは あと）
           return false;
         },
       });

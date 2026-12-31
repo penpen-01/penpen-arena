@@ -24,6 +24,10 @@ room(async (page, ok) => {
   if (!T.length) return;
   await page.click('#d-clock'); let a = await ev(() => __at());
   ok(a.alive && near(a,q.a,3) && Math.abs(a.hp-a.max/2)<=1 && a.it===0 && a.peso===1200 && a.tries===2,'めざましどけい：その場で体力はんぶん・ペソと回数は へらない',a);
+  // 冒険のとちゅうの保存は「いま やめた」のと同じ中身（ペソは半分・冷凍アイテムは1つ・回復薬と爆弾は のこりだけ）。箱から出して入れなおしても回復しない
+  { const s = await ev(() => { const G = PenGame, D = __dbg, own0 = { ...D.save.ice.own }, o = {}; const A = ['dice','card','bear'].filter(id => !D.save.ice.own[id]); for (const id of A) D.COOL.gain(id,true); D.COOL.wait.length = 0; G.player.inv.potion = 1; dispatchEvent(new Event('pagehide')); const v = JSON.parse(localStorage.getItem('penpen-save')); o.peso = v.peso; o.n = Object.keys(v.ice.own).length-Object.keys(own0).length; o.live = Object.keys(D.save.ice.own).length-Object.keys(own0).length; o.item = [v.shop.item.potion,v.shop.item.bomb,v.shop.bag]; o.bag = !!D.save.shop.bag; o.now = D.save.peso; G.player.inv.potion = 2;
+      for (const id of A) { delete D.save.ice.own[id]; } D.COOL.run.got.length = 0; D.save.ice.fresh = []; return { ...o, A:A.length }; });
+    ok(s.A===3 && s.peso===1100 && s.now===1200 && s.n===1 && s.live===3 && s.item.join()==='4,1,' && s.bag,'冒険のとちゅうの保存は「いま やめた」のと同じ中身',s); }
   // 2回目：中間地点（めざましは もう使えない）
   q = await ev(() => { __dbg.SHOP.item.clock = 1; PenGame.player.pos.set(20,0,20); __go(3); __free(); const f = __fall(); return { ...f, dis:document.querySelector('#d-clock').disabled }; }); ok(q.open && q.dis,'1回の冒険で 2つ目は使えない',q);
   await page.click('#d-point'); a = await ev(() => __at());

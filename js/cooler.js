@@ -207,16 +207,22 @@ window.CoolerKit = (() => {
       const A = IDS.filter(id => ITEMS[id].r === r), B = A.filter(id => !S.own[id]), C = A.filter(id => (S.own[id] || 0) < LV.length), P = B.length && rand() < .75 ? B : C.length ? C : A; return P[Math.min(P.length - 1, Math.floor(rand() * P.length))];
     }
     // 箱を広げる（はじめて大きい敵を倒したとき）。広がったら true
-    function grow(to, quiet) { if (S.size >= to) return false; S.size = to; if (!run) writeSave(); if (!quiet) { wait.push(['grow']); if (!st.open) nextCard(); } return true; }
+    function grow(to, quiet) { if (S.size >= to) return false; S.size = to; writeSave(); if (!quiet) grown(); return true; }
+    function grown() { wait.push(['grow']); if (!st.open) nextCard(); }   // 広がったカードだけを出す（広げるのは先に静かに）
     // ----- 回の始めと終わり -----
     // 倒れた・とちゅうでやめた：その回に拾った冷凍アイテムは、いちばんめずらしい1つだけ持ち帰る。ペソは半分。クリア：全部持ち帰る。箱の広さは残る
     function runStart() { run = { got: [], peso: save.peso, size: S.size }; }
-    function runEnd(win) {
-      wait.length = 0; if (!run) return null; const got = run.got, kept = win ? got.slice() : got.slice().sort((a, b) => ITEMS[b].r - ITEMS[a].r || ITEMS[b].c.length - ITEMS[a].c.length).slice(0, 1), lost = got.slice(); for (const id of kept) lost.splice(lost.indexOf(id), 1);
-      for (const id of lost) { if (--S.own[id] <= 0) { delete S.own[id]; for (const b of S.box) { const i = b.findIndex(q => q[0] === id); if (i >= 0) b.splice(i, 1); } S.fresh = S.fresh.filter(x => x !== id); } }
-      const gained = save.peso - run.peso, keep = win ? gained : Math.floor(gained / 2); save.peso = run.peso + keep; const grew = S.size > run.size; run = null; writeSave(); return { kept, lost, gained, keep, grew };
+    function share(win) {
+      const got = run.got, kept = win ? got.slice() : got.slice().sort((a, b) => ITEMS[b].r - ITEMS[a].r || ITEMS[b].c.length - ITEMS[a].c.length).slice(0, 1), lost = got.slice(); for (const id of kept) lost.splice(lost.indexOf(id), 1);
+      const gained = save.peso - run.peso; return { kept, lost, gained, keep: win ? gained : Math.floor(gained / 2) };
     }
-    return { get open() { return st.open; }, show: open, close, gain, roll, grow, total, power, runStart, runEnd, iceSvg, ITEMS, RARE, get size() { return S.size; }, get run() { return run; }, st, img, fxText, wait };
+    function drop(S, lost) { for (const id of lost) if (--S.own[id] <= 0) { delete S.own[id]; for (const b of S.box) { const i = b.findIndex(q => q[0] === id); if (i >= 0) b.splice(i, 1); } S.fresh = S.fresh.filter(x => x !== id); } }
+    // 冒険の間の保存の中身：「いま やめた」ときと同じ（回の外では null）
+    function asQuit() { if (!run) return null; const q = share(false), ice = JSON.parse(JSON.stringify(S)); drop(ice, q.lost); return { peso: run.peso + q.keep, ice }; }
+    function runEnd(win) {
+      wait.length = 0; if (!run) return null; const { kept, lost, gained, keep } = share(win); drop(S, lost); save.peso = run.peso + keep; const grew = S.size > run.size; run = null; writeSave(); return { kept, lost, gained, keep, grew };
+    }
+    return { get open() { return st.open; }, show: open, close, gain, roll, grow, grown, asQuit, total, power, runStart, runEnd, iceSvg, ITEMS, RARE, get size() { return S.size; }, get run() { return run; }, st, img, fxText, wait };
   }
   return Object.assign(Kit, { fix, ITEMS, IDS, RARE, SIZES, SPECIAL, LV, fits, turn, findSpot, iceSvg, fxText, outline });
 })();

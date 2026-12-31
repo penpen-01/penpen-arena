@@ -145,6 +145,9 @@ const { chromium } = require('playwright'); const fs = require('fs');
   });
   ok(r.a[0] === 100 && r.a[1] === 80 && r.b[0] === 120 && r.b[1] === 100 && r.s[0] === 130 && r.s[1] === 80 && r.s2[0] === 100 && r.s2[1] === 80 && r.h[0] === 10 && r.h[1] === 120 && r.h[2] === 0 && r.h[3] === 0,
     '回の途中で変える（ふえた分は足す・へったら最大まで）・heal ' + JSON.stringify(r));
+  // クーラーボックスから出して入れなおしても回復しない（何度でも回復できた）。はじめて増えた分は回復する
+  r = await ev(() => { const P = PenGame.player, C = __dbg.COOL, S = __dbg.save.ice, o = [], was = JSON.stringify(S), fit = L => { S.box[S.set] = L; C.show(); C.close(); o.push([P.hp, P.max]); }; PenGame.power.set({}); P.topHp = P.topSta = 0; P.hp = 60; S.size = 2; S.own = { bear: 1, tuna: 1 }; fit([['bear', 0, 0, 0]]); for (let i = 0; i < 3; i++) { fit([]); fit([['bear', 0, 0, 0]]); } fit([['bear', 0, 0, 0], ['tuna', 0, 2, 0]]); S.box[S.set] = []; C.show(); C.close(); Object.assign(S, JSON.parse(was)); return o.join('|'); });
+  ok(r === '120,160' + '|100,100|100,160'.repeat(3) + '|150,210', 'クーラーボックスの出し入れでは回復しない・はじめて増えた分だけ回復する ' + r);
 
   // 12 回が終わると消える：ホームの羽・次の CPU 戦の羽には効かない
   r = await ev(() => {

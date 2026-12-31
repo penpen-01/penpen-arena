@@ -242,5 +242,8 @@ if (require.main === module) room(async (page, ok) => {
       }
       return { tries, over };
     });
+    // 敵がのこっている間に、ノートの上から三段ジャンプで北のふちを越えると、始めの所へもどす（外では何も始まらず、進めなくなるため）
+    const out = await page.evaluate(() => { const G = PenGame, P = __start(-18, 3.5, 12, true); P.setGear('none', 'wings'); __step(2); const top = G.solo.top; P.pos.set(-9, 13.6, -6.5); P.vy = 0; let far = 0; for (let i = 0; i < 180; i++) { P.sta = 100; P.iT = 1; P.hp = 100; __dbg.step(1, i > 19 && i < 90 ? { move: { x: 0, z: -1 }, dash: true, jump: i === 26 || i === 44 || i === 62 } : {}, true); far = Math.min(far, P.pos.z); } return { top, far: +far.toFixed(1), p: P.pos.toArray().map(v => +v.toFixed(1)), after: G.solo.top }; });
+    ok(/のこり/.test(out.top) && out.far < -13 && out.p[1] === 12 && Math.abs(out.p[2]) < 13 && /のこり/.test(out.after), '敵がのこっている間に つばさで机の外へ出ると、始めの所へもどる', out);
     ok(!leap.over.length && leap.tries[1][2] > leap.tries[0][2] + .5, '机の西のふちを越えて ドールハウスの屋上へは跳べない（翼でも）[翼, 回数, いちばん高い所]', leap);
 }).catch(err => { console.error(err); process.exitCode = 1; });

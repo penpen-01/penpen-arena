@@ -26,6 +26,8 @@ room(async (page, ok) => {
     { const [r, e] = go('king', 'キング', { move: { x: 1, z: 0 } }); r.max = e.max; window.__hurt = 1; const P = G.player; P.iT = 0; P.hurt(9999, e, false); __tick(150); r.dead = !P.alive; r.tries = G.solo.tries; window.__hurt = 0; R.kingDown = r;
       r.btn = [...document.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width && /つづける|もういちど|から/.test(b.textContent)).map(b => b.id + ':' + b.textContent.trim().slice(0, 20)); { const b = document.querySelector('#d-point'); if (b) b.click(); } __tick(60); r.back = [P.alive, +P.pos.x.toFixed(0), G.solo.tries]; window.__go = { move: { x: 1, z: 0 } }; __till(() => G.boss.enemy, 1200); window.__go = null; const k = G.boss.enemy; r.again = k ? +(k.hp / k.max).toFixed(2) : null; if (G.cine.active) G.cine.end(); __tick(60); for (let i = 0; i < 40 && k && k.alive; i++) { k.damage(99999, P); __tick(30); } r.end = +__till(() => false, 900).toFixed(1); r.running = G.solo.running; r.card = [__dbg.gs, (document.querySelector('#msg') || {}).textContent, +!!(document.getElementById('duel-king') || { getBoundingClientRect: () => ({}) }).getBoundingClientRect().width];}
     { const [r, e] = go('beast', 'ホッチキス', { move: { x: 1, z: 0 } }); if (e) { __tick(60); for (let i = 0; i < 40 && e.alive; i++) { e.damage(99999, G.player); __tick(30); } } r.end = +__till(() => false, 1200).toFixed(1); r.running = G.solo.running; r.card = [__dbg.gs, (document.querySelector('#msg') || {}).textContent]; R.beast = r; }
+    // ホッチキス獣と戦っている途中で倒れて、もどる → 始めから戦いなおし。めざましどけい（買った物）は ここでは減らせない
+    { __dbg.SHOP.item.clock = 1; const [r, e] = go('beast', 'ホッチキス', { move: { x: 1, z: 0 } }); __tick(30); e.damage(200, G.player); __tick(10); const hp = e.hp / e.max; window.__hurt = 1; G.player.iT = 0; G.player.hurt(9999, e, false); __tick(150); r.clock = document.querySelector('#d-clock')?.disabled; window.__hurt = 0; const b = document.querySelector('#d-point'); if (b) b.click(); __tick(2); r.gone = !G.enemy.list.includes(e); window.__go = { move: { x: 1, z: 0 } }; __till(() => G.boss.enemy && G.boss.enemy !== e, 1200); window.__go = null; if (G.cine.active) G.cine.end(); __tick(20); const k = G.boss.enemy; r.hp = [+hp.toFixed(2), k && k.hp / k.max]; r.item = __dbg.SHOP.item.clock; G.solo.end('quit'); __dbg.SHOP.item.clock = 0; R.beastDown = r; }
     R.same = was === __save(); R.save = [was, __save()].map(s => s.slice(0, 200)); return R;
   });
   const k = run.kingDown, b = run.beast;
@@ -33,5 +35,6 @@ room(async (page, ok) => {
   ok(k.dead && k.back[0] && k.again < 1, '倒れたら門からつづけられて、キングも つかれている', [k.btn, k.back, k.again]);
   ok(!k.running && /たおした/.test(k.card[1]) && k.card[2] === 1, '倒すと、ためしの部屋のカードへもどる（結果の画面は出さない）', k.card);
   ok(/ホッチキス/.test(b.boss) && b.sec < 8 && b.at[1] === 10 && !b.running && /たおした/.test(b.card[1]), 'ホッチキス獣：ベッドの上から始まって、いきなりボス。倒すともどる', b);
+  { const d = run.beastDown; ok(d.clock === true && d.item === 1 && d.gone && d.hp[0] < 1 && d.hp[1] === 1, 'ホッチキス獣で倒れると、体力まんたんの獣と始めから・買った めざましどけい は減らない', d); }
   ok(run.same, 'ペソ・冷凍アイテム・持ち物・記録は変わらない', run.same ? '' : run.save);
 });
