@@ -30,6 +30,6 @@ room(async (page, ok) => {
   }
   // 鍵：門と星。3つ目は言葉が変わる
   const key = await page.evaluate(() => { const G = PenGame, r = []; __at(20, 14); for (const f of [__towerKey, __dresserKey, __castleKey]) { let n = 0; window.__films = false; f(); window.__films = true; __F().key({ count: (r.length + 1) + '/3', rest: 'x', complete: r.length === 2 }); __adv(30); const L = []; G.solo.root.traverse(m => { if (m.name === 'gate-star') L.push(m.material.color.getHex() === 0xffdf4a); }); r.push([(document.querySelector('#place b') || {}).textContent, L.filter(Boolean).length, G.cine.active, __txt()]); document.querySelector('#place').innerHTML = ''; while (G.cine.active) G.cine.end(); __adv(2); } return r; });
-  ok(key[0][0] === 'かぎ 1/3' && key.map(k => k[1]).join() === '1,2,3' && !key[0][2] && !key[1][2] && key[2][2] && key[2][3] === 'かぎが そろった！', '鍵を取ると門の星が光る（1・2本目は名前だけ、3本目はムービー）', key);
+  ok(key[0][0] === 'かぎを とった！ 1/3' && key.map(k => k[1]).join() === '1,2,3' && !key[0][2] && !key[1][2] && key[2][2] && key[2][3] === 'かぎが そろった！', '鍵を取ると門の星が光る（1・2本目は名前だけ、3本目はムービー）', key);
   if (out) for (const c of [0, 1, 2, 3, 4, 5]) { await page.evaluate(c => { const G = PenGame; localStorage.setItem('penpen-solo-films', '[]'); __start(-15, 1, 12, true); __adv(1); __until(() => __F().cut === c, 2000); __adv(80); __draw(); }, c); await page.screenshot({ path: `${out}-tour${c}.png` }); }
 });

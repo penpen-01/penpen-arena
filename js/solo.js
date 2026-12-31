@@ -3020,7 +3020,9 @@
       G.solo.root.add(mesh);
       return { ...spec, mesh, glint:mesh.getObjectByName('glint') };
     });
-    let taken = 0, until = 0, last = '';
+    // 取ったしるし：鍵がペンペンの頭の上で回って、きらっと消える（取った鍵はすぐ見えなくするので、見せるだけの物を1つ用意する）
+    const got = key.clone(), GOT = 1.25; got.name = 'key-got'; got.visible = false; G.solo.root.add(got);
+    let taken = 0, until = 0, last = '', gotT = -9;
     const badge = document.createElement('div');
     // 上からの位置は index.html の #solo-key（体力のパネルの下。スティックの上は本体のダッシュのボタンが使う）。
     badge.id = 'solo-key'; badge.setAttribute('aria-label', 'かぎ');
@@ -3041,6 +3043,8 @@
       },
       hide() { badge.remove(); },
       animate(p) {
+        const u = (G.clock-gotT)/GOT; got.visible = u>=0 && u<1;
+        if (got.visible) { const up = 1-Math.pow(1-Math.min(1,u/.45),3), out = G.util.clamp((u-.8)/.2,0,1); got.position.set(p.x,p.y+1.7+.42*up,p.z); got.rotation.y = G.clock*(3+9*(1-up)); got.scale.setScalar(Math.max(.001,(.2+.18*up)*(1-out*out))); }
         for (const {mesh,glint,h} of items) if (mesh.visible) {
           mesh.rotation.y = G.clock * 1.6;
           mesh.position.y = h + 1.25 + .12 * Math.sin(G.clock * 3);
@@ -3053,8 +3057,9 @@
           k.mesh.visible = false; last = k.name;
           taken++; until = G.clock+2;
           badge.lastChild.textContent = this.count;
-          G.fx.sfx('equip',G.player);
-          G.fx.sparks(k.mesh.position,0xffce42,12,4); return true;
+          // 冒険のいちばん大事なごほうび：勝ちの短い曲・一瞬ゆっくり・頭の上で回る鍵
+          gotT = G.clock; G.fx.jingle('win'); G.fx.slow(.35,.35);
+          G.fx.sparks(k.mesh.position,0xffce42,22,5); return true;
         }
       },
       guide(p,arrow) {
@@ -6228,7 +6233,7 @@
         }
         if (phase==='reward') {
           if (reward(G.clock-since)) { phase = 'open'; since = G.clock; }
-          return say.open;
+          return say.after;   // 「かごが ひらいた！」は お知らせで出しているので、帯には次にすることを書く
         }
         if (G.clock-since<4 && on) return say.after;
       },
@@ -6709,7 +6714,7 @@ if (p.y>=TOP-.5 && !seen.has('tour') && play(F.tour,{ onEnd() { sleepy(false); }
         const P = G.player, yaw = e.yaw = Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z), h = e.h, q = (r,u,s) => [e.pos.x+Math.sin(yaw)*r+Math.cos(yaw)*s,e.pos.y+u,e.pos.z+Math.cos(yaw)*r-Math.sin(yaw)*s];
         return play([[1.2,q(h*1.25,.45,h*.75),q(h*1.1,h*.45,h*.4),q(0,h*.3,0),q(0,h*.62,0)],[1.7,q(h*1.3,h*.7,-h*.25),q(h*1.55,h*.8,0),q(0,h*.5,0),q(0,h*.42,0),e.name,say.sub || 'かぎの ばんにん']],{ face:e.pos });
       },
-key(keys) { if (off()) return false; if (!keys.complete) { G.fx.place('かぎ '+keys.count,'のこりは '+keys.rest); return true; } if (G.cine.active) { want = keys; return false; } const [t,a,b,c,d] = F.gate; return play([[t+.4,a,b,c,d,'かぎが そろった！','ひかる もんへ いそげ']]); },
+key(keys) { if (off()) return false; if (!keys.complete) { G.fx.place('かぎを とった！ '+keys.count,'のこりは '+keys.rest); return true; } if (G.cine.active) { want = keys; return false; } const [t,a,b,c,d] = F.gate; return play([[t+.4,a,b,c,d,'かぎが そろった！','ひかる もんへ いそげ']]); },
     };
   }
 
