@@ -433,7 +433,7 @@ const out = __dirname + '/out/solo-boss-', run = n => !['move','story'].some(k =
     });
     ok(dead, '倒れ始めはまだ壁がある');
     await wait(() => {
-      if (__dbg.clock - __dead < 1.8) return false;
+      if (__dbg.clock - __dead < 4.72) return false;   // たおした時のムービー（4.6秒）が終わってから
       __dbg.freeze(true); return true;
     });
     const end = await ev(() => {

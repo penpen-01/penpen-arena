@@ -287,6 +287,8 @@
       x: 5.5, z: 0, scale: 1, r: 2.4, h: 8, hp: 1300, wall: 12, enter: 7.2, // ラグ中心からのずれ・倍率・体力・壁の高さ・ふちから入る距離
       // stages 段が上がる体力・quick 予告と すきの長さ・pace 歩く速さ・roar ほえる秒・daze 目を回す秒・tired 負けて やり直すたびに へる体力の割合。[ ] は段ごと（始め・2/3 から・1/3 から）
       intro: 5, walk: 2, turn: 2.1, wait: .6, stages: [2/3, 1/3], quick: [1, .92, .84], pace: [1, 1.2, 1.4], roar: 1.9, daze: 3.4, tired: .15,
+      // たおした時：pop ふるえてから はじけるまで・shut ふたが閉まる・crown 王冠がのる・name 文字・free カメラがもどる・gift ごほうびのカード・over 結果へ
+      fall: { pop: 1.15, shut: 2.4, crown: 3, name: 3.15, free: 4.6, gift: 5.1, over: 6.4, small: .42 },
       slam: { tell: 1, rest: 1.5, reach: 3, radius: 2.6, dmg: 14 },
       // times 続ける回数・again 2回目からの予告・skid 向きなおる秒。よけて壁に ぶつけさせると目を回す
       rush: { tell: 1, again: .72, rest: 1.7, speed: 12, dmg: 12, times: [1, 2, 3], skid: .42 },
@@ -3677,7 +3679,7 @@
       reach(right,hammer,-2.73,0); reach(left,shield,0,-.45);
     }
     pose(0);
-    return { mesh, pose, rage, body, hammer, shield, toys, lid, crown, core, coil };
+    return { mesh, pose, rage, body, hammer, shield, toys, lid, crown, core, coil, head, wings: [right, left], stars };
   }
 
   // 紹介の間は人形だけ。スキップでも最後まで見ても onEnd から同じ状態で戦い始める。
@@ -3689,7 +3691,8 @@
     stage.position.set(x, 0, z); stage.rotation.y = yaw; stage.visible = false;
     stage.add(model.mesh); G.solo.root.add(stage);
     const attack = kingAttacks(G, model, rand);
-    let king, titled = false, downAt, lost = 0;   // lost：王さまに負けて もんから やり直した回数
+    const fall = kingFall(G, model);
+    let king, titled = false, downAt, gift = false, lost = 0;   // lost：王さまに負けて もんから やり直した回数
     function start() {
       if (!G.player.alive) return;
       stage.visible = false;
@@ -3701,10 +3704,10 @@
         data: attack.data, update: attack.update,
         onHit: attack.onHit,
         onDie() {
-          downAt = G.clock;
+          downAt = G.clock; gift = false;
           attack.cancel();
-          G.fx.shake(.26);
-          LOOT.after(1.5,() => LOOT.vacuum()); LOOT.after(2.7,() => { const id = G.loot.roll(3); G.loot.grow(2); if (!G.loot.gain(id)) G.loot.pay(1000); });   // 箱が広がる・レジェンドは必ず
+          G.fx.shake(.26); G.fx.slow(.25,.4); fall.start(king);
+          LOOT.after(1.5,() => LOOT.vacuum());   // 箱が広がる・レジェンドは必ず
           return false;
         },
       });
@@ -3738,7 +3741,7 @@
       stage.visible = false; stage.add(model.mesh);
     }
     function update() {
-      if (G.cine.active) {
+      if (G.cine.active && !king) {
         const t = 1 - G.cine.left / b.intro;
         if (!titled && t >= .37) {
           titled = true;
@@ -3752,31 +3755,92 @@
       if (!king) return;
       rug.pulse();
       if (king.alive) return;
-      // 最後の一撃でふたが飛び、王冠と積み木が山なりに飛び出す。
-      const t = G.clock - downAt;
-      if (t < 1.5) {
-        const m = model;
-        // 跳んでいる途中で倒したときは、くずれながら床まで落ちる。
-        m.coil.visible = false;
-        m.mesh.position.y = -Math.min(king.pos.y, 12 * t * t);
-        m.lid.rotation.x = .3 - t * 3;
-        m.body.rotation.x = -t * .66;
-        m.crown.position.y = .95 + 9 * t - 5 * t * t;
-        m.crown.rotation.z = t * 4;
-        m.toys.position.y = 11 * t - 10 * t * t;
-        m.toys.position.z = t * 7;
-        m.toys.rotation.y = t * 3;
-        m.hammer.rotation.z = 2.8 * t;
-        m.shield.position.x = 4 + 3 * t;
-        m.mesh.scale.setScalar(scale * (1 - G.util.ease(Math.max(0, t - .5))));
-      } else if (model.mesh.parent !== stage) {
-        retire(); king.remove(); rug.release();
-        G.fx.sfx('equip');
+      // 最後の一撃：ふるえる → ふたが はじけて おもちゃが ふき出す → ただの おもちゃ箱にもどって、王冠がのる
+      const F = b.fall; let t = G.clock - downAt; if (fall.skip && t < F.free) { downAt = G.clock - F.free; t = F.free; }
+      fall.update(t);
+      if (t >= F.free && !gift && model.mesh.parent !== stage) {
+        stage.position.set(king.pos.x,0,king.pos.z); stage.rotation.y = king.yaw; stage.visible = true; stage.add(model.mesh); model.mesh.position.y = 0;   // 小さくなった箱は床にのこる
+        king.remove(); rug.release();
         G.solo.top = 'クリア！';
       }
-      if (t >= 4.2) G.solo.end('clear', 'おもちゃ箱キングを たおした！');
+      if (t >= F.gift && !gift) { gift = true; const id = G.loot.roll(3); G.loot.grow(2); if (!G.loot.gain(id)) G.loot.pay(1000); }   // 箱が広がる・レジェンドは 持っていれば冷凍庫へ
+      if (t >= F.over) G.solo.end('clear', 'おもちゃ箱キングを たおした！');
     }
     return { intro, update, retire, reset, get enemy() { return king; } };
+  }
+
+  // 大ボスを たおした時の動きとカメラ（2026-12-31）。t は たおしてからの秒。数字は MAP.boss.fall
+  function kingFall(G, m) {
+    const T = G.THREE, { V3, clamp, ease, BX } = G.util, F = MAP.boss.fall, rug = MAP.rug, scale = MAP.boss.scale, N = 34, C = 46;
+    const fx = new T.Group(); fx.name = 'king-fall'; fx.visible = false; G.solo.root.add(fx);
+    const many = (name,geo,mat,n) => { const q = new T.InstancedMesh(geo,mat,n); q.name = name; q.frustumCulled = false; fx.add(q); return q; };
+    const plain = G.util.M(0xffffff), kinds = [many('fall-cube',BX(.8,.8,.8),plain,N),many('fall-ball',new T.SphereGeometry(.52,10,8),plain,N)];
+    const paper = many('fall-paper',new T.PlaneGeometry(.34,.22),new T.MeshBasicMaterial({ color:0xffffff, side:T.DoubleSide }),C), hues = [0xe8443a,0x2f78c8,0xffc93a,0x46b26a,0xf08a3c,0x9a6ad0], dye = new T.Color();
+    for (const q of [...kinds,paper]) { q.setColorAt(0,dye.set(0xffffff)); q.count = 0; }   // 色の入れ物は count の数だけ作られる（0 にする前に）
+    const mat = new T.Matrix4(), at = V3(), size = V3(), quat = new T.Quaternion(), turn = new T.Euler(), P = V3(), D = V3(), S = V3(), from = V3(), home = V3(), rnd = (a,b) => a+(b-a)*Math.random();
+    let e, yaw0, yaw1, last, bits = [], done, over;
+    const k01 = (t,a,b) => clamp((t-a)/(b-a),0,1), once = (key,fn) => { if (!done[key]) { done[key] = 1; fn(); } };
+    const cam = (d,h,side = 0) => ({ x:P.x+D.x*d+S.x*side, y:h, z:P.z+D.z*d+S.z*side }), aim = h => ({ x:P.x, y:h, z:P.z });
+    function start(king) {
+      e = king; done = {}; bits = []; last = 0; over = false; P.copy(e.pos).setY(0); yaw0 = e.yaw;
+      // カメラの向き：ラグの内がわで、ペンペンが前をふさがず、今の正面に近い所
+      const p = G.player.pos, near = Math.atan2(p.x-P.x,p.z-P.z), diff = (a,c) => Math.abs(Math.atan2(Math.sin(a-c),Math.cos(a-c))); let best = 1e9;
+      for (let i=0; i<24; i++) {
+        const a = i*PI/12, x = P.x+12.4*Math.sin(a)-rug.x, z = P.z+12.4*Math.cos(a)-rug.z, cost = Math.max(0,Math.hypot(x,z)-rug.r+1.4)*3+Math.max(0,.62-diff(a,near))*4+diff(a,yaw0)*.8;
+        if (cost<best) { best = cost; yaw1 = a; }
+      }
+      yaw1 = yaw0+Math.atan2(Math.sin(yaw1-yaw0),Math.cos(yaw1-yaw0)); D.set(Math.sin(yaw1),0,Math.cos(yaw1)); S.set(D.z,0,-D.x);
+      if (!G.cine.start({ onEnd(skipped) { over = !!skipped; } })) return;
+      G.cine.shot({ from:cam(12.4,3.4,-2.2), to:cam(11.4,2.7,-.9), look:aim(4.1), lookTo:aim(4.2), fov:56, fovTo:53, t:F.pop });
+      G.cine.shot({ to:cam(12.4,3.3,.4), lookTo:aim(6.6), fovTo:63, t:F.shut-F.pop-.1, ease:false });
+      G.cine.shot({ to:cam(8.4,2.5,.9), lookTo:aim(.45), fovTo:46, t:F.name-F.shut+.1 });
+      G.cine.shot({ to:cam(7.8,2.3,1.1), lookTo:aim(.5), t:F.free-F.name, ease:false });
+    }
+    // ふき出す おもちゃと紙ふぶき（カメラのほうへは とばさない）
+    function burst() {
+      G.fx.shake(.5); G.fx.sfx('boom',e); G.fx.sfx('win'); G.fx.impact(at.set(P.x,4.4,P.z),0xffe08a,true);
+      fx.visible = true; m.crown.getWorldPosition(from); G.solo.root.attach(m.crown); home.copy(P).setY(0);
+      for (let i=0; i<N; i++) { const a = yaw1+rnd(.95,2*PI-.95), v = rnd(1.6,6.4); bits.push({ q:kinds[i%2], x:P.x+rnd(-.9,.9), y:3.9+rnd(0,.8), z:P.z+rnd(-.9,.9), vx:v*Math.sin(a), vz:v*Math.cos(a), vy:rnd(8.5,16.5), g:21, r:.42, s:rnd(.75,1.25), w:rnd(3,8), a, color:hues[i%6], wait:rnd(0,.42), life:rnd(1.7,2.5) }); }
+      for (let i=0; i<C; i++) { const a = yaw1+rnd(.5,2*PI-.5), v = rnd(1,7); bits.push({ q:paper, x:P.x, y:4.6, z:P.z, vx:v*Math.sin(a), vz:v*Math.cos(a), vy:rnd(9,15), g:9, drag:1.9, r:.04, s:rnd(.8,1.5), w:rnd(5,11), a, color:hues[(i*5+1)%6], wait:0, life:rnd(2.6,3.6) }); }
+    }
+    function draw(dt) {
+      for (const q of [...kinds,paper]) q.count = 0;
+      for (const o of bits) {
+        if ((o.wait -= dt)>0 || (o.life -= dt)<=0) continue;
+        o.vy -= o.g*dt; if (o.drag) { const k = Math.exp(-o.drag*dt); o.vx *= k; o.vz *= k; o.vy = Math.max(o.vy*k,-1.7); }
+        o.x += o.vx*dt; o.y += o.vy*dt; o.z += o.vz*dt; if (o.y<o.r*o.s) { o.y = o.r*o.s; o.vy = o.drag ? 0 : Math.abs(o.vy)*.45; o.vx *= .7; o.vz *= .7; o.w *= .6; }
+        o.a += o.w*dt; const s = o.s*Math.min(1,o.life*3); quat.setFromEuler(turn.set(o.a,o.a*.7,o.a*.4)); o.q.setMatrixAt(o.q.count,mat.compose(at.set(o.x,o.y,o.z),quat,size.setScalar(s))); o.q.setColorAt(o.q.count++,dye.set(o.color));
+      }
+      for (const q of [...kinds,paper]) { q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true; q.visible = q.count>0; }
+    }
+    function update(t) {
+      const dt = clamp(t-last,0,.05), now = G.clock; last = t; if (!e) return;
+      if (!e.g) { draw(dt); return; }   // 片づけたあと：のこりの紙ふぶきだけ
+      const sh = clamp(t/F.pop,0,1), open = k01(t,F.pop,F.pop+.16), sink = ease(k01(t,F.pop+.42,F.pop+.95)), small = ease(k01(t,F.pop+.55,F.shut-.08)), shut = k01(t,F.shut-.1,F.shut), hop = t>F.shut ? Math.exp(-(t-F.shut)*9)*Math.sin((t-F.shut)*26) : 0, land = t>F.crown ? Math.exp(-(t-F.crown)*8)*Math.sin((t-F.crown)*24) : 0;
+      e.yaw = e.g.rotation.y = yaw0+(yaw1-yaw0)*ease(k01(t,.15,F.pop)); e.g.position.copy(e.pos);
+      // ふるえる（だんだん はげしく）→ はじけた後は元の姿勢
+      const jig = t<F.pop ? Math.sin(now*46)*(.12+.42*sh*sh) : 0;
+      m.pose(now,0,0,0,0,sink,t<F.pop ? 1 : 0,jig,t<F.pop ? 0 : 1-sink,0,0,0,t<F.pop ? .035*Math.sin(now*31)*sh : .16*hop+.05*land,0);
+      m.rage(t<F.pop ? 1-sh : 0); m.core.visible = m.stars.visible = t<F.pop; m.coil.visible = false;
+      m.mesh.position.y = -Math.min(e.pos.y,12*t*t); m.mesh.scale.setScalar(scale*(1-(1-F.small)*small));   // 跳んでいる途中で倒したときは、床まで落ちる
+      for (const [q,at] of [['puff1',.4],['puff2',.7],['puff3',.95]]) if (t>at && t<F.pop) once(q,() => { G.fx.sfx('poke',e); G.fx.puff(V3(P.x+rnd(-1.6,1.6),4.4,P.z+rnd(-1.2,1.2)),0xffffff,7); });
+      if (t<F.pop) return;
+      once('burst',() => { G.boss.hide(); burst(); }); draw(dt);
+      const u = t-F.pop, fly = clamp(u/1.05,0,1);
+      m.lid.rotation.x = shut ? -1.1+(SHUT+1.1)*shut : .29-(1.39+.25*Math.sin(Math.min(1,u/.5)*PI))*open; m.toys.visible = shut<.6;
+      m.head.visible = sink<.97; m.toys.position.y = 0;
+      for (const w of m.wings) { w.visible = fly<.12; }
+      // ハンマーと盾は、回りながら とんでいって小さくなる
+      for (const [q,sd] of [[m.hammer,-1],[m.shield,1]]) { q.visible = fly<1; q.position.x += sd*5.5*fly; q.position.y += 9*fly-8*fly*fly; q.rotation.z += sd*-5*fly; q.scale.setScalar(Math.max(.01,1-fly**3)); }
+      if (t>F.shut) once('shut',() => { G.fx.sfx('guard',e); G.fx.puff(P,0xffffff,14); G.fx.shake(.12); });
+      // 王冠：高く上がって、ふたの上に 落ちてくる
+      const L = F.crown-F.pop, k = clamp(u/L,0,1), top = F.small*scale*TOP, g = 13, v = (top-from.y+g*L*L/2)/L, q = 1-.52*ease(k);
+      m.crown.position.set(from.x+(home.x-from.x)*k,k<1 ? from.y+v*u-g*u*u/2 : top+Math.abs(land)*.42,from.z+(home.z-from.z)*k); m.crown.rotation.set(0,yaw1+(1-k)*2.4,(1-k)*PI*4); m.crown.scale.setScalar(scale*q);
+      if (k>=1) once('crown',() => { G.fx.sfx('bash',e); G.fx.sparks(m.crown.position,0xffe08a,14,4); });
+      if (t>F.name) once('name',() => { if (G.cine.active) G.cine.title('クリア！','ただの おもちゃ箱に もどった',F.free-F.name); });
+    }
+    const TOP = 4.75, SHUT = 1.45;   // ふたを閉めた箱の高さ（大きさ1のとき）・閉めた角度
+    return { start, update, get skip() { return over; } };
   }
 
   // 大ボスの攻撃（2026-12-31 作り直し）。赤は予告だけで、光った瞬間にねらいを固定する。
