@@ -16,7 +16,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.tap('#st-data'); await p.waitForTimeout(100); await shot('data');
   const inside = await ev(() => { const q = document.querySelector('.srows').getBoundingClientRect(); return [...document.querySelectorAll('.srows .snd,.srows .note')].every(e => e.getBoundingClientRect().bottom <= q.bottom && e.scrollWidth <= e.offsetWidth + 1); }); ok(inside, 'データ：枠に入る');
   const o = await opt(); ok(o.bgm === 1 && o.mute && !o.sh && !o.fps && o.ix && o.btn === 2, '保存 ' + JSON.stringify(o));
-  await p.tap('#h-close'); await p.tap('#h-vs'); await p.waitForSelector('#cpugo'); await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); await p.waitForTimeout(600);
+  await p.tap('#h-close'); await p.tap('#h-vs'); await p.waitForSelector('#cpugo'); await ev(() => { __dbg.RES.i = 2; }); await p.tap('#cpugo'); await p.waitForFunction(() => __dbg.gs === 'play'); ok(await ev(() => __dbg.RES.i === 0 && __dbg.RES.wait > 0), '前の試合で下げた細かさは、次の対戦の始めで元にもどる'); await p.waitForTimeout(600);
   await ev(() => __dbg.fighters[1].hurt(5, __dbg.player)); ok(await ev(() => !document.querySelector('.dmg')), 'ダメージの数字 OFF');
   const y0 = await ev(() => { const c = document.querySelector('#c'); const f = (t, x) => c.dispatchEvent(new PointerEvent(t, { pointerId: 9, clientX: x, clientY: 200 })); c.setPointerCapture = () => {}; const d = __dbg.camera.rotation.clone(); f('pointerdown', 400); f('pointermove', 440); return d.y; });
   await p.waitForTimeout(500); ok(Math.abs(await ev(() => __dbg.camera.rotation.y) - y0) > .05, 'なぞると回る'); await shot('big');

@@ -5662,7 +5662,7 @@ function beginCam() { runOff(); const C = CAM; cam.yaw = player.yaw; cam.pitch =
 function startLocal(m) {
   online = false; match = null; mode = m; PRAC.foe = null; GD.use();
   rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150;
-  spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); gs = 'play'; timeLeft = matchLen;
+  spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); resStart(); gs = 'play'; timeLeft = matchLen;
   syncGs();
   toast(m === 'practice' ? 'れんしゅう：装備は ポーズで変えられる' : rule === RULES.duel ? '1対1：相手を倒せ！'
     : rule.team ? 'チーム戦：みかたと協力して、たくさん倒せ！' : rule.re ? '撃破数：たくさん倒して、倒されるな！' : '最後の1羽になれ！'); sfx('go');
@@ -7096,7 +7096,7 @@ function startOnline(m) {
     remove: k => { const f = byId(k); if (f && !f.owned && f.alive && (gs === 'play' || gs === 'count')) { toast(`${f.name} の通信が切れました`); f.markDead(); } },
   }));
   matchSubs.push(Net.onChildren(`${room.path}/ev`, { add: (k, e) => onEvent(e), change() {}, remove() {} }));
-  beginCam(); timeLeft = 150; gs = 'count'; countN = 0; room.msg = '';
+  beginCam(); resStart(); timeLeft = 150; gs = 'count'; countN = 0; room.msg = '';
   syncGs();
   for (const f of fighters) if (f.owned) sendState(f, true);
 }
@@ -7591,7 +7591,7 @@ function soloStart(run) {
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
   SEE.list = []; seeAdd(SOLO.root, SEE.list); seeWarm(); cullAll(SOLO.root);
   camera.near = .16; camera.updateProjectionMatrix();   // 広い部屋なので、奥行きの細かさを上げる（遠くの重なった面がちらつかないように。終わると .1 にもどす）
-  beginCam(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
+  beginCam(); resStart(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
   if (wear.sw.length && !CINE.on) toast(`「${SHOP.nameOf(wear.sw[0][0], wear.sw[0][1])}」${wear.sw.length > 1 ? 'など' : ''}は まだ もっていない（ショップで買える）`);
   return true;

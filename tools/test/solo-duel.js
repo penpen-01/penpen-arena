@@ -30,6 +30,7 @@ room(async (page, ok) => {
     { __dbg.SHOP.item.clock = 1; const [r, e] = go('beast', 'ホッチキス', { move: { x: 1, z: 0 } }); __tick(30); e.damage(200, G.player); __tick(10); const hp = e.hp / e.max; window.__hurt = 1; G.player.iT = 0; G.player.hurt(9999, e, false); __tick(150); r.clock = document.querySelector('#d-clock')?.disabled; window.__hurt = 0; const b = document.querySelector('#d-point'); if (b) b.click(); __tick(2); r.gone = !G.enemy.list.includes(e); window.__go = { move: { x: 1, z: 0 } }; __till(() => G.boss.enemy && G.boss.enemy !== e, 1200); window.__go = null; if (G.cine.active) G.cine.end(); __tick(20); const k = G.boss.enemy; r.hp = [+hp.toFixed(2), k && k.hp / k.max]; r.item = __dbg.SHOP.item.clock; G.solo.end('quit'); __dbg.SHOP.item.clock = 0; R.beastDown = r; }
     R.same = was === __save(); R.save = [was, __save()].map(s => s.slice(0, 200)); return R;
   });
+  ok(await page.evaluate(() => { __dbg.RES.i = 1; document.getElementById('duel-king').click(); const r = __dbg.RES.i === 0; PenGame.solo.end('quit'); return r; }), '画質は回の始めで元にもどる');
   const k = run.kingDown, b = run.beast;
   ok(k.boss === 'おもちゃ箱キング' && k.sec < 12 && k.foes === 0 && k.items.join() === '3,3', 'キング：門の前から始まって、すぐ戦い', k);
   ok(k.dead && k.back[0] && k.again < 1, '倒れたら門からつづけられて、キングも つかれている', [k.btn, k.back, k.again]);
