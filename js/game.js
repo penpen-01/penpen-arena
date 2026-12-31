@@ -4870,7 +4870,9 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 // held：押したままのボタン（画面のボタン・マウスの右ボタン）。長押し（ため・必殺技・ガード・ダッシュ）に使う
 const held = new Set();
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.clear(); document.querySelectorAll('.dn').forEach(b => b.classList.remove('dn')); });
+// 画面を離れた・指が見えなくなったとき：押したままの物を全部はなす（スティックも。2026-12-31：スティックだけ倒れたまま残って、勝手に歩き続けるバグがあった）
+const letGo = () => { for (const k in keys) keys[k] = false; held.clear(); joyOff(); camId = aimPid = null; document.querySelectorAll('.dn').forEach(b => b.classList.remove('dn')); };
+addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 // iPhone の2本指ズーム・ダブルタップ拡大・ページの引っぱりを止める（ゲーム中に画面が動かないように）
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
@@ -4880,12 +4882,19 @@ const scrollBox = e => { for (; e && e.nodeType === 1 && e !== document.body; e 
 document.addEventListener('touchstart', e => { if (e.touches.length === 1) scrOK = !!scrollBox(e.target); }, { passive: true });
 document.addEventListener('touchmove', e => { if (!scrOK && e.cancelable) e.preventDefault(); }, { passive: false });
 const joy = $('#joy'), knob = $('#knob');
-let joyId = null, jx = 0, jy = 0, jc = null;
+let joyId = null, joyTouch = false, jx = 0, jy = 0, jc = null;
 function moveJoy(e) { const q = gpt(e); let dx = q.x - jc.x, dy = q.y - jc.y; const L = Math.hypot(dx, dy), R = jc.R * .75; if (L > R) { dx *= R / L; dy *= R / L; } jx = dx / R; jy = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-joy.addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointerId; joy.setPointerCapture(e.pointerId); const r = grect(joy); jc = { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }; moveJoy(e); });
+joy.addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointerId; joyTouch = e.pointerType === 'touch'; try { joy.setPointerCapture(e.pointerId); } catch (_) {} const r = grect(joy); jc = { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }; moveJoy(e); });
 joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
-const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; jx = jy = 0; knob.style.transform = ''; } };
-joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+function joyOff() { joyId = null; joyTouch = false; jx = jy = 0; knob.style.transform = ''; }
+const joyEnd = e => { if (e.pointerId === joyId) joyOff(); };
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(t, joyEnd);
+// 念のため：「はなした」の知らせ（pointerup）が来なくても、スティックに指がのこっていなければ はなす（iPhone は、通知や画面のはしの操作で知らせが来ないことがある）
+const joyLost = e => {
+  if (joyId !== null && joyTouch && ![...e.touches].some(t => joy.contains(t.target))) joyOff();
+  if (!e.touches.length) { for (const k of [...held]) if (k.startsWith('btn:')) held.delete(k); document.querySelectorAll('.dn').forEach(b => b.classList.remove('dn')); }
+};
+for (const t of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(t, joyLost, { passive: true, capture: true });
 let camId = null, camLX = 0, camLY = 0, camDX = 0, camDY = 0, downX = 0, downY = 0, downT = 0;
 cv.addEventListener('pointerdown', e => { if (camId !== null) return; camId = e.pointerId; cv.setPointerCapture(e.pointerId); const q = gpt(e); camLX = downX = q.x; camLY = downY = q.y; downT = performance.now(); });
 cv.addEventListener('pointermove', e => { if (e.pointerId !== camId) return; const q = gpt(e); camDX += q.x - camLX; camDY += q.y - camLY; camLX = q.x; camLY = q.y; });
@@ -5414,7 +5423,7 @@ function updateHud() {
     + SOLO.buffs.map(b => `<span style="background:${b.o.staFree ? '#a87600' : '#b3341f'}">${b.label} ${Math.ceil(b.t)}</span>`).join('') + (lockT ? '<span style="background:#b91c1c">ロック中</span>' : '');
   if (s !== stStr) { stEl.innerHTML = s; stStr = s; }
   const tl = Math.max(0, Math.ceil(timeLeft));
-  if (document.body.hasAttribute('data-spect') !== spect) document.body.toggleAttribute('data-spect', spect);   // 観戦中は操作のボタンを隠す
+  if (document.body.hasAttribute('data-spect') !== spect) { document.body.toggleAttribute('data-spect', spect); if (spect) joyOff(); }   // 観戦中は操作のボタンを隠す
   // 持ち替え中は、持ち替えた先のマス（武器かロケラン）を光らせる
   const ws = slotsEl.firstChild, bs = slotsEl.lastChild, swp = player.swapT > 0, rkw = player.wt === 'rocket';
   if (ws.classList.contains('swapping') !== (swp && !rkw)) ws.classList.toggle('swapping', swp && !rkw);
@@ -5688,7 +5697,7 @@ const canPause = () => !COOL.open && !SHOP.open && !online && !paused && !cer &&
 // 押したままのボタン・スティックをはなす（もどったときに勝手に動かない）
 function freeKeys() {
   for (const k in keys) keys[k] = false; held.clear(); pressed.clear(); Object.assign(HOLD, { atk: -1, skl: -1, dodge: -1, lock: -1, sp: false }); runOff();
-  joyId = null; jx = jy = 0; knob.style.transform = ''; camId = aimPid = null;
+  joyOff(); camId = aimPid = null;
 }
 function setPause(on) {
   if (on === paused || (on && !canPause())) return;
@@ -6283,6 +6292,7 @@ function syncGs() {
   document.body.style.background = bg; themeMeta.setAttribute('content', bg);
   if (!VIEW() && gs !== 'title') { camera.clearViewOffset(); viewKey = ''; }
   if (gs !== 'play' && gs !== 'ending') setPause(false);
+  if (gs !== 'play') joyOff();   // スティックが画面から消えるとき（結果・ホームなど）は放す
   if (gs === 'play') layApply();   // ボタンが出たので、画面の外へ出ていないか測る
 }
 
@@ -7984,7 +7994,7 @@ cineSkip.addEventListener('click', () => { if (CINE.on) cineStop(true); });
 const vOk = v => !!v && typeof v === 'object' && [v.x, v.y, v.z].every(n => typeof n === 'number' && isFinite(n));
 const numOk = n => typeof n === 'number' && isFinite(n);
 // ボタンの長押しの途中のままにしない（ムービーの前に押していた攻撃が、終わったとたんに「ため」にならないように）
-function resetHold() { for (const k in HOLD) HOLD[k] = k === 'sp' ? false : -1; runOff(); }
+function resetHold() { for (const k in HOLD) HOLD[k] = k === 'sp' ? false : -1; runOff(); joyOff(); }
 // o：{ skip: false でスキップのボタンを出さない, auto: false でカットが終わっても続ける（end で終わる）, face: {x, z} 終わったらそちらを向く, onEnd(skipped, G) }
 function cineStart(o) {
   if (!SOLO.run || gs !== 'play' || !player || !player.alive) { console.error('[solo.js] ムービーは1人用の回の試合中だけ始められます'); return false; }
