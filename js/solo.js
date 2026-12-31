@@ -1384,7 +1384,7 @@
     // クリアしたごほうび：道が開く所を見せる短いムービー（ほかのムービーの途中などで始められなければ、開くだけ）
     function open() {
       if (since!==undefined) return; since = G.clock; if (!firstTime('west')) { G.fx.place('みちが ひらいた！','やねの さきへ すすめる'); return; }
-      if (!G.cine.start({ face:{ x:a.x, z:end } })) return;
+      if (!G.player.alive || !G.cine.start({ face:{ x:a.x, z:end } })) return;
       G.cine.shot({ from:{ x:-31,y:17.6,z:-8.5 }, to:{ x:-32.2,y:17,z:-6.5 }, look:{ x:-39.6,y:cubby.h+.4,z:start-2 }, lookTo:{ x:-40.2,y:cubby.h+1.3,z:start }, t:1.6 });
       G.cine.shot({ from:{ x:-27,y:29,z:14 }, to:{ x:-28.5,y:28,z:16.5 }, look:{ x:-41,y:19,z:20 }, lookTo:{ x:west.chest.x,y:b.h,z:west.chest.z-2 }, t:2 });
     }
@@ -2489,7 +2489,7 @@
         wake();
         if (phase==='sleep') {
           go('greet'); round = 0; fresh(); say = 'たいこの れんしゅう部屋だ！';
-          if (!met) { met = true; if (firstTime('drums') && G.cine.start({ face:{ x:D.x, z:D.stage } })) { G.cine.shot({ from:{ x:D.x-2.9,y:2.7,z:46.2 }, to:{ x:D.x-1.2,y:2.3,z:46.3 }, look:{ x:D.x+.6,y:.8,z:42 }, lookTo:{ x:D.x,y:.9,z:D.stage }, t:2.4 }); G.cine.title('たいこの まねっこ','ひみつの へや',2.2); } }
+          if (!met) { met = true; if (G.player.alive && firstTime('drums') && G.cine.start({ face:{ x:D.x, z:D.stage } })) { G.cine.shot({ from:{ x:D.x-2.9,y:2.7,z:46.2 }, to:{ x:D.x-1.2,y:2.3,z:46.3 }, look:{ x:D.x+.6,y:.8,z:42 }, lookTo:{ x:D.x,y:.9,z:D.stage }, t:2.4 }); G.cine.title('たいこの まねっこ','ひみつの へや',2.2); } }
         }
         if (phase==='greet' || phase==='clap') { hover(dt); if (phase==='greet' && Math.floor(t/.3)<4 && Math.floor((t-dt)/.3)!==Math.floor(t/.3)) boom(drums[Math.floor(t/.3)],.7); if (near && t>(phase==='greet' ? 1.6 : 1.1)) { if (phase==='clap') fresh(); demo(); } }
         else if (phase==='show') {
@@ -4837,7 +4837,7 @@
     // たおした時：文房具に ばらけて落ちるのを、1カットで見せる（スキップできる）
     function finish() {
       const P = e.pos, n = MAP.bed.nest, a = finishYaw(G,P,e.yaw,8.6,(x,z) => Math.max(n.west+1-x,x-n.east+1,n.north+1-z,z-n.south+1)), sx = Math.sin(a), sz = Math.cos(a);
-      G.fx.slow(.25,.4); if (!G.cine.start()) return;
+      G.fx.slow(.25,.4); if (!G.player.alive || !G.cine.start()) return;   // 相打ちのときは、カメラを取らない
       G.cine.shot({ from:{ x:P.x+8.6*sx,y:h+3.1,z:P.z+8.6*sz }, to:{ x:P.x+7.4*sx,y:h+2.7,z:P.z+7.4*sz }, look:{ x:P.x,y:h+1.7,z:P.z }, lookTo:{ x:P.x,y:h-.4,z:P.z }, fov:52, fovTo:48, t:b.down-.35 });
       LOOT.after(.75,() => { if (G.cine.active) G.cine.title('たおした！','ホッチキスじゅうは 文房具に もどった',b.down-1.1); });
     }
