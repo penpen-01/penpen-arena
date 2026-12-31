@@ -346,7 +346,7 @@
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
     let tent, drums, left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
-    let area = 'desk', deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls, camps, films;
+    let area = 'desk', saved = 0, deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls, camps, films;
     let nest, roster = [], shades = [];
     // 影は自分のまわり（本体の影の広さ 約30m）にしか出ない。それより遠い区画は、影を作る計算を休ませる
     const SHADE = 34;
@@ -359,7 +359,8 @@
       }
     }
     return {
-      loot: true, spawn: SPAWN, map: MAP.room.mini, sky: MAP.room.sky, fog,
+      loot: true, tries: 2, spawn: SPAWN,   // tries：倒れたとき、中間地点から つづけられる回数
+      map: MAP.room.mini, sky: MAP.room.sky, fog,
       build(G) {
         function tex(...args) {
           const t = G.util.canvasTex(...args);
@@ -406,9 +407,16 @@
         soldier.visible = gear.visible = gunner.visible = false;
         G.solo.root.add(soldier, gear, gunner);
         placeLoot(LOOT); LOOT.show(); settle(G); FILM = films = buildFilms(G); G.solo.root.userData.films = films;
+        G.solo.point({ x:SPAWN.x, y:SPAWN.y, z:SPAWN.z, yaw:SPAWN.yaw, name:'つくえの上' });
         left = deskEnemies(G, soldier, random(seed), onDie);
         if (left) G.solo.top = 'のこり ' + left;
         else clearAt = G.clock;
+      },
+      // 倒れて中間地点へもどる直前：戦いの途中だった所を、始めにもどす（番人は、離れると自分で始めにもどる）
+      back(G) {
+        doll.quit(); if (G.carry.active) G.carry.drop();
+        if (area==='boss' && boss.enemy && !boss.enemy.alive) return;
+        if (area==='boss') { boss.reset(); area = 'gate'; clearAt = G.clock-3; G.solo.top = '星のラグへ'; }
       },
       update(dt, G) {
         films.update(area);
@@ -463,7 +471,7 @@
           const viaWest = p.x <= MAP.cubby.x + MAP.cubby.w / 2 || tower.contains(p);
           if (!G.player.ground || G.player.sld || (!viaWest && p.y >= TOP - .5)) return;
           marker.visible = false;
-          area = 'floor';
+          area = 'floor'; G.solo.point({ x:p.x, y:p.y, z:p.z, yaw:G.player.yaw, name:'へやの いりぐち' });
           keys.show();
           camps.deploy('floor');
           G.solo.top = 'へやを たんけんしよう';
@@ -495,7 +503,8 @@
             p.set(GATE.x-4,0,GATE.z); G.player.vy = 0; G.fx.puff(p,0xffffff,12);
             G.fx.toast('かぎを あつめてから 入ろう');
           }
-          if (keys.collect(p,{ tower:tower.open, castle:garrison.open, dresser:keep.open })) films.key(keys);
+          if (keys.collect(p,{ tower:tower.open, castle:garrison.open, dresser:keep.open })) { G.solo.point({ x:p.x, y:p.y, z:p.z, yaw:G.player.yaw, name:{ tower:'ビー玉の とう', castle:'おしろ', dresser:'タンスの上' }[keys.last]+'の かぎ' }); saved = G.clock+3.2; films.key(keys); }
+          if (saved && G.clock>saved && !films.on) { saved = 0; G.fx.toast('ここまで きろくした！ たおれても ここから つづけられる'); }
           calls(p,keys); camps.update();
           const atGate = p.y < 2 && Math.hypot(p.x - GATE.x, p.z - GATE.z) <= MAP.rug.goal;
           rug.arrow.visible = atGate && !keys.complete;
@@ -504,7 +513,7 @@
           if (atGate && keys.complete) {
             tower.clear(); doll.clear();
             G.enemy.clear();
-            area = 'gate'; clearAt = G.clock;
+            area = 'gate'; clearAt = G.clock; G.solo.point({ x:GATE.x-5, y:0, z:GATE.z, yaw:PI/2, name:'おもちゃ箱キングの もん' });
             keys.hide();
             G.fx.sfx('equip', G.player);
             G.solo.top = '星のラグへ';
@@ -1817,7 +1826,7 @@
         if (!G.player.ground || Math.abs(p.y-h)>.05 || p.x>east || p.z<north || p.z>south) return;
         seal(); begin(p);
       }
-      if (p.y<c.fall && !beast.down) {
+      if ((p.y<c.fall || p.x<west-6 || p.x>east+6 || p.z<north-6 || p.z>south+6) && !beast.down) {   // 落ちた・中間地点へもどった
         clearWave(); beast.retire(); show([]); release();
         line.visible = true; phase = 'wait';
         return;
@@ -2999,7 +3008,7 @@
       G.solo.root.add(mesh);
       return { ...spec, mesh, glint:mesh.getObjectByName('glint') };
     });
-    let taken = 0, until = 0;
+    let taken = 0, until = 0, last = '';
     const badge = document.createElement('div');
     // 上からの位置は index.html の #solo-key（体力のパネルの下。スティックの上は本体のダッシュのボタンが使う）。
     badge.id = 'solo-key'; badge.setAttribute('aria-label', 'かぎ');
@@ -3009,7 +3018,7 @@
       '<circle cx="21" cy="11" r="5"/><path d="M18 14L7 25M9 23l3 3M12 20l3 3"/></svg><span></span>';
     return {
       get count() { return taken+'/'+items.length; },
-      get complete() { return taken===items.length; }, get taken() { return taken; },
+      get complete() { return taken===items.length; }, get taken() { return taken; }, get last() { return last; },
       get names() { return items.filter(k => k.mesh.visible).map(k => k.name); }, get rest() { return items.filter(k => k.mesh.visible).map(k => k.say).join('・'); },
       near(p,name,far) { const { entry } = items.find(k => k.name===name); return p.y<4 && Math.hypot(p.x-entry.x,p.z-entry.z)<far; },
       left(name) { return items.some(k => k.name===name && k.mesh.visible); },
@@ -3029,7 +3038,7 @@
       collect(p,open) {
         for (const k of items) {
           if (!k.mesh.visible || open[k.name]===false || Math.abs(p.y-k.h)>=1.2 || Math.hypot(p.x-k.x,p.z-k.z)>k.radius) continue;
-          k.mesh.visible = false;
+          k.mesh.visible = false; last = k.name;
           taken++; until = G.clock+2;
           badge.lastChild.textContent = this.count;
           G.fx.sfx('equip',G.player);
@@ -3273,7 +3282,7 @@
       }
     }
     function release() {
-      for (const c of colliders) G.col.remove(c);
+      for (const c of colliders) G.col.remove(c); colliders.length = 0;
       arena.open(1); wall.visible = false;
     }
     // 門の上の3つの星：取った鍵の数だけ光る
@@ -3701,6 +3710,12 @@
       G.cine.shot({ from: point(-2, 1.95, 12.5), to: point(1.2, 2.5, 11.1), look: point(-.55, 4.85, 0),
         lookTo: point(0, 5.05, 0), fov: 63, fovTo: 61, t: b.intro * .63 });
     }
+    // 倒れて、もんの前から やりなおすとき：体力も攻撃も始めから
+    function reset() {
+      if (G.cine.active) G.cine.end();
+      attack.cancel(); G.boss.hide(); if (king) king.remove(); retire(); king = null; titled = false;
+      model.mesh.position.set(0,0,0); model.pose(0); G.enemy.clear(); rug.release(); rug.king.visible = true;
+    }
     function retire() {
       // 本体が敵を消した後も、回の片づけで形と材質が見つかるよう原型の置き場に戻す。
       stage.visible = false; stage.add(model.mesh);
@@ -3744,7 +3759,7 @@
       }
       if (t >= 4.2) G.solo.end('clear', 'おもちゃ箱キングを たおした！');
     }
-    return { intro, update, retire };
+    return { intro, update, retire, reset, get enemy() { return king; } };
   }
 
   // 赤は予告だけ。どの攻撃も、光った瞬間にねらいを固定してから出す。
@@ -8327,7 +8342,7 @@ key(keys) { if (off()) return false; if (!keys.complete) { G.fx.place('かぎ '+
       }
     }
     clear();
-    const E0 = C.floors[0].start; return { group, start, update, clear, entry:{ x:map.X(E0[0]), y:Y0+.05, z:map.Z(E0[1]), yaw:face(storeys[0]) }, map, storeys, sees, hand:right.g, get trip() { return trip; }, get mice() { return live && storeys[cur].mice || []; }, get phase() { return ph; }, get left() { return end-now; }, get since() { return now-t0; }, get cur() { return cur; }, get stats() { return run; }, get live() { return live; }, get won() { return won; }, get fine() { return fine; }, get wind() { return wind; }, set wind(s) { wind = s; }, set shown(on) { shown = on; }, gift,
+    const E0 = C.floors[0].start; return { group, start, update, clear, quit() { if (live) clear(); }, entry:{ x:map.X(E0[0]), y:Y0+.05, z:map.Z(E0[1]), yaw:face(storeys[0]) }, map, storeys, sees, hand:right.g, get trip() { return trip; }, get mice() { return live && storeys[cur].mice || []; }, get phase() { return ph; }, get left() { return end-now; }, get since() { return now-t0; }, get cur() { return cur; }, get stats() { return run; }, get live() { return live; }, get won() { return won; }, get fine() { return fine; }, get wind() { return wind; }, set wind(s) { wind = s; }, set shown(on) { shown = on; }, gift,
       show(p, reach) {
         // くわしい形は、遊んでいる間・中にいるとき・近くて前の口が見える所（カメラはペンペンから約10m まで）にいるときだけ
         const sx = Math.max(0,Math.abs(p.x-at.x)-W/2), sz = Math.max(0,Math.abs(p.z-at.z)-E), d = Math.hypot(sx,sz);

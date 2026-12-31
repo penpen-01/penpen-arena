@@ -729,6 +729,7 @@ const save = (() => {
   s.ice = window.CoolerKit.fix(s.ice); s.peso = Number.isFinite(s.peso) && s.peso > 0 ? Math.min(9999999, Math.floor(s.peso)) : 0;   // クーラーボックス（冷凍アイテム・箱の広さ・詰め方。js/cooler.js）と、ペソ（コイン）
   { const o = s.opt || {}; s.opt = {}; for (const k in OPT0) s.opt[k] = Number.isInteger(o[k]) ? o[k] : OPT0[k]; }
   { const o = s.lay && typeof s.lay === 'object' ? s.lay : {}; s.lay = {}; for (const k of ['joy', 'atk', 'skl', 'dodge', 'dash', 'jump', 'lock', 'wpn', 'slots']) if (Array.isArray(o[k]) && o[k].length === 2 && o[k].every(v => Number.isFinite(v) && Math.abs(v) < 4000)) s.lay[k] = o[k]; }   // ボタンの配置（LAY）
+  s.shop = window.PenShop.fix(s.shop, s.own, s.eq, (k, id) => k === 'weapon' && !!(WEAPONS[id] && WEAPONS[id].start));   // ショップ（消耗品・開店いわい・前に使った持ち物。js/shop.js）。買った武器と装備は own
   // CPU戦の前に選んだルール（RULES）と、席ごとのCPU（CPUS の番号。-1 はランダム）。次の試合でも同じものから始める
   const c = s.cpu && typeof s.cpu === 'object' ? s.cpu : {}, st = Array.isArray(c.seats) ? c.seats : [];
   s.cpu = { rule: typeof c.rule === 'string' ? c.rule : 'surv', seats: [0, 1, 2].map(i => Number.isInteger(st[i]) && st[i] >= -1 ? st[i] : -1) };
@@ -3454,7 +3455,7 @@ class Fighter {
     if (this.clOn) this.climbEnd(true);
     if (this.ldOn) this.ladderEnd(true);
     const r = this.p.root; r.visible = true; r.rotation.x = 0; this.sq = this.sqv = 0;
-    if (this.isPlayer) { if (!re) this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
+    if (this.isPlayer) { if (!re && mode !== 'solo') this.inv.potion = this.inv.bomb = 99; refreshSlots(); beginCam(); }
     sparks(this.pos.clone().add(V3(0, .8, 0)), 0xfff2b0, 16, 4); this.sync(); sfx('revive', this, .7);
   }
   // 他の端末のキャラが倒れたとき（撃破の表示は 'ko' イベント側で出す）
@@ -5668,7 +5669,10 @@ let paused = false, pauseV = '', atkWas = false;   // pauseV：'' メニュー�
 const pauseEl = $('#pause');
 // クーラーボックス（js/cooler.js）：開いている間は、ポーズと同じように試合を止める（COOL.open を frame が見る）
 const COOL = window.CoolerKit({ $, save, writeSave, sfx, toast, gpt, grect, onOpen: freeKeys, onClose: () => { if (gs === 'play') cv.focus?.(); else if (gs === 'home' && cardK === 'solo') openCard('solo'); }, onApply: () => powAgain() });
-const canPause = () => !COOL.open && !online && !paused && !cer && !CINE.on && (gs === 'play' || gs === 'ending');
+// ショップ（js/shop.js）と、倒れたときの えらぶ画面。開いている間は、箱と同じように試合を止める
+const SHOP = window.PenShop({ $, save, writeSave, sfx, HEADS, BODIES, WEAPONS, WLIST, WT, ELEM, isStart: (k, id) => k === 'weapon' && !!(WEAPONS[id] && WEAPONS[id].start), gearIcon: (k, id) => gearIcon(k, id), cardSpan: t => cardSpan(t), cardOf: (k, id) => cardOf(k, id), wName: id => wName(id), effects: (k, id) => GIM.text(k, id, true), coarse,
+  onOpen: () => freeKeys(), onClose: v => { if (gs === 'play') cv.focus?.(); else if (v === 'shop' && gs === 'home' && cardK === 'solo') openCard('solo'); } });
+const canPause = () => !COOL.open && !SHOP.open && !online && !paused && !cer && !CINE.on && (gs === 'play' || gs === 'ending');
 // 押したままのボタン・スティックをはなす（もどったときに勝手に動かない）
 function freeKeys() {
   for (const k in keys) keys[k] = false; held.clear(); pressed.clear(); Object.assign(HOLD, { atk: -1, skl: -1, dodge: -1, lock: -1, sp: false }); runOff();
@@ -5705,7 +5709,7 @@ function renderPause(v) {
     if (v === 'set') renderSet($('#pz-sets'), false); else renderHelp($('#pz-sets'));
     $('#pz-b').addEventListener('click', () => renderPause(''));
   } else {
-    const prac = mode === 'practice', cool = mode === 'solo' && !!COOL.run, [name, info] = mode === 'solo' ? ['ひとりで', SOLO.top] : [rule.name, topEl.textContent];
+    const prac = mode === 'practice', cool = mode === 'solo' && !!COOL.run, [name, info] = mode === 'solo' ? ['ひとりで', SOLO.at ? `たおれても あと${SOLO.tries}回 つづけられる・めざましどけい ${SOLO.clockUsed ? '使った' : SHOP.item.clock + 'つ'}` : SOLO.top] : [rule.name, topEl.textContent];
     pauseEl.innerHTML = `<div class="pzp"><div class="pzh">${svg('<path d="M4 3h6v18H4zM14 3h6v18h-6z"/>')}<b>ポーズ</b></div>
       ${prac ? `<div class="pzs pr"><p>相手が攻撃する<small>1羽ずつ。ロックした相手が先</small></p><button class="tog${PRAC.atk ? ' on' : ''}" id="pz-atk" aria-label="相手が攻撃する" aria-pressed="${PRAC.atk}">${PRAC.atk ? 'ON' : 'OFF'}</button></div>` : `<div class="pzs">${esc(name)}<span>${esc(info)}</span></div>`}
       <div class="pzg${prac || cool ? ' two' : ''}">${bt('pz-go', 'go1', 'つづける', PLAY)}${prac ? bt('pz-eq', 'eq', 'そうび', '<path class="f" d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z"/>') : ''}${cool ? bt('pz-ice', 'eq ice', 'クーラーボックス', '<path class="f" d="M3 10h18v10.500H3z"/><path d="M3.500 6.500h17M9 6V3h6v3"/>') : ''}
@@ -6415,7 +6419,7 @@ function renderSolo(cb) {
   const S = save.solo;
   const card = (k, n, tags) => `<button class="vc stg" data-st="${k}"><span class="fr"><img src="img/ui/st-${k}.webp" alt=""></span><span class="tx"><b class="nm">${n}</b><span class="tg">${tags.map(t => `<i>${t}</i>`).join('')}</span></span></button>`;
   cb.innerHTML = `<div class="vbody"><div class="vgrid">${card('room', '子供部屋', S.n ? ['クリア', 'ベスト ' + mmss(S.best)] : ['未クリア'])}${card('trial', 'ためしの部屋', ['れんしゅう'])}${card('lock', '？？？', ['未定'])}</div><p id="msg" role="status"></p></div>
-    <div class="vbar"><button class="cpusel" id="s-eq" aria-label="そうびを変える"><i>${ICO.eq}</i><span>そうび</span></button><button class="cpusel ice" id="s-ice" aria-label="クーラーボックスを開く"><img src="img/ui/ice/bear.webp" alt=""><span>クーラーボックス</span>${save.ice.fresh.length ? '<em>NEW</em>' : ''}</button><span class="pchip"><img src="img/ui/ice/peso-100.webp" alt="">${save.peso}</span><div class="sgo"></div></div>`;
+    <div class="vbar"><button class="cpusel" id="s-eq" aria-label="そうびを変える"><i>${ICO.eq}</i><span>そうび</span></button><button class="cpusel ice" id="s-ice" aria-label="クーラーボックスを開く"><img src="img/ui/ice/bear.webp" alt=""><span>クーラーボックス</span>${save.ice.fresh.length ? '<em>NEW</em>' : ''}</button><button class="pchip shp" id="s-shop" aria-label="ショップを開く"><img src="img/ui/ice/peso-100.webp" alt=""><b>ショップ</b><span>${save.peso}</span></button><div class="sgo"></div></div>`;
   const go = cb.querySelector('.sgo'), box = document.createElement('div');
   if (SOLO.mod && SOLO.mod.card) soloCall(() => SOLO.mod.card(box, PenGame), true);
   const room = box.querySelector('#solo-go,button');   // solo.js の最初のボタンが「しゅっぱつ」
@@ -6428,8 +6432,14 @@ function renderSolo(cb) {
   };
   if (!room) cb.querySelector('[data-st=room] .tg').innerHTML = '<i>準備中</i>';
   cb.querySelectorAll('.stg').forEach(c => c.addEventListener('click', () => { SOLO.st = c.dataset.st; setMsg(''); show(); }));
-  $('#s-ice').addEventListener('click', () => COOL.show()); $('#s-eq').addEventListener('click', goEquip);   // もどると、このカードが開いたまま
-  show();
+  $('#s-shop').addEventListener('click', () => SHOP.show()); $('#s-ice').addEventListener('click', () => COOL.show()); $('#s-eq').addEventListener('click', goEquip);   // もどると、このカードが開いたまま
+  show(); wearNote();
+  cb.querySelectorAll('.stg').forEach(c => c.addEventListener('click', wearNote));
+}
+// 冒険へは持っている物だけ：まだ持っていない物を選んでいるときは、何で行くかを先に見せる
+function wearNote() {
+  if (SOLO.st === 'trial') return; const { sw } = SHOP.loadout(save.eq); if (!sw.length) return; const [k, a, b] = sw[0];
+  setMsg(`「${SHOP.nameOf(k, a)}」は まだ もっていないので、${b === 'none' ? 'なし' : '「' + SHOP.nameOf(k, b) + '」'}で 行く${sw.length > 1 ? `（ほかにも ${sw.length - 1}つ）` : ''}。ショップで買える`);
 }
 function closeCard() { cardK = ''; $('#h-card').hidden = true; $('#h-menu').hidden = false; $('#h-cb').innerHTML = ''; }
 $('#h-close').addEventListener('click', () => { if (cardK === 'join') openCard('fri'); else closeCard(); });
@@ -7549,17 +7559,19 @@ function soloStart(run) {
   online = false; match = null; mode = 'solo'; rule = RULES.surv; GD.use();
   Object.assign(SOLO, { run, top: '', downAt: null, why: '', sky: run.sky != null ? run.sky : SKY, fog: run.fog || [48, 100], map: run.map || 18 });
   SOLO.arena = [colliders.slice(), ladders.slice()]; setCols([], []); foeClear();
-  Object.assign(SOLO, { buffs: [], staT: 0, onFoe: null, loot: null }); if (run.loot) COOL.runStart();   // loot：冷凍アイテムとペソを拾う回（子供部屋）
+  Object.assign(SOLO, { buffs: [], staT: 0, onFoe: null, loot: null, at: null, tries: run.tries | 0, back: 0, clockUsed: false, pack: null }); if (run.loot) COOL.runStart();   // loot：冷凍アイテムとペソを拾う回（子供部屋）
   SOLO.pw = powZero(); SOLO.pwRaw = powZero(); powSet({}, false);   // 強さの倍率は回ごとに入れる（build の中か回の途中）
   SOLO.root = new THREE.Group(); SOLO.root.name = 'solo'; scene.add(SOLO.root);
   if (run.build && !soloCall(() => run.build(PenGame))) { soloTeardown(); goHome('1人用の世界を作れませんでした', 'solo'); return false; }
-  const sp = run.spawn || {}, it = run.items || {};
-  spawnRoster([Object.assign(offlineRoster()[0], { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
+  // 冒険（子供部屋）：持っている物だけ もっていける。回復薬と爆弾は、ショップで買った分から出す
+  const sp = run.spawn || {}, it = run.loot ? SOLO.pack = SHOP.pack() : run.items || {}, wear = run.loot ? SHOP.loadout(save.eq) : { eq: {}, sw: [] };
+  spawnRoster([Object.assign(offlineRoster()[0], wear.eq, { x: sp.x || 0, z: sp.z || 0, y: sp.y || 0, yaw: sp.yaw || 0, potion: it.potion || 0, bomb: it.bomb || 0 })]);
   powApply();   // build の中で入れた強さの倍率（最大HP・スタミナは満タンで始まる）
   SEE.list = []; seeAdd(SOLO.root, SEE.list); seeWarm(); cullAll(SOLO.root);
   camera.near = .16; camera.updateProjectionMatrix();   // 広い部屋なので、奥行きの細かさを上げる（遠くの重なった面がちらつかないように。終わると .1 にもどす）
   beginCam(); gs = 'play'; timeLeft = Infinity; SOLO.t0 = clock; closeCard();
   syncGs(); soloSun(); sfx('go'); cv.focus?.();
+  if (wear.sw.length && !CINE.on) toast(`「${SHOP.nameOf(wear.sw[0][0], wear.sw[0][1])}」${wear.sw.length > 1 ? 'など' : ''}は まだ もっていない（ショップで買える）`);
   return true;
 }
 // 終わる（why：'clear' クリア・'down' 倒された・'quit' やめた など、solo.js が決めてよい）。ホームの「ひとりで」のカードを開く
@@ -7597,7 +7609,7 @@ function soloResult(r) {
 function soloTeardown() {
   for (const e of [topEl, toastEl, $('#boss'), $('#notes'), placeEl]) e.style.top = e.style.transform = e.style.fontSize = e.style.width = ''; topW = 0; midKey = '';
   camera.near = .1; camera.updateProjectionMatrix();
-  const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
+  const R = SOLO.run, why = SOLO.why || 'home'; if (COOL.open) COOL.close(); if (SHOP.open) SHOP.close(); if (SOLO.pack) { SHOP.unpack(player ? player.inv : SOLO.pack); SOLO.pack = null; } SOLO.loot = COOL.runEnd(why === 'clear'); SOLO.run = null; SOLO.onFoe = null; SOLO.buffs = []; SOLO.staT = 0; RADAR.length = 0;
   if (SOLO.quiet) { SOLO.quiet = false; pickBgm(); } SOLO.pw = SOLO.pwRaw = null; if (player) player.pw = null;   // 強さの倍率は回の外では効かない（ホームでは羽を作りなおす）
   cineStop(false, true); CINE.back = null; SOLO.eye = null; cam.ek = 0; bossHide(); PenGame.notes(null); placeEl.innerHTML = '';
   if (R && R.onEnd) soloCall(() => R.onEnd(why, PenGame), true);
@@ -7680,8 +7692,25 @@ function soloTick(dt) {
   const R = SOLO.run; if (!R || gs !== 'play') return;
   soloSun(); if (!CINE.on) buffTick(dt);
   if (!player.alive && SOLO.downAt === null) { SOLO.downAt = clock; if (R.onDown) soloCall(() => R.onDown(PenGame)); }
+  if (!player.alive && !R.onDown && SOLO.at && !CINE.on && clock - SOLO.downAt > 1.5) {   // 中間地点のある回：起き方をえらぶ（この間は時計も止まる）
+    const o = { used: SOLO.clockUsed, clock: !SOLO.clockUsed && SHOP.item.clock > 0, tries: SOLO.tries, lose: soloLose(), at: SOLO.at.name };
+    if (o.clock || o.tries > 0) { SHOP.down(Object.assign(o, { pick: soloRise })); return; }
+  }
   if (!player.alive && !R.onDown && clock - SOLO.downAt > 2.5) { soloEnd('down', 'たおれてしまった…'); return; }   // onDown がなければ、少ししてホームへ
   if (R.update && !soloCall(() => R.update(dt, PenGame))) R.update = null;   // エラーが出たら、その回はもう呼ばない
+}
+// 倒れたとき（2026-12-31 作者：中間地点＋生き返るアイテム）。clock：その場で体力はんぶん（1回の冒険で1つ）・point：記録した所から（ペソを3割落とす）・end：おわる
+const DOWN = { lose: .3, half: .5, safe: 2.6 };
+const soloLose = () => COOL.run ? Math.floor(Math.max(0, save.peso - COOL.run.peso) * DOWN.lose) : 0;   // 落とすのは、この冒険でひろった分から（貯金はへらない）
+function soloRise(how) {
+  const R = SOLO.run; if (!R || !player || player.alive) return; if (how === 'end') { soloEnd('down'); return; }
+  const a = SOLO.at, here = how === 'clock';
+  if (here) { SHOP.item.clock--; SOLO.clockUsed = true; writeSave(); } else { SOLO.tries--; SOLO.back++; save.peso -= soloLose(); if (R.back) soloCall(() => R.back(PenGame)); if (CINE.on) cineStop(false, true); }
+  if (here) { player.home.copy(player.pos); player.homeYaw = player.yaw; } else { player.home.set(a.x, a.y, a.z); player.homeYaw = a.yaw; }
+  setLock(null); player.revive(); player.spawnT = DOWN.safe; if (here) player.hp = Math.ceil(player.max * DOWN.half); SOLO.downAt = null;
+  fxBill(IMP.star, player.pos.clone().add(V3(0, 1, 0)), 0xfff2b0, .5, 1.2, false); sparks(player.pos.clone().add(V3(0, .9, 0)), 0xffe27a, 26, 6);
+  if (here) for (const e of foes) if (e.alive && !e.armor && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 4.5 && Math.abs(e.pos.y - player.pos.y) < 2.5) { const d = e.pos.clone().sub(player.pos).setY(0); if (d.lengthSq() < .01) d.set(0, 0, 1); e.kb && e.kb.copy(d.normalize().multiplyScalar(11)); }   // 囲まれて起きても、すぐやられないように押しのける
+  toast(here ? 'ジリリリ！ 目が さめた！' : `「${a.name}」から もういちど！`);
 }
 // 当たりを目で見る（作るときの確かめ用）：箱は青・坂は緑（滑る坂は橙）・よじ登れる縁は黄・跳ね台は桃・はしごは紫
 function colShape(c) {
@@ -8093,7 +8122,7 @@ const CARRY = {
   },
 };
 const PenGame = {
-  v: 15,
+  v: 16,
   THREE, scene, camera, renderer,
   // 形と色を作る道具（試合の舞台と同じ作り方）。M(色, {map, roughness…}) 舞台の材質・toonMat/addOutline ペンペンと同じ塗りと輪郭・canvasTex 絵を描いた模様
   util: { M, BX, add, shadowAll, canvasTex, toonMat, addOutline, disposeTree, rnd, clamp, pick, ease, angDiff, V3 },
@@ -8124,6 +8153,9 @@ const PenGame = {
     // mod：{ card(el, G) ホームの「ひとりで」のカードの中身を el に作る }
     register(mod) { SOLO.mod = mod || null; if (cardK === 'solo') openCard('solo'); },
     start: soloStart, end: soloEnd,
+    // 中間地点（v16）：point({ x, y, z, yaw, name }) 倒れたときに つづけられる所。run.tries が つづけられる回数・run.back(G) は もどる直前に呼ぶ（戦いを始めにもどす）
+    point: soloOnly(p => { SOLO.at = p ? { x: +p.x, y: +p.y || 0, z: +p.z, yaw: +p.yaw || 0, name: String(p.name || 'はじめ') } : null; }, '中間地点を決められません'),
+    get tries() { return SOLO.run ? SOLO.tries : 0; }, get at() { return SOLO.at; },
     get running() { return !!SOLO.run; }, get root() { return SOLO.root; },
     get top() { return SOLO.top; }, set top(t) { SOLO.top = String(t || ''); },   // 上の帯の文字
   },
@@ -8177,7 +8209,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!save.opt.fps && now - last < 30) return;   // せってい：30コマ（電池がもつ）
   if (dbgFreeze) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // テスト用：時間を止めて、その瞬間を撮る
-  if (paused || (COOL.open && gs === 'play')) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // ポーズ：試合もゲームの時計も止める
+  if (paused || ((COOL.open || SHOP.open) && gs === 'play')) { last = now; GIM.draw(() => renderer.render(scene, camera)); return; }   // ポーズ：試合もゲームの時計も止める
   if (gs === 'play') resTick(now - last);
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (gs === 'count') {
@@ -8226,7 +8258,7 @@ function frame(now) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { toast, bossShow, COOL, SOLO, save, powAgain, buffTick, RES, resTick, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); }, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
