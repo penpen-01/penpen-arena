@@ -358,7 +358,7 @@
     const maps = [], fog = MAP.desk.fog.slice();
     const squads = { gears: [], soldiers: [], gunners: [] };
     let tent, drums, left, clearAt, desk, floor, castle, dresser, track, rug, boss, gate, marker, soldier, gear, gunner;
-    let area = 'desk', saved = 0, deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls, camps, films;
+    let area = 'desk', onDesk = false, deskers = [], saved = 0, deployed = false, upWest = false, west, lift, slider, keys, tower, bed, rooms, garrison, keep, doll, calls, camps, films;
     let nest, roster = [], shades = [];
     // 影は自分のまわり（本体の影の広さ 約30m）にしか出ない。それより遠い区画は、影を作る計算を休ませる
     const SHADE = 34;
@@ -420,7 +420,7 @@
         G.solo.root.add(soldier, gear, gunner);
         placeLoot(LOOT); LOOT.show(); settle(G); FILM = films = buildFilms(G); G.solo.root.userData.films = films;
         G.solo.point({ x:SPAWN.x, y:SPAWN.y, z:SPAWN.z, yaw:SPAWN.yaw, name:'つくえの上' });
-        left = only ? 0 : deskEnemies(G, soldier, random(seed), onDie);
+        if (!only) deskers = deskEnemies(G, soldier, random(seed), onDie); left = deskers.length;
         if (only) {
           clearAt = G.clock; deployed = upWest = true; rug.lamp(3); if (only==='king') { area = 'gate'; G.solo.top = '星のラグへ'; } else { area = 'floor'; nest.skip(); }
           G.solo.point({ ...this.spawn, name:only==='king' ? 'おもちゃ箱キングの もん' : 'ベッドの うえ' });
@@ -466,7 +466,9 @@
         const way = lift(p);
         keys.animate(p); LOOT.update(!!doll && doll.live); const boxed = LOOT.check(p);
         // つばさの三段ジャンプで、戦いの途中に机の外へ出たら、始めの所へもどす（外では まだ何も始まっていないので、進めなくなる）
-        if (left && G.player.alive && p.y<TOP-.6) { p.set(SPAWN.x,SPAWN.y,SPAWN.z); G.player.vy = 0; G.player.kb.set(0,0,0); G.player.yaw = SPAWN.yaw; G.fx.toast('まだ てきが のこっているよ！'); }
+        if (left) for (const e of deskers) if (e.alive && e.pos.y<TOP-.6) e.damage(e.hp,G.player);   // 机の外へ ふっとばした敵は、倒した数に入れる（のこると坂が開かない）
+        if (left && p.y>TOP-.6 && Math.abs(p.x-MAP.desk.x)<23 && Math.abs(p.z-MAP.desk.z)<13) onDesk = true;
+        if (left && onDesk && G.player.alive && p.y<TOP-.6) { p.set(SPAWN.x,SPAWN.y,SPAWN.z); G.player.vy = 0; G.player.kb.set(0,0,0); G.player.yaw = SPAWN.yaw; G.fx.toast('まだ てきが のこっているよ！'); }
         if (left || !G.player.alive) return;
         if (area === 'desk') {
           const elapsed = G.clock - clearAt;
@@ -5009,7 +5011,7 @@
     }
     const squad = [];
     for (const [x, z] of spots) squad.push(addDanboru(G, model, DESK.X(x), DESK.Z(z), rand, squad, onDie, TOP));
-    return squad.length;
+    return squad;
   }
 
   // 遠くの敵の形：動かない1つの形にまとめる（敵1体は9〜12個の部品なので、そのままだと敵だけで100回描く）。模様と材質は、全種類で1つ。色だけの部品は、模様のすみの1色の四角を見る
