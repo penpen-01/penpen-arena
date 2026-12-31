@@ -27,7 +27,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;position:fixed;inset:0;background:#f1dfc2;color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer}
 button.tapping{filter:brightness(1.3) saturate(1.15)}
-#game{position:fixed;inset:0;background:#f1dfc2;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;background:#f1dfc2;overflow:hidden;overflow:clip;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* スマホ・タブレットを縦に持っているとき（画面の向きを固定していても）は、ゲーム全体を90°回して横画面で表示する */
 html.rot #game{inset:auto;top:0;left:var(--rw);width:var(--rh);height:var(--rw);transform:rotate(90deg);transform-origin:0 0}
 #vp{position:fixed;inset:0;padding:var(--st) var(--sr) var(--sb) var(--sl);pointer-events:none;visibility:hidden}
@@ -437,6 +437,11 @@ body[data-gs=home]:not(.prev) #game{background:radial-gradient(ellipse at 50% 48
 .cpusel small{font-size:12px;color:#a9c2ea;font-weight:900;flex:none}.cpusel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpusel::after{content:"▲";font-size:11px;color:var(--ui-y)}.cpusel[aria-expanded=true]{border-color:var(--ui-y)}.cpusel[aria-expanded=true]::after{content:"▼"}
 .cpupop{position:absolute;left:22px;bottom:74px;width:620px;z-index:5;padding:10px;border-radius:12px;background:var(--ui-panel);border:3px solid var(--ui-y);box-shadow:0 0 0 3px var(--ui-line),0 10px 30px #000a;display:flex;flex-direction:column;gap:8px}
 .cpupop .seats{display:flex;gap:8px}.cpupop .seat{flex:1 1 0;min-width:0;color:#fff;min-height:46px}.cpupop .seat small{display:none}
+.lv{font-style:normal;font-size:12px;font-weight:900;color:#fff;border-radius:6px;padding:0 7px;line-height:20px;flex:none;background:#2f7ed0}.lv.l0{background:#2c9a58}.lv.l2{background:#d9780f}.lv.l3{background:#c92a3a}
+.cpusel .lvs{display:flex;gap:4px;flex:none}.cpusel .lv{display:block;width:auto;height:20px}
+.clv{display:flex;gap:6px;align-items:center}.clv>i{font-style:normal;font-weight:900;font-size:14px;color:#ffdc74;flex:none;width:52px}
+.clv button{flex:1 1 0;min-width:0;min-height:46px;border:2px solid #ffffff66;border-radius:9px;background:#ffffff14;color:#fff;font-weight:900;font-size:16px;line-height:1.15;padding:1px 2px}.clv button small{display:block;font-size:10px;font-weight:700;color:#cfe6ff;white-space:nowrap}
+.clv button.on{border-color:#fff;background:#2f7ed0;box-shadow:0 0 0 2px var(--ui-y)}.clv button.on small{color:#fff}.clv .l0.on{background:#2c9a58}.clv .l2.on{background:#d9780f}.clv .l3.on{background:#c92a3a}
 .cpupop .cpick{grid-template-columns:repeat(5,1fr);gap:6px}.cpupop .cpick button{min-height:46px;font-size:13px;color:#fff}.cpupop .cpick button.on{color:#3b2500}.cpupop .cpick small{font-size:10px}
 .full .codev{margin:0 0 10px}.full .pad{width:330px}.full .pad button{height:42px}
 body[data-spect] #joy,body[data-spect] .btn,body[data-spect] #slots{display:none!important}
@@ -840,6 +845,7 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 <script src="js/techfx.js"></script>
 <script src="js/specials.js"></script>
 <script src="js/arms.js"></script>
+<script src="js/cpu.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/net.js"></script>
 <script src="js/cooler.js"></script>

@@ -68,7 +68,7 @@ const sizes = { pc: { width: 1280, height: 720 }, ph: { width: 844, height: 390,
     await shot('zukan-great');
     await click('#z-hold'); await p.waitForTimeout(800);
     await shot('zukan-hold');
-    await click('#z-list [data-id=spear]'); await p.waitForTimeout(500);   // 準備中の種類（ロケランは試合に入れたので槍）
+    await click('#z-list [data-id=onehand]'); await p.waitForTimeout(500);   // 準備中の種類（槍などは試合に入れたので、保留中の片手剣）
     await shot('zukan-wip');
     await click('#z-tabs [data-z=head]'); await p.waitForTimeout(600);
     await click('#z-list [data-id=knight]'); await p.waitForTimeout(600);

@@ -669,39 +669,6 @@ window.ArmsKit = function (C) {
     for (const b of C.bombs) { if (b.batF === f || !b.vel || !front(b.g.position) || (b.owner && b.owner !== f && ally(b.owner, f))) continue; b.batF = f; ok(b.g.position); const d = f.fwd(); b.vel.set(d.x * 15, 5, d.z * 15); b.landed = false; b.fuse = .75; b.owner = f; b.owned = f.owned; b.pk = powTag(f, true); }
   }
 
-  // ===== CPU の使い方（aiInput から。q：L 相手との距離・n 相手への向き・sx sz 横・R 技の届く距離・dt・react 相手の攻撃か弾が来た） =====
-  const ai = {
-    // 槍：穂先の当たる距離を守る。近づかれたら はらい（弾も はらい）でつきはなし、うしろへ下がりながら戦う
-    spear(f, t, inp, q) {
-      const { L, n, sx, sz, dt } = q, sk = f.skill; if (f.state !== 'idle') return;
-      if (q.react && f.sta > 30 && (q.bul || L < SPR.par) && Math.random() < .75 * sk * 2) { inp.dodge = inp.guard = false; inp.step = true; return; }
-      if (L < 2.3) { inp.move = { x: -n.x * .8 + sx * .5, z: -n.z * .8 + sz * .5 }; if (L < 1.5 && f.sta > 34 && Math.random() < dt * 2.6 * sk) { inp.attack = false; inp.step = true; } else if (L < 1.5 && f.sta > 45 && Math.random() < dt * 1.2 * sk) inp.dodge = true; }
-    },
-    // 魔法の杖：遠くにいる間に練って撃つ。近づかれたらワープではなれる。余裕があれば魔法陣を出して、その上で練る
-    staff(f, t, inp, q) {
-      const { L, n, dt } = q, sk = f.skill; if (f.state !== 'idle') return; inp.dash = inp.dash && L > 13;
-      if (L < 3.4 && f.sta > 30 && Math.random() < dt * 3.2 * sk * 1.6) { inp.move = { x: -n.x + q.sx * .8, z: -n.z + q.sz * .8 }; inp.step = true; inp.attack = false; return; }
-      if (L < 5.5) inp.move = { x: -n.x * .8 + q.sx * .6, z: -n.z * .8 + q.sz * .6 };
-      if (f.gauge >= 1 && f.gauge < 2.6 && L > 5 && !onCirc(f) && Math.random() < dt * .5 * f.agg) { inp.skill = true; return; }
-      if (L > 3.2 && L < 14 && Math.random() < dt * 2.6 * f.agg) { inp.attack = false; inp.charge = true; f.ai.chargeT = (L > 7 ? rnd(1.2, 2.3) : rnd(.55, 1.4)) / knRate(f) + .05; }
-    },
-    // パチンコ：中くらいの距離から撃つ。遠ければ引いて強い玉。近づかれたら ビー玉をまくか、自分を飛ばしてはなれる
-    sling(f, t, inp, q) {
-      const { L, n, dt, sx, sz } = q, sk = f.skill; if (f.state !== 'idle') return; inp.dash = inp.dash && L > 13;
-      if (L < 3 && f.sta > 34 && Math.random() < dt * 1.8 * sk * 1.6) { inp.move = { x: -n.x * .8 + sx * .9, z: -n.z * .8 + sz * .9 }; inp.step = true; inp.attack = false; return; }
-      if (f.gauge >= 1 && L < 4.6 && L > 1.4 && !projs.some(p => p.sct && p.owner === f) && Math.random() < dt * 1.6 * f.agg) { inp.skill = true; inp.attack = false; return; }
-      if (L < 5) inp.move = { x: -n.x * .75 + sx * .65, z: -n.z * .75 + sz * .65 };
-      if (L > 6 && L < 16 && Math.random() < dt * 1.3 * f.agg) { inp.attack = false; inp.charge = true; f.ai.chargeT = rnd(.45, 1.1); } else if (L < 11 && Math.random() < dt * 2.4 * f.agg) inp.attack = true;
-    },
-    // ハンマー：遅いので、相手が動けないとき・近づいてきたときをねらう。弾は打ち返す。遠ければ積み木
-    hammer(f, t, inp, q) {
-      const { L, dt } = q, sk = f.skill; if (f.state !== 'idle') return;
-      if (q.bul && f.sta > 16 && Math.random() < .8 * sk * 2) { inp.dodge = inp.attack = false; inp.step = true; return; }
-      if ((t.state === 'stun' || t.flatT > 0 || t.state === 'charge') && L < 3.4 && L > 1.2 && Math.random() < dt * 5 * sk) { inp.attack = false; inp.charge = true; f.ai.chargeT = t.state === 'stun' ? rnd(.1, .5) : rnd(.6, 1); }
-      if (L < 2.6 && t.state === 'attack' && t.st > .1 && Math.random() < dt * 2 * f.agg) inp.attack = true;   // ふんばり（armor）で相打ちに勝つ
-    },
-  };
-
   // ===== 弾をはじく（武器ボタンの はらい） =====
   // par の間、まわりの弾を外の上へ飛ばす（当たらなくなる）。どの端末でも同じ計算をする（ダメージを決めるのは撃った人の端末）
   function parry() {
@@ -738,11 +705,5 @@ window.ArmsKit = function (C) {
     f.p.root.updateMatrixWorld(); const w = f.p.wpn; TF.ribAdd('arm' + f.slot, el(f), _a.set(0, 0, R[2]).applyMatrix4(w.matrixWorld), _b.set(0, 0, R[3] * (f.hdK > 1.05 ? .7 + .3 * f.hdK : 1)).applyMatrix4(w.matrixWorld), R[4] || .15);
   }
 
-  // 練っている間の CPU：はなれながら歩く。近づかれたら、撃つか ワープ
-  function aiKnead(f, t, inp, q) {
-    const { L, n, sx, sz, dt } = q, sk = f.skill; if (L < 6.5) inp.move = { x: -n.x * .75 + sx * .6, z: -n.z * .75 + sz * .6 }; else if (L < 11) inp.move = { x: sx, z: sz };
-    if (L < 2.9) { if (orbLv(f) > 0 && Math.random() < dt * 4) f.ai.chargeT = 0; else if (f.sta > 30 && Math.random() < dt * 4 * sk) { inp.step = true; inp.move = { x: -n.x + sx * .7, z: -n.z + sz * .7 }; } }
-    else if (t.state === 'stun' && orbLv(f) > 1 && Math.random() < dt * 5) f.ai.chargeT = 0;
-  }
-  return { aiKnead, two, anims, pose, reach, tipHit, fx, trail, parry, ai, shoot: { lance, blocks, circle, marbles }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
+  return { onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, shoot: { lance, blocks, circle, marbles }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
 };
