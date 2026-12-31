@@ -4820,7 +4820,7 @@
       const P = e.pos, n = MAP.bed.nest, a = finishYaw(G,P,e.yaw,8.6,(x,z) => Math.max(n.west+1-x,x-n.east+1,n.north+1-z,z-n.south+1)), sx = Math.sin(a), sz = Math.cos(a);
       G.fx.slow(.25,.4); if (!G.cine.start()) return;
       G.cine.shot({ from:{ x:P.x+8.6*sx,y:h+3.1,z:P.z+8.6*sz }, to:{ x:P.x+7.4*sx,y:h+2.7,z:P.z+7.4*sz }, look:{ x:P.x,y:h+1.7,z:P.z }, lookTo:{ x:P.x,y:h-.4,z:P.z }, fov:52, fovTo:48, t:b.down-.35 });
-      LOOT.after(.75,() => { if (G.cine.active) G.cine.title('ホッチキスじゅうを たおした！','もとの 文房具に もどった',b.down-1.1); });
+      LOOT.after(.75,() => { if (G.cine.active) G.cine.title('たおした！','ホッチキスじゅうは 文房具に もどった',b.down-1.1); });
     }
     function begin(p) {
       const z = p.z>(b.north+b.south)/2 ? b.north : b.south;

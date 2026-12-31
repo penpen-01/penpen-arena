@@ -7997,6 +7997,8 @@ function cineShot(o) {
 function cineTitle(name, sub, t) {
   if (!CINE.on) { console.error('[solo.js] 名前はムービーの間だけ出せます'); return false; }
   cineT.querySelector('b').textContent = String(name == null ? '' : name); cineT.querySelector('small').textContent = String(sub == null ? '' : sub);
+  // 長い名前は、画面とスキップのボタンに重ならない大きさまで縮める（小さい画面）
+  const q = cineT.querySelector('b'); q.style.fontSize = ''; const full = q.offsetWidth, W = cineT.offsetWidth, room = Math.min(W - 28, cineSkip.hidden || !cineSkip.offsetWidth ? W : W - 2 * (cineSkip.offsetWidth + 30)); if (full > room) q.style.fontSize = Math.max(18, Math.floor(40 * room / full)) + 'px';
   CINE.ttl = numOk(t) ? clamp(t, .3, 10) : 2.5; cineT.style.animationDuration = CINE.ttl + 's';
   cineT.classList.remove('on'); void cineT.offsetWidth; cineT.classList.add('on');   // もう一度出すときも始めから
   return true;

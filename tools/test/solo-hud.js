@@ -9,6 +9,9 @@ room(async (page, ok) => {
   for (const k of only.length ? only : Object.keys(D)) {
     const [width,height,sx,sb] = D[k]; await page.setViewportSize({ width,height });
     await page.evaluate(([sx,sb]) => { let s = document.getElementById('sarea'); if (!s) { s = document.createElement('style'); s.id = 'sarea'; document.head.append(s); } s.textContent = `:root:root,html.rot:root{--sl:${sx}px;--sr:${sx}px;--st:0px;--sb:${sb}px}`; window.dispatchEvent(new Event('resize')); },[sx,sb]); await page.waitForTimeout(120);
+    // ムービーの題：いちばん長い名前でも、画面とスキップのボタンに重ならない
+    const film = await page.evaluate(() => { const G = PenGame, out = []; for (const t of ['ホッチキスじゅうを たおした！','けしごむ砲兵長','クリア！']) { G.cine.start(); G.cine.shot({ t:3 }); G.cine.title(t,'ホッチキスじゅうは 文房具に もどった',3); for (const q of ['b','small']) { const a = document.querySelector('#cine-t '+q), g = document.createRange(); g.selectNodeContents(a); const r = g.getBoundingClientRect(), k = document.querySelector('#cine-skip').getBoundingClientRect(); if (r.left<0 || r.right>innerWidth || (r.right>k.left && r.bottom>k.top && r.top<k.bottom)) out.push([t,q,Math.round(r.left),Math.round(r.right),Math.round(k.left)]); } G.cine.end(); } return out; });
+    ok(!film.length,`${k} ムービーの題`,film);
     for (const n in S) {
       const bad = await page.evaluate(([q,sx,sb]) => {
         const G = PenGame, P = G.player, $ = s => document.querySelector(s); G.notes(null); G.boss.hide(); G.meter.hide();  $('#place').innerHTML = ''; G.solo.top = q.top; __dbg.toast(q.toast || ''); if (!q.toast) $('#toast').style.opacity = 0;
