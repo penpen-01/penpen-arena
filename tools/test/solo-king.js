@@ -37,6 +37,21 @@ const { chromium } = require('playwright'), fs = require('fs'), out = __dirname+
         let free = 0, two = 0; for (let q=-60; q<=60; q+=15) { const t = e.yaw+q*Math.PI/180, x = e.pos.x+4.2*Math.sin(t), z = e.pos.z+4.2*Math.cos(t); P.pos.set(x,0,z); P.vy = 0; P.hp = 100; __step(3); if (Math.hypot(P.pos.x-x,P.pos.z-z)<.7) { free++; if (__hit()===10) two++; } } R.push([k,'daze',free,two]); } return R; });
       ok(r.every(v => v[1]==='daze' && v[2]>=5 && v[3]>=5),'壁にぶつかったキングの前へ、8つの向きどれでも回れる',r);
     }
+    if (run('fix')) {   // 2026-12-31 に見つけた不具合：打ち返した玉が、次の技の途中のキングに当たる・相打ち・ドールハウスのゲージに弱点の札がのこる
+      // 玉が はね返っている間に次の技を始めさせて、その途中で打ち返す
+      let r = await ev(() => { const G = PenGame, out = []; for (const [move,at] of [['jump','air'],['jump','tell'],['rush','tell'],['triple','tell']]) { __fight(12,1); const P = G.player, e = __e, d = e.data, q = __obj('king-ball'); P.hp = 9999; __force('ball'); __until(() => q.visible); const m = G.enemy.list.find(v => v.name==='ゴムまり');
+          const safe = i => { P.hp = 9999; P.iT = 1; P.pos.set(71-9,0,80+9); return {}; }; __until(() => q.visible && d.phase!=='tell',300,safe); d.next = move; d.phase = 'walk'; d.time = 9; const on = () => d.move===move && (at==='air' ? e.pos.y>1.2 : d.phase==='tell' && d.time>.2); let n = 0; for (; n<240 && !on(); n++) { safe(); __step(1); }
+          const lane = __obj('king-line').visible, y0 = e.pos.y; let hit = 0; for (let i=0; i<90 && d.phase!=='daze' && q.visible; i++) { if (!hit) { m.onHit({ by:P, player:true, dmg:5 }); hit = 1; } P.iT = 1; __step(1); }
+          const o = { move, at, hits:d.bats, seen:q.visible, moved:[+q.position.x.toFixed(1),+q.position.z.toFixed(1)], king:[+e.pos.x.toFixed(1),+e.pos.z.toFixed(1)], on:n<240, y0:+y0.toFixed(1), daze:d.phase==='daze' }; __step(45); o.y = +e.pos.y.toFixed(2); o.fly = !!e.fly; o.line = __obj('king-line').visible; o.lane = lane; const M = G.solo.root; let red = 0; M.traverse(v => { if (/king-(mark|lane|line)/.test(v.name) && v.visible && v.parent && v.parent.visible) red++; }); o.red = red; o.phase = d.phase; o.hit = d.phase==='daze' ? (P.pos.set(e.pos.x+4.2*Math.sin(e.yaw),0,e.pos.z+4.2*Math.cos(e.yaw)),__hit()) : 0; out.push(o); } return out; });
+      ok(r.every(o => o.on && o.daze && o.y===0 && !o.fly && !o.red && o.hit===10),'打ち返した玉が 跳んでいる途中・予告の途中に当たっても、床で目を回して、赤い印が消える',r);
+      // 相打ち：キングを燃やしておいて、先にペンペンが倒れる
+      for (const tries of [2,0]) { r = await ev(tries => { __fight(5,2); const G = PenGame, P = G.player, e = __e, S = __dbg.SOLO; S.tries = tries; __dbg.SHOP.item.clock = 0; const peso = __dbg.save.peso; P.iT = 0; P.hp = 1; P.hurt(50,e,false); const dead = !P.alive; e.damage(1e5,P); const o = { dead, king:e.alive }; let film = false, n = 0;
+          for (; n<1200 && G.solo.running; n++) { if (__dbg.SHOP.open) { o.asked = true; break; } __dbg.step(1); __dbg.soloTick(1/60); __dbg.cineTick(1/60); if (G.cine.active) film = true; if (P.alive) o.rose = o.rose || +(n/60).toFixed(1); }
+          o.film = film; o.tries = S.tries; o.back = S.back; o.end = G.solo.running; o.why = S.why; o.gs = __dbg.gs; o.peso = __dbg.save.peso-peso; o.txt = (document.querySelector('#s-res .res') || {}).textContent; return o; },tries);
+        ok(r.dead && !r.king && !r.asked && r.rose && r.film && r.tries===tries && r.back===0 && !r.end && r.txt==='クリア！',`キングと相打ち（のこり ${tries}回）：ただで起きて、クリアになる`,r); await page.evaluate(() => { const b = document.querySelector('#s-st'); if (b) b.click(); }); }
+      // 番人が目を回している間に倒しても、つぎの時間の棒に「1.5ばい！」がのこらない
+      r = await ev(() => { __fight(5); const G = PenGame; G.boss.open(true,'1.5ばい！'); const a = document.querySelector('#boss').classList.contains('open'); G.boss.hide(); G.meter.show({ name:'ぜんまい', get:() => .5 }); const b = document.querySelector('#boss').classList.contains('open'); G.meter.hide(); return [a,b]; }); ok(r[0] && !r[1],'時間の棒に、弱点の札がのこらない',r);
+    }
     if (run('bot')) {
       const games = await ev(() => { const G = PenGame, R = []; let rnd = 7; const rr = () => (rnd = rnd*16807%2147483647)/2147483647;
         for (const [name,skill] of [['うまい',.92],['ふつう',.65],['へた',.35]]) for (let k=0; k<3; k++) {

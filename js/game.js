@@ -7705,6 +7705,7 @@ function soloTick(dt) {
   const R = SOLO.run; if (!R || gs !== 'play') return;
   soloSun(); if (!CINE.on) buffTick(dt);
   if (!player.alive && SOLO.downAt === null) { SOLO.downAt = clock; if (R.onDown) soloCall(() => R.onDown(PenGame)); }
+  if (!player.alive && R.won && clock - SOLO.downAt > .8 && R.won()) soloRise('win');   // 大ボスと相打ち：勝ち。何も へらさずに起きる
   if (!player.alive && !R.onDown && SOLO.at && !CINE.on && clock - SOLO.downAt > 1.5) {   // 中間地点のある回：起き方をえらぶ（この間は時計も止まる）
     const o = { used: SOLO.clockUsed, clock: !SOLO.clockUsed && SHOP.item.clock > 0, tries: SOLO.tries, lose: soloLose(), at: SOLO.at.name, loot: !!COOL.run };
     if (o.clock || o.tries > 0) { SHOP.down(Object.assign(o, { pick: soloRise })); return; }
@@ -7717,13 +7718,13 @@ const DOWN = { lose: .3, half: .5, safe: 2.6 };
 const soloLose = () => COOL.run ? Math.floor(Math.max(0, save.peso - COOL.run.peso) * DOWN.lose) : 0;   // 落とすのは、この冒険でひろった分から（貯金はへらない）
 function soloRise(how) {
   const R = SOLO.run; if (!R || !player || player.alive) return; if (how === 'end') { soloEnd('down', 'たおれてしまった…'); return; }
-  const a = SOLO.at, here = how === 'clock';
-  if (here) { SHOP.item.clock--; SOLO.clockUsed = true; writeSave(); } else { SOLO.tries--; SOLO.back++; save.peso -= soloLose(); if (R.back) soloCall(() => R.back(PenGame)); if (CINE.on) cineStop(false, true); }
+  const a = SOLO.at, here = how !== 'point'; pressed.clear();   // えらぶ画面で押したキーを、起きたあとに出さない
+  if (how === 'win') {} else if (here) { SHOP.item.clock--; SOLO.clockUsed = true; writeSave(); } else { SOLO.tries--; SOLO.back++; save.peso -= soloLose(); if (R.back) soloCall(() => R.back(PenGame)); if (CINE.on) cineStop(false, true); }
   if (here) { player.home.copy(player.pos); player.homeYaw = player.yaw; } else { player.home.set(a.x, a.y, a.z); player.homeYaw = a.yaw; }
   setLock(null); player.revive(); player.spawnT = DOWN.safe; if (here) player.hp = Math.ceil(player.max * DOWN.half); SOLO.downAt = null;
   fxBill(IMP.star, player.pos.clone().add(V3(0, 1, 0)), 0xfff2b0, .5, 1.2, false); sparks(player.pos.clone().add(V3(0, .9, 0)), 0xffe27a, 26, 6);
   if (here) for (const e of foes) if (e.alive && !e.armor && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 4.5 && Math.abs(e.pos.y - player.pos.y) < 2.5) { const d = e.pos.clone().sub(player.pos).setY(0); if (d.lengthSq() < .01) d.set(0, 0, 1); e.kb && e.kb.copy(d.normalize().multiplyScalar(11)); }   // 囲まれて起きても、すぐやられないように押しのける
-  toast(here ? 'ジリリリ！ 目が さめた！' : `「${a.name}」から もういちど！`);
+  toast(how === 'win' ? 'あいうち！ でも かちは かち！' : here ? 'ジリリリ！ 目が さめた！' : `「${a.name}」から もういちど！`);
 }
 // 当たりを目で見る（作るときの確かめ用）：箱は青・坂は緑（滑る坂は橙）・よじ登れる縁は黄・跳ね台は桃・はしごは紫
 function colShape(c) {
@@ -8080,7 +8081,7 @@ function bossShow(e, o) {
 }
 function bossHide() {
   if (!BOSS.e) return false;
-  BOSS.e = null; document.body.removeAttribute('data-boss'); bossEl.classList.remove('out', 'hit'); if (SOLO.song) { SOLO.song = null; SOLO.pace = 1; pickBgm(); }
+  BOSS.e = null; document.body.removeAttribute('data-boss'); bossEl.classList.remove('out', 'hit', 'open'); if (SOLO.song) { SOLO.song = null; SOLO.pace = 1; pickBgm(); }
   return true;
 }
 // ゲージ（v12。2026-12-28。ドールハウスの「ぜんまい」＝残り時間）：ボスの棒と同じ場所と形で、金色。1つだけ出せる（ボスの棒とは入れかわる）
@@ -8092,7 +8093,7 @@ function meterShow(o) {
   Object.assign(BOSS, { e: { alive: true, max: 1, hp: 1, meter: o }, k: 1, trail: 1, hold: 0, deadT: 0, out: 0 });
   bossEl.querySelector('b').textContent = String(o.name || ''); bossEl.querySelector('small').textContent = '';
   for (const m of bossEl.querySelectorAll('.bm')) m.remove();
-  bossEl.classList.remove('out', 'hit', 'warn'); bossEl.classList.add('time'); meterTick(BOSS.e.meter);
+  bossEl.classList.remove('out', 'hit', 'warn', 'open'); bossEl.classList.add('time'); meterTick(BOSS.e.meter);
   document.body.setAttribute('data-boss', ''); return true;
 }
 function meterTick(o) {

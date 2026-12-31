@@ -427,6 +427,7 @@
         } else if (left) G.solo.top = 'てきを たおそう　のこり ' + left;
         else clearAt = G.clock;
       },
+      won: () => area==='boss' && !!boss.enemy && !boss.enemy.alive,   // 大ボスを倒している（相打ちのとき、本体がただで起こす）
       // 倒れて中間地点へもどる直前：戦いの途中だった所を、始めにもどす（番人は、離れると自分で始めにもどる）
       back(G) {
         doll.quit(); if (G.carry.active) G.carry.drop();
@@ -3704,7 +3705,7 @@
     stage.add(model.mesh); G.solo.root.add(stage);
     const attack = kingAttacks(G, model, rand);
     const fall = kingFall(G, model);
-    let king, titled = false, downAt, gift = false, lost = 0;   // lost：王さまに負けて もんから やり直した回数
+    let king, titled = false, downAt, gift = false, late = false, lost = 0;   // lost：王さまに負けて もんから やり直した回数
     function start() {
       G.fx.quiet(false);
       if (!G.player.alive) return;
@@ -3717,9 +3718,9 @@
         data: attack.data, update: attack.update,
         onHit: attack.onHit,
         onDie() {
-          downAt = G.clock; gift = false;
+          downAt = G.clock; gift = false; late = !G.player.alive;
           attack.cancel();
-          G.fx.shake(.26); G.fx.slow(.25,.4); G.fx.quiet(true); fall.start(king);
+          G.fx.shake(.26); G.fx.slow(.25,.4); G.fx.quiet(true); if (!late) fall.start(king);
           LOOT.after(1.5,() => LOOT.vacuum());   // 箱が広がる・レジェンドは必ず
           return false;
         },
@@ -3769,6 +3770,7 @@
       if (!king) return;
       rug.pulse();
       if (king.alive) return;
+      if (late) { late = false; downAt = G.clock; fall.start(king); }   // 相打ち：ペンペンが起きてから（本体の soloRise('win')）、倒した演出を始める
       // 最後の一撃：ふるえる → ふたが はじけて おもちゃが ふき出す → ただの おもちゃ箱にもどって、王冠がのる
       const F = b.fall; let t = G.clock - downAt; if (fall.skip && t < F.free) { downAt = G.clock - F.free; t = F.free; }
       fall.update(t);
@@ -3907,7 +3909,7 @@
       lane.show(0); mark.hide(); stripe.visible = wave.visible = model.core.visible = hot = false;
       open(false);
     }
-    function open(on) { G.solo.top = on ? 'まえの はぐるまを たたこう！ 2ばい' : ''; G.boss.open(on); }
+    function open(on) { G.solo.top = on ? 'まえの はぐるまを たたこう！' : ''; G.boss.open(on); }
     function phase(e, next) {
       if (d.phase==='stuck' || d.phase==='daze') open(false);
       d.phase = next; d.time = 0;
@@ -3986,6 +3988,8 @@
     function bonk(e, who) {
       G.fx.impact(point.copy(e.pos).setY(3.4),0xffe08a,true); G.fx.sfx('bash',e); G.fx.shake(.34);
       V.squash = -5; V.lean = -3; e.damage(ball.bonk,who); if (!e.alive || turning || d.phase==='roar') return;
+      // 跳んでいる途中・予告の途中に当たった：その技をやめて、床へおとす（赤い印も消す）
+      e.fly = false; e.vy = 0; mark.hide(); lane.show(0); stripe.visible = false;
       d.move = 'ball'; expose(e,'daze'); hintOnce('めを まわした！ いまだ！');
     }
     function hintOnce(text) { if (!hint) { hint = 1; G.fx.toast(text); } }

@@ -29,7 +29,8 @@ window.PenShop = (() => {
   const PESO = '<img src="img/ui/ice/peso-100.webp" alt="ペソ">', num = n => n.toLocaleString('ja-JP');
   // 保存の点検（読みこんだとき）。eq：いま身につけている物
   function fix(v, own, eq, isStart) {
-    const s = v && typeof v === 'object' ? v : null, item = {}; for (const k in ITEMS) { const n = s && s.item ? s.item[k] | 0 : 0; item[k] = Math.max(0, Math.min(ITEMS[k].max, n)); }
+    const s = v && typeof v === 'object' ? v : null, item = {}; for (const k in ITEMS) { const n = (s && s.item ? s.item[k] | 0 : 0) + (s && s.bag ? s.bag[k] | 0 : 0);   // bag：冒険のとちゅうで ページが閉じたとき、もっていった分を もどす
+      item[k] = Math.max(0, Math.min(ITEMS[k].max, n)); }
     if (!s) for (const [k, id] of [['head', eq.head], ['body', eq.body], ['weapon', eq.weapon], ['weapon', eq.sub]]) if (id !== 'none' && !isStart(k, id) && !own.includes(k + ':' + id)) own.push(k + ':' + id);   // いま使っている物は取り上げない
     return { item, gift: !!(s && s.gift), last: s && s.last && typeof s.last === 'object' ? s.last : { head: 'none', body: 'none', weapon: 'iron_sword', sub: 'none' } };
   }
@@ -49,8 +50,9 @@ window.PenShop = (() => {
       if (out.sub === out.weapon) out.sub = 'none'; return { eq: out, sw };
     }
     // 冒険の始め：もっていく分を出す。終わり：使わなかった分をもどす
-    function pack() { const q = {}; for (const k of ['potion', 'bomb']) { q[k] = Math.min(S.item[k], ITEMS[k].take); S.item[k] -= q[k]; } return q; }
-    function unpack(q) { for (const k of ['potion', 'bomb']) S.item[k] = Math.min(ITEMS[k].max, S.item[k] + Math.max(0, q[k] | 0)); }
+    function pack() { const q = {}; for (const k of ['potion', 'bomb']) { q[k] = Math.min(S.item[k], ITEMS[k].take); S.item[k] -= q[k]; } S.bag = q; return q; }
+    // もどすのは、もっていった数まで（リュックで ふえた1つずつは店の袋に入れない。先に使ったことにする）
+    function unpack(q) { const b = S.bag || {}; S.bag = null; for (const k of ['potion', 'bomb']) S.item[k] = Math.min(ITEMS[k].max, S.item[k] + Math.max(0, Math.min(b[k] | 0, q[k] | 0))); }
 
     const btn = (id, c, t) => `<button class="pbt ${c}" id="${id}">${t}</button>`, on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
     const pic = (k, id) => k === 'item' ? ART[id] : gearIcon(k, id);
@@ -78,6 +80,9 @@ window.PenShop = (() => {
       el.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { st.sel = b.dataset.id; st.ask = false; sfx('tap'); draw(); }));
       if (!coarse) { const b = $('#sp-buy') || $('#sp-back'); if (b) b.focus({ preventScroll: true }); }
     }
+    // 開いている間のキー：Esc でもどる（倒れた画面では もどれない）。ほかのキーは、うしろの画面や試合へ通さない（Tab・Enter・スペースでボタンは押せる）
+    addEventListener('keydown', e => { if (!st.open) return; e.stopImmediatePropagation(); if (e.code === 'Escape' && st.view === 'shop') { e.preventDefault(); sfx('back'); close(); }
+      else if (e.code === 'Tab') { const L = [...el.querySelectorAll('button:not(:disabled)')], i = L.indexOf(document.activeElement); e.preventDefault(); if (L.length) L[(i + (e.shiftKey ? -1 : 1) + L.length) % L.length].focus(); } }, true);   // Tab は この画面の中だけを回る
     // ----- 倒れたとき：起き方をえらぶ。o：{ clock 目ざまし時計を使えるか, tries のこりの回数, max, lose 落とすペソ, at 記録した所の名前, pick(答え) } -----
     function down(o) { Object.assign(st, { open: true, view: 'down', down: o, then: null }); el.hidden = false; if (onOpen) onOpen(); draw(); }
     function drawDown() {
