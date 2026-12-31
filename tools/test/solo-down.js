@@ -19,6 +19,7 @@ room(async (page, ok) => {
   // 1回目：その場で起きる
   let q = await ev(() => { PenGame.loot.pay(200); PenGame.player.pos.set(-16.5,0,40); __go(2); __free(); const a = __at(); return { a, f:__fall() }; });
   ok(q.f.open && !q.f.alive && q.f.run,'倒れると えらぶ画面が出る',q.f); await page.screenshot({ path:OUT+'pick.png' });
+  { const v = await ev(() => ['#toast','#top','#boss','#place','#notes'].filter(q => getComputedStyle(document.querySelector(q)).visibility!=='hidden')); ok(!v.length,'えらぶ画面の題に、うしろの文字が重ならない',v); }
   const T = await ev(() => [...document.querySelectorAll('#shop .dbt')].map(b => [b.id,b.disabled,b.textContent])); ok(T.length===3 && T.every(t => !t[1]),'3つとも えらべる',T);
   if (!T.length) return;
   await page.click('#d-clock'); let a = await ev(() => __at());

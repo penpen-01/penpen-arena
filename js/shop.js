@@ -60,7 +60,7 @@ window.PenShop = (() => {
       if (!S.gift) { S.gift = true; save.peso += GIFT; st.gift = GIFT; writeSave(); }
       Object.assign(st, { open: true, view: 'shop', ask: false, then: o.then || null }); if (o.tab) { st.tab = o.tab; st.sel = o.sel || listOf(o.tab)[0]; } el.hidden = false; if (onOpen) onOpen(); sfx('tap'); draw();
     }
-    function close() { if (!st.open) return; st.open = false; el.hidden = true; el.innerHTML = ''; const f = st.then; st.then = null; if (onClose) onClose(st.view); if (f) f(); }
+    function close() { if (!st.open) return; st.open = false; document.body.removeAttribute('data-down'); el.hidden = true; el.innerHTML = ''; const f = st.then; st.then = null; if (onClose) onClose(st.view); if (f) f(); }
     function buy() {
       const k = st.tab, id = st.sel, p = priceOf(k, id), it = k === 'item'; if (save.peso < p || (it ? S.item[id] >= ITEMS[id].max : has(k, id))) { sfx('deny'); return false; }
       if (!st.ask) { st.ask = true; sfx('tap'); draw(); return false; }
@@ -84,7 +84,8 @@ window.PenShop = (() => {
     addEventListener('keydown', e => { if (!st.open) return; e.stopImmediatePropagation(); if (e.code === 'Escape' && st.view === 'shop') { e.preventDefault(); sfx('back'); close(); }
       else if (e.code === 'Tab') { const L = [...el.querySelectorAll('button:not(:disabled)')], i = L.indexOf(document.activeElement); e.preventDefault(); if (L.length) L[(i + (e.shiftKey ? -1 : 1) + L.length) % L.length].focus(); } }, true);   // Tab は この画面の中だけを回る
     // ----- 倒れたとき：起き方をえらぶ。o：{ clock 目ざまし時計を使えるか, tries のこりの回数, max, lose 落とすペソ, at 記録した所の名前, pick(答え) } -----
-    function down(o) { Object.assign(st, { open: true, view: 'down', down: o, then: null }); el.hidden = false; if (onOpen) onOpen(); draw(); }
+    function down(o) { Object.assign(st, { open: true, view: 'down', down: o, then: null }); document.body.setAttribute('data-down', '');   // うしろの お知らせ・帯・ボスの棒が、題の文字に重ならないように消す
+      el.hidden = false; if (onOpen) onOpen(); draw(); }
     function drawDown() {
       const o = st.down, row = (id, c, a, t, s, ok = true) => `<button class="dbt ${c}" id="${id}" ${ok ? '' : 'disabled'}>${ART[a]}<span><b>${t}</b><small>${s}</small></span></button>`, n = S.item.clock;
       el.innerHTML = `<div class="full dw"><div class="dhd">たおれてしまった…</div><div class="dls">

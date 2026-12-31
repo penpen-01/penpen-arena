@@ -18,7 +18,7 @@ room(async (page, ok) => {
   });
   if (shots) {
     const OUT = __dirname + '/out/'; fs.mkdirSync(OUT, { recursive: true });
-    const shot = async (n, from, look, fov = 58) => { await page.evaluate(([f, l, v]) => { const c = __dbg.camera; if (f) { c.position.set(...f); c.fov = v; c.updateProjectionMatrix(); c.lookAt(...l); c.updateMatrixWorld(); } __dbg.fx(0); PenGame.renderer.render(PenGame.scene, c); }, [from, look, fov]); await page.screenshot({ path: OUT + 'drums-' + n + '.png' }); };
+    const shot = async (n, from, look, fov = 58) => { await page.evaluate(([f, l, v]) => { const c = __dbg.camera; if (f) { c.position.set(...f); c.fov = v; c.updateProjectionMatrix(); c.lookAt(...l); c.updateMatrixWorld(); } __dbg.fx(0); __dbg.updateHud(); __dbg.updateHud(); PenGame.renderer.render(PenGame.scene, c); }, [from, look, fov]); await page.screenshot({ path: OUT + 'drums-' + n + '.png' }); };
     await page.evaluate(() => { __in(); __till(() => __room().phase === 'show'); __tk({}, 34); }); await shot('play');
     await page.evaluate(() => { __copy(); const R = __room(), n = (R.seq[0] + 1) % 4; __beat(n, true); }); await shot('wrong', [26.1, 2.4, 46.5], [26.1, .7, 42.4]);
     await page.evaluate(() => { for (let q = 0; q < 3; q++) { __copy(); const R = __room(); for (const i of [...R.seq]) __beat(i, true); } if (PenGame.cine.active) PenGame.cine.end(); __till(() => __room().chest.c.live, 300); __tk({}, 8); }); await shot('open', [27.6, 2.1, 46.2], [26.1, .8, 41.6]);
