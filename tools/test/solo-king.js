@@ -32,6 +32,11 @@ const { chromium } = require('playwright'), fs = require('fs'), out = __dirname+
       ok(Math.abs(r.hp-1600/3)<1 && r.runs===3 && r.end==='daze' && r.jumps===3 && r.kinds.join()==='king-iron,king-ball','1/3 から：突進3回・ジャンプ3回・鉄の玉とゴムまり',r);
       r = await ev(() => { __fight(5,1); const e = __e, P = PenGame.player; __force('triple'); __until(d => { P.hp = 100; return d.phase==='stuck'; }); const o = { phase:e.data.phase }; e.damage(1e5,P); __step(2); o.next = e.data.phase; o.hp = e.hp; __until(d => d.phase==='walk',900); e.damage(1e5,P); __step(5); o.alive = e.alive; o.slow = 1; return o; }); ok(r.next==='roar' && Math.abs(r.hp-1600/3)<1 && !r.alive,'ささっている間に段が上がってもよい・さいごは倒れる',r);
     }
+    if (run('move')) {   // 壁にぶつかったあと、本当に前へ回れるか（2倍は前だけなので）。8つの向き
+      const r = await ev(() => { const G = PenGame, R = []; for (let k=0; k<8; k++) { const e = __fight(9), P = G.player, a = k*Math.PI/4; e.pos.set(71-6*Math.sin(a),0,80-6*Math.cos(a)); P.pos.set(71+3*Math.sin(a),0,80+3*Math.cos(a)); __e.data.next = 'rush'; __until(d => d.move==='rush' && d.phase==='tell',900,() => { P.pos.set(71+3*Math.sin(a),0,80+3*Math.cos(a)); P.hp = 100; return {}; }); __step(40); P.pos.set(71-9*Math.sin(a+.7),0,80-9*Math.cos(a+.7)); __until(d => d.phase==='daze' || d.phase==='rest'); __step(30); if (e.data.phase!=='daze') { R.push([k,e.data.phase]); continue; }
+        let free = 0, two = 0; for (let q=-60; q<=60; q+=15) { const t = e.yaw+q*Math.PI/180, x = e.pos.x+4.2*Math.sin(t), z = e.pos.z+4.2*Math.cos(t); P.pos.set(x,0,z); P.vy = 0; P.hp = 100; __step(3); if (Math.hypot(P.pos.x-x,P.pos.z-z)<.7) { free++; if (__hit()===10) two++; } } R.push([k,'daze',free,two]); } return R; });
+      ok(r.every(v => v[1]==='daze' && v[2]>=5 && v[3]>=5),'壁にぶつかったキングの前へ、8つの向きどれでも回れる',r);
+    }
     if (run('bot')) {
       const games = await ev(() => { const G = PenGame, R = []; let rnd = 7; const rr = () => (rnd = rnd*16807%2147483647)/2147483647;
         for (const [name,skill] of [['うまい',.92],['ふつう',.65],['へた',.35]]) for (let k=0; k<3; k++) {

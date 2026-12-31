@@ -324,8 +324,8 @@ if (require.main===module) room(async (page,ok) => {
     const still = held.distanceTo(e.pos)<.01, shake = __bedWait(() => d.phase==='walk');
     return {plain,straight,light,hits,wait,still,shake};
   }));
-  ok(wall.every(o => o.plain===1 && o.straight && o.light && o.hits.join()==='2,1,1' && o.wait===150 && o.still && o.shake===24),
-    '四辺で2.5秒停止、金色のばねと正面2倍、0.4秒首を振る',wall);
+  ok(wall.every(o => o.plain===1 && o.straight && o.light && o.hits.join()==='2,2,2' && o.wait===150 && o.still && o.shake===24),
+    '四辺で2.5秒停止、金色のばね、どこからでも2倍、0.4秒首を振る',wall);
 
   const chain = await page.evaluate(() => {
     const G = PenGame, P = G.player, e = __attack('triple'), d = e.data;

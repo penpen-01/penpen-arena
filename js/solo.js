@@ -4460,11 +4460,11 @@
       return m;
     });
     const shots = [], from = V3(), dir = V3(), takeoff = V3(), spot = V3();
-    const ring = discMark(G,'stapler-pounce'), stars = dizzyStars(G,G.solo.root,0,.95); let hint = false, open2 = false;
-    // 正面が2倍の間：体力の棒と、頭の星で知らせる
+    const ring = discMark(G,'stapler-pounce'), stars = dizzyStars(G,G.solo.root,0,.95); stars.scale.setScalar(1.5); let hint = false, open2 = false;
+    // ささって2倍の間：体力の棒と、頭の星で知らせる
     function weak(on, e) {
       if (on===open2) return; open2 = on; stars.visible = on; G.boss.open(on);
-      if (on) { G.fx.slow(.4,.2); if (!hint) { hint = true; G.fx.toast('キバが ささった！ まえから たたこう！ 2ばい'); } }
+      if (on) { G.fx.slow(.4,.2); if (!hint) { hint = true; G.fx.toast('キバが ささった！ いまだ！'); } }
     }
     function cancel() {
       ring.hide(); weak(false);
@@ -4529,7 +4529,7 @@
     }
     function onHit(hit, e) {
       const d = e.data; if (d.phase==='mad') return false;
-      if (hit.player && hit.front && d.phase==='stuck') hit.dmg *= 2;
+      if (hit.player && d.phase==='stuck') hit.dmg *= 2;   // どこからでも（顔は壁に着いていて、前へは回れないため）
       if (!d.mad) { if (d.turn) return false; if (e.hp-hit.dmg<=b.hp/2) { hit.dmg = Math.max(.01,e.hp-b.hp/2); d.turn = true; } }   // 半分で1回おこる。1発でとばせない
     }
     function finishRush(e,wall) {
@@ -4613,7 +4613,7 @@
       if (d.turn && !d.mad && e.ground && d.phase!=='charge' && d.phase!=='hop') {
         cancel(); d.mad = true; e.solid = true; phase(e,'mad',b.mad); G.fx.sfx('special',e); G.fx.shake(.24); G.fx.slow(.4,.25); G.fx.toast('ホッチキスじゅうが おこった！ とびかかって くるぞ！');
       }
-      weak(d.phase==='stuck',e); if (open2) { stars.position.set(e.pos.x,e.pos.y+4.15,e.pos.z); stars.rotation.y += dt*3.6; }
+      weak(d.phase==='stuck',e); if (open2) { stars.position.set(e.pos.x+.5*Math.sin(e.yaw),e.pos.y+3.35,e.pos.z+.5*Math.cos(e.yaw)); stars.rotation.y += dt*3.6; }
       d.t -= dt;
       const dist = Math.hypot(dx,dz);
       d.flank = dist<=tail.r+.45 && dx*Math.sin(e.yaw)+dz*Math.cos(e.yaw)<=dist*Math.cos(PI-arc/2) ? d.flank+dt : 0;
