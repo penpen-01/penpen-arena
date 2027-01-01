@@ -59,6 +59,8 @@ void main() {
     #elif SHAPE == 1
       d = uS.x - L; float g = atan(p.x, p.y) / 6.2832, rr = uS.x * (1. - uA); st = smoothstep(.17, .11, abs(L - rr)) * .75 + step(L, rr) * .1 + step(.5, fract(g * 12. + uT * .5)) * step(d, .42) * step(.24, d) * .6;
       st += step(abs(p.x), .06) * step(uS.x * .55, abs(p.y)) * .5 + step(abs(p.y), .06) * step(uS.x * .55, abs(p.x)) * .5;
+    #elif SHAPE == 3
+      d = min(uS.x - L, L - uS.y); float g = atan(p.x, p.y) / 6.2832; st = step(.62, fract(g * 18. - uT * 1.1 + L * .12)) * .45 + step(fract(g + .5), uA) * .25;
     #else
       float g = abs(atan(p.x, p.y)); d = min(uS.x - L, L * sin(uS.y - g)); if (g > uS.y) discard; st = step(.62, fract(L / 1.5 - uT * 1.8)) * .4 + step(L / uS.x, uA) * .3;
     #endif
@@ -229,11 +231,11 @@ void main() { vC = aC; vec3 p = position;
   const drop1 = () => { const N = 14, H = 12, v = [], ix = []; for (let j = 0; j <= H; j++) for (let i = 0; i <= N; i++) { const z = j / H, a = i / N * PI * 2, r = Math.sqrt(Math.max(0, Math.sin(PI * Math.pow(z, .6)))) * (1 - z * .45); v.push([Math.sin(a) * r, Math.cos(a) * r, z, i / N, z]); if (i && j) { const p = (j - 1) * (N + 1) + i, q = j * (N + 1) + i; ix.push(p - 1, p, q - 1, p, q, q - 1); } } return build(v, ix); };
 
   // ===== 床の印（当たる場所） =====
-  // shape：0 まっすぐ（w 半分の幅・len 長さ）・1 丸（w 半径）・2 扇（w 長さ・len 半分の角度）。床の高さにそわせる。foe：相手の技なら赤
+  // shape：0 まっすぐ（w 半分の幅・len 長さ）・1 丸（w 半径）・2 扇（w 長さ・len 半分の角度）・3 輪（w 外・len 内の半径）。床の高さにそわせる。foe：相手の技なら赤
   function mark(shape, pos, yaw, w, len, el, life) {
-    const v = [], ix = [], s = Math.sin(yaw), c = Math.cos(yaw), nx = shape === 0 ? 6 : shape === 1 ? 32 : 14, nz = shape === 0 ? Math.max(4, Math.round(len * 1.6)) : shape === 1 ? 5 : Math.round(w * 1.4);
+    const v = [], ix = [], s = Math.sin(yaw), c = Math.cos(yaw), nx = shape === 0 ? 6 : shape === 1 ? 32 : shape === 3 ? 64 : 14, nz = shape === 0 ? Math.max(4, Math.round(len * 1.6)) : shape === 1 ? 5 : shape === 3 ? 6 : Math.round(w * 1.4);
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
-      const p = i / nx, q = j / nz; let x, z; if (shape === 0) { x = (p * 2 - 1) * w; z = q * len; } else { const a = shape === 1 ? p * PI * 2 : (p * 2 - 1) * len, r = q * w; x = Math.sin(a) * r; z = Math.cos(a) * r; }
+      const p = i / nx, q = j / nz; let x, z; if (shape === 0) { x = (p * 2 - 1) * w; z = q * len; } else { const a = shape === 1 || shape === 3 ? p * PI * 2 : (p * 2 - 1) * len, r = shape === 3 ? len + (w - len) * q : q * w; x = Math.sin(a) * r; z = Math.cos(a) * r; }
       const X = pos.x + x * c + z * s, Z = pos.z - x * s + z * c; v.push([X, groundAt(X, Z, pos.y + 1.2) + .045, Z, x, z]);
       if (i && j) { const a = (i - 1) * (nz + 1) + j, b = i * (nz + 1) + j; ix.push(a - 1, b - 1, a, b - 1, b, a); }
     }

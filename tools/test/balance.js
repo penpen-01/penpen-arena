@@ -2,7 +2,7 @@
 // argv：モード lv（同じ武器で 弱い×普通×強い×最強 の総当たり）・wt（武器の種類の総当たり。強いCPUどうし）・one（A B：武器2本を戦わせて、技ごとのダメージも出す）・el（属性の武器 対 同じ種類の無属性）
 // 環境変数：BN 1組の試合数（初めは 6）・LVS 強さ（wt の時。初めは 2）・W 武器の種類をしぼる（sword,great,…）・ME その種類が出る組だけ・JOBS 分担（k/n。同時に動かす時）・DM 種類ごとの威力の倍率をためす（sword:.9,gun:1.3）
 const fs = require('fs'), { chromium } = require('playwright');
-const REP = { sword: 'iron_sword', great: 'heavy_blade', dual: 'twin_fang', gun: 'blue_blaster', snipe: 'blue_sniper', glove: 'iron_knuckle', spear: 'iron_spear', hammer: 'heavy_hammer', staff: 'blue_rod', sling: 'horn_sling' };   // 種類の代表（属性なし）
+const REP = { sword: 'iron_sword', great: 'heavy_blade', dual: 'twin_fang', gun: 'blue_blaster', snipe: 'blue_sniper', glove: 'iron_knuckle', spear: 'iron_spear', hammer: 'heavy_hammer', staff: 'blue_rod', sling: 'horn_sling', yoyo: 'gear_yoyo' };   // 種類の代表（属性なし）
 (async () => {
   const [mode = 'lv', A, B] = process.argv.slice(2), N = +(process.env.BN || 6), [jk, jn] = (process.env.JOBS || '0/1').split('/').map(Number), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
   const p = await b.newPage({ viewport: { width: 320, height: 200 } }); p.on('pageerror', e => errs.push(e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));

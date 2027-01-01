@@ -334,6 +334,7 @@ window.ArmsKit = function (C) {
     else if (s === 'dodge') { P.dsq = -.2; P.lean = .4; }
     else if (s === 'stun') P.lean = -.4;
     else if (f.dash) P.lean = .22;
+    if (f.wt === 'yoyo') YO.pose(f, P, t);
     return P;
   }
   const SKA = { lance: 'spThrow', blocks: 'hBlocks', circle: 'wCirc', marbles: 'lSk' };
@@ -733,10 +734,14 @@ window.ArmsKit = function (C) {
     for (let i = 0; i < 2; i++) TF.PT.put(1, q.clone().add(V3(rnd(-.35, .35), rnd(-.3, .4), rnd(-.35, .35))), pick([0xffd84f, 0xffb71e, 0xffb71e, TF.hex(e)[2]]), w.clone().multiplyScalar(-rnd(1, 4)).addScaledVector(sd, rnd(-1.6, 1.6)).setY(rnd(.4, 2.8)), .55, .17, 5);
   }
   function trail(f, dt) {
+    if (YO && (f.wt === 'yoyo' || f.yh)) f.yoDt = dt;   // 円盤の場所は、体を曲げて場所を合わせたあと（sync の最後）に決める
     headTick(f, dt); orbTick(f, dt); loadTick(f); { const k = thin(f), r = f.p.root; if (k > 0 || f.thinW) { r.scale.set(1 - .93 * k, 1 + .55 * k, 1 - .93 * k); f.thinW = k > 0; } }
     if (f.hidden || f.state !== 'attack' || !f.p.wpn) return; const M = f.mvD(), R = RIB[M.anim]; if (M.anim === 'wRa' && f.st < .56) rideFx(f); if (M.anim === 'lFl') flingFx(f); if (!R) return; const h = M.hits[0].t; if (f.st < h + R[0] || f.st > h + R[1]) return;
     f.p.root.updateMatrixWorld(); const w = f.p.wpn; TF.ribAdd('arm' + f.slot, el(f), _a.set(0, 0, R[2]).applyMatrix4(w.matrixWorld), _b.set(0, 0, R[3] * (f.hdK > 1.05 ? .7 + .3 * f.hdK : 1)).applyMatrix4(w.matrixWorld), R[4] || .15);
   }
 
-  return { onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, PJ, reflected, shoot: { lance, blocks, circle, marbles }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
+  // ===== ヨーヨー（js/yoyo.js にぜんぶ入っている） =====
+  const YO = window.YoyoKit ? window.YoyoKit({ ...C, seq, back, el }) : null; if (YO) { Object.assign(two, YO.two); Object.assign(anims, YO.anims); Object.assign(fx, YO.fx); SKA.orbit = 'yOrb'; }
+
+  return { YO, onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, PJ, reflected, shoot: { lance, blocks, circle, marbles, ...(YO && YO.shoot) }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
 };

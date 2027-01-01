@@ -410,6 +410,9 @@ const WT = {
     role: '片手で持つ光線銃（ブラスター）。弾は本当に飛ぶので、よければ当たらない。撃ちながら歩ける（遅くなる）。押すたびに1発、3発目は強い弾。ためるとつらぬく大きな弾（ためきると当たった所で爆発）。走りよってくる相手は、弾を当てると止まる（大剣とハンマーは止まらない）。近い相手には銃でなぐる。ダッシュ中か回避のすぐあとの攻撃でスライディング撃ち。弾は15発で、武器ボタンでリロード（空になると自動）' },
   sling: { name: 'パチンコ', dmg: 9, range: 12, arc: 30, startup: .1, active: .05, recovery: .3, kb: 2, lunge: 0, bars: [3, 3, 5, 2], act: 'fling', skill: 'marbles', sp: 'marble', two: true, ranged: true, chW: .45, aim: 16, cone: .5, near: 1.9, kbTake: 1.1,
     role: 'ビー玉を飛ばすパチンコ。玉は壁や床で1回はね返り、はね返った玉は威力 1.4倍で近くの相手へ向かう。続けて3発目は強い玉。長押しで引くほど速く強く、いっぱいまで引くと つらぬく。ジャンプ中は真下に撃って もう一度はね上がる。武器ボタンの「飛ぶ」で自分を玉にして飛び、壁では はね返る' },
+  // ヨーヨー（2027-01-01。js/yoyo.js）：糸の先の円盤が当たる
+  yoyo: { name: 'ヨーヨー', dmg: 9, range: 3.6, arc: 30, startup: .17, active: .05, recovery: .4, kb: 2, lunge: 0, bars: [3, 3, 4, 3], act: 'hook', skill: 'orbit', sp: 'mega', two: true, chW: .6, rushFar: 9,
+    role: '糸の先の円盤で、少しはなれた所から戦う。まっすぐ投げて もどす → 横なぎ → たたきつけの3段。長押しで頭の上で回し、はなすと はなれた所で回りつづけて何度も当たる（ためきりは遠くて大きい）。ジャンプ中は体のまわりを たてに1周、ダッシュ攻撃は床をころがす。武器ボタンの「ひっかける」で、相手を引きよせる。壁や積み木に引っかけると、自分がそこへ飛んでいく' },
   // スナイパー：両手で持つ長い銃（two）。scope：ためるとスコープをのぞいて自分でねらう（ロックは効かない）。chargeT：ためきりまでの秒。spd：歩く速さの倍率
   // 1発ごとにボルトで弾を込める（MOVES の bolt）。弾は飛ばない「スコープ撃ち」と、ばらける「スコープなし」の弾（BUL の s）
   snipe: { name: 'スナイパー', dmg: 9, range: 22, arc: 20, startup: .05, active: .05, recovery: .3, kb: 3, lunge: 0, bars: [4, 1, 5, 1], act: 'reload', skill: 'trap', sp: 'sky', mag: 5, rl: 1.4, aim: 22, cone: .35, ranged: true, two: true, scope: true, chargeT: 1.5, spd: .92,
@@ -453,6 +456,7 @@ const SKILLS = {
   blocks: { name: '積み木打ち', kind: 'blocks', dur: 1.0, t: .2, go: .52, spd: 17, ang: .24, r: .72, dmg: 9, kb: 7.5, life: 1.3, snd: 'swHam', use: [2.2, 8.5, 1], note: '床をたたいて積み木を3つ出し、前へ打ち飛ばす。近いほど たくさん当たる' },
   circle: { name: '魔法陣', kind: 'circle', dur: .5, t: .2, r: 2.7, arc: 360, dmg: 6, kb: 9, snd: 'magic', use: [0, 14, .4], note: '足もとに8秒出る。出した時に まわりの相手を押しのけ、上にいる間は 魔法を練る速さが2倍になる' },
   marbles: { name: 'ビー玉ばらまき', kind: 'marbles', dur: .56, t: .2, r: 4.6, arc: 110, dmg: 5, kb: 3, snd: 'swStaff', use: [0, 5, .8], note: '前の床に ビー玉を12こ ばらまく（7秒）。踏んだ相手は すべって転ぶ。1回踏むと3つ なくなる' },
+  orbit: { name: 'ぐるぐるヨーヨー', kind: 'orbit', dur: .56, t: .22, sec: 7, r: 1.9, arc: 360, dmg: 5, kb: 7, snd: 'swYo', use: [0, 6, .7], note: '小さいヨーヨー3つが、7秒 体のまわりを回る。さわった相手をはじき、飛んできた弾も受け止める。1回ごとに1つ割れる' },
   // ----- 属性の1本だけの形（2027-01-01。しくみは上の4つと同じで、起こることがちがう） -----
   // 火柱の槍（フレイムランス）：最初に当たった相手の所で止まり、刺さった所から火柱が上がる（つらぬかない。boom 火柱の半径）
   lanceF: { name: '火柱の槍', kind: 'lance', dur: 1.5, t: .24, spd: 24, out: .42, stay: .34, back: 27, r: .8, dmg: 6, kb: 2, dmg2: 2.5, kb2: 3, boom: 2.1, bdmg: 7.5, bkb: 7, snd: 'swSpear', use: [2.4, 9.5, 1], note: '槍を投げる。刺さった所から火柱が上がって、まわりの相手も燃やす。そのあと手元へもどる' },
@@ -480,6 +484,7 @@ const SPECIALS = {
   stamp: { name: 'ペンペンスタンプ', kind: 'stamp', ch: 3, fix: .5, hit: .5, dur: 5, z: 3.1, len: 6.6, w: 3.7, dmg: 41, kb: 9, use: [5.6], note: 'ハンマーの頭が巨大になる。跳び上がってたたきつけ、地面をペンペンマークの形にへこませる。当たると ぺちゃんこ' },
   star: { name: 'ビッグスター', kind: 'star', ch: 3, fix: .5, hit: .75, dur: 4.6, len: 16, def: 8, w: 3.3, dmg: 41, kb: 11, use: [15], note: '大きな星が、ねらった場所へ空から落ちて はじける。丸の外へ走って出ればよけられる' },
   marble: { name: 'ギガマーブル', kind: 'marble', ch: 3, fix: .5, hit: .12, dur: 4.2, len: 15, w: 1.5, spd: 13, roll: 3, dmg: 41, dmg2: 12, kb: 11, use: [12], note: '巨大なビー玉を打ち出す。まっすぐ転がって、壁では はね返りながら約3秒 転がりつづける。2回目に当たると威力は小さい' },
+  mega: { name: 'メガスピナー', kind: 'mega', ch: 3, fix: .5, hit: .1, dur: 5.2, w: 6.7, r0: 3.3, r1: 6.7, R: 5.05, rev: 2, spin: 1.85, dmg: 41, kb: 14, use: [6.4, 3.4], note: '巨大になったヨーヨーを、糸でぶん回す。まわり一周に当たるが、すぐそばは安全。1回のぶん回しで当たるのは1人1回' },
   // z：倒れこむ所のまん中（前へ）
   belly: { name: 'ビッグおなか', kind: 'belly', ch: 3, fix: .5, hit: .36, dur: 4.6, z: 2.2, len: 5, w: 3.2, dmg: 40, kb: 12, use: [4.4], note: '体が3倍にふくらんで、おなかから前へ倒れこむ' },
 };
@@ -505,6 +510,7 @@ const WEAPONS = {
   heavy_hammer: { name: 'ヘビーハンマー', type: 'hammer', elem: 'none', start: true, desc: '八角の大きな頭の、両手で持つ大づち。打つ面に金のペンペンマーク、上に金の王冠、横に青い石。最初から持っている' },
   blue_rod: { name: 'ブルーロッド', type: 'staff', elem: 'none', start: true, desc: '光る大きな青い結晶を、ペンペンのツノの形の金の腕が抱く魔法の杖。先ぜんたいがペンペンマークになっている。最初から持っている' },
   horn_sling: { name: 'ツノスリング', type: 'sling', elem: 'none', start: true, desc: 'ペンペンの2本のツノの形をした、金のパチンコ。赤いゴムでビー玉を飛ばす。玉は壁や床で1回はね返る。最初から持っている' },
+  gear_yoyo: { name: 'ギアヨーヨー', type: 'yoyo', elem: 'none', start: true, desc: '紺のほうろうの円盤2枚に、はがねの歯先の金の歯車をつけたヨーヨー。面のまん中に大きな金のペンペンマーク。赤い糸の先の指輪を、ヒレにはめる。最初から持っている' },
   // 新しい4種の属性の1本（2027-01-01。形は js/weapons4.js）
   flame_spear: { name: 'フレイムランス', type: 'spear', elem: 'fire', skill: 'lanceF', desc: '黒鉄のかがり火から、波打つ炎の刃が立ちのぼる槍。赤い吹き流しがなびく。当てた相手を燃やす' },
   wing_sling: { name: 'ウイングスリング', type: 'sling', elem: 'wind', skill: 'marblesW', desc: '広げた白いつばさの形をしたパチンコ。緑のゴムで、風をまとったビー玉を飛ばす。当てた相手を大きくふっとばす' },
@@ -514,7 +520,7 @@ const WEAPONS = {
   crown_bazooka: { name: 'クラウンバズーカ', type: 'rocket', elem: 'none', box: true, desc: '紺と金の太い筒。筒の口は金の王冠、うしろの噴き出し口に金の羽根。横の箱にペンペンマーク、上の3つのランプが残りの弾。宝箱からまれに出る' },
 };
 // 通信で番号として送る順（あとから足すときは末尾に足す）
-const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade', 'twin_fang', 'bolt_fang', 'gale_fang', 'blue_blaster', 'flash_blaster', 'cyclone_blaster', 'blue_sniper', 'crown_bazooka', 'iron_knuckle', 'iron_spear', 'heavy_hammer', 'blue_rod', 'horn_sling', 'flame_spear', 'frost_hammer', 'moon_rod', 'wing_sling'];
+const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade', 'twin_fang', 'bolt_fang', 'gale_fang', 'blue_blaster', 'flash_blaster', 'cyclone_blaster', 'blue_sniper', 'crown_bazooka', 'iron_knuckle', 'iron_spear', 'heavy_hammer', 'blue_rod', 'horn_sling', 'flame_spear', 'frost_hammer', 'moon_rod', 'wing_sling', 'gear_yoyo'];
 // 前の版で保存した武器の名前 → 新しい名前
 const OLD_W = { sword: 'iron_sword', sword_fire: 'burning_sword', sword_ice: 'frost_sword', great: 'heavy_blade', great_fire: 'volcano_blade', great_ice: 'blizzard_blade' };
 // まだ作っていない種類（ずかん用）は、種類の名前そのものを id にしている
@@ -619,11 +625,11 @@ const MOVES = {
     ja: { dur: .8, hits: [{ t: .1, rkt: 1, down: .55, kick: 3 }], go: [[.1, .3, -4]], anim: 'rJa' },
   },
 };
-Object.assign(MOVES, window.ARMS_MOVES);   // 新しい4種（槍など）の技は js/arms.js
+Object.assign(MOVES, window.ARMS_MOVES, window.YOYO_MOVES);   // 新しい4種（槍など）の技は js/arms.js
 const moveOf = (wt, mv) => (MOVES[wt] || MOVES.none)[mv] || (MOVES[wt] || MOVES.none).a1;
 for (const M of Object.values(MOVES.glove)) for (const h of M.hits) if (!h.grab && !h.thr) h.fx = 'g' + (h.hand || 'R');   // グローブの当たりの見た目（どちらの拳か。ほかの端末でも同じ）
 // 通信で番号として送る技の名前（足すときは末尾に）
-const MVLIST = ['a1', 'a2', 'a3', 'cs', 'ctr', 'ra', 'ja', 'a4', 'a5', 'mel', 'a6', 'gr', 'sw', 'bt', 'wp', 'fl'];
+const MVLIST = ['a1', 'a2', 'a3', 'cs', 'ctr', 'ra', 'ja', 'a4', 'a5', 'mel', 'a6', 'gr', 'sw', 'bt', 'wp', 'fl', 'hk'];
 // スタミナと技ゲージ（数字は仮）
 // rush：ロック中のダッシュ攻撃。近いと rush[0]、10m（rushFar）で rush[1] 使う（距離で決める）
 const STA = { max: 100, dodge: 22, rush: [8, 22], rushFar: 10, dash: 22, regen: 34, delay: .7 };
@@ -786,7 +792,7 @@ const SWM = {};
 function buildWeapon(id) {
   // ひな形ができた武器は js/weapons.js の部品キットで作る（off：左手の盾）
   if (WK && WK.has(id)) {
-    const r = WK.build(id); Object.assign(r.g.userData, { tip: r.tip, len: r.len, off: r.off, shieldH: r.shieldH, edge: r.edge, pair: r.pair, gun: !!r.gun, snipe: !!r.snipe, bolt: r.bolt, clip: r.clip, hands: r.hands, boltK: r.boltK, port: r.port, rocket: !!r.rocket, shell: r.shell, lamps: r.lamps, glove: !!r.glove, polearm: r.polearm, hold: r.hold || 0, head: r.head, sling: !!r.sling, band: r.band });
+    const r = WK.build(id); Object.assign(r.g.userData, { tip: r.tip, len: r.len, off: r.off, shieldH: r.shieldH, edge: r.edge, pair: r.pair, gun: !!r.gun, snipe: !!r.snipe, bolt: r.bolt, clip: r.clip, hands: r.hands, boltK: r.boltK, port: r.port, rocket: !!r.rocket, shell: r.shell, lamps: r.lamps, glove: !!r.glove, polearm: r.polearm, hold: r.hold || 0, head: r.head, sling: !!r.sling, band: r.band, yoyo: !!r.yoyo, cord: r.cord });
     return r.g;
   }
   if (!SWM.grip) {
@@ -1739,6 +1745,7 @@ const FEEL = {
   spear: { hs: [.05, .1], s: .95, n: 6, k: 'poke', sq: 2.6, sh: .09 }, hammer: { hs: [.105, .17], s: 1.6, n: 15, k: 'hit', sq: 5.2, sh: .26 },
   gun: { hs: [.025, .065], s: .6, n: 4, k: 'shot', sq: 1.7, sh: .04 }, snipe: { hs: [.05, .13], s: 1.05, n: 9, k: 'shot', sq: 3, sh: .12 }, rocket: { hs: [.06, .12], s: 1.2, n: 12, k: 'hit', sq: 3.4, sh: .1 },
   staff: { hs: [.035, .11], s: .85, n: 7, k: 'mag', sq: 2.2, sh: .06 }, sling: { hs: [.035, .085], s: .75, n: 6, k: 'shot', sq: 2.1, sh: .05 },
+  yoyo: { hs: [.045, .1], s: .95, n: 8, k: 'hit', sq: 2.6, sh: .08 },
 };
 // 衝撃の形：カメラを向く平たい絵（uv.y：0 まん中＝白 → 1 ふち＝濃い色）。白いペンペンの上でも見えるように、属性の色で太くふちどる
 const FEELG = (() => {
@@ -1947,11 +1954,11 @@ function sfx(name, f, v = 1) {
   Snd.play(name, v, pan);
 }
 // 武器を振る音（js/sfx.js の sw＋種類）。lv：0 ふつう・1 強い技（H）・2 ぐるっと回る技（R）。at：音の出どころ（なければ f）。属性の武器は、炎・氷などの音を重ねる
-const SWN = { sword: 'Sword', great: 'Great', dual: 'Dual', spear: 'Spear', hammer: 'Ham', staff: 'Staff', sling: 'Staff' };
+const SWN = { sword: 'Sword', great: 'Great', dual: 'Dual', spear: 'Spear', hammer: 'Ham', staff: 'Staff', sling: 'Staff', yoyo: 'Yo' };
 function swSnd(f, lv = 0, v = 1, at) { sfx('sw' + (SWN[f.wt] || 'Fist') + ['', 'H', 'R'][lv], at || f, v); elSnd(f, v * (lv ? .9 : .5), at); }
 function elSnd(f, v = 1, at) { if (f.el && f.el !== 'none') sfx('el_' + f.el, at || f, v); }
 // ふつうの技の振る音は、当たる少し前から鳴らす（当たる音と重なってにごらないように。いちばん大きい所が、刃の通る時）。lead：音の始めから山までの秒
-const LEAD = { Sword: .07, Great: .14, Dual: .05, Spear: .08, Ham: .2, Fist: .05, Staff: .07 };
+const LEAD = { Sword: .07, Great: .14, Dual: .05, Spear: .08, Ham: .2, Fist: .05, Staff: .07, Yo: .08 };
 function swTick(f) {
   if (f.state !== 'attack') return; if (f.swA !== f.atkId) { f.swA = f.atkId; f.swI = 0; }
   const M = f.mvD(), H = M.hits; if (!H || M.shot || M.snipe || M.rkt) return; const L = LEAD[SWN[f.wt] || 'Fist'];
@@ -2832,6 +2839,7 @@ class Fighter {
       else if (act === 'bat' && inp.step && this.ground) { this.buf = 0; if (this.useSta(this.mvD('bt').sta)) this.startMove('bt'); else if (this.isPlayer) sfx('deny', this, .5); }   // ハンマー：武器ボタンで打ち返し
       else if (act === 'warp' && inp.step) this.doWarp(tgtDir);   // 杖：武器ボタンでワープ
       else if (act === 'fling' && inp.step && this.ground) this.doFling();   // パチンコ：自分を玉にして飛ぶ
+      else if (act === 'hook' && inp.step) { this.buf = 0; if (!this.useSta(this.mvD('hk').sta)) { if (this.isPlayer) sfx('deny', this, .5); } else { this.startMove('hk'); this.dash = false; } }   // ヨーヨー：ひっかける（空中でも）
       else if (act === 'grab' && inp.step && this.ground) { this.buf = 0; this.held = null; this.startMove('gr'); }   // グローブ：武器ボタンでつかみ投げ
       else if (this.spBuf > 0 && this.gauge >= GAUGE.special && !WT[this.wt].noSk) this.doSpecial(tgt);
       else if (this.sBuf > 0 && !WT[this.wt].noSk) this.doSkill();
@@ -2863,7 +2871,8 @@ class Fighter {
       if (M.slide && t >= M.slide[0] && t < M.slide[1]) { this.vel.copy(this.slideDir).multiplyScalar(M.slide[2] * (1 - (t - M.slide[0]) / (M.slide[1] - M.slide[0])) + 2); if (Math.random() < .7) puff(this.pos, 0xe8d2ad, 1); }
       const fk = this.mvLv === 2 && M.full ? Math.sqrt(M.full) : 1;
       if (M.float && t < M.float && this.vy < -.6) this.vy = -.6;
-      for (const [a, b, v] of M.go || []) if (t >= a && t < b) this.vel.copy(this.fwd()).multiplyScalar(v * fk);
+      for (const [a, b, v] of M.go || []) if (t >= a && t < b) this.vel.copy(this.fwd()).multiplyScalar(v * fk * (M.keep && ARMS.YO.reach(this, M.keep + 1) < M.keep ? .3 : 1));   // keep：円盤の先の相手に近づきすぎない（ヨーヨー）
+      if (this.yh) ARMS.YO.zip(this, dt);   // ヨーヨー：壁に引っかけて飛んでいく
       // land：着地したときに当たる（グローブのジャンプ攻撃。着地しなければ技の終わりに）
       swTick(this);
       while (this.hitI < M.hits.length && t >= M.hits[this.hitI].t && (!M.hits[this.hitI].land || this.ground || t >= M.dur - .05)) this.moveHit(M, M.hits[this.hitI++]);
@@ -3081,7 +3090,7 @@ class Fighter {
     if (h0.snipe) { this.tell(); return; }   // スコープ撃ち：自分で合わせたねらい（aimY・aimP）のまま。ロックの相手へは向けない
     // 銃の弾：ロック中はその相手、していなければ前のせまい角度の中の相手へ向ける
     // スナイパーのダッシュ撃ち（jump）：ロックしていなくても、いちばん近い相手へふり向いて撃ち、その相手から離れる向きへ跳ぶ（どの向きでも）
-    const a = this.inAim ? (this.aimF = this.faceF, this.inAim) : M.jump ? this.autoAim(W.aim, null, Math.PI) : W.ranged && (h0.shot || h0.rkt || h0.orb || h0.mb) ? this.autoAim(W.aim, this.inMv, W.cone) : this.autoAim(h0.r + 1.6, this.inMv);
+    const a = this.inAim ? (this.aimF = this.faceF, this.inAim) : M.jump ? this.autoAim(W.aim, null, Math.PI) : W.ranged && (h0.shot || h0.rkt || h0.orb || h0.mb) ? this.autoAim(W.aim, this.inMv, W.cone) : this.autoAim(h0.hook ? ARMS.YO.HK.len + .6 : h0.yo ? ARMS.YO.SPOT[this.mvLv === 2 ? 1 : 0] + 1 : h0.r + 1.6, this.inMv);
     if (a && a.lengthSq() > 1e-4) this.yaw = Math.atan2(a.x, a.z);
     this.tell();
   }
@@ -3208,6 +3217,8 @@ class Fighter {
     if (h.orb && (ARMS.fireOrb(this) || !h.shot)) return;                              // 杖：練った玉を飛ばす
     if (h.mb) { ARMS.shootMarble(this, h); return; }                      // パチンコ：ビー玉
     if (h.fling) { ARMS.fling(this); return; }                            // パチンコ：自分を飛ばす
+    if (h.hook) { ARMS.YO.hook(this); return; }                           // ヨーヨー：ひっかける
+    if (h.yo) { ARMS.YO.hit(this, M, h); return; }                        // ヨーヨー：円盤のある所に当たる
     if (h.shot) { this.fire(M, h); return; }
     const k = this.mvLv === 2 && M.full ? M.full : 1, just = this.mvLv === 3 ? 1.5 : 1;
     const bonus = this.el === 'none' && this.wt !== 'none' ? 1.1 : 1;   // 「なし」属性は少し強い
@@ -3360,11 +3371,11 @@ class Fighter {
   // cw：相手の「連続で受けた数」に足す量（MOVES の説明）
   // x：当たりの追加（グローブ。hurt の x）
   swing(range, arc, dmg, kb, em, fx, cw, x, thru) {
-    const f = this.fwd(); let n = 0; this.touched = [];   // touched：届いた相手（ガードされても入る）
+    const f = this.fwd(), M0 = this.state === 'attack' ? this.mvD() : null; let n = 0; this.touched = [];   // touched：届いた相手（ガードされても入る）
     for (const o of hitList()) {
       if (o === this || !o.alive || ally(o, this)) continue;
       const d = o.pos.clone().sub(this.pos), dy = dyOf(o, this.pos.y); d.y = 0; const L = d.length();
-      if (L > range + .45 + xr(o) || dy > 1.4) continue;
+      if (L > range + .45 + xr(o) || dy > (M0 && M0.dy || 1.4)) continue;
       if (arc < 360 && L > .3 && (Math.acos(clamp(f.dot(d) / L, -1, 1)) - (o.foe ? Math.atan(xr(o) / L) : 0)) * 180 / Math.PI > arc / 2) continue;   // 大きい敵は体のはしが入れば当たる
       if (thru && thru.has(o)) continue;   // つらぬく技：1羽に1回だけ
       const e = rollElem(this.el, em), rk = ARMS.reach(this, L - xr(o)); this.touched.push(o); if (thru) thru.add(o);
@@ -3524,7 +3535,7 @@ class Fighter {
       this.vel.set(n.vx, 0, n.vz);
     }
     // 技の見た目（斬撃エフェクト）だけ出す。ダメージは攻撃した側の端末が判定する
-    if (this.state === 'attack') { const M = this.mvD(); swTick(this); if (M.bolt) boltFx(this, M); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; if (h.warp) { ARMS.warp(this, false); continue; } if (h.fling) { ARMS.fling(this); continue; } if (h.shot || h.orb || h.mb || h.snipe || h.rkt || h.grab || h.thr) continue; slashFx(this, h.r, h.arc, h.shield ? 'bash' : h.fx || M.anim); if (h.land) slamFx(this, h.r); if (M.quake && this.mvLv === 2) quakeFx(this, M.quake.r); } }   // 銃の弾は 'bul'、ロケットは 'rk' で届く
+    if (this.state === 'attack') { const M = this.mvD(); swTick(this); if (M.bolt) boltFx(this, M); while (this.hitI < M.hits.length && this.st >= M.hits[this.hitI].t) { const h = M.hits[this.hitI++]; if (h.warp) { ARMS.warp(this, false); continue; } if (h.fling) { ARMS.fling(this); continue; } if (h.hook) { ARMS.YO.hook(this); continue; } if (h.yo) { ARMS.YO.hitFx(this, h); continue; } if (h.shot || h.orb || h.mb || h.snipe || h.rkt || h.grab || h.thr) continue; slashFx(this, h.r, h.arc, h.shield ? 'bash' : h.fx || M.anim); if (h.land) slamFx(this, h.r); if (M.quake && this.mvLv === 2) quakeFx(this, M.quake.r); } }   // 銃の弾は 'bul'、ロケットは 'rk' で届く
     // スキル・必殺技は武器から決まるので、届いた武器の番号だけで同じ見た目が出せる
     const K = this.SK;
     if (this.state === 'skill' && K.kind !== 'shot' && K.kind !== 'spread' && K.kind !== 'trap' && K.kind !== 'rpunch' && !ARMS.shoot[K.kind] && !this.didHit && this.st >= K.t) { this.didHit = true; SPK.skillFx(this, K); slashFx(this, K.r, K.arc, 'skill'); }   // 罠は 'trp' で届く
@@ -4299,6 +4310,7 @@ class Fighter {
     const pk = (clock - this.popAt) / SWAP.t;
     if (pk >= 0 && pk < 1.5) for (const w of [this.p.wpn, this.p.off]) if (w && w.userData.s0) w.scale.copy(w.userData.s0).multiplyScalar(popScale(pk));
     r.visible = !this.hidden && !(this.alive && (this.spawnT > 0 || (this.iT > 0 && this.state !== 'dodge' && this.state !== 'special')) && Math.floor(clock * 20) % 2);
+    if (this.yoDt !== undefined) { const d = this.yoDt; this.yoDt = undefined; ARMS.YO.place(this, d); }   // ヨーヨーの円盤と糸（js/yoyo.js）
     // 回避・ステップの無敵の間は、うしろに残像を置いていく（無敵だとわかるように）
     if (r.visible && this.alive && this.state === 'dodge' && this.iT > 0 && clock - (this.ghC || 0) > .045) { this.ghC = clock; ghost(this); }
   }
@@ -5256,6 +5268,7 @@ let timeLeft = 150, hpStr = '', stStr = '', scStr = '';
 const scoreEl = $('#score');
 // 技のボタンのしるし（文字の上に出す。.f は塗る所）。武器ボタンは武器の技で変わる
 const HIC = {
+  hook: '<path d="M3 21L13 11" stroke-width="2.6"/><path d="M13 11c-2.500-5 3-9.500 7-6.500s1.500 9-3.500 8.500" stroke-width="3"/><path class="f" d="M13 16l6.500-4.500.5 7z"/>',
   lock: '<circle cx="12" cy="12" r="7"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/><circle class="f" cx="12" cy="12" r="1"/>',
   jump: '<path class="f" d="M12 2.500l7 7.500h-4v5H9v-5H5z"/><path d="M9 18.500h6M9 22h6"/>',
   dodge: '<path d="M4 5l7 7-7 7M12.500 5l7 7-7 7" stroke-width="3.600"/>',
@@ -5346,7 +5359,7 @@ function updateHud() {
   const act = WT[player.wt].act;
   if (wpnBtn.hidden !== !act) wpnBtn.hidden = !act;
   // 武器ボタンの名前は武器の技で変わる（盾・大剣：ガード、双剣：ステップ、銃：リロード、グローブ：つかむ）。見切りのあと反撃できる間も光らせる
-  const wl = act === 'step' ? 'ステップ' : act === 'reload' ? 'リロード' : act === 'grab' ? 'つかむ' : act === 'sweep' ? 'はらう' : act === 'bat' ? '打ち返す' : act === 'warp' ? 'ワープ' : act === 'fling' ? '飛ぶ' : 'ガード'; if (wpnBtn.firstChild.textContent !== wl) { wpnBtn.firstChild.textContent = wl; wpnBtn.querySelector('svg').innerHTML = HIC[HIC[act] ? act : 'guard']; }
+  const wl = act === 'step' ? 'ステップ' : act === 'reload' ? 'リロード' : act === 'grab' ? 'つかむ' : act === 'sweep' ? 'はらう' : act === 'bat' ? '打ち返す' : act === 'warp' ? 'ワープ' : act === 'fling' ? '飛ぶ' : act === 'hook' ? 'ひっかける' : 'ガード'; if (wpnBtn.firstChild.textContent !== wl) { wpnBtn.firstChild.textContent = wl; wpnBtn.querySelector('svg').innerHTML = HIC[HIC[act] ? act : 'guard']; }
   wpnBtn.classList.toggle('on', player.state === 'guard' || player.mkT > 0 || player.state === 'reload');
   // 銃：上に残りの弾の数。空なら赤く、リロード中はボタンが時計まわりに明るくなる
   const gn = act === 'reload'; wpnBtn.classList.toggle('gun', gn);
@@ -5460,6 +5473,7 @@ const CPUS = [
   { name: 'ペッタン', weapon: 'heavy_hammer', head: 'head_matsuri_hachimaki', body: 'body_matsuri_happi', agg: 1, skill: .5 },
   { name: 'ホシミ', weapon: 'blue_rod', head: 'valkyrie', body: 'robe', agg: .95, skill: .5 },
   { name: 'パチロー', weapon: 'horn_sling', head: 'head_cowboy_hat', body: 'body_cowboy_vest', agg: 1, skill: .5 },
+  { name: 'クルリ', weapon: 'gear_yoyo', head: 'head_propeller_cap', body: 'body_roller_dash', agg: 1.05, skill: .5 },   // ヨーヨー（2027-01-01）
 ];
 GD.reg('cpus', CPUS);
 // CPUを n 羽、重ならないようにランダムに選ぶ（CPUS の番号）
@@ -6018,6 +6032,7 @@ const ICO = (() => {
       snipe: g('<path d="M3 22h42v5H3z" fill="#5b6b7e"/><rect x="16" y="14" width="14" height="6" rx="3" fill="#2b3644"/><path d="M8 27h10l-3 12H8z" fill="#8a5a2b"/>'),
       rocket: g('<path d="M4 18h34v12H4z" fill="#5aa04a"/><path d="M38 16l8 8-8 8z" fill="#e0443c"/><path d="M14 30h8v10h-8z" fill="#8a5a2b"/>'),
       sling: g('<path d="M22 25h4v18h-4z" fill="#8a5a2b"/><path d="M11 5h5c0 10 3 16 8 16s8-6 8-16h5c0 13-5 21-13 21s-13-8-13-21z" fill="#8a5a2b"/><path d="M13 9c3 9 19 9 22 0" fill="none" stroke="#e0443c" stroke-width="2.5"/><circle cx="24" cy="13.5" r="3.2" fill="#cfd6e0"/>'),
+      yoyo: g('<path d="M26 20C30 8 38 4 42 12" fill="none" stroke="#e0443c" stroke-width="2.5"/><circle cx="21" cy="28" r="16" fill="#ffc928"/><circle cx="21" cy="28" r="11" fill="#3a5fa8"/><path d="M14 25l3.5 3 3.5-5 3.5 5 3.5-3v5a7 6 0 0 1-14 0z" fill="#ffc928"/>'),
     },
     head: {
       none: box,
@@ -6085,6 +6100,7 @@ function layWeapon(id) {
   if (u.glove) for (const [o, x, sd] of [[w, -.27, -1], [off, .27, 1]]) put(o, x, 0, 0, 0, 1, o => { o.rotation.order = 'YXZ'; o.rotation.set(0, sd * R, Math.PI - sd * .16); });   // グローブ：拳を上・手の甲を前に
   else if (u.gun || u.snipe || u.rocket) put(w, 0, 0, 0, u.gun ? .12 : u.snipe ? .42 : .22, 1, u.gun ? up(-1) : side);
   else if (u.pair) for (const [o, sd] of [[w, 1], [off, -1]]) put(o, sd * .17, 0, 0, -sd * .62, 1, up(sd));   // 双剣：V の形にひらく
+  else if (u.yoyo) put(w, 0, 0, 0, .1, 1, o => { o.rotation.order = 'YXZ'; o.rotation.set(-R, -R + .5, 0); });   // ヨーヨー：面を ななめ前へ
   else { put(w, 0, 0, 0, -.72, 1, up(1)); if (off) put(off, .5, .02, .06, -.08, 1.2, () => {}); }   // 剣は刃先を右上へ。盾は あいている右下へ
   const c = tightBox(g).getCenter(V3(0, 0, 0)), box = new THREE.Group(); g.position.copy(c).negate(); box.add(g);
   return box;
@@ -6270,6 +6286,7 @@ const HELPW = {   // 武器の種類ごと：[攻撃, ため, 武器ボタン, �
   glove: ['6段。最後は打ち上げ', '踏みこんでガードを崩すストレート', 'つかみ投げ。ガード中の相手にも効く', 'リーチは短い。ロックすると遠くから走りこむ'],
   spear: ['4段。穂先で当てると強い。近い相手は柄で押し返す', '一直線に突進。何羽でもつらぬく', 'はらい。まわりの相手と弾をはじく', '離れて突く武器。近づかれすぎると弱い'],
   sling: ['ビー玉を1発ずつ。3発目は強い玉。近い相手は ゴムではたく', '引くほど速く強い。いっぱいまで引くと つらぬく', '自分を玉にして飛ぶ。壁では はね返る', '玉は壁や床で1回はね返る。はね返った玉は強くて、近くの相手へ向かう'],
+  yoyo: ['まっすぐ投げる → 横なぎ → たたきつけの3段', '頭の上で回して ほうる。その場で回りつづけて、何度も当たる', 'ひっかける。相手を引きよせる。壁や積み木なら、自分が飛んでいく', '少しはなれて戦う。引きよせて、すぐ攻撃がつながる'],
   staff: ['小さい火花（弱い）。近い相手は杖でたたく', '長押しで魔法を練り、はなすと飛ぶ。3段階で大きくなる', 'ワープ。スティックの向きへ瞬間移動（玉は消えない）', '遠くで練って、近づかれたらワープ。ひるむと玉が消える'],
   hammer: ['3段。最後は相手を ぺちゃんこにする', 'ためるほど頭が大きくなり、目の前をたたきつぶす', '打ち返し。弾をねらって振ると、撃った相手へ返る', 'いちばん遅いが いちばん重い。当てれば試合が動く'],
   snipe: ['1発ずつ（弾は5発）。スコープなしは ばらける', 'スコープ。押したまま指をすべらせて ねらい、はなすと撃つ', 'リロード', 'のぞいている間は動けず、相手に赤い線が見える'],
@@ -7150,6 +7167,7 @@ function onEvent(e) {
   else if (e.k === 'sp') { if (f && !f.owned && f.alive) SPK.onNet(f, e); }   // 必殺技の場所と向きが止まった
   else if (e.k === 'orb') { if (f && !f.owned && f.alive && f.wt === 'staff') ARMS.orbNet(f, e, fighters.find(q => q.id === e.o) || null); }   // 杖の玉
   else if (e.k === 'mbl') { if (f && !f.owned && f.alive && f.wt === 'sling') ARMS.marbleNet(f, e); }   // パチンコの玉
+  else if (e.k === 'yo') { if (f && !f.owned && f.alive && f.wt === 'yoyo') ARMS.YO.net(f, e, id => fighters.find(q => q.id === id) || null); }   // ヨーヨー（js/yoyo.js）
   else if (e.k === 'trp') { if (f && !f.owned && f.alive && Array.isArray(e.p) && f.SK.kind === 'trap') { placeTrap(f, V3(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0), f.SK); sfx('trap', f); } }   // 罠を置いた（見た目だけ）
   else if (e.k === 'trx') { if (f && !f.owned) removeTrap(f.id, true); }   // 罠に電気が走った
   else if (e.k === 'bomb') { if (f && !f.owned && e.p && e.v) spawnBomb(V3(+e.p[0], +e.p[1], +e.p[2]), V3(+e.v[0], +e.v[1], +e.v[2]), f); }
@@ -8244,7 +8262,7 @@ function tick(dt) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { updCam: d => updateCamera(d), FL, get cam3() { return camera; }, tick, setPause, spawnRocket, get projs() { return projs; }, get paused() { return paused; }, STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { updCam: d => updateCamera(d), FL, insideSolid, get cam3() { return camera; }, tick, setPause, spawnRocket, get projs() { return projs; }, get paused() { return paused; }, STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); TF.tick(dt); }, TF, SPK, SHOT, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ

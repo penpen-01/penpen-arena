@@ -302,6 +302,7 @@ window.SpecialKit = function (K) {
       keys: (T0, S) => { const e = T0 + S.hit; return { base: { ax: -.2, gb: 0 }, fr: [[.35, { ax: -.9, ay: -.5, az: 1.1, dsq: -.12, lean: .1, cx: .12, lx: -.9, lz: 1.1, fx: .06 }], [1, { ax: -.5, ay: -.6, az: 1.35, dsq: .06, lean: -.1, cx: -.16, hx: -.18, lx: -.5, lz: 1.35 }], [T0 - .5, { ax: -.7, az: 1.5, dsq: .1, lean: -.14, cx: -.2, hx: -.22, lx: -.7, lz: 1.5 }], [T0 + .12, { ax: -2.2, az: .7, lx: -2.2, lz: .7, dsq: .16, lean: -.3, cx: -.26, hx: -.2, hop: .5 }], [e, { ax: -1.7, az: 1.3, lx: -1.7, lz: 1.3, dsq: -.2, lean: 1.45, cx: .06, hx: -.1, hop: .18 }], [e + .08, { dsq: -.34, lean: 1.5, hop: .1 }], [e + .2, { dsq: -.12, lean: 1.46, hop: .14 }], [e + .5, { dsq: -.16, lean: 1.4, hop: .1 }], [e + .85, { lean: 0, hop: 0, dsq: 0, cx: 0, hx: 0, ax: -.2, az: 0, lx: 0, lz: 0 }]] }; },
     },
   };
+  if (window.YoyoSpecial) Object.assign(KIND, window.YoyoSpecial({ ARMS: K.ARMS, TF, hitList, groundAt, xr, topOf, sfx, shake, V3, hit, near, sat, at }));   // ヨーヨー（js/yoyo.js）
   // 段の間をポンと大きくなる値（k 0〜3、v は段ごとの大きさ）
   const grow = (k, v) => { const i = Math.min(2, Math.floor(k)), a = i ? v[i - 1] : 0; return mix(a, v[i], pop(sat((k - i) / .28))); };
   // 光の大剣：刃と、金の王冠のつば・にぎり（+z が先。set(長さ, 幅, 消える 0〜1)）
@@ -394,6 +395,7 @@ window.SpecialKit = function (K) {
     const S = f.SP, q = KIND[S.kind], [s, w, l] = q.mark(S), a = f.spAim, m = .75; if (f.st > S.ch + (S.hit || .2) + (S.n && S.tick ? S.n * S.tick : 0)) return null;
     if (s === 1) { const x = o.pos.x - a.c.x, z = o.pos.z - a.c.z, d = Math.hypot(x, z); return d > w + m ? null : d < .05 ? { x: 1, z: 0 } : { x: x / d, z: z / d }; }
     const [x, z] = local(o, a.p, a.yaw), c = Math.cos(a.yaw), n = Math.sin(a.yaw), sd = x < 0 ? -1 : 1; if (s === 0) { if (Math.abs(x) > w + m || z < -m || z > l + m) return null; return { x: c * sd, z: -n * sd }; }
+    if (s === 3) { const d = Math.hypot(x, z), e = { x: (o.pos.x - a.p.x) / (d || 1), z: (o.pos.z - a.p.z) / (d || 1) }; return d > w + m || d < l - m * .6 ? null : d < l + (w - l) * .36 ? { x: -e.x, z: -e.z } : e; }   // 輪：近ければ内がわへ、遠ければ外へ
     const d = Math.hypot(x, z), g = Math.atan2(Math.abs(x), z); if (d > w + m || g > l + m / Math.max(d, 1)) return null; return { x: c * sd, z: -n * sd };   // 扇：横へ
   }
 

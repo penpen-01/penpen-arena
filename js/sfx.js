@@ -68,6 +68,17 @@ window.SfxKit = T => {
   S.swStaff = (d, t) => { whoosh(d, t, { f: 700, m: 2600, e: 900, q: 1.6, dur: .18, vol: 1 }); osc(d, t + .06, { type: 'triangle', f: 1760, dur: .16, vol: .06 }); return .24; };
   S.swStaffH = (d, t) => { whoosh(d, t, { f: 420, m: 2000, e: 500, q: 1.2, dur: .28, vol: 1.2 }); arp(d, t + .08, [88, 95], .05, { type: 'triangle', dur: .22, vol: .07 }); return .36; };
   S.swStaffR = S.swStaffH;
+  // ヨーヨー（2027-01-01）：風を切る音に、歯車の回る「ルルル」がまじる。yoHook 糸が走る・yoCatch 引っかかる「ガキン」・yoSpin 床をけずる・yoEnd はじき飛ばす・yoBack 手にもどる「パシッ」・yoBig 巨大化
+  const whirr = (d, t, f, f2, dur, vol, n = 26) => { const c = Math.max(3, Math.round(dur * n)); for (let i = 0; i < c; i++) { const u = i / c; osc(d, t + u * dur, { type: 'triangle', f: f * Math.pow(f2 / f, u) * (i % 2 ? 1.06 : 1), dur: dur / c * 1.5, vol: vol * Math.sin(Math.PI * (.12 + .86 * u)), a: .004 }); } };
+  S.swYo = (d, t) => { whoosh(d, t, { f: 800, m: 3800, e: 1400, q: 1.9, dur: .2, vol: 1.1 }); whirr(d, t, 420, 760, .2, .11); return .24; };
+  S.swYoH = (d, t) => { whoosh(d, t, { f: 420, m: 2500, e: 520, q: 1.3, dur: .32, vol: 1.3 }); whirr(d, t, 300, 640, .3, .14); osc(d, t + .05, { f: 120, f2: 62, dur: .26, vol: .3, a: .06 }); return .38; };
+  S.swYoR = (d, t) => { whoosh(d, t, { f: 500, m: 2800, e: 900, q: 1.5, dur: .28, vol: 1.15 }); whoosh(d, t + .2, { f: 700, m: 2900, e: 420, q: 1.5, dur: .32, vol: 1.05 }); whirr(d, t, 340, 720, .46, .12); return .54; };
+  S.yoHook = (d, t) => { whoosh(d, t, { f: 1300, m: 5600, e: 3600, q: 2.6, dur: .26, vol: 1.1, at: .3 }); whirr(d, t, 620, 1500, .26, .12, 60); return .3; };
+  S.yoCatch = (d, t) => { crunch(d, t, { f: 3000, f2: 700, dur: .07, vol: .6, drive: 4 }); metal(d, t, { f: 1250, dur: .32, vol: .2, r: [1, 2.32, 3.9, 5.7] }); thump(d, t, 190, 80, .1, .4); return .36; };
+  S.yoSpin = (d, t) => { crunch(d, t, { f: 2400, f2: 1300, dur: .15, vol: .4, drive: 3, a: .015 }); whirr(d, t, 520, 600, .16, .13, 48); crackle(d, t, 5, .14, 5200, .3); return .2; };
+  S.yoEnd = (d, t) => { thump(d, t, 230, 68, .2, .8); crunch(d, t, { f: 2600, f2: 420, dur: .13, vol: .7, drive: 6 }); metal(d, t + .01, { f: 940, dur: .4, vol: .14 }); whoosh(d, t + .02, { f: 900, m: 3200, e: 600, dur: .26, vol: .6 }); return .44; };
+  S.yoBack = (d, t) => { noise(d, t, { type: 'bandpass', f: 1900, q: 1.2, dur: .05, vol: .7, a: .001 }); osc(d, t, { f: 420, f2: 210, dur: .06, vol: .4, a: .001 }); return .08; };
+  S.yoBig = (d, t) => { room(d, .25); thump(d, t, 120, 34, .6, 1); whirr(d, t, 110, 420, .9, .3, 22); whoosh(d, t, { f: 140, m: 1500, e: 200, q: .8, dur: .9, vol: 1.3 }); return 1.1; };
 
   // ----- 属性：出す時にのせる音（el_） -----
   S.el_fire = (d, t) => { whoosh(d, t, { type: 'lowpass', f: 300, m: 1500, e: 260, q: .8, dur: .42, vol: .8 }); osc(d, t, { type: 'sawtooth', f: 90, f2: 60, dur: .34, vol: .1, a: .08, lp: 420 }); crackle(d, t + .1, 7, .34, 3200, .35); return .5; };
@@ -175,15 +186,15 @@ window.SfxKit = T => {
     pierce: 0.68, dodge: 0.48, step: 0.56, throw: 0.44, rocket: 0.76, boom: 0.59, roll: 0.91, swSword: 0.45, swSwordH: 0.41, swSwordR: 0.52, swGreat: 0.54,
     swGreatH: 0.45, swGreatR: 0.59, swDual: 0.61, swDualH: 0.64, swDualR: 0.67, swSpear: 0.42, swSpearH: 0.38, swSpearR: 0.64, swHam: 1.05, swHamH: 0.66,
     swHamR: 0.86, swFist: 0.63, swFistH: 0.55, swStaff: 0.6, swStaffH: 0.56, el_fire: 0.47, el_ice: 0.88, el_thunder: 0.58, el_wind: 0.41, el_light: 0.97,
-    el_dark: 0.73, hitBlade: 0.86, hitBladeH: 0.75, hitBlunt: 0.86, hitBluntH: 0.67, hitShot: 1.05, hitShotH: 0.87, hitMagic: 1.04, hitMagicH: 0.92,
+    el_dark: 0.73, hitBlade: 0.86, hitBladeH: 0.75, hitBlunt: 0.86, hitBluntH: 0.67, hitShot: 1.05, hitShotH: 0.83, hitMagic: 1.04, hitMagicH: 0.92,
     he_fire: 0.69, he_ice: 1.24, he_thunder: 0.59, he_wind: 0.58, he_light: 1.14, he_dark: 0.65, kama1: 1.39, kama2: 1.07, kama3: 0.96, kamaBreak: 0.96,
     lockon: 1.59, spGo: 1.03, gunL: 0.78, gun_none: 1.1, gunH_none: 0.91, gunC_none: 0.61, gun_light: 1.19, gunH_light: 0.99, gunC_light: 0.61,
     gun_wind: 0.81, gunH_wind: 0.93, gunC_wind: 0.65, rack: 1.16, ballHit: 1.27, ballRoll: 1.71, ready: 0.76, waveGo: 0.65, fangX: 0.95, lanceGo: 0.61,
-    xylo0: 0.6, xylo1: 0.56, xylo2: 0.52, xylo3: 0.51, xylo4: 0.48, xylo5: 0.46, xylo6: 0.44, xylo7: 0.43, xylo8: 0.42, storm: 0.67, jetFist: 0.77, block: 0.7,
+    xylo0: 0.6, xylo1: 0.56, xylo2: 0.52, xylo3: 0.51, xylo4: 0.48, xylo5: 0.46, xylo6: 0.44, xylo7: 0.43, xylo8: 0.42, storm: 0.67, jetFist: 0.77, block: 0.7, swYo: 0.51, swYoH: 0.48, swYoR: 0.56, yoHook: 0.72, yoCatch: 0.74, yoEnd: 0.64, yoBig: 0.9,
   };
   const done = new Map(); for (const k in S) { const f = S[k], g = LV[k] || LV[Object.keys(LV).find(n => S[n] === f)]; if (!g) continue; if (!done.has(f)) done.set(f, (d, t) => { const n = T.ctx().createGain(); n.gain.value = g; n.connect(d); return f(n, t); }); }
   for (const k in S) if (done.has(S[k])) S[k] = done.get(S[k]);   // 同じ音の別の名前も いっしょにそろえる
   // 毎回少し高さを変える音（同じ音が続くと機械っぽいため）。幅はオクターブ。ここにない音（画面・歌うような音）は変えない
-  const VARY = /^(sw[A-Z]|wave|fang|lance|jet|storm|ready|zap|rocket|pierce|swing|spin|punch|hit|he_|el_|guard$|bash|gun|snipe|spread|slam|boom|dash|dodge|step|throw|reload|rack|bolt|ball|block|sling|boing|snap|orb|spark|burn|tip|jump|flat|slip)/;
+  const VARY = /^(sw[A-Z]|wave|fang|lance|jet|storm|ready|zap|rocket|pierce|swing|spin|punch|hit|he_|el_|guard$|bash|gun|snipe|spread|slam|boom|dash|dodge|step|throw|reload|rack|bolt|ball|block|sling|boing|snap|orb|spark|burn|tip|jump|flat|slip|yo[A-Z])/;
   return { SE: S, vary: n => VARY.test(n) ? (/^(sw|hit|gun_|ball|step|orb|spark)/.test(n) ? .2 : .12) : 0 };
 };

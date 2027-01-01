@@ -1,6 +1,6 @@
 // 当てた手ごたえ（game.js の FEEL・hitFx）：武器ごとに、当たった瞬間を試合のカメラで撮って並べるシート。argv：武器の id …（なければ全部の種類）。out/feel-<id>-<n>.png
 // SG=1 おもちゃ箱で撮る。数字の表（止まる秒・のけぞり）も出す
-const fs = require('fs'), { chromium } = require('playwright'), IDS = process.argv.slice(2).length ? process.argv.slice(2) : ['none', 'twin_fang', 'iron_sword', 'iron_spear', 'heavy_blade', 'heavy_hammer', 'iron_knuckle', 'blue_blaster', 'blue_sniper', 'blue_rod', 'horn_sling', 'burning_sword', 'blizzard_blade', 'bolt_fang'];
+const fs = require('fs'), { chromium } = require('playwright'), IDS = process.argv.slice(2).length ? process.argv.slice(2) : ['none', 'twin_fang', 'iron_sword', 'iron_spear', 'heavy_blade', 'heavy_hammer', 'iron_knuckle', 'blue_blaster', 'blue_sniper', 'blue_rod', 'horn_sling', 'gear_yoyo', 'burning_sword', 'blizzard_blade', 'bolt_fang'];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(__dirname + '/.cache/three.min.js', 'utf8') })); await require('./font.js')(p);

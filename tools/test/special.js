@@ -20,18 +20,19 @@ const fs = require('fs'), { chromium } = require('playwright');
         D.fighters.forEach((f, i) => { if (i > 1) f.pos.set(38 + i * 3, 0, 38); }); me.gauge = 3; me.pos.set(0, 0, 14); me.yaw = Math.PI; me.kb.set(0, 0, 0); o.kb.set(0, 0, 0); o.pos.set(0, 0, 14 - dist); o.yaw = 0; D.setLock(o); for (const f of D.fighters) f.sync(); this.step(12);
       },
       step(n, inp, each) { for (let i = 0; i < n; i++) { D.step(1, i ? {} : inp || {}); o.update(1 / 60, nil); D.fx(1 / 60); if (each) each(); } },
+      count() { return D.scene.children.filter(c => c.visible || !D.TF.ribs.some(r => r.m === c)).length; },   // 使い回すために取ってある見えない帯（TF.ribs）は数えない
       to(t) { let g = 0; while (me.state === 'special' && me.st < t && g++ < 900) this.step(1); },
       hurt(dmg, k) { D.applyHit(me, dmg, o, new THREE.Vector3(0, 0, k), null); }
     };
   });
   for (const id of ids) {
     const r = await p.evaluate(id => {
-      const D = __dbg, me = D.player, o = D.fighters[1], S = __s, out = {}; S.reset(id, 4); const SP = me.SP; out.name = SP.name; out.kind = SP.kind; const n0 = (S.step(200), D.scene.children.length), d1 = Math.min(4, SP.use[0] - .3); S.reset(id, d1);
+      const D = __dbg, me = D.player, o = D.fighters[1], S = __s, out = {}; S.reset(id, 4); const SP = me.SP; out.name = SP.name; out.kind = SP.kind; const n0 = (S.step(200), S.count()), d1 = Math.min(4, SP.use[0] - .3); S.reset(id, d1);
       // 1 ふつうに当てる
       const p0 = me.pos.clone(); let mv = 0; S.step(1, { special: true }); out.st = me.state; out.g = +me.gauge.toFixed(2); let hits = 0, h = 100, tm = 0, mx = 0; const T0 = D.clock;
-      let lit = 0, aim = null, down = 0; while (me.state === 'special' && D.clock - T0 < 9) { S.step(1); mv = Math.max(mv, Math.hypot(me.pos.x - p0.x, me.pos.z - p0.z)); if (o.hp < h) { hits++; h = o.hp; if (!tm) tm = me.st; } if (D.SPK.charging(me) && me.spA) lit = Math.max(lit, me.spA.lv); if (o.state === 'stun') down = Math.max(down, o.stunDur); mx = Math.max(mx, D.scene.children.length); }
+      let lit = 0, aim = null, down = 0; while (me.state === 'special' && D.clock - T0 < 9) { S.step(1); mv = Math.max(mv, Math.hypot(me.pos.x - p0.x, me.pos.z - p0.z)); if (o.hp < h) { hits++; h = o.hp; if (!tm) tm = me.st; } if (D.SPK.charging(me) && me.spA) lit = Math.max(lit, me.spA.lv); if (o.state === 'stun') down = Math.max(down, o.stunDur); mx = Math.max(mx, S.count()); }
       out.mv = +mv.toFixed(2); out.dmg = +(100 - o.hp).toFixed(1); out.hits = hits; out.t = +tm.toFixed(2); out.lv = lit; out.dur = +(D.clock - T0).toFixed(2); out.down = down; out.end = me.state; out.add = mx - n0;
-      S.step(240); out.left = [D.TF.live.length, D.SPK.live, D.scene.children.length - n0];
+      S.step(240); out.left = [D.TF.live.length, D.SPK.live, S.count() - n0];
       // 2 届く端の近く（use は CPU が使う距離）
       S.reset(id, SP.use[0]); S.step(1, { special: true }); while (me.state === 'special') S.step(1); out.far = +(100 - o.hp).toFixed(1);
       // 3 印が出たあとに外へ出ると当たらない・向きは変わらない

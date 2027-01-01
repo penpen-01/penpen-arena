@@ -1056,6 +1056,10 @@ window.WeaponKit = function (L) {
     horn_sling: {
       sling: { kit: 'horn', frame: M.gold, panel: M.navy, arm: M.dark, gem: M.sapphire, grip: M.leather, shaft: M.scopeN },
     },
+    // ギアヨーヨー：紺のほうろうの円盤2枚に、はがねの歯先の金の歯車。面に大きな金のペンペンマーク。赤い糸と金の指輪（2027-01-01。js/yoyo.js）
+    gear_yoyo: {
+      yoyo: { kit: 'gear', frame: M.gold, panel: M.navy, steel: M.steel, arm: M.dark, gem: M.sapphire, cord: { c: 0xe23a35, sh: 0xa8688e, gl: .6 } },
+    },
     // ===== 新しい4種の属性の1本（2027-01-01。形は js/weapons4.js） =====
     // フレイムランス：黒鉄のかがり火のかごから、波打つ炎の刃が立ちのぼる。赤い吹き流し・溶岩をはめこんだマーク
     flame_spear: {
@@ -1078,7 +1082,7 @@ window.WeaponKit = function (L) {
 
   const cache = {}, PC = {}, OLD = { sword, great, dual, gun, snipe, rocket, glove, shield };
   // 1本ぶんの形：レシピに kit があれば作り直した形（js/weapons2.js）、なければ上のひな形
-  const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'spear', 'hammer', 'staff', 'sling', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
+  const mkW = R => { const mk = k => (R[k].kit ? K2[k][R[k].kit] : OLD[k])(R[k]); return { sw: mk(['great', 'dual', 'gun', 'snipe', 'rocket', 'glove', 'spear', 'hammer', 'staff', 'sling', 'yoyo', 'sword'].find(k => R[k])), sh: R.shield ? mk('shield') : null }; };
   return {
     K2, meshes,   // 見本のシート用
     has: id => !!RECIPES[id],
@@ -1117,6 +1121,11 @@ window.WeaponKit = function (L) {
         // パチンコ：ゴムと玉受けは、持っている1つごとに形を持つ（引いた長さで毎コマ変わる。band.set）
         const band = K2.slingBand(R.sling), m = new T.Mesh(band.geo, c.sw.parts[0].mat), o = new T.Mesh(band.geo, outlineM); o.userData.ol = true; g.add(m, o); band.mesh = m;
         return { g, off: null, tip, len: c.sw.len, shieldH: 0, edge: 0, pair: false, hands: c.sw.hands.map(h => h.slice()), sling: true, band, hold: 0 };
+      }
+      if (c.sw.yoyo) {
+        // ヨーヨー：糸と指輪は、持っている1つごとに形を持つ（手と円盤をつなぐ。毎コマ js/yoyo.js の place が決める）
+        const q = K2.yoCord(R.yoyo), m = new T.Mesh(q.geo, c.sw.parts[0].mat), o = new T.Mesh(q.geo, outlineM), h = new T.Group(); o.userData.ol = true; h.add(m, o); g.add(h); q.g = h;
+        return { g, off: null, tip, len: c.sw.len, shieldH: 0, edge: 0, pair: false, hands: c.sw.hands.map(h => h.slice()), yoyo: true, cord: q, hold: 0 };
       }
       const head = c.sw.head ? meshes(c.sw.head) : null; if (head) { head.position.z = c.sw.hz; g.add(head); }   // ハンマーの頭：柄と別に大きくできる
       const off = c.sh ? meshes(c.sh.parts) : c.sw.pair ? meshes(c.sw.parts) : null;   // 双剣は左手にも同じ形
