@@ -62,11 +62,13 @@ const fs = require('fs'), { chromium } = require('playwright');
       // 打ち返し：合わせると撃った相手へ返る。早すぎると当たる
       const shoot = at => { S.reset(w, 7); o.setWeapon('blue_blaster', true); o.yaw = 0; o.hp = 100; S.step(2); D.spawnBullet(o, 'n', o.pos.clone().add(new THREE.Vector3(0, .85, .9)), new THREE.Vector3(0, 0, 1), { dmg: 5, kb: 1 }, null); let n = 0; for (let i = 0; i < 90; i++) { const pr = D.projs[0]; if (pr && !n && pr.owner === o && pr.g.position.distanceTo(me.pos) < at) { n = 1; me.startMove('bt'); } S.step(1); } const r = [+(100 - me.hp).toFixed(1), +(100 - o.hp).toFixed(1)]; o.setWeapon('none', true); return r; };
       R.bat = shoot(4.4); R.no = shoot(-1);
+      // ロケットも打ち返せる（2026-12-31：ロケットには弾の威力がなく、ここで止まっていた）
+      { S.reset(w, 9); o.hp = 100; me.hp = 100; o.yaw = 0; D.spawnRocket(o, o.pos.clone().add(new THREE.Vector3(0, .85, 1.2)), new THREE.Vector3(0, 0, 1)); let n = 0; for (let i = 0; i < 120; i++) { const pr = D.projs[0]; if (pr && !n && pr.owner === o && pr.g.position.distanceTo(me.pos) < 5) { n = 1; me.startMove('bt'); } S.step(1); } R.rk = [+(100 - me.hp).toFixed(1), +(100 - o.hp).toFixed(1), D.projs.length]; }
       // 積み木打ち：3つ出て、打つと飛ぶ。相手に当たる。途中でひるむと くずれる
       S.reset(w, 3); me.gauge = 1; S.step(1, { skill: true }); let mx = 0, h = 100, hits = 0; S.step(110, {}, () => { mx = Math.max(mx, D.projs.length); if (o.hp < h - .05) { hits++; h = o.hp; } }); R.blk = [mx, hits, +(100 - o.hp).toFixed(1), D.projs.length, me.state];
       S.reset(w, 8); me.gauge = 1; S.step(1, { skill: true }); S.step(18); D.applyHit(me, 3, o, new THREE.Vector3(0, 0, 3), null); S.step(6); R.brk = D.projs.length; return R; }, w);
     console.log(JSON.stringify(q)); ok(q.flat[0] > .5 && q.flat[1] < .55, 'ぺちゃんこになる'); ok(q.slow < q.fast * .6 && q.back[0] === 0 && q.back[1] > .85, `その間は動きが遅い・もとにもどる（${q.slow} → ${q.fast}）`); ok(/a1 a2 a3/.test(q.combo), '3段つながる'); ok(q.head[0] < q.head[1] && q.head[1] < q.head[2] && q.head2 < 1.1, 'ためるほど頭が大きくなって、もどる ' + q.head);
-    ok(q.no[0] > 0 && q.no[1] === 0 && q.bat[0] === 0 && q.bat[1] > q.no[0] * 1.2, `弾を打ち返す（なし ${q.no}・あり ${q.bat}）`); ok(q.blk[0] === 3 && q.blk[1] >= 1 && q.blk[3] === 0 && q.blk[4] === 'idle', '積み木が3つ飛んで当たる・のこらない'); ok(q.brk === 0, 'ひるむと積み木は くずれる');
+    ok(q.no[0] > 0 && q.no[1] === 0 && q.bat[0] === 0 && q.bat[1] > q.no[0] * 1.2, `弾を打ち返す（なし ${q.no}・あり ${q.bat}）`); ok(q.rk[0] === 0 && q.rk[1] > 20 && q.rk[2] === 0, `ロケットも打ち返す（自分 ${q.rk[0]}・相手 ${q.rk[1]}）`); ok(q.blk[0] === 3 && q.blk[1] >= 1 && q.blk[3] === 0 && q.blk[4] === 'idle', '積み木が3つ飛んで当たる・のこらない'); ok(q.brk === 0, 'ひるむと積み木は くずれる');
   }
   if (want.includes('staff')) {
     const w = 'blue_rod', r = await ev(w => { const M = __dbg.MOVES.staff, o = { grip: {}, m: {} }; for (const k of Object.keys(M)) o.grip[k] = S.grip(w, k); o.grip.sp = S.grip(w, '', { special: true }); o.grip.sk = S.grip(w, '', { skill: true });

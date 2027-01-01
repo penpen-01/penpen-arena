@@ -33,7 +33,7 @@ const fs = require('fs'), { chromium } = require('playwright'), mode = process.a
     await p.evaluate(() => { const F = __dbg.fighters; for (const i of [1, 2, 3]) { Object.assign(F[i], { iT: 0, spawnT: 0, state: 'idle', hits: [] }); F[i].hurt(500, F[0]); } }); await p.waitForFunction(() => __dbg.cer && __dbg.cer.set, null, { timeout: 60000 }); await wait(1.4); await shot('cer');
   }
   if (mode === 'pick') {   // 選ぶ画面
-    const shot = n => p.screenshot({ path: `${__dirname}/out/stgpick-${n}.png` }); await p.click('#t-tap'); await p.waitForTimeout(500); await p.click('#h-vs'); await p.waitForTimeout(400); await shot('cpu'); await p.click('.stgb'); await p.waitForTimeout(300); await shot('open'); await p.click('[data-sg="1"]'); await p.waitForTimeout(300); await shot('toy');
+    const shot = n => p.screenshot({ path: `${__dirname}/out/stgpick-${n}.png` }); await p.click('#t-tap'); await p.waitForTimeout(500); await p.click('#h-vs'); await p.waitForTimeout(400); await shot('cpu'); await p.click('#cpusel'); await p.waitForTimeout(300); await shot('cpus'); await p.click('#cpusel'); await p.click('.stgb'); await p.waitForTimeout(300); await shot('open'); await p.click('[data-sg="1"]'); await p.waitForTimeout(300); await shot('toy');
     await p.click('#t-prac'); await p.waitForTimeout(300); await p.click('.stgb'); await p.waitForTimeout(300); await shot('prac'); await p.click('#t-fri'); await p.waitForTimeout(300); await p.click('#mk'); await p.waitForSelector('#go'); await p.waitForTimeout(500); await p.click('.rmf .stgb'); await p.waitForTimeout(400); await shot('room');
   }
   if (mode === 'test' || mode === 'flick') {

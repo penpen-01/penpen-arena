@@ -27,7 +27,7 @@ const SP = __dirname + '/out';
   ok(await p.$$eval('.seat', a => a.map(e => e.querySelector('em').textContent).join()) === 'みかた,てき1,てき2', 'チーム戦の席：みかた・てき1・てき2');
   await p.tap('[data-k="seat:0"]'); await p.waitForTimeout(150);
   ok(await p.$$eval('.clv button', a => a.map(e => e.firstChild.textContent).join()) === '弱い,普通,強い,最強', '席ごとの強さ：4段階'); await p.tap('[data-k="lv:0:3"]'); await p.waitForTimeout(80); ok(await p.$eval('.seat .lv', e => e.textContent) === '最強' && await p.$$eval('.cpusel .lv', a => a.map(e => e.textContent).join()) === '最強,普通,普通', '席1を最強に → 席と帯に出る');
-  ok(await p.$$eval('.cpick button', a => a.length) === 10, '席を押すと候補が10（ランダム＋9羽）');
+  ok(await p.$$eval('.cpick button', a => a.length) === 14, '席を押すと候補が14（おまかせ＋13羽）');
   await shot('card');
   await p.tap('[data-k="pick:0:3"]'); await p.waitForTimeout(150);
   ok(JSON.stringify(await ev(() => __dbg.save.cpu)) === '{"stg":0,"rule":"team","seats":[3,-1,-1],"lv":[3,1,1]}', '選んだルールと席を保存');

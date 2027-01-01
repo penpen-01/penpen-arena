@@ -411,8 +411,10 @@ window.ArmsKit = function (C) {
     if (f.spOut !== pr || !f.alive || f.wt !== 'spear' || !w) { if (w && f.spOut === pr) w.visible = true; return end(false); }
     if (pr.ph === 0) {
       const a = tipOf(g); if (pr.t > K.out * .62) pr.vel.y -= 46 * dt; g.position.addScaledVector(pr.vel, dt); const h = hypot(pr.vel.x, pr.vel.z); pr.roll += dt * 22; g.rotation.set(-Math.atan2(pr.vel.y, h), Math.atan2(pr.vel.x, pr.vel.z), pr.roll);
-      const b = tipOf(g); lanceHit(pr, a, b, K.dmg, K.kb, K.r); if (!f.hidden && Math.random() < .8) TF.PT.put(1, b.clone().addScaledVector(pr.vel, -.05), pick(TF.hex(el(f))), V3(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)), .3, .1, 0);
-      if (insideSolid(b) || b.y < groundAt(b.x, b.z, b.y + .5) + .03 || pr.t > K.out + .5) { pr.ph = 1; pr.t = 0; pr.rx = g.rotation.x; pr.ry = g.rotation.y; sfx('bash', { pos: b }, .7); if (!f.hidden) { TF.burst(b, .5, el(f), 7, { up: 3 }); TF.dust(b, 6, .2, 2.2); } }
+      const b = tipOf(g);
+      let hitW = false; for (let i = 1, n = Math.ceil(b.distanceTo(a) / .25); i <= n && !hitW; i++) { const q = a.clone().lerp(b, i / n); if (insideSolid(q)) { hitW = true; g.position.add(q).sub(b); b.copy(q); } }   // 1コマで動いた間の壁も見る（遅いスマホで、うすい壁をすりぬけないように）
+      lanceHit(pr, a, b, K.dmg, K.kb, K.r); if (!f.hidden && Math.random() < .8) TF.PT.put(1, b.clone().addScaledVector(pr.vel, -.05), pick(TF.hex(el(f))), V3(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)), .3, .1, 0);
+      if (hitW || b.y < groundAt(b.x, b.z, b.y + .5) + .03 || pr.t > K.out + .5) { pr.ph = 1; pr.t = 0; pr.rx = g.rotation.x; pr.ry = g.rotation.y; sfx('bash', { pos: b }, .7); if (!f.hidden) { TF.burst(b, .5, el(f), 7, { up: 3 }); TF.dust(b, 6, .2, 2.2); } }
       return false;
     }
     if (pr.ph === 1) { const k = pr.t / K.stay; g.rotation.x = pr.rx + sin(pr.t * 70) * .07 * (1 - k); if (pr.t < K.stay) return false; pr.ph = 2; pr.t = 0; pr.set.clear(); sfx('swSpearH', { pos: g.position }, .8); return false; }
@@ -524,7 +526,7 @@ window.ArmsKit = function (C) {
     if (pr.owned) for (const o of hitList()) { if (o === f || !o.alive || ally(o, f) || pr.set.has(o)) continue; const dx = o.pos.x - p.x, dz = o.pos.z - p.z, L = max(0, hypot(dx, dz) - xr(o) - .4); if (L > O.boom || p.y < o.pos.y - 1.6 || p.y > topOf(o) + 1.6) continue; pr.set.add(o); hitOrb(pr, o, pr.dmg * (1 + (O.edge - 1) * L / O.boom), V3(dx, 0, dz)); }
     return true;
   }
-  function hitOrb(pr, o, dmg, kv) { const f = pr.owner, e = pr.lv === 3 ? rollElem(pr.el, 'roll') : null; if (kv.lengthSq() < 1e-4) kv.copy(pr.vel).setY(0); if (kv.lengthSq() < 1e-4) kv.set(0, 0, 1); const d = dmg * (pr.el === 'none' ? 1.1 : 1); if (applyHit(o, d, f, kv.setLength(e === 'blast' ? max(12, pr.kb) : pr.kb), e, pr.cw, false, null, pr.pk)) { f.addG(GAUGE.hit); if (e === 'drain') f.heal(d * .5); } }
+  function hitOrb(pr, o, dmg, kv) { const f = pr.owner, e = pr.lv === 3 ? rollElem(pr.el, 'roll') : null; if (kv.lengthSq() < 1e-4) kv.copy(pr.vel).setY(0); if (kv.lengthSq() < 1e-4) kv.set(0, 0, 1); const d = dmg * (pr.el === 'none' ? 1.1 : 1); if (applyHit(o, d, f, kv.setLength(e === 'blast' ? max(12, pr.kb) : pr.kb), e, pr.cw, false, PJ, pr.pk)) { f.addG(GAUGE.hit); if (e === 'drain') f.heal(d * .5); } }
   function orbFly(pr, dt) {
     const g = pr.g, O = ORB[pr.lv], a = g.position.clone(), T = pr.T; pr.t += dt; pr.life -= dt; if (pr.dfl) { orbLook(g, pr.lv, O.s, dt); g.position.addScaledVector(pr.vel, dt); return pr.life <= 0 ? orbEnd(Object.assign(pr, { owned: false })) : false; }
     // 相手へ曲がる（段2・3）。通りすぎたら もう追わない
@@ -552,7 +554,7 @@ window.ArmsKit = function (C) {
   }
   // ワープ：スティックの向き（なければ相手と反対・うしろ）へ。壁はぬけない（少しずつ動かして、壁ぞいにすべる）。高い所の外へは落ちてもよい
   function warp(f, own) {
-    warpFx(f.pos, el(f), f, 0); if (!own) return; const m = f.inMv, d = m && hypot(m.x, m.z) > .1 ? V3(m.x, 0, m.z).normalize() : f.wpD ? f.wpD.clone() : f.fwd().negate(), p = f.pos, y = p.y; for (let i = 0; i < WARP.n; i++) { p.addScaledVector(d, WARP.d / WARP.n); C.pushOut(p, .5, p.y); const g = groundAt(p.x, p.z, p.y + .45); if (g > p.y && g - p.y < .5) p.y = g; }
+    warpFx(f.pos, el(f), f, 0); if (!own) return; const m = f.inMv, d = m && hypot(m.x, m.z) > .1 ? V3(m.x, 0, m.z).normalize() : f.wpD ? f.wpD.clone() : f.fwd().negate(), p = f.pos, y = p.y; for (let i = 0; i < WARP.n; i++) { p.addScaledVector(d, WARP.d / WARP.n); C.pushOut(p, .5, p.y); const A = C.fence(); if (A) { p.x = clamp(p.x, .5 - A, A - .5); p.z = clamp(p.z, .5 - A, A - .5); } const g = groundAt(p.x, p.z, p.y + .45); if (g > p.y && g - p.y < .5) p.y = g; }
     if (p.y < y - .01) p.y = y; f.vy = max(0, f.vy); warpFx(p, el(f), f, 1);
   }
   function warpFx(p0, e, f, end) { const p = p0.clone(); sfx(end ? 'warpIn' : 'warp', { pos: p }); if (f.hidden) return; TF.pillar(p, .55, 2.6, e, .3, { down: !end }); TF.shards(p.clone().setY(p.y + .9), 9, TF.hex(e).concat(0xffd84f), { v: 5, up: 1, s: .13, r: .4 }); const h = TF.mesh(TF.geo('emblem', TF.emblem), TF.mat(7, e, { O: 1 }), 1); h.position.set(p.x, groundAt(p.x, p.z, p.y + .4) + .05, p.z); TF.act(h, .4, (q, k) => { h.scale.setScalar(.95 * (end ? 1.2 - .5 * k : .6 + .6 * k)); h.rotation.y = q.t * 6; h.material.uniforms.uO.value = 1 - k * k; }); }
@@ -611,7 +613,7 @@ window.ArmsKit = function (C) {
       const sx = p.x - a.x, sz = p.z - a.z, sl = sx * sx + sz * sz;
       for (const o of hitList()) {
         if (o === pr.owner || !o.alive || ally(o, pr.owner) || pr.set.has(o)) continue; const u = sl > 1e-8 ? clamp(((o.pos.x - a.x) * sx + (o.pos.z - a.z) * sz) / sl, 0, 1) : 1, y = a.y + (p.y - a.y) * u; if (hypot(o.pos.x - a.x - sx * u, o.pos.z - a.z - sz * u) > pr.r + xr(o) || y < o.pos.y - .25 || y > topOf(o) + .2) continue;
-        pr.set.add(o); if (pr.owned) { const f = pr.owner, d = pr.dmg * (pr.bd ? BNK.dmg : 1) * (pr.el === 'none' ? 1.1 : 1), kv = pr.vel.clone().setY(0); if (kv.lengthSq() < 1) kv.set(o.pos.x - f.pos.x, 0, o.pos.z - f.pos.z); if (kv.lengthSq() < 1e-4) kv.set(0, 0, 1); if (applyHit(o, d, f, kv.setLength(pr.kb), null, pr.cw, pr.cw < .6, null, pr.pk)) { f.addG(GAUGE.hit * (pr.cw < .6 ? .6 : 1)); if (pr.bd && !f.hidden) dmgText(o, 'はね玉！', '#9fe0ff'); } }
+        pr.set.add(o); if (pr.owned) { const f = pr.owner, d = pr.dmg * (pr.bd ? BNK.dmg : 1) * (pr.el === 'none' ? 1.1 : 1), kv = pr.vel.clone().setY(0); if (kv.lengthSq() < 1) kv.set(o.pos.x - f.pos.x, 0, o.pos.z - f.pos.z); if (kv.lengthSq() < 1e-4) kv.set(0, 0, 1); if (applyHit(o, d, f, kv.setLength(pr.kb), null, pr.cw, pr.cw < .6, PJ, pr.pk)) { f.addG(GAUGE.hit * (pr.cw < .6 ? .6 : 1)); if (pr.bd && !f.hidden) dmgText(o, 'はね玉！', '#9fe0ff'); } }
         if (!pr.full) { p.lerpVectors(a, p.clone(), u); return marbleEnd(pr, true); } TF.burst(p.clone(), .7, 'gold', 7, { v: 6 }); sfx('ballHit', { pos: p });
       }
       // 壁（玉のまん中より高い物）→ 床の順に見る。試合の柵は、柵より高い所でも はね返る（外へ出ていかないように）
@@ -624,7 +626,7 @@ window.ArmsKit = function (C) {
   }
   // ----- 自分を飛ばす（武器ボタン） -----
   const FLG = { vy: 9.4, keep: .9 };
-  function fling(f) { f.vy = FLG.vy; f.ground = false; f.flB = 0; sfx('slingC', f); sfx('jump', f, .7); if (!f.hidden) { TF.shock(f.pos, 1.7, el(f), { h: .5 }); TF.dust(f.pos, 10, .5, 3); } if (f.isPlayer) shake(.12); }
+  function fling(f) { if (f.owned) { f.vy = FLG.vy; f.ground = false; } f.flB = 0; sfx('slingC', f); sfx('jump', f, .7); if (!f.hidden) { TF.shock(f.pos, 1.7, el(f), { h: .5 }); TF.dust(f.pos, 10, .5, 3); } if (f.isPlayer) shake(.12); }
   // 飛んでいる間に壁へぶつかったら、向きを変えて はね返る（update の壁の当たりのあと。n は壁の向き）
   function flingWall(f, nx, nz) { const w = f.fwd(), d = w.x * nx + w.z * nz; if (d > -.25 || clock() - (f.flW || 0) < .12) return; f.flW = clock(); f.yaw = Math.atan2(w.x - 2 * d * nx, w.z - 2 * d * nz); f.vy = max(f.vy, 5); f.thru && f.thru.set && f.thru.set.clear && f.thru.set.clear(); sfx('boing', f); if (!f.hidden) { const p = f.pos.clone().add(V3(-nx * .5, .8, -nz * .5)); TF.burst(p, .8, el(f), 8, { v: 6 }); } }
   function flingFx(f) { if (f.hidden || f.st < .2 || f.st > .95) return; const w = f.fwd(), sd = V3(w.z, 0, -w.x), q = f.pos.clone().add(V3(0, .75, 0)).addScaledVector(w, -.45); for (const k of [-1, 1]) { const c = q.clone().addScaledVector(sd, k * .34); TF.ribAdd('flg' + k + f.slot, k < 0 ? 'gold' : el(f), c.clone().setY(c.y + .13), c.clone().setY(c.y - .13), .22); } }
@@ -658,12 +660,15 @@ window.ArmsKit = function (C) {
   // ===== 打ち返し（ハンマーの武器ボタン） =====
   // bat の間、前から来た弾・ロケット・飛ぶ斬撃・爆弾を打ち返す。持ち主が打った人に替わり、撃った人へまっすぐ飛ぶ（速さ1.35倍・威力1.5倍）
   const BAT = { r: 2.5, cos: -.1, spd: 1.35, dmg: 1.5 };
+  // 通信対戦：当たりは撃った人の端末が決めるので、はじいたことが伝わる前に「当たった」が届く。だれの弾を いつ はじいたかをおぼえて、すぐあとに届いたその人の弾の当たりは受けない（1発につき1回）
+  const PJ = { pj: 1 }, LATE = .45, back = (f, T) => { if (f.owned) (f.rfl = (f.rfl || []).filter(q => clock() - q[1] < LATE)).push([T, clock()]); };
+  function reflected(f, by) { const i = (f.rfl || []).findIndex(q => q[0] === by && clock() - q[1] < LATE); if (i < 0) return false; f.rfl.splice(i, 1); return true; }
   function bat(f) {
     const front = p => { const dx = p.x - f.pos.x, dz = p.z - f.pos.z, L = hypot(dx, dz); return L < BAT.r && Math.abs(p.y - f.pos.y - .8) < 1.8 && (L < .7 || (dx * sin(f.yaw) + dz * cos(f.yaw)) / L > BAT.cos); };
     const ok = (p, T) => { f.batN = f.atkId; sfx('counter', f); sfx('bash', f); if (!f.hidden) { TF.burst(p.clone(), 1, el(f), 14, { v: 9 }); TF.shock(p.clone().setY(f.pos.y), 1.6, el(f), { h: .4 }); dmgText(f, '打ち返し！', '#ffd54a'); } if (f.owned) { f.addG(GAUGE.block); f.hs = max(f.hs || 0, .07); } if (f.isPlayer) shake(.16); };
     for (const pr of projs) {
-      if (pr.own && !pr.bat || pr.fist || pr.dfl || pr.owner === f || ally(pr.owner, f) || pr.batF === f || !front(pr.g.position)) continue; const p = pr.g.position, T = pr.owner; pr.batF = f; ok(p);
-      const q = T && T.alive ? V3(T.pos.x, midOf(T, .85), T.pos.z).sub(p) : f.fwd(), v = pr.vel.length() * BAT.spd; if (q.lengthSq() < .1) q.copy(f.fwd()); pr.vel.copy(q.setLength(v)); pr.owner = f; pr.owned = f.owned; pr.pk = powTag(f); pr.dmg = (pr.dmg || C.SHOT[pr.k].dmg) * BAT.dmg; pr.kb = max(pr.kb || 3, 5); pr.nf = 0; pr.cw = 1; if (pr.hitSet) pr.hitSet.length = 0; pr.grp = null; pr.life = max(pr.life, 1.4); if (pr.aiSeen) pr.aiSeen.length = 0;
+      if (pr.own && !pr.bat || pr.fist || pr.dfl || pr.owner === f || ally(pr.owner, f) || pr.batF === f || !front(pr.g.position)) continue; const p = pr.g.position, T = pr.owner; pr.batF = f; ok(p); back(f, T);
+      const q = T && T.alive ? V3(T.pos.x, midOf(T, .85), T.pos.z).sub(p) : f.fwd(), v = pr.vel.length() * BAT.spd; if (q.lengthSq() < .1) q.copy(f.fwd()); pr.vel.copy(q.setLength(v)); pr.owner = f; pr.owned = f.owned; pr.pk = powTag(f); if (pr.rk) pr.bm = BAT.dmg; else pr.dmg = (pr.dmg || C.SHOT[pr.k].dmg) * BAT.dmg; pr.kb = max(pr.kb || 3, 5); pr.nf = 0; pr.cw = 1; if (pr.hitSet) pr.hitSet.length = 0; pr.grp = null; pr.life = max(pr.life, 1.4); if (pr.aiSeen) pr.aiSeen.length = 0;
       if (pr.set) pr.set.clear(); if (pr.bat) { pr.T = T; pr.t = 0; } else if (pr.wv) { pr.yaw = Math.atan2(q.x, q.z); pr.g.rotation.y = pr.yaw; } else pr.g.quaternion.setFromUnitVectors(V3(0, 0, 1), q.clone().normalize());
     }
     for (const b of C.bombs) { if (b.batF === f || !b.vel || !front(b.g.position) || (b.owner && b.owner !== f && ally(b.owner, f))) continue; b.batF = f; ok(b.g.position); const d = f.fwd(); b.vel.set(d.x * 15, 5, d.z * 15); b.landed = false; b.fuse = .75; b.owner = f; b.owned = f.owned; b.pk = powTag(f, true); }
@@ -678,8 +683,8 @@ window.ArmsKit = function (C) {
     for (const f of fighters) {
       if (!f.alive || f.state !== 'attack') continue; const M = f.mvD(), R = M.par; if (M.bat && f.st >= M.bat[0] && f.st <= M.bat[1]) bat(f); if (!R || f.st < R[0] || f.st > R[1]) continue;
       for (const pr of projs) {
-        if (pr.own || pr.fist || pr.dfl || pr.owner === f || ally(pr.owner, f)) continue; const p = pr.g.position, dx = p.x - f.pos.x, dz = p.z - f.pos.z, L = hypot(dx, dz); if (L > SPR.par || Math.abs(p.y - f.pos.y - .8) > 1.7) continue;
-        const v = pr.vel.length(), a = Math.atan2(dx, dz) + rnd(-.5, .5); pr.vel.set(sin(a) * v * .55, v * .5, cos(a) * v * .55); pr.dfl = true; pr.owned = false; pr.life = min(pr.life, .4); if (!f.hidden) { TF.burst(p.clone(), .55, 'none', 9, { v: 7 }); } sfx('tip', f); sfx('bash', f, .5); if (f.owned) f.addG(GAUGE.block);
+        if (pr.own && !pr.bat || pr.fist || pr.dfl || pr.owner === f || ally(pr.owner, f)) continue; const p = pr.g.position, dx = p.x - f.pos.x, dz = p.z - f.pos.z, L = hypot(dx, dz); if (L > SPR.par || Math.abs(p.y - f.pos.y - .8) > 1.7) continue;
+        const v = pr.vel.length(), a = Math.atan2(dx, dz) + rnd(-.5, .5); pr.vel.set(sin(a) * v * .55, v * .5, cos(a) * v * .55); back(f, pr.owner); pr.dfl = true; pr.owned = false; pr.life = min(pr.life, .4); if (!f.hidden) { TF.burst(p.clone(), .55, 'none', 9, { v: 7 }); } sfx('tip', f); sfx('bash', f, .5); if (f.owned) f.addG(GAUGE.block);
       }
     }
   }
@@ -705,5 +710,5 @@ window.ArmsKit = function (C) {
     f.p.root.updateMatrixWorld(); const w = f.p.wpn; TF.ribAdd('arm' + f.slot, el(f), _a.set(0, 0, R[2]).applyMatrix4(w.matrixWorld), _b.set(0, 0, R[3] * (f.hdK > 1.05 ? .7 + .3 * f.hdK : 1)).applyMatrix4(w.matrixWorld), R[4] || .15);
   }
 
-  return { onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, shoot: { lance, blocks, circle, marbles }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
+  return { onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, PJ, reflected, shoot: { lance, blocks, circle, marbles }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
 };

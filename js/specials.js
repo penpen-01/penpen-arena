@@ -264,7 +264,7 @@ window.SpecialKit = function (K) {
         [T0 - .04, { gy: .9, dsq: -.16, pt: -1.8, lean: -.2 }], [T0 + .07, { pt: -1.05, gy: 1.1, gz: .66, dsq: .1, lean: .1, cx: .04, lhx: .6, lhy: 1.2, lhz: .5 }], [T0 + S.hit - .1, { pt: -1.25, dsq: .06 }], [T0 + S.hit + .02, { pt: -.4, gy: .78, gz: .78, lean: .28, cx: .2, hx: -.16, dsq: -.12, lhx: .34, lhy: .8, lhz: .8, fz0: .1, fz1: .24 }], [T0 + S.hit + .35, { pt: -.5, dsq: -.08, lean: .2 }]] }),
     },
     // ---- パチンコ：ギガマーブル（巨大なビー玉が転がり、壁ではね返りながら進む） ----
-    giga: {
+    marble: {
       mark: S => [0, S.w, S.len],
       fire(T) {
         const S = T.S, f = T.f, r = S.w, p = at(T, 1.2 + r, 0); p.y = groundAt(p.x, p.z, T.p.y + 1) + r; T.b = K.ARMS().marble(0, r, true); T.b.position.copy(p); T.v = fwd(T.yaw, S.spd); T.h = new Map(); T.nb = 0; T.vy = 0;
@@ -346,7 +346,7 @@ window.SpecialKit = function (K) {
   // ===== 発動のあと（技が動いている間） =====
   const techs = [];
   function launch(f, owned) {
-    const S = f.SP, a = f.spAim, T = { f, S, el: f.el, pk: powTag(f), owned, p: a.p.clone(), yaw: a.yaw, c: a.c.clone(), t: 0, t0: -1, set: new Set(), life: S.dur - S.ch + .6, i: 0 }; auraOff(f); f.spFired = true; f.spMk = null; techs.push(T);   // 印は、当たる時まで のこって消える
+    const S = f.SP, a = f.spAim, T = { f, S, el: f.el, pk: powTag(f), owned, p: a.p.clone(), yaw: a.yaw, c: a.c.clone(), t: 0, t0: -1, set: new Set(), life: Math.max(S.dur - S.ch + .6, S.roll ? S.roll + .2 : 0), i: 0 }; auraOff(f); f.spFired = true; f.spMk = null; techs.push(T);   // 印は、当たる時まで のこって消える
     if (!f.hidden) { TF.shock(f.pos, 2.4, f.el, { h: .5 }); K.flash && K.flash(f); } sfx('spGo', f); elSnd(f); KIND[S.kind].fire(T); return T;
   }
   function tick(dt) { for (let i = techs.length - 1; i >= 0; i--) { const T = techs[i]; T.t0 = T.t; T.t += dt; KIND[T.S.kind].up(T, dt); if (T.t > T.life) techs.splice(i, 1); } }
@@ -445,7 +445,11 @@ window.SpecialKit = function (K) {
     act(g, 3.2, o => { const q = pr.g.position, u = pop(sat(o.t / .1)), L = pr.back ? .5 : 1.7, w = pr.back ? .13 : .27; if (!pr.g.parent) { o.dead = true; return; } g.position.copy(q); m.scale.set(w, L * u, w); n.scale.set(w * .55, L * .75 * u, w * .55); if (pr.back) g.rotation.y = f.yaw + PI; });
   }
   // しびれ罠：地面からとびだす稲妻の柱
-  function trapFx(p, r) { for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + rnd(0, .4), q = V3(p.x + Math.sin(a) * r * rnd(.6, 1), p.y + rnd(.6, 1.9), p.z + Math.cos(a) * r * rnd(.6, 1)); TF.zap(V3(p.x, p.y + .15, p.z), q, 'thunder', .8, rnd(.16, .34)); } TF.shock(p, r * 1.25, 'thunder', { h: .7 }); TF.burst(V3(p.x, p.y + .6, p.z), .8, 'thunder', 12, { up: 3 }); TF.crackRound(p, r * .8, 'thunder', .7); }
+  function trapFx(p, r) {
+    const c = V3(p.x, p.y + .12, p.z), zap = (k, w, life) => { const a = rnd(0, PI * 2), q = V3(p.x + Math.sin(a) * r * rnd(.55, 1.05) * k, p.y + rnd(.9, 2.3) * k, p.z + Math.cos(a) * r * rnd(.55, 1.05) * k); TF.zap(c, q, 'thunder', w, life); };
+    TF.pillar(p, r * .42, 3.4, 'thunder', .5); TF.shock(p, r * 1.5, 'thunder', { h: 1, life: .5 }); TF.crackRound(p, r * 1.05, 'thunder', 1.3); TF.burst(V3(p.x, p.y + .7, p.z), 1.3, 'thunder', 16, { up: 4, v: 7 }); TF.shards(c, 14, [0xffe14a, 0x6a3ad0, 0xfff3a0], { v: 6, s: .12, up: 4 });
+    for (let i = 0; i < 5; i++) zap(1, 1.25, .3); let n = 0; act(new THREE.Group(), .55, o => { while (n < 9 && o.t > .05 + n * .05) { n++; zap(1.1, 1.05, .22); } });   // はじけたあとも、しばらく電気が走る
+  }
 
   // ===== 体の動き =====
   // 1本ぶんのキー：fr は [時刻, 値]（書いていない値はそのまま）。終わりは base（構え）へもどす
