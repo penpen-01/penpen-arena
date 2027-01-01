@@ -331,6 +331,7 @@ window.Snd = (() => {
   };
 
   return {
+    has: n => !!SE[n],   // その名前の音があるか（テスト用）
     // vol：0〜1（遠い音は小さく）、pan：-1（左）〜1（右）
     play(name, vol = 1, pan = 0) {
       if (!ctx || ctx.state !== 'running' || !LEVEL[lv.se] || !SE[name] || vol < .02) return;

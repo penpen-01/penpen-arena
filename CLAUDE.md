@@ -43,6 +43,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/weapons3.js` | **新しい種類の武器の形**（`WeaponKit3`。2026-12-31。槍・ハンマー・杖…）と、技で使う小物 `props`（積み木）。道具は `weapons2.js` の物。`head` を返すと頭だけ別の組になる（ハンマー） |
 | `js/weapons4.js` | **新しい4種類の属性の1本の形**（`WeaponKit4`。2027-01-01。フレイムランス・フロストハンマー・クレセントロッド・ウイングスリング）と、すべる氷 `props.ice`。スキルは `SKILLS` の `lanceF`・`blocksI`・`circleM`・`marblesW`（しくみは `js/arms.js` の元の4つに枝を足した） |
 | `js/motion.js` | **今ある武器のモーションの仕上げ**（`MotionKit` → `game.js` の `MO`。2026-12-31）：技のキーに体の骨のキーを重ねる `lay`（表 `B`。時刻・腕・剣の向きは変えない）・技をしていない時の体の動き `bend`（息・歩き・ため・ガード・のけぞり）・刃の跡 `trail`（表 `RIB`・こぶしは `FIST`）・素手の技 `nR`/`nL`/`nCs`/`nRa`・片手剣のスキル `swWave`。**技の時刻や腕を直すのは `game.js` の `ANIMS`、体の力の入り方を直すのはここ** |
+| `js/flair.js` | **決めポーズ・倒れ方・立っている時のくせ・勝った瞬間のカメラ**（`FlairKit` → `game.js` の `FL`。2027-01-01）：武器ごとの決めポーズ `WP`（`win`・そうびで見せる `show`）・くせ `FG`・倒れ方 `ko`（武器は写しが飛ぶ。もどすのは `koEnd`）・カメラ `cam`。`anim` は `FL.pose` を通す。表彰に並ぶまでは `CER_WAIT` |
 | `js/arms.js` | **新しい種類の武器の技**（2026-12-31）：技の表 `ARMS_MOVES`（`MOVES` に合流）・`ArmsKit` → `game.js` の `ARMS`：構えとキー `two`・`anims`、技の音と見た目 `fx`、軌跡 `trail`、飛ぶスキル `shoot`（槍投げ・積み木・魔法陣）、**杖の練る玉**（`f.orbT` 秒 → 段 `orbLv`。数字 `ORB`・`CIRC`・`WARP`。毎コマ `orbTick`・飛ばす `fireOrb`）、**パチンコの玉** `MB`（`shootMarble`・`marbleFly`・`bounce`）・自分を飛ばす `fling`・ビー玉ばらまき `SCT`、弾をはじく・打ち返す `parry` |
 | `js/cpu.js` | **CPU の頭**（`CpuKit` → `game.js` の `AI`。2026-12-31）：強さ4段階の表 `LV`（席ごと。`save.cpu.lv`・`cpuLv`・Fighter の `lv`）・間合い `move`・攻め `offence`/`chain`/`ranged`・守り `defend`（反応は相手の技1回につき1回 `once`）。体力・威力は変えない |
 | `js/stage.js` | **対戦の舞台**（`StageKit` → `game.js` の `STK`・`STG`。2026-12-31）：表 `LIST`（0 つくえの上＝今までの `buildWorld`・1 おもちゃ箱。**末尾に足すだけ**。通信で番号を送る）。舞台の形・当たり・宝箱の場所・表彰の場所・CPU が登る道 `up`。えらぶ所は `stgBtn`・`stgBox`・`save.cpu.stg`、入れかえは `STG.use`（ホームと1人用では必ず 0 にもどす）、回る台は `STG.tick`（角度は試合の始めからの秒だけで決める） |
@@ -128,6 +129,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 技・モーション・武器の形 → `motion`（形を変えたら `"play.js q"` で重さも）。`MVLIST` に足したら `net` も
   - 武器の形の作り直し → ちらつき `flick.js`（0件が合格）・前と新しい形を並べるシート `wcmp.js`（前の形は `5f96aa6`）・全部を並べる `wall.js`・`weight.js`・`thumbs.js`・`edge.js`。**工房は今 使っていないので `kobo.js` は回さなくてよい**（2026-12-27 作者「いったん無視してもいい」。`js/admin.js` を変えたときだけ）
   - 体の動きの仕上げ（`js/motion.js`）→ `motion`（刃の向き `edge.js` は必ず）・`tbone.js`・地形の動きの4つ・`"prac.js ph"`。見た目は `mseq.js` のコマ送り（うしろと横）。すべり・ほふく（`holdHead`・`p.ub`・`SLD.hd`・`CRW.hd`）→ `prone.js` のシート（装備つきも）・`tmotion.js`・`tcrawl.js`
+  - 決めポーズ・倒れ方・くせ（`js/flair.js`）→ `flair.js`（約5秒）・`cer.js`・`regress.js`
   - 新しい種類の武器（`js/arms.js`・`js/weapons3.js`）→ `arms.js`（約5秒）・`"special.js <武器>"`。動きは `mseq.js` のコマ送り（うしろと横）で必ず見る
   - 属性つきの4本（`js/weapons4.js`・`lanceF` など）→ `elem4.js`（約5秒）・`flick.js`
   - 必殺技・スキル（`js/specials.js`・`js/techfx.js`・`SPECIALS`・`SKILLS`）→ `special.js`（約10秒）・`netsp.js`・`"power.js"`。見た目は `tech.js` のシート、重さは `spw.js`

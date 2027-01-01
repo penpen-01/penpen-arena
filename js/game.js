@@ -2695,6 +2695,7 @@ class Fighter {
     for (let i = projs.length - 1; i >= 0; i--) if (projs[i].fist && projs[i].owner === this) { scene.remove(projs[i].g); projs.splice(i, 1); }   // 飛んでいるロケットパンチ（もどる手がなくなるため）
     Object.assign(this, { state: 'idle', st: 0, buf: 0, sBuf: 0, spBuf: 0, swapT: 0, swBuf: 0, rkBuf: 0, hs: 0, mkT: 0, slideT: 0, heldT: 0, dash: false, stepK: false, chargeFull: false, rushTo: null, held: null, blitzA: undefined, rpN: null,
       crawl: false, clb: null, lad: null, hng: null, sld: null, sldV: 0, sldT: 0, rid: null });
+    FL.stop(this);   // 決めポーズ・くせ をやめる
     if (this.hgOn) this.hangEnd(true);
     if (this.slOn) this.slideEnd(true);
     if (this.clOn) this.climbEnd(true);
@@ -2752,10 +2753,7 @@ class Fighter {
   update(dt, inp) {
     const p = this.p;
     if (!this.alive) {
-      this.st += dt; p.root.rotation.x = Math.max(-Math.PI / 2, p.root.rotation.x - dt * 5);
-      if (this.st > 1.2) p.root.position.y -= dt * .6;
-      if (this.st > 3) p.root.visible = false;
-      return;
+      FL.ko(this, dt); return;   // ふっとんで、のびて、ポンと消える（js/flair.js）
     }
     // ヒットストップ（hs）：当てた・受けた瞬間に、ほんの少しだけ止まる（時間を 0.08 倍にする。ボタンは受けつける）
     if (this.hs > 0) { const r = Math.min(this.hs, dt); this.hs -= dt; dt -= r * .92; }
@@ -3485,6 +3483,7 @@ class Fighter {
   // 練習モード：倒れても定位置で復活する。撃破数のルール（rule.re）：スタートの場所で復活して、少しの間無敵。
   // HP・スタミナは満タン、技ゲージは試合の始めと同じ量（練習は減らさない）。アイテムはそのまま
   revive() {
+    FL.koEnd(this); FL.stop(this);
     const re = rule.re && mode === 'cpu';
     // ロケランは倒れたらなくなる（持ったまま倒れたら元の武器で復活。練習では何度でも）
     if (this.wt === 'rocket') this.setWeapon(this.weapons[this.wi], true);
@@ -3513,10 +3512,7 @@ class Fighter {
   updateRemote(dt) {
     const p = this.p, n = this.net;
     if (!this.alive) {
-      this.st += dt; p.root.rotation.x = Math.max(-Math.PI / 2, p.root.rotation.x - dt * 5);
-      if (this.st > 1.2) p.root.position.y -= dt * .6;
-      if (this.st > 3) p.root.visible = false;
-      return;
+      FL.ko(this, dt); return;   // ふっとんで、のびて、ポンと消える（js/flair.js）
     }
     this.st += dt; this.flash = Math.max(0, this.flash - dt); this.mkT = Math.max(0, this.mkT - dt);
     if (n) {
@@ -3686,6 +3682,7 @@ class Fighter {
     return P;
   }
   anim(dt, spd) {
+    if (this.koQ) FL.koEnd(this);
     unbend(this.p);   // 骨は毎コマ 0 にもどす（武器の技は下で、キーの cx・hx〔胸・頭の前後〕と cz・hz〔左右〕の分だけ曲げる）
     if (this.cerA || this.clb || this.lad || this.hng || this.sld || this.crawl || this.heldT > 0) GIM.unskate(this);   // ローラー・浮き輪の姿勢をやめる
     if (this.cerA) { this.cerAnim(dt); return; }   // 勝利画面の演出（武器はしまってある）
@@ -3696,8 +3693,9 @@ class Fighter {
     const p = this.p, m = p.model, t = this.st;
     if (this.flA) { m.rotation.x -= this.flA; m.position.z -= this.flZ; this.flA = this.flZ = 0; }   // はね台の1回転（前のコマの分を戻してから）
     m.position.y = Math.abs(Math.sin(this.phase)) * .07; m.rotation.z = Math.sin(this.phase) * .09;
-    if (this.winT && this.state === 'idle') { const h = Math.abs(Math.sin(clock * 7)); m.position.y = h * .28; if (h < .15 && this.hopT !== Math.floor(clock * 7 / Math.PI)) { this.hopT = Math.floor(clock * 7 / Math.PI); this.sqv -= 1.6; } }   // 勝ったら跳ねて喜ぶ
-    const P = this.pose(t); MO.bend(this, P, t); if (GIM.reeling(this)) P.lean = 0;   // ローラーのよろけ：体は GIM.reel が動かす
+    if (this.winT && this.state === 'idle' && !this.wpW) { const h = Math.abs(Math.sin(clock * 7)); m.position.y = h * .28; if (h < .15 && this.hopT !== Math.floor(clock * 7 / Math.PI)) { this.hopT = Math.floor(clock * 7 / Math.PI); this.sqv -= 1.6; } }   // 勝ったら跳ねて喜ぶ
+    const P = FL.pose(this, dt, this.pose(t), spd); MO.bend(this, P, t);   // FL：決めポーズ・立っている時のくせ
+    if (GIM.reeling(this)) P.lean = 0;   // ローラーのよろけ：体は GIM.reel が動かす
     m.position.y += P.hop;
     this.grow = SPK.growOf(this); m.scale.setScalar(this.grow);   // 必殺技「ビッグおなか」で大きくなる
     // 技の動きはキーどおりにそのまま、それ以外はなめらかに寄せる
@@ -3757,8 +3755,8 @@ class Fighter {
       shieldBlend(p, g, push);
       // ガード中は前にうすい青い膜を出す（うしろから見ている自分にも、ガードしているのが分かるように）
       if (g > .05 && !this.hidden && !p.barrier) { p.barrier = new THREE.Mesh(BARRIER_GEO, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); p.model.add(p.barrier); }
-      if (p.barrier) { p.barrier.visible = g > .05 && !this.hidden; p.barrier.material.opacity = .22 * g * (this.blockT > 0 ? 2 : 1); }
-    } else if (this.wt === 'gun' || (this.wt === 'none' && (this.state === 'special' || this.state === 'attack' || this.state === 'charge' || this.state === 'skill'))) {
+      if (p.barrier) { p.barrier.visible = g > .05 && !this.hidden && !(this.wpT >= 0); p.barrier.material.opacity = .22 * g * (this.blockT > 0 ? 2 : 1); }
+    } else if (this.wt === 'gun' || (this.wt === 'none' && (this.wpT >= 0 || this.state === 'special' || this.state === 'attack' || this.state === 'charge' || this.state === 'skill'))) {
       // 銃：左のヒレはふだん歩きに合わせて振り、ため・散弾・ビームでは銃をささえ、リロードでは銃にさわる
       const kl = this.state === 'special' || (this.wt === 'none' && P.keyed) ? k : Math.min(1, dt * 16);
       p.lf.rotation.x += (P.lx - p.lf.rotation.x) * kl; p.lf.rotation.y += (P.ly - p.lf.rotation.y) * kl; p.lf.rotation.z += (P.lz - p.lf.rotation.z) * kl;
@@ -4913,6 +4911,7 @@ function plateTick() { for (const o of plates) { const f = o.f, s = toScreen(f.p
 // 新しい4種の武器（槍・ハンマー・魔法の杖・パチンコ。js/arms.js）
 const ARMS = ArmsKit({ swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
 // 前からある武器の体の動きと刃の軌跡（js/motion.js）
+const FL = FlairKit({ THREE, TF, V3, rnd, clamp, keyAt, groundAt, insideSolid, sfx, puff, fxBill, IMP, scene, camera, segHit, setFov: v => setFov(v), fence: () => mode === 'solo' ? 0 : A, ending: () => gs === 'ending', held: f => f.heldT > 0 || GIM.reeling(f) });   // 決めポーズ・倒れ方・立っている時のくせ（js/flair.js）
 const MO = MotionKit({ ANIMS, TF, V3, sfx, armPose, clock: () => clock, own: w => !!ARMS.two[w], unseen: f => GIM.unseen(f) });
 const SPK = SpecialKit({ swSnd, elSnd, ARMS: () => ARMS, pushOut, fence: () => mode === 'solo' ? 0 : A, THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag: (f, i) => powTag(f, i), sfx, shake, dmgText, netEvent: e => netEvent(e), toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN, buildWeapon,
   plate: spPlate, unplate(o) { o.el.remove(); const i = plates.indexOf(o); if (i >= 0) plates.splice(i, 1); }, online: () => online, get player() { return player; } });
@@ -4993,7 +4992,7 @@ function updateCamera(dt) {
   if (gs === 'title' || gs === 'room') return;   // 1枚絵・部屋（3Dは描かない）
   // 勝利画面・ムービー・スコープ・ずかんの間は透かさない
   if (cer && cer.set && (gs === 'ending' || gs === 'end')) { ceremonyCamera(dt); SEE.k = 0; seeSet(false); return; }
-  if (cineCamera(dt) || scopeCamera(dt)) { SEE.k = 0; seeSet(false); return; }
+  if (cineCamera(dt) || FL.cam(dt) || scopeCamera(dt)) { SEE.k = 0; seeSet(false); return; }
   const C = CAM;
   setFov(C.fov); if (mode === 'solo') setFog(SOLO.fog[0], SOLO.fog[1]); else setFog(48, 100);
   if (!lockT) {
@@ -5563,7 +5562,7 @@ function clearField() {
   for (const f of fighters) { SPK.stop(f); SPK.auraOff(f); ARMS.orbOff(f); f.thru = null; if (f.spOut) { f.spOut = null; if (f.p.wpn) f.p.wpn.visible = true; } } SPK.clear();   // spOut：投げている槍は手にもどす
 }
 function spawnRoster(list) {
-  for (const f of fighters) { ARMS.orbOff(f); scene.remove(f.p.root); clearGear(f.p); f.p.skel.dispose(); if (f.tag) f.tag.remove(); }
+  for (const f of fighters) { FL.koEnd(f); ARMS.orbOff(f); scene.remove(f.p.root); clearGear(f.p); f.p.skel.dispose(); if (f.tag) f.tag.remove(); }
   clearField(); GIM.clear();
   for (const o of trails) { scene.remove(o.m); o.m.material.dispose(); } trails.length = 0;
   TF.clear();
@@ -5695,14 +5694,14 @@ function roundEnd(w, pre = '') {
     return;
   }
   gs = 'ending'; endT = 2.4; roundBrk = true; setLock(null);
-  if (w) w.winT = 1;
+  if (w) { w.winT = 1; FL.win(w); FL.camOn(w); } if (!pre) koSlow();
   toast(`${pre}ラウンド${round}：${w ? w.name + ' の勝ち' : '引き分け'}（${sc}）`);
 }
 function nextRound() {
   round++; roundBrk = false;
   clearField();
   for (const f of fighters) {
-    if (!f.alive) f.revive();
+    if (!f.alive) f.revive(); FL.stop(f);
     if (f.wi || f.wt === 'rocket') { f.wi = 0; f.setWeapon(f.weapons[0], true); }   // ラウンドの始めはメインの武器（ロケランもなくなる）
     f.ammoBy = {};
     Object.assign(f, { hp: f.max, orbT: 0, sta: STA.max, gauge: GAUGE.start, ammo: WT[f.wt].mag || 0, state: 'idle', st: 0, iT: 0, spawnT: 0, winT: 0, combo: 0, burnT: 0, slowT: 0, flatT: 0, slipT: 0, shockT: 0, blindT: 0, flash: 0, hs: 0, vy: 0, dash: false, rushTo: null, mkT: 0 });
@@ -5713,7 +5712,9 @@ function nextRound() {
   toast(`ラウンド${round}　はじめ！`); sfx('go');
 }
 // 勝利画面を始める（win：勝った羽。少しして並べる）
-function startCer(win, msg) { gs = 'ending'; endT = 4; cer = { t: 0, set: false, win }; setLock(null); if (msg) toast(msg); }
+// 勝った瞬間：決めポーズとカメラ（js/flair.js）。CER_WAIT 秒たってから表彰に並べる。とどめの一撃は一瞬ゆっくり（通信では時計がずれるのでしない）
+const CER_WAIT = 2.3, koSlow = () => { if (!online) Object.assign(SLOW, { k: .35, t: .45 }); };
+function startCer(win, msg) { gs = 'ending'; endT = CER_WAIT + 3.1; cer = { t: 0, set: false, win }; setLock(null); if (msg) toast(msg); for (const f of win || []) { f.winT = 1; FL.win(f); } FL.camOn((win || []).includes(player) ? player : (win || [])[0]); if (fighters.some(f => !f.alive && f.st < .1)) koSlow(); }
 function timeUp(skip) {
   if (!online && rule.re) { scoreEnd(); return; }
   if (!online && rule.bo) {   // 1対1：時間切れは残りHP（の割合）が多いほうのラウンド。同じなら引き分けのラウンド
@@ -5786,7 +5787,7 @@ const CER_AT = { 1: [[0, 1]], 2: [[-1.1, 1], [1.1, 1]] }, CER_LOSE = [[-2.7, -1.
 function placeCeremony() {
   if (cer.ord) cer.ord.forEach((id, i) => { const f = byId(id); f.place = i + 1; f.winT = f.loseT = 0; });
   const [cx, cz] = STG.at.cer || [0, 0];   // 舞台ごとの、表彰の場所
-  clearField(); cer.set = true; cerCam.pos.set(cx, 1.95, cz + 5.4); cerCam.look.set(cx, 1.05, cz + 1);
+  clearField(); FL.camOn(null); cer.set = true; for (const f of fighters) FL.stop(f); cerCam.pos.set(cx, 1.95, cz + 5.4); cerCam.look.set(cx, 1.05, cz + 1);
   const others = (rule.re ? ranking() : fighters.slice().sort((a, b) => a.place - b.place)).filter(f => !cer.win.includes(f)), W = cer.win.length ? cer.win : [];
   const put = (f, x, z) => {
     x += cx; z += cz; if (!f.alive) f.revive();
@@ -6124,7 +6125,7 @@ const fitN = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? .55 : 1),
 // 「プロペラ・パイロットキャップ」のように長い名前は、・ で2行にする（1行だと 5px になって読めない）
 const fitSpan = t => { const i = t.length > 10 ? t.indexOf('・') : -1; return i < 0 ? `<span style="--n:${fitN(t)}">${esc(t)}</span>` : `<span class="two" style="--n:${Math.max(fitN(t.slice(0, i + 1)), fitN(t.slice(i + 1)))}">${esc(t.slice(0, i + 1))}<br>${esc(t.slice(i + 1))}</span>`; };
 // アイテム欄の武器の名前：長い名前は「バーニング／ソード」のように2行にする
-const WCUT = /^(.+?)(ソード|ブレード|ファング|ブラスター|スナイパー|ナックル|バズーカ)$/;
+const WCUT = /^(.+?)(ソード|ブレード|ファング|ブラスター|スナイパー|ナックル|バズーカ|スピア|ランス|ハンマー|ロッド|スリング|ヨーヨー)$/;
 const slotName = t => { const m = t.length > 5 && t.match(WCUT); return m ? `<span class="two" style="--n:${Math.max(fitN(m[1]), fitN(m[2]))}">${esc(m[1])}<br>${esc(m[2])}</span>` : fitSpan(t); };
 // 一覧のカードの名前：どのカードも同じ大きさの字で、多くて2行（作者 2026-12-25「文字の大きさがバラバラ」）。1行は7文字まで入る。それより長い行だけ小さくする（--n）
 const cardOf = (kind, id) => { const o = KIND[kind] && KIND[kind].list && KIND[kind].list[id]; return o ? o.card || o.name : id; };
@@ -6764,7 +6765,7 @@ function renderEquip() {
     ['sub', e.sub === 'none' ? 'なし' : wName(e.sub), e.sub === 'none' ? ICO.head.none : gearIcon('weapon', e.sub)]];
   // サブ武器の枠を選んでいる間は、サブ武器を持たせて見せる
   const show = EQ.slot === 'sub' && e.sub !== 'none' ? e.sub : e.weapon;
-  if (!paused && player && player.weapon !== show) player.setWeapon(show, true);
+  if (!paused && player && player.weapon !== show) { player.setWeapon(show, true); FL.show(player); }   // 持ちかえたら決めポーズ
   const bar = EQK().slots; bar.innerHTML = rows.map(([k, n, ic]) => `<button class="eslot${EQ.slot === k ? ' on' : ''}" data-k="${k}" aria-pressed="${EQ.slot === k}"><i>${ic}</i><span>${k === 'sub' ? 'サブ' : KIND[k].name}<small style="--n:${n.length}">${esc(n)}</small></span></button>`).join('');
   bar.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { if (EQ.slot !== b.dataset.k) EQ.det = false; EQ.slot = b.dataset.k; renderEquip(); }));
   renderPick();
@@ -8228,7 +8229,7 @@ function tick(dt) {
       if (Math.ceil(timeLeft) !== s0 && s0 <= 6 && s0 > 1) sfx('tick');   // 残り5秒からカウント
       if (timeLeft <= 0) timeUp();
     }
-    if (cer && !cer.set && (cer.t += dt) > .9) placeCeremony();   // タイムアップの少しあとで、勝利画面に並べる
+    if (cer && !cer.set && (cer.t += dt) > CER_WAIT) placeCeremony();   // タイムアップの少しあとで、勝利画面に並べる
     if (gs === 'ending' && (endT -= dt) <= 0) { if (roundBrk) nextRound(); else showResult(); }
   } else if (isMenu()) lobbyTick(dt);
   else if (gs === 'end') { STG.tick(dt); for (const f of fighters) if (f.alive && (f.winT || f.loseT)) { f.anim(dt, 0); f.sync(); } }   // 結果画面の後ろで勝者が喜び続ける（負けた羽はしょんぼり）
@@ -8243,7 +8244,7 @@ function tick(dt) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { tick, setPause, spawnRocket, get projs() { return projs; }, get paused() { return paused; }, STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { updCam: d => updateCamera(d), FL, get cam3() { return camera; }, tick, setPause, spawnRocket, get projs() { return projs; }, get paused() { return paused; }, STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); TF.tick(dt); }, TF, SPK, SHOT, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ
