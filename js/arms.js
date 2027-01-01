@@ -413,8 +413,9 @@ window.ArmsKit = function (C) {
       const a = tipOf(g); if (pr.t > K.out * .62) pr.vel.y -= 46 * dt; g.position.addScaledVector(pr.vel, dt); const h = hypot(pr.vel.x, pr.vel.z); pr.roll += dt * 22; g.rotation.set(-Math.atan2(pr.vel.y, h), Math.atan2(pr.vel.x, pr.vel.z), pr.roll);
       const b = tipOf(g);
       let hitW = false; for (let i = 1, n = Math.ceil(b.distanceTo(a) / .25); i <= n && !hitW; i++) { const q = a.clone().lerp(b, i / n); if (insideSolid(q)) { hitW = true; g.position.add(q).sub(b); b.copy(q); } }   // 1コマで動いた間の壁も見る（遅いスマホで、うすい壁をすりぬけないように）
-      lanceHit(pr, a, b, K.dmg, K.kb, K.r); if (!f.hidden && Math.random() < .8) TF.PT.put(1, b.clone().addScaledVector(pr.vel, -.05), pick(TF.hex(el(f))), V3(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)), .3, .1, 0);
-      if (hitW || b.y < groundAt(b.x, b.z, b.y + .5) + .03 || pr.t > K.out + .5) { pr.ph = 1; pr.t = 0; pr.rx = g.rotation.x; pr.ry = g.rotation.y; sfx('bash', { pos: b }, .7); if (!f.hidden) { TF.burst(b, .5, el(f), 7, { up: 3 }); TF.dust(b, 6, .2, 2.2); } }
+      const n0 = pr.set.size; lanceHit(pr, a, b, K.dmg, K.kb, K.r); if (K.boom && pr.set.size > n0) { pr.t = max(pr.t, K.out * .9); pr.vel.multiplyScalar(.35).setY(-7); }   // 火柱の槍：当たった所で止まって、足もとの床へ刺さる
+      if (!f.hidden && Math.random() < .8) TF.PT.put(1, b.clone().addScaledVector(pr.vel, -.05), pick(TF.hex(el(f))), V3(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)), .3, .1, 0);
+      if (hitW || b.y < groundAt(b.x, b.z, b.y + .5) + .03 || pr.t > K.out + .5) { pr.ph = 1; pr.t = 0; pr.rx = g.rotation.x; pr.ry = g.rotation.y; sfx('bash', { pos: b }, .7); if (!f.hidden) { TF.burst(b, .5, el(f), 7, { up: 3 }); TF.dust(b, 6, .2, 2.2); } if (K.boom) lanceBoom(pr, b); }
       return false;
     }
     if (pr.ph === 1) { const k = pr.t / K.stay; g.rotation.x = pr.rx + sin(pr.t * 70) * .07 * (1 - k); if (pr.t < K.stay) return false; pr.ph = 2; pr.t = 0; pr.set.clear(); sfx('swSpearH', { pos: g.position }, .8); return false; }
@@ -423,6 +424,12 @@ window.ArmsKit = function (C) {
     g.position.addScaledVector(d, s / L); g.rotation.set(g.rotation.x + dt * 24, Math.atan2(d.x, d.z), PI / 2, 'YXZ'); lanceHit(pr, a, g.position, K.dmg2, K.kb2, K.r + .35);
     if (!f.hidden) { g.updateMatrixWorld(); TF.ribAdd('lb' + f.slot, el(f), g.localToWorld(V3(0, 0, .7)), g.localToWorld(V3(0, 0, 1.55)), .12); }
     return false;
+  }
+  // 火柱：刺さった所のまわりを燃やす（本人の端末だけがダメージを決める）
+  function lanceBoom(pr, b) {
+    const f = pr.owner, K = pr.K, e = el(f), p = V3(b.x, groundAt(b.x, b.z, b.y + .6), b.z); sfx('boom', { pos: p }, .7); sfx('el_' + e, { pos: p });
+    if (!f.hidden) { TF.pillar(p, K.boom * .5, 4.6, e, .6); TF.shock(p, K.boom * 1.15, e, { h: 1, life: .5 }); TF.crackRound(p, K.boom * .8, e, 1.3); TF.burst(p.clone().setY(p.y + .8), 1.3, e, 16, { up: 6, v: 6 }); TF.dust(p, 10, .6, 3); } const pl = C.player(); if (pl && pl.pos.distanceTo(p) < 8) shake(.2);
+    if (pr.owned) for (const o of hitList()) { if (o === f || !o.alive || ally(o, f)) continue; const dx = o.pos.x - p.x, dz = o.pos.z - p.z; if (hypot(dx, dz) > K.boom + xr(o) || o.pos.y > p.y + 3 || topOf(o) < p.y - .5) continue; const kv = V3(dx, 0, dz); if (kv.lengthSq() < .01) kv.copy(f.fwd()); if (applyHit(o, K.bdmg, f, kv.setLength(K.bkb), rollElem(pr.el, 'roll'), .8, false, null, pr.pk)) f.addG(GAUGE.hit); }
   }
   const tipOf = g => { g.updateMatrixWorld(); return g.localToWorld(V3(0, 0, 1.45)); };
 
@@ -433,20 +440,34 @@ window.ArmsKit = function (C) {
     const K = f.SK; if (K.kind !== 'blocks') return; const T = f.faceF && f.faceF.alive ? f.faceF : f.aimF && f.aimF.alive ? f.aimF : null; let dy = 0; if (T) { const d = hypot(T.pos.x - f.pos.x, T.pos.z - f.pos.z); dy = clamp((midOf(T, .8) - f.pos.y - .7) / max(1.5, d), -.2, .35); }
     const c = f.pos.clone().addScaledVector(f.fwd(), 1.55); sfx('slam', f, .8); if (!f.hidden) { TF.shock(c, 1.9, el(f), { h: .5 }); TF.dust(c, 12, .9, 3); TF.crackRound(c, 1.3, el(f), .9); } if (f.isPlayer) shake(.14);
     BLK.forEach((k, i) => {
-      const x = (i - 1) * .82, g = C.prop(k), o = c.clone(); o.x += cos(f.yaw) * x; o.z -= sin(f.yaw) * x; o.y = groundAt(o.x, o.z, o.y + 1); g.position.copy(o); g.rotation.order = 'YXZ'; g.rotation.y = f.yaw + PI / 2 + (i - 1) * .3; g.scale.setScalar(.01); scene.add(g);
-      projs.push({ g, vel: V3(0, 0, 0), owner: f, owned: f.owned, life: 9, own: blockTick, ph: 0, t: 0, i, y0: o.y, id: f.atkId, el: f.el, pk: powTag(f), set: new Set(), K, dy, shared: true, sp: V3(rnd(8, 13), rnd(-3, 3), rnd(-4, 4)) });
+      const x = (i - 1) * .82, g = C.prop(K.ice ? 'ice' : k), o = c.clone(); o.x += cos(f.yaw) * x; o.z -= sin(f.yaw) * x; o.y = groundAt(o.x, o.z, o.y + 1); g.position.copy(o); g.rotation.order = 'YXZ'; g.rotation.y = f.yaw + PI / 2 + (i - 1) * .3; g.scale.setScalar(.01); scene.add(g);
+      projs.push({ g, vel: V3(0, 0, 0), owner: f, owned: f.owned, life: 9, own: blockTick, ph: 0, t: 0, i, y0: o.y, id: f.atkId, el: f.el, pk: powTag(f), set: new Set(), K, dy: K.ice ? 0 : dy, bn: K.ice || 0, shared: true, sp: V3(rnd(8, 13), rnd(-3, 3), rnd(-4, 4)) });
     });
   }
   const BS = .62;   // 積み木の大きさ
-  function blockPop(pr, hit) { const f = pr.owner, p = pr.g.position.clone(); pr.dead = true; sfx('hitBlunt', { pos: p }, hit ? .8 : .4); if (!f.hidden) { TF.shards(p, hit ? 14 : 8, [[0xe4483c, 0xff8a70, 0xfff0d8], [0x3a7fe0, 0x8fc0ff, 0xfff0d8], [0xf8c02c, 0xffe48a, 0xfff0d8]][pr.i], { v: hit ? 7 : 4, up: 4, s: .2, grav: 16, r: .3 }); if (hit) TF.burst(p, .8, el(f), 8, { v: 7 }); TF.dust(p, 6, .3, 2.4); } return true; }
+  // 氷のかたまり：床をすべる（はねない・まさつなし）。壁では はね返る（pr.bn 回）。うしろに霜の線がのこる
+  function iceSlide(pr, dt) {
+    const f = pr.owner, g = pr.g, K = pr.K, p = g.position, N = max(1, Math.ceil(hypot(pr.vel.x, pr.vel.z) * dt / .3)), h = dt / N;
+    for (let i = 0; i < N; i++) {
+      const a = p.clone(); pr.vel.y -= 26 * h; p.addScaledVector(pr.vel, h); const y = groundAt(p.x, p.z, p.y + .35) + BS * .36; if (p.y < y) { if (y - p.y > .6) return blockPop(pr, false); p.y = y; pr.vel.y = 0; }
+      const q = p.clone(), A = C.fence(); C.pushOut(q, BS * .5, p.y - .1, .4); if (A) { q.x = clamp(q.x, BS * .5 - A, A - BS * .5); q.z = clamp(q.z, BS * .5 - A, A - BS * .5); } const nx = q.x - p.x, nz = q.z - p.z, nl = hypot(nx, nz);
+      if (nl > 1e-4) { const d = (pr.vel.x * nx + pr.vel.z * nz) / nl; p.copy(q); if (d < 0) { if (pr.bn-- <= 0) return blockPop(pr, false); pr.vel.x -= 2 * d * nx / nl; pr.vel.z -= 2 * d * nz / nl; pr.set.clear(); pr.t = min(pr.t, K.life * .55); sfx('hitMagic', { pos: p }, .5); if (!f.hidden) TF.shards(p.clone(), 5, TF.hex('ice'), { v: 4, up: 2, s: .1 }); } }
+      const n = pr.set.size; ballHit(pr, a, p, K.dmg, K.kb, K.r, .5); if (pr.set.size > n) return blockPop(pr, true);
+    }
+    g.rotation.y += dt * 7 * (pr.i - 1 || .6); g.rotation.x *= max(0, 1 - dt * 12);
+    if (!f.hidden) { const s = hypot(pr.vel.x, pr.vel.z) || 1, w = V3(pr.vel.z / s, 0, -pr.vel.x / s).multiplyScalar(.2), c = p.clone().setY(p.y - BS * .32); TF.ribAdd('ice' + f.slot + pr.i, 'ice', c.clone().add(w), c.clone().sub(w), .3); if (Math.random() < .35) TF.dot(c, 0xc6f6ff, V3(rnd(-.8, .8), rnd(.4, 1.4), rnd(-.8, .8)), .35, .1, 0); }
+    return pr.t > K.life || insideSolid(p) ? blockPop(pr, false) : false;
+  }
+  function blockPop(pr, hit) { const f = pr.owner, p = pr.g.position.clone(); if (pr.K.ice) { pr.dead = true; sfx('he_ice', { pos: p }, hit ? .9 : .5); if (!f.hidden) { TF.shards(p, hit ? 16 : 9, [0xffffff, 0xc6f6ff, 0x38cdf2, 0x0b4f86], { v: hit ? 7 : 4, up: 4, s: .17, grav: 16, r: .3 }); if (hit) TF.burst(p, .8, el(f), 8, { v: 7 }); } return true; } pr.dead = true; sfx('hitBlunt', { pos: p }, hit ? .8 : .4); if (!f.hidden) { TF.shards(p, hit ? 14 : 8, [[0xe4483c, 0xff8a70, 0xfff0d8], [0x3a7fe0, 0x8fc0ff, 0xfff0d8], [0xf8c02c, 0xffe48a, 0xfff0d8]][pr.i], { v: hit ? 7 : 4, up: 4, s: .2, grav: 16, r: .3 }); if (hit) TF.burst(p, .8, el(f), 8, { v: 7 }); TF.dust(p, 6, .3, 2.4); } return true; }
   function blockTick(pr, dt) {
     const f = pr.owner, g = pr.g, K = pr.K; pr.t += dt;
     if (pr.ph === 0) {   // 床から出て、うかんで待つ
-      const u = min(1, pr.t / .16), h = .62 * sin(min(1, pr.t / .24) * PI * .5) + .05 * sin(pr.t * 14 + pr.i); g.scale.setScalar(BS * (u < 1 ? u * (2.2 - 1.2 * u) : 1)); g.position.y = pr.y0 + .1 + h; g.rotation.x = pr.t * 2 * (pr.i - 1);
+      const u = min(1, pr.t / .16), h = .62 * sin(min(1, pr.t / .24) * PI * .5) + .05 * sin(pr.t * 14 + pr.i); g.scale.setScalar(BS * (u < 1 ? u * (2.2 - 1.2 * u) : 1)); g.position.y = pr.y0 + .1 + h; g.rotation.x = K.ice ? 0 : pr.t * 2 * (pr.i - 1);
       if (!f.alive || f.atkId !== pr.id && pr.t < K.go - K.t - .02 || f.state !== 'skill' && pr.t < K.go - K.t - .02) return blockPop(pr, false);
-      if (pr.t < K.go - K.t) return false; const a = f.yaw + (pr.i - 1) * K.ang; pr.vel.set(sin(a) * K.spd, K.spd * pr.dy + 2.6, cos(a) * K.spd); pr.ph = 1; pr.t = 0;
+      if (pr.t < K.go - K.t) return false; const a = f.yaw + (pr.i - 1) * K.ang; pr.vel.set(sin(a) * K.spd, K.ice ? -2 : K.spd * pr.dy + 2.6, cos(a) * K.spd); pr.ph = 1; pr.t = 0;
       if (pr.i === 1) { sfx('bash', f); sfx('hitBluntH', f, .7); if (f.isPlayer) shake(.16); } if (!f.hidden) TF.burst(g.position.clone(), .75, el(f), 7, { dir: f.fwd(), k: 1, v: 7 }); return false;
     }
+    if (K.ice) return iceSlide(pr, dt);
     const a = g.position.clone(); pr.vel.y -= 17 * dt; g.position.addScaledVector(pr.vel, dt); const p = g.position, y = groundAt(p.x, p.z, p.y + .5) + BS * .46; g.rotation.x += pr.sp.x * dt; g.rotation.y += pr.sp.y * dt; g.rotation.z += pr.sp.z * dt;
     if (p.y < y && pr.vel.y < 0) { if (y - p.y > .7) return blockPop(pr, false); p.y = y; pr.vel.y = -pr.vel.y * .5; pr.vel.x *= .86; pr.vel.z *= .86; sfx('block', { pos: p }); if (!f.hidden) TF.dust(p.clone().setY(y - BS * .4), 3, .2, 1.8); }
     const n = pr.set.size; ballHit(pr, a, p, K.dmg, K.kb, K.r, .5); if (pr.set.size > n) return blockPop(pr, true);
@@ -541,15 +562,21 @@ window.ArmsKit = function (C) {
   // 魔法陣：足もとに8秒。出した時に まわりを押しのける。上にいる間は練るのが2倍速い（味方も）
   function circle(f) {
     const K = f.SK; if (K.kind !== 'circle') return; for (const p of projs) if (p.circ && p.owner === f) p.t = max(p.t, CIRC.sec - .3); const y = groundAt(f.pos.x, f.pos.z, f.pos.y + .3), g = new THREE.Group(), e = el(f), P = TF.pal(e), GD = TF.pal('gold');
-    const a = TF.mesh(TF.geo('emblem', TF.emblem), TF.mat(7, [P[1], P[2], P[2], P[3]], { O: 0 }), 1), b = TF.mesh(TF.geo('circStar', () => circG()), TF.mat(7, [GD[1], GD[2], GD[2], GD[3]], { O: 0 }), 2), w = TF.mesh(TF.geo('tube', () => TF.tube(1, 1)), TF.mat(2, e, { S: [8, 3], A: 3, B: .9, O: 0 }), 2); a.position.y = .05; b.position.y = .07; w.position.y = .02; g.add(a, b, w); g.position.set(f.pos.x, y, f.pos.z); scene.add(g);
-    projs.push({ g, vel: V3(0, 0, 0), owner: f, owned: f.owned, own: circTick, circ: true, t: 0, a, b, w, e, shared: true }); sfx('slam', f, .6); sfx('magic', f); TF.shock(g.position, K.r * 1.15, e, { h: .8 }); TF.burst(g.position.clone().setY(y + .4), 1.1, e, 12, { up: 4 }); if (f.isPlayer) shake(.14); f.swing(K.r, 360, K.dmg, K.kb, 'roll', 'skill');
+    const a = TF.mesh(K.heal ? TF.geo('circMoonR', () => circM(true)) : TF.geo('emblem', TF.emblem), TF.mat(7, [P[1], P[2], P[2], P[3]], { O: 0 }), 1), b = TF.mesh(K.heal ? TF.geo('circMoon', () => circM()) : TF.geo('circStar', () => circG()), TF.mat(7, K.heal ? [P[2], P[3], P[3], P[3]] : [GD[1], GD[2], GD[2], GD[3]], { O: 0 }), 2), w = TF.mesh(TF.geo('tube', () => TF.tube(1, 1)), TF.mat(2, e, { S: [8, 3], A: 3, B: .9, O: 0 }), 2); a.position.y = .05; b.position.y = .07; w.position.y = .02; g.add(a, b, w); g.position.set(f.pos.x, y, f.pos.z); scene.add(g);
+    projs.push({ g, vel: V3(0, 0, 0), owner: f, owned: f.owned, own: circTick, circ: true, t: 0, a, b, w, e, heal: K.heal || 0, hT: 0, shared: true }); sfx('slam', f, .6); sfx('magic', f); TF.shock(g.position, K.r * 1.15, e, { h: .8 }); TF.burst(g.position.clone().setY(y + .4), 1.1, e, 12, { up: 4 }); if (f.isPlayer) shake(.14); f.swing(K.r, 360, K.dmg, K.kb, 'roll', 'skill');
   }
+  // 月の魔法陣のかざり：月の満ち欠けが輪にならび、まん中に大きい三日月
+  const circM = ring => { const S = (pts) => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])))); g.rotateX(PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .6, 0); return g.index ? g.toNonIndexed() : g; }, L = [], moon = (x, y, r, k, a) => { const P = [], n = 14; for (let i = 0; i <= n; i++) { const t = -PI / 2 + i / n * PI; P.push([cos(t) * r, sin(t) * r]); } for (let i = n - 1; i > 0; i--) { const t = -PI / 2 + i / n * PI; P.push([cos(t) * r * k, sin(t) * r]); } L.push(S(P.map(([u, v]) => [x + u * cos(a) - v * sin(a), y + u * sin(a) + v * cos(a)]))); };
+    const ringS = (r1, r0) => { const sh = new THREE.Shape(), h = new THREE.Path(); sh.absarc(0, 0, r1, 0, PI * 2); h.absarc(0, 0, r0, 0, PI * 2, true); sh.holes.push(h); const g = new THREE.ShapeGeometry(sh, 24); g.rotateX(PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .75, 0); return g.index ? g.toNonIndexed() : g; };
+    if (ring) { for (const [a, b] of [[1, .93], [.9, .88], [.575, .55], [.53, .515]]) L.push(ringS(a, b)); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2, d = i % 3 ? .018 : .03, r = i % 3 ? .605 : .63; L.push(S([[sin(a - d) * .58, cos(a - d) * .58], [sin(a) * r, cos(a) * r], [sin(a + d) * .58, cos(a + d) * .58]])); } return TF.join(L); }   // 外の輪と、時計のような目もり
+    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, c = [-.98, -.45, .05, .5, .82, .5, .05, -.45][i]; moon(sin(a) * .755, cos(a) * .755, .105, c, i < 4 ? -a : PI - a); } moon(-.1, 0, .4, .62, .5); moon(.2, .1, .1, -.98, 0); return TF.join(L); };
   // 魔法陣のかざり：五角の星の線と、外の小さいひし形
   const circG = () => { const v = [], ix = [], q = (a, b, w) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, n = v.length; v.push([a[0] + nx, 0, a[1] + nz, 0, .6], [a[0] - nx, 0, a[1] - nz, 0, .6], [b[0] + nx, 0, b[1] + nz, 0, .6], [b[0] - nx, 0, b[1] - nz, 0, .6]); ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }, P = i => { const a = i / 5 * PI * 2; return [sin(a) * .86, cos(a) * .86]; }; for (let i = 0; i < 5; i++) q(P(i), P(i + 2), .022); for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * PI * 2; q([sin(a) * .98, cos(a) * .98], [sin(a) * 1.1, cos(a) * 1.1], .03); } return TF.build(v, ix); };
   function circTick(pr, dt) {
     pr.t += dt; const f = pr.owner, k = min(1, pr.t / .22), o = min(k, (CIRC.sec - pr.t) / .4), s = CIRC.r * (1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * (k - 1) * (k - 1)), on = f.alive && hypot(f.pos.x - pr.g.position.x, f.pos.z - pr.g.position.z) < CIRC.r + .3; pr.a.scale.setScalar(max(.01, s)); pr.b.scale.setScalar(max(.01, s)); pr.a.rotation.y = pr.t * .35; pr.b.rotation.y = -pr.t * .7;
     pr.w.scale.set(max(.01, s), .5 + (on ? .35 : 0) + .06 * sin(pr.t * 5), max(.01, s)); pr.a.material.uniforms.uO.value = max(0, o) * .9; pr.b.material.uniforms.uO.value = max(0, o); pr.w.material.uniforms.uO.value = max(0, o) * (on ? .75 : .4);
     if (Math.random() < dt * 9) { const a = rnd(0, 6.28), r = CIRC.r * rnd(.3, 1); TF.PT.put(1, pr.g.position.clone().add(V3(sin(a) * r, .1, cos(a) * r)), pick(TF.hex(pr.e).slice(1, 3)), V3(0, rnd(1, 2.4), 0), .7, .1, 0); }
+    if (pr.heal && f.alive && on && Math.abs(f.pos.y - pr.g.position.y) < 1.2 && (pr.hT += dt) >= 1) { pr.hT -= 1; if (!f.hidden) TF.gather(f.pos.clone().setY(f.pos.y + .8), 5, TF.hex('dark').slice(1, 3), 1.2, .5); if (f.owned && f.hp < f.max) f.heal(pr.heal); }   // 月の魔法陣：1秒ごとに少し回復
     if (pr.t < CIRC.sec && f.alive) return false; for (const m of [pr.a, pr.b, pr.w]) TF.drop(m); pr.dead = true; return true;
   }
   // ワープ：スティックの向き（なければ相手と反対・うしろ）へ。壁はぬけない（少しずつ動かして、壁ぞいにすべる）。高い所の外へは落ちてもよい
@@ -569,7 +596,8 @@ window.ArmsKit = function (C) {
     n: { s: .12, r: .44, spd: 21, g: 5, dmg: 6, kb: 1.6, cw: .5, life: 1.3, bn: 1 }, s: { s: .18, r: .5, spd: 24, g: 4, dmg: 10, kb: 6.5, cw: 1, life: 1.4, bn: 1 }, d: { s: .15, r: .6, spd: 24, g: 13, dmg: 8, kb: 5, cw: 1, life: .9, bn: 1 },
     c: { s: .15, s1: .2, r: .46, spd: 21, spd1: 36, g: 5, g1: 1.5, dmg: 7, dmg1: 20, kb: 3, kb1: 9, cw: 1, life: 1.5, bn: 1 },
   };
-  const MCOL = [[0x2f86ff, 0xffffff], [0xff4a3d, 0xffd94a], [0x23b86a, 0xfff2a0], [0x9a55e8, 0xffc0ea]], tT = { c: 0xffffff, sh: 0xb8bfe0, gl: 1 };
+  const MCOL = [[0x2f86ff, 0xffffff], [0xff4a3d, 0xffd94a], [0x23b86a, 0xfff2a0], [0x9a55e8, 0xffc0ea], [0x12b574, 0xffffff], [0x5fe0b8, 0x0a5a48], [0xffffff, 0x12b574], [0x0f8f8a, 0xc8ffd8]], mcv = (f, c) => (c | 0) % 4 + (f.el === 'wind' ? 4 : 0),   // 4〜7：風の玉（ウイングスリング）
+     tT = { c: 0xffffff, sh: 0xb8bfe0, gl: 1 };
   // ビー玉の形（半径1）：すきとおった うすい色の玉の中に、ねじれた色の帯が1周半。v 0〜3 の色
   const marbleG = (v, n = 14, m = 9) => {
     const pos = [], nor = [], col = [], tsh = [], c0 = new THREE.Color(MCOL[v][0]), c1 = new THREE.Color(MCOL[v][1]), lt = c0.clone().lerp(new THREE.Color(0xffffff), .72), sh = new THREE.Color(tT.sh), P = (i, j) => { const a = i / n * PI * 2, b = j / m * PI; return [sin(b) * cos(a), cos(b), sin(b) * sin(a)]; };
@@ -582,7 +610,7 @@ window.ArmsKit = function (C) {
   // 装てんした玉：引いている間、玉受けに見える（trail から毎コマ）
   function loadTick(f) {
     const w = f.p.wpn, B = w && w.userData.band; if (f.wt !== 'sling' || !B) return; const G = f.g2, s = f.state, M = s === 'attack' ? f.mvD() : null, i = M ? M.hits.findIndex(h => h.mb) : -1, on = !f.hidden && !(M && (i < 0 || f.st >= M.hits[i].t)) && s !== 'skill' && s !== 'stun' && G.pl > .08;
-    if (s === 'charge') f.slC = min(1, f.st / SLC); if (!B.ball) { B.ball = marble(0, .1); w.add(B.ball); f.slV = 0; } if (B.ball.visible = on) { const p = B.at(G.pl), k = s === 'charge' ? MB.c.s + (MB.c.s1 - MB.c.s) * f.slC : M ? MB[M.hits[i].mb].s : MB.n.s; B.ball.position.set(p[0] + k * .55, 0, p[2]); B.ball.scale.setScalar(k); B.ball.rotation.set(1.2, f.slV * 1.7, .4); if (B.v !== f.slV) { B.v = f.slV; const q = TF.geo('mb' + f.slV % 4, () => marbleG(f.slV % 4)); for (const m of B.ball.children) m.geometry = q; } }
+    if (s === 'charge') f.slC = min(1, f.st / SLC); if (!B.ball) { B.ball = marble(0, .1); w.add(B.ball); f.slV = 0; } if (B.ball.visible = on) { const p = B.at(G.pl), k = s === 'charge' ? MB.c.s + (MB.c.s1 - MB.c.s) * f.slC : M ? MB[M.hits[i].mb].s : MB.n.s; B.ball.position.set(p[0] + k * .55, 0, p[2]); B.ball.scale.setScalar(k); B.ball.rotation.set(1.2, f.slV * 1.7, .4); if (B.v !== f.slV) { B.v = f.slV; const mv = mcv(f, f.slV), q = TF.geo('mb' + mv, () => marbleG(mv)); for (const m of B.ball.children) m.geometry = q; } }
     if (f.ground) f.slJ = 0; if (s === 'charge' && f.chargeFull && !f.hidden && Math.random() < .5) TF.gather(B.ball.getWorldPosition(V3(0, 0, 0)), 1, TF.hex('gold').slice(0, 3), .7, .3);
   }
   // 撃つ（moveHit の mb から）。ロックした相手へは、落ちる分だけ上をねらう
@@ -594,7 +622,7 @@ window.ArmsKit = function (C) {
     if (f.owned) netEvent(Object.assign({ k: 'mbl', f: f.id, p: [o.x, o.y, o.z].map(v => Math.round(v * 100) / 100), v: [d.x, d.y, d.z].map(v => Math.round(v * 1000) / 1000) }, { t: E.t, q: E.k, c: E.c }));
   }
   function marbleGo(f, E, o, d) {
-    const O = MB[E.t], k = E.k, L = (a, b) => b === undefined ? a : a + (b - a) * k, full = E.t === 'c' && k >= .999, s = L(O.s, O.s1), v = (E.c | 0) % 4, g = marble(v, s); g.position.copy(o); scene.add(g); f.slV = (E.c | 0) + 1; sfx(full ? 'slingC' : E.t === 'n' ? 'sling' : 'slingH', f); if (!f.hidden) fxBill(IMP.star, o, MCOL[v][0], .09, .5 + k * .5, false); if (!f.hidden && (full || E.t === 's')) TF.burst(o.clone(), .5 + .2 * k, full ? 'gold' : el(f), 7, { dir: d, k: .8, v: 7 });
+    const O = MB[E.t], k = E.k, L = (a, b) => b === undefined ? a : a + (b - a) * k, full = E.t === 'c' && k >= .999, s = L(O.s, O.s1), v = mcv(f, E.c), g = marble(v, s); g.position.copy(o); scene.add(g); f.slV = (E.c | 0) + 1; sfx(full ? 'slingC' : E.t === 'n' ? 'sling' : 'slingH', f); if (!f.hidden) fxBill(IMP.star, o, MCOL[v][0], .09, .5 + k * .5, false); if (!f.hidden && (full || E.t === 's')) TF.burst(o.clone(), .5 + .2 * k, full ? 'gold' : el(f), 7, { dir: d, k: .8, v: 7 });
     projs.push({ g, vel: d.clone().multiplyScalar(L(O.spd, O.spd1) * GIM.shot(f)), owner: f, owned: f.owned, own: marbleFly, bat: true, bk: 'mb', t: 0, life: O.life, r: O.r, s, el: f.el, pk: powTag(f), set: new Set(), dmg: L(O.dmg, O.dmg1), kb: L(O.kb, O.kb1), cw: O.cw, gr: L(O.g, O.g1), bn: O.bn, full, v, ax: V3(d.z, 0, -d.x).normalize(), shared: true, tk: f.slot + '_' + (marbleGo.n = (marbleGo.n || 0) + 1) % 4 });
   }
   function marbleNet(f, e) { const P = e.p, D = e.v; if (!MB[e.t] || !Array.isArray(P) || !Array.isArray(D)) return; const d = V3(+D[0] || 0, +D[1] || 0, +D[2] || 0); if (d.lengthSq() < .1) return; marbleGo(f, { t: e.t, k: clamp(+e.q || 0, 0, 1), c: clamp(e.c | 0, 0, 1e6) }, V3(+P[0] || 0, +P[1] || 0, +P[2] || 0), d.normalize()); }
@@ -633,7 +661,7 @@ window.ArmsKit = function (C) {
   // ----- ビー玉ばらまき（スキル）：扇の形に12こ。踏んだ相手は すべって転ぶ（1回で3つ なくなる） -----
   const SCT = { n: 12, sec: 7, r: .55, cd: 2.6 };
   function marbles(f) {
-    const K = f.SK; if (K.kind !== 'marbles') return; const L = [], G = Array.from({ length: SCT.n }, (_, i) => TF.geo('mb' + i % 4, () => marbleG(i % 4))), n = G[0].attributes.position.count, g = new THREE.BufferGeometry(), F32 = k => new Float32Array(n * SCT.n * k), P = F32(3), N = F32(3), CL = F32(3), SH = F32(4);
+    const K = f.SK; if (K.kind !== 'marbles') return; const L = [], G = Array.from({ length: SCT.n }, (_, i) => { const v = mcv(f, i); return TF.geo('mb' + v, () => marbleG(v)); }), n = G[0].attributes.position.count, g = new THREE.BufferGeometry(), F32 = k => new Float32Array(n * SCT.n * k), P = F32(3), N = F32(3), CL = F32(3), SH = F32(4);
     G.forEach((q, i) => { N.set(q.attributes.normal.array, i * n * 3); CL.set(q.attributes.tcol.array, i * n * 3); SH.set(q.attributes.tsh.array, i * n * 4); }); for (const [k, a, m] of [['position', P, 3], ['normal', N, 3], ['tcol', CL, 3], ['tsh', SH, 4], ['uv', F32(2), 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, m)); g.setAttribute('onrm', g.attributes.normal);
     const y0 = f.pos.y + .9, hand = f.pos.clone().addScaledVector(f.fwd(), .7).setY(y0);
     for (let i = 0; i < SCT.n; i++) { const a = f.yaw + ((i * 5 % SCT.n) / (SCT.n - 1) - .5) * 1.9, d = 1.5 + (i % 4) * 1.05 + (i % 3) * .2; let x = f.pos.x + sin(a) * d, z = f.pos.z + cos(a) * d; const q = V3(x, f.pos.y, z); C.pushOut(q, .2, f.pos.y); L.push({ a: hand.clone(), b: V3(q.x, groundAt(q.x, q.z, f.pos.y + 1) + .13, q.z), t: -i * .012, d: .34 + d * .03, on: true, s: .13, G: G[i].attributes.position.array, r: d * 2 }); }
@@ -651,7 +679,7 @@ window.ArmsKit = function (C) {
     if (!end && pr.t > .3) for (const o of hitList()) {
       if (o === f || !o.alive || ally(o, f) || o.ground === false || o.iT > 0 || (pr.cd.get(o) || -9) > pr.t - SCT.cd) continue; const N = pr.L.filter(q => q.on && q.t > q.d && Math.abs(q.b.y - o.pos.y) < .6).map(q => [hypot(q.b.x - o.pos.x, q.b.z - o.pos.z), q]).sort((a, b) => a[0] - b[0]); if (!N.length || N[0][0] > SCT.r + xr(o)) continue; pr.cd.set(o, pr.t);
       for (const [l, q] of N.slice(0, 3)) if (l < 2) { q.on = false; q.v = V3(q.b.x - o.pos.x + rnd(-1, 1), 0, q.b.z - o.pos.z + rnd(-1, 1)).setLength(rnd(2.5, 5)).setY(rnd(3, 5)); }
-      if (pr.owned) { const kv = o.vel && hypot(o.vel.x, o.vel.z) > 1 ? V3(o.vel.x, 0, o.vel.z).setLength(4) : o.fwd ? o.fwd().multiplyScalar(2.5) : V3(0, 0, 0); if (applyHit(o, pr.K.dmg, f, kv, null, .5, false, { stg: SLIP, slip: 1 }, pr.pk)) f.addG(GAUGE.hit); } sfx('slip', o); if (!o.hidden) TF.dust(o.pos, 6, .3, 2);
+      if (pr.owned) { const kv = o.vel && hypot(o.vel.x, o.vel.z) > 1 ? V3(o.vel.x, 0, o.vel.z).setLength(4) : o.fwd ? o.fwd().multiplyScalar(2.5) : V3(0, 0, 0); const W = pr.K.wind; if (W) { const q = N[0][1].b; kv.set(o.pos.x - q.x, 0, o.pos.z - q.z); if (kv.lengthSq() < .01) kv.set(o.pos.x - f.pos.x, 0, o.pos.z - f.pos.z); kv.setLength(pr.K.kb); } if (applyHit(o, pr.K.dmg, f, kv, W ? 'blast' : null, W ? 1 : .5, false, W ? null : { stg: SLIP, slip: 1 }, pr.pk)) f.addG(GAUGE.hit); } if (pr.K.wind) { sfx('he_wind', o); if (!o.hidden) { const q = o.pos.clone(); TF.pillar(q, .7, 2.6, 'wind', .45); TF.shock(q, 1.5, 'wind', { h: .6, life: .4 }); TF.burst(q.clone().setY(q.y + .6), .9, 'wind', 10, { up: 6, v: 4 }); } } else { sfx('slip', o); if (!o.hidden) TF.dust(o.pos, 6, .3, 2); }
     }
     if (live || pr.L.some(q => !q.gone)) return false; pr.off(); pr.dead = true; return true;
   }

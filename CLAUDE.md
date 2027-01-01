@@ -41,6 +41,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/weapons.js` | 武器のレシピ（材質と `kit`）と組み立て（`build`）。`WeaponKit(...)`。前の形のひな形も残っている（作者の OK が出たら消す） |
 | `js/weapons2.js` | **作り直した武器の形**（`WeaponKit2`。装備の部品の道具 `GK.tools` を使う）。15本とも ここで作る（レシピの `kit` が作り方の名前。1本＝1つの関数）。材質は1つ（点ごとの色 `tcol`・影の色とつや `tsh`）で、手1つを3回で描く |
 | `js/weapons3.js` | **新しい種類の武器の形**（`WeaponKit3`。2026-12-31。槍・ハンマー・杖…）と、技で使う小物 `props`（積み木）。道具は `weapons2.js` の物。`head` を返すと頭だけ別の組になる（ハンマー） |
+| `js/weapons4.js` | **新しい4種類の属性の1本の形**（`WeaponKit4`。2027-01-01。フレイムランス・フロストハンマー・クレセントロッド・ウイングスリング）と、すべる氷 `props.ice`。スキルは `SKILLS` の `lanceF`・`blocksI`・`circleM`・`marblesW`（しくみは `js/arms.js` の元の4つに枝を足した） |
 | `js/motion.js` | **今ある武器のモーションの仕上げ**（`MotionKit` → `game.js` の `MO`。2026-12-31）：技のキーに体の骨のキーを重ねる `lay`（表 `B`。時刻・腕・剣の向きは変えない）・技をしていない時の体の動き `bend`（息・歩き・ため・ガード・のけぞり）・刃の跡 `trail`（表 `RIB`・こぶしは `FIST`）・素手の技 `nR`/`nL`/`nCs`/`nRa`・片手剣のスキル `swWave`。**技の時刻や腕を直すのは `game.js` の `ANIMS`、体の力の入り方を直すのはここ** |
 | `js/arms.js` | **新しい種類の武器の技**（2026-12-31）：技の表 `ARMS_MOVES`（`MOVES` に合流）・`ArmsKit` → `game.js` の `ARMS`：構えとキー `two`・`anims`、技の音と見た目 `fx`、軌跡 `trail`、飛ぶスキル `shoot`（槍投げ・積み木・魔法陣）、**杖の練る玉**（`f.orbT` 秒 → 段 `orbLv`。数字 `ORB`・`CIRC`・`WARP`。毎コマ `orbTick`・飛ばす `fireOrb`）、**パチンコの玉** `MB`（`shootMarble`・`marbleFly`・`bounce`）・自分を飛ばす `fling`・ビー玉ばらまき `SCT`、弾をはじく・打ち返す `parry` |
 | `js/cpu.js` | **CPU の頭**（`CpuKit` → `game.js` の `AI`。2026-12-31）：強さ4段階の表 `LV`（席ごと。`save.cpu.lv`・`cpuLv`・Fighter の `lv`）・間合い `move`・攻め `offence`/`chain`/`ranged`・守り `defend`（反応は相手の技1回につき1回 `once`）。体力・威力は変えない |
@@ -128,6 +129,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 武器の形の作り直し → ちらつき `flick.js`（0件が合格）・前と新しい形を並べるシート `wcmp.js`（前の形は `5f96aa6`）・全部を並べる `wall.js`・`weight.js`・`thumbs.js`・`edge.js`。**工房は今 使っていないので `kobo.js` は回さなくてよい**（2026-12-27 作者「いったん無視してもいい」。`js/admin.js` を変えたときだけ）
   - 体の動きの仕上げ（`js/motion.js`）→ `motion`（刃の向き `edge.js` は必ず）・`tbone.js`・地形の動きの4つ・`"prac.js ph"`。見た目は `mseq.js` のコマ送り（うしろと横）。すべり・ほふく（`holdHead`・`p.ub`・`SLD.hd`・`CRW.hd`）→ `prone.js` のシート（装備つきも）・`tmotion.js`・`tcrawl.js`
   - 新しい種類の武器（`js/arms.js`・`js/weapons3.js`）→ `arms.js`（約5秒）・`"special.js <武器>"`。動きは `mseq.js` のコマ送り（うしろと横）で必ず見る
+  - 属性つきの4本（`js/weapons4.js`・`lanceF` など）→ `elem4.js`（約5秒）・`flick.js`
   - 必殺技・スキル（`js/specials.js`・`js/techfx.js`・`SPECIALS`・`SKILLS`）→ `special.js`（約10秒）・`netsp.js`・`"power.js"`。見た目は `tech.js` のシート、重さは `spw.js`
   - 対戦の舞台（`js/stage.js`・`STG`）→ `stage.js`（約15秒）・`"stage.js flick"`（ちらつき0件）・`"stage.js cpu"`・`netstg.js`。見た目は `"stage.js shot"`・`"stage.js play"`・`"stage.js pick"`、重さは `"stage.js cost"`、小さな絵は `"stage.js ui"`
   - 対戦の技・弾・ラウンドの片づけ（`clearField`）・通信の当たりを変えたら `regress.js`（約5秒。前に直した不具合がもどっていないか）

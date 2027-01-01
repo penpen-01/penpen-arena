@@ -64,6 +64,11 @@ window.WeaponKit = function (L) {
     plasma: { c: 0x6fd8ff, glow: 1 },
     scopeN: { c: 0x1f2f52, sh: 0xa0acd0, gl: .8, sp: 0xdfe8ff },   // スナイパーのスコープの筒（こい紺）
     bore: { c: 0x262c3e, sh: 0xa8b0cc, gl: .4 },                   // ロケットランチャーの噴射口の中（暗い）
+    // 闇（2027-01-01）
+    moon: { c: 0xeee6ff, sh: 0x9a86d0, gl: 1, sp: 0xffffff },
+    night: { c: 0x3b2b66, sh: 0xa89cc8, gl: .7, sp: 0xd8c4ff },
+    abyss: { c: 0x6a35cc, sh: 0x7a5ac0, gl: 1, sp: 0xecdcff },
+    gloom: { c: 0xb45cff, glow: 1 },
     // 光
     pearl: { c: 0xfbf7ec, sh: 0xc9bea4, gl: 1, sp: 0xffffff },
     lumen: { c: 0xffe98a, glow: 1 },
@@ -1050,6 +1055,23 @@ window.WeaponKit = function (L) {
     // ツノスリング：左右の叉がペンペンの金のツノ。赤いゴムと革の玉受け（毎コマ形が変わる）・まん中に大きな金のマークと小さい王冠・紺の羽
     horn_sling: {
       sling: { kit: 'horn', frame: M.gold, panel: M.navy, arm: M.dark, gem: M.sapphire, grip: M.leather, shaft: M.scopeN },
+    },
+    // ===== 新しい4種の属性の1本（2027-01-01。形は js/weapons4.js） =====
+    // フレイムランス：黒鉄のかがり火のかごから、波打つ炎の刃が立ちのぼる。赤い吹き流し・溶岩をはめこんだマーク
+    flame_spear: {
+      spear: { kit: 'flame', blade: { flat: M.ember }, fire: M.fire, blaze: M.blaze, lava: M.lava, arm: M.iron, frame: M.goldD, gem: M.ruby, grip: M.wrapR, band: M.crimson, shaft: M.iron },
+    },
+    // フロストハンマー：大きな氷のかたまりを銀のわくが抱く。上に結晶の山・下につらら・打つ面に雪の結晶。頭は別の組（ためると大きくなる）
+    frost_hammer: {
+      hammer: { kit: 'frost', frost: M.frost, rime: M.rime, ice: M.ice, glow: M.rune, frame: M.silver, arm: M.bsteel, panel: M.glacier, gem: M.aqua, grip: M.wrapB, shaft: M.scopeN },
+    },
+    // クレセントロッド：大きな三日月が、宙にうく闇の玉をだく。コウモリの翼・月の銀のマーク・夜の色の柄
+    moon_rod: {
+      staff: { kit: 'moon', frame: M.moon, panel: M.violet, arm: M.night, gem: M.abyss, glow: M.gloom, grip: M.wrapV, shaft: M.night },
+    },
+    // ウイングスリング：左右の叉が、広げた白いつばさ。銀の骨と緑の石・緑のゴム
+    wing_sling: {
+      sling: { kit: 'wing', frame: M.silver, plume: M.plume, edge: M.gale, mint: M.mint, arm: M.wrapG, gem: M.emerald, grip: M.wrapG, shaft: M.wrapG, rubber: M.emerald },
     },
   };
 

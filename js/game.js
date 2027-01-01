@@ -453,6 +453,15 @@ const SKILLS = {
   blocks: { name: '積み木打ち', kind: 'blocks', dur: 1.0, t: .2, go: .52, spd: 17, ang: .24, r: .72, dmg: 9, kb: 7.5, life: 1.3, snd: 'swHam', use: [2.2, 8.5, 1], note: '床をたたいて積み木を3つ出し、前へ打ち飛ばす。近いほど たくさん当たる' },
   circle: { name: '魔法陣', kind: 'circle', dur: .5, t: .2, r: 2.7, arc: 360, dmg: 6, kb: 9, snd: 'magic', use: [0, 14, .4], note: '足もとに8秒出る。出した時に まわりの相手を押しのけ、上にいる間は 魔法を練る速さが2倍になる' },
   marbles: { name: 'ビー玉ばらまき', kind: 'marbles', dur: .56, t: .2, r: 4.6, arc: 110, dmg: 5, kb: 3, snd: 'swStaff', use: [0, 5, .8], note: '前の床に ビー玉を12こ ばらまく（7秒）。踏んだ相手は すべって転ぶ。1回踏むと3つ なくなる' },
+  // ----- 属性の1本だけの形（2027-01-01。しくみは上の4つと同じで、起こることがちがう） -----
+  // 火柱の槍（フレイムランス）：最初に当たった相手の所で止まり、刺さった所から火柱が上がる（つらぬかない。boom 火柱の半径）
+  lanceF: { name: '火柱の槍', kind: 'lance', dur: 1.5, t: .24, spd: 24, out: .42, stay: .34, back: 27, r: .8, dmg: 6, kb: 2, dmg2: 2.5, kb2: 3, boom: 2.1, bdmg: 7.5, bkb: 7, snd: 'swSpear', use: [2.4, 9.5, 1], note: '槍を投げる。刺さった所から火柱が上がって、まわりの相手も燃やす。そのあと手元へもどる' },
+  // 氷すべらし（フロストハンマー）：積み木のかわりに氷のかたまり3つ。床をすべって、壁で2回まではね返る
+  blocksI: { name: '氷すべらし', kind: 'blocks', dur: 1.0, t: .2, go: .52, spd: 15.5, ang: .2, r: .8, dmg: 10, kb: 7, life: 1.5, ice: 2, snd: 'swHam', use: [2.2, 10, 1], note: '床をたたいて氷のかたまりを3つ出し、打ちすべらせる。床をすべって遠くまで行き、壁ではね返る' },
+  // 月の魔法陣（クレセントロッド）：練る速さは同じ2倍。押しのける力は弱いが、上にいる間 体力が少しずつもどる（1秒に heal）
+  circleM: { name: '月の魔法陣', kind: 'circle', dur: .5, t: .2, r: 2.7, arc: 360, dmg: 3, kb: 6, heal: 1.2, snd: 'magic', use: [0, 14, .4], note: '足もとに8秒出る。上にいる間は 魔法を練る速さが2倍になり、体力も少しずつもどる' },
+  // つむじ風のビー玉（ウイングスリング）：踏んだ相手は転ぶかわりに、つむじ風で上へ飛ばされる
+  marblesW: { name: 'つむじ風のビー玉', kind: 'marbles', dur: .56, t: .2, r: 4.6, arc: 110, dmg: 5, kb: 12, wind: true, snd: 'swStaff', use: [0, 5, .8], note: '前の床に 風をとじこめたビー玉を12こ ばらまく（7秒）。踏んだ相手は つむじ風で吹き飛ぶ。1回踏むと3つ なくなる' },
   tackle: { name: '体当たり', kind: 'tackle', dur: .55, t: .16, r: 1.5, arc: 120, dmg: 7, kb: 7, snd: 'dash', use: [1.5, 4, 1.2], note: '前へ突進して頭からぶつかる' },
 };
 // 必殺技（2026-12-31 作り直し。しくみは js/specials.js）。ch：かまえの秒（1秒ごとに3段階）・fix：向きと場所が止まって床に印が出る秒（ch の最後）・hit：発動から当たるまで・dur：ぜんぶの長さ
@@ -470,7 +479,7 @@ const SPECIALS = {
   rain: { name: 'ランスレイン', kind: 'rain', ch: 3, fix: .5, hit: .34, dur: 4.7, len: 13, w: 1.7, n: 8, tick: .1, dmg: 21, kb: 8, use: [11.5], note: '空に光の槍がならび、手前から奥へ順に降ってくる。上から降るので、高い所の相手にも当たる' },
   stamp: { name: 'ペンペンスタンプ', kind: 'stamp', ch: 3, fix: .5, hit: .5, dur: 5, z: 3.1, len: 6.6, w: 3.7, dmg: 41, kb: 9, use: [5.6], note: 'ハンマーの頭が巨大になる。跳び上がってたたきつけ、地面をペンペンマークの形にへこませる。当たると ぺちゃんこ' },
   star: { name: 'ビッグスター', kind: 'star', ch: 3, fix: .5, hit: .75, dur: 4.6, len: 16, def: 8, w: 3.3, dmg: 41, kb: 11, use: [15], note: '大きな星が、ねらった場所へ空から落ちて はじける。丸の外へ走って出ればよけられる' },
-  marble: { name: 'ギガマーブル', kind: 'marble', ch: 3, fix: .5, hit: .12, dur: 4.2, len: 15, w: 1.5, spd: 13, roll: 3, dmg: 38, dmg2: 12, kb: 11, use: [12], note: '巨大なビー玉を打ち出す。まっすぐ転がって、壁では はね返りながら約3秒 転がりつづける。2回目に当たると威力は小さい' },
+  marble: { name: 'ギガマーブル', kind: 'marble', ch: 3, fix: .5, hit: .12, dur: 4.2, len: 15, w: 1.5, spd: 13, roll: 3, dmg: 41, dmg2: 12, kb: 11, use: [12], note: '巨大なビー玉を打ち出す。まっすぐ転がって、壁では はね返りながら約3秒 転がりつづける。2回目に当たると威力は小さい' },
   // z：倒れこむ所のまん中（前へ）
   belly: { name: 'ビッグおなか', kind: 'belly', ch: 3, fix: .5, hit: .36, dur: 4.6, z: 2.2, len: 5, w: 3.2, dmg: 40, kb: 12, use: [4.4], note: '体が3倍にふくらんで、おなかから前へ倒れこむ' },
 };
@@ -496,11 +505,16 @@ const WEAPONS = {
   heavy_hammer: { name: 'ヘビーハンマー', type: 'hammer', elem: 'none', start: true, desc: '八角の大きな頭の、両手で持つ大づち。打つ面に金のペンペンマーク、上に金の王冠、横に青い石。最初から持っている' },
   blue_rod: { name: 'ブルーロッド', type: 'staff', elem: 'none', start: true, desc: '光る大きな青い結晶を、ペンペンのツノの形の金の腕が抱く魔法の杖。先ぜんたいがペンペンマークになっている。最初から持っている' },
   horn_sling: { name: 'ツノスリング', type: 'sling', elem: 'none', start: true, desc: 'ペンペンの2本のツノの形をした、金のパチンコ。赤いゴムでビー玉を飛ばす。玉は壁や床で1回はね返る。最初から持っている' },
+  // 新しい4種の属性の1本（2027-01-01。形は js/weapons4.js）
+  flame_spear: { name: 'フレイムランス', type: 'spear', elem: 'fire', skill: 'lanceF', desc: '黒鉄のかがり火から、波打つ炎の刃が立ちのぼる槍。赤い吹き流しがなびく。当てた相手を燃やす' },
+  wing_sling: { name: 'ウイングスリング', type: 'sling', elem: 'wind', skill: 'marblesW', desc: '広げた白いつばさの形をしたパチンコ。緑のゴムで、風をまとったビー玉を飛ばす。当てた相手を大きくふっとばす' },
+  moon_rod: { name: 'クレセントロッド', type: 'staff', elem: 'dark', skill: 'circleM', desc: '大きな三日月が、宙にうく闇の玉をだく魔法の杖。コウモリの翼の形の飾り。当てた相手から、体力を吸い取ることがある' },
+  frost_hammer: { name: 'フロストハンマー', type: 'hammer', elem: 'ice', skill: 'blocksI', desc: '大きな氷のかたまりを、銀のわくが抱く大づち。上に結晶の山が生え、ふちに つららが下がる。当てた相手の動きがにぶる' },
   // 宝箱でしか手に入らない武器（box）：そうびでは選べない。試合中に宝箱から出て、アイテム欄の4つ目のマスで持ち替える
   crown_bazooka: { name: 'クラウンバズーカ', type: 'rocket', elem: 'none', box: true, desc: '紺と金の太い筒。筒の口は金の王冠、うしろの噴き出し口に金の羽根。横の箱にペンペンマーク、上の3つのランプが残りの弾。宝箱からまれに出る' },
 };
 // 通信で番号として送る順（あとから足すときは末尾に足す）
-const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade', 'twin_fang', 'bolt_fang', 'gale_fang', 'blue_blaster', 'flash_blaster', 'cyclone_blaster', 'blue_sniper', 'crown_bazooka', 'iron_knuckle', 'iron_spear', 'heavy_hammer', 'blue_rod', 'horn_sling'];
+const WLIST = ['none', 'iron_sword', 'burning_sword', 'frost_sword', 'heavy_blade', 'volcano_blade', 'blizzard_blade', 'twin_fang', 'bolt_fang', 'gale_fang', 'blue_blaster', 'flash_blaster', 'cyclone_blaster', 'blue_sniper', 'crown_bazooka', 'iron_knuckle', 'iron_spear', 'heavy_hammer', 'blue_rod', 'horn_sling', 'flame_spear', 'frost_hammer', 'moon_rod', 'wing_sling'];
 // 前の版で保存した武器の名前 → 新しい名前
 const OLD_W = { sword: 'iron_sword', sword_fire: 'burning_sword', sword_ice: 'frost_sword', great: 'heavy_blade', great_fire: 'volcano_blade', great_ice: 'blizzard_blade' };
 // まだ作っていない種類（ずかん用）は、種類の名前そのものを id にしている
@@ -570,11 +584,11 @@ const MOVES = {
     a2: { dur: .32, hits: [{ t: .09, r: 1.7, arc: 90, dmg: 3, kb: 1.4, hand: 'R', cw: .35 }], go: [[.03, .12, 4]], next: 'a3', open: .15, anim: 'kA2' },
     a3: { dur: .36, hits: [{ t: .12, r: 1.6, arc: 140, dmg: 2.8, kb: 2, hand: 'L', cw: .4 }], go: [[.04, .15, 2.5]], next: 'a4', open: .18, anim: 'kA3' },
     a4: { dur: .38, hits: [{ t: .12, r: 1.6, arc: 100, dmg: 2.8, kb: 1.6, hand: 'R', cw: .4, gbk: 2.6 }], go: [[.04, .15, 3.5]], next: 'a5', open: .18, anim: 'kA4' },
-    a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: 1, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
-    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 8, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
+    a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: .8, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
+    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 7, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
     cs: { dur: .72, hits: [{ t: .16, r: 2.1, arc: 90, dmg: 10, kb: 8, hand: 'R', brk: 1 }], go: [[.04, .2, 11]], full: 1.5, fullR: 1.3, armor: [0, .3], anim: 'kCs' },
     ja: { dur: .6, fall: 16, hits: [{ t: .1, land: 1, r: 1.9, arc: 360, dmg: 7, kb: 7.5, hand: 'B' }], anim: 'kJa' },
-    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
+    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 4.5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
     gr: { dur: .92, hits: [{ t: .14, grab: 1, r: 1.5, arc: 80, dmg: 2 }, { t: .62, thr: 1, dmg: 10, kb: 13, up: 6 }], go: [[0, .12, 4]], anim: 'kGr' },
   },
   // 銃（ブラスター）：当たりに shot があると、その時刻に弾を撃つ（BUL の種類。r はねらう距離）。nf：受けた相手がひるまない（ふつうの弾）、down：下へ撃つ角度

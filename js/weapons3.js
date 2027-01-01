@@ -186,7 +186,7 @@ window.WeaponKit3 = function (W2) {
   // 赤いゴム2本と革の玉受け：点の数はそのままで、場所だけ毎コマ書きかえる。set(引いた長さ, 広がり)：引いた長さが 0 なら たるんで下がり、マイナスなら前へはじけた形
   //   G { pl 引いた長さ（m）, wd ゴムを左右へ広げる（自分の体をはさむとき）, pz 玉受けの高さのずれ }
   function slingBand(R) {
-    const N = 7, RB = { c: 0xe23a35, sh: 0xa8688e, gl: .6 }, LT = R.grip, pos = [], col = [], tsh = [], hx = c => { const q = new T.Color(c); return [q.r, q.g, q.b]; }, sh = m => [...hx(m.sh === undefined ? 0xc9d0e6 : m.sh), m.gl || 0];
+    const N = 7, RB = R.rubber || { c: 0xe23a35, sh: 0xa8688e, gl: .6 }, LT = R.grip, pos = [], col = [], tsh = [], hx = c => { const q = new T.Color(c); return [q.r, q.g, q.b]; }, sh = m => [...hx(m.sh === undefined ? 0xc9d0e6 : m.sh), m.gl || 0];
     const g = new T.BufferGeometry(), nB = 2 * (N - 1) * 8 * 3, nP = 3 * 8 * 3 + 12, n = nB + nP; for (let i = 0; i < n; i++) { const f = i / 6 | 0, side = f % 4; col.push(...hx(i < nB ? tone(RB, [.35, -.1, -.5, .1][side]) : tone(LT, [.35, -.1, -.45, .15][side]))); tsh.push(...sh(i < nB ? RB : LT)); }
     const P = new Float32Array(n * 3), M = new Float32Array(n * 3), O = new Float32Array(n * 3); g.setAttribute('position', new T.BufferAttribute(P, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', new T.BufferAttribute(M, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('onrm', new T.BufferAttribute(O, 3).setUsage(T.DynamicDrawUsage));
     g.setAttribute('tcol', new T.Float32BufferAttribute(col, 3)); g.setAttribute('tsh', new T.Float32BufferAttribute(tsh, 4)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(n * 2), 2)); g.boundingSphere = new T.Sphere(new T.Vector3(0, 0, .3), 3);
@@ -219,5 +219,7 @@ window.WeaponKit3 = function (W2) {
     cube: () => toy([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], TOY.blue, .5, .03), tri: () => toy([[-.46, -.62], [-.46, .62], [.62, 0]], TOY.red, .36, -.14), cyl: () => toy(ngonP(14, .55), TOY.yel, .52, .03),
   };
 
-  return { props, slingBand, spear: { iron: ironSpear }, hammer: { heavy: heavyHammer }, staff: { blue: blueRod }, sling: { horn: hornSling } };
+  // 属性の1本（js/weapons4.js）にも、同じ道具を渡す
+  const W4 = window.WeaponKit4 ? window.WeaponKit4({ ...W2, tines, blade2, ring, UW }) : {};
+  return { props: { ...props, ...W4.props }, slingBand, spear: { iron: ironSpear, ...W4.spear }, hammer: { heavy: heavyHammer, ...W4.hammer }, staff: { blue: blueRod, ...W4.staff }, sling: { horn: hornSling, ...W4.sling } };
 };

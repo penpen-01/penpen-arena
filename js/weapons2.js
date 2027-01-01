@@ -1070,7 +1070,7 @@ window.WeaponKit2 = function (L) {
   }
 
   // 新しい武器4種の形（js/weapons3.js）にも、同じ道具を渡す
-  const W3 = window.WeaponKit3 ? window.WeaponKit3({ T, Bag, Tris, Q, T3, tone, tn, shade, nrm, sub, crs, ins, insT, ccw, rings, scale, TUL, TUM, TUS, mark, tulip, jewel, turn, slab, panel, fill, pipe, sweep, leaf, vein, smo, sym2, wrapA, wrapX, gemDrop, markGem, ngonP, bbox, sideM, place, around, rivet, mix, clamp, C }) : {};
+  const W3 = window.WeaponKit3 ? window.WeaponKit3({ T, Bag, Tris, Q, T3, tone, tn, shade, nrm, sub, crs, ins, insT, ccw, rings, scale, TUL, TUM, TUS, mark, tulip, jewel, turn, slab, panel, fill, pipe, sweep, leaf, vein, smo, sym2, wrapA, wrapX, gemDrop, markGem, ngonP, bbox, sideM, place, around, rivet, mix, clamp, C, flame, cryst, facets, flake, hoop }) : {};
   // 種類 → kit の名前 → 形を作る関数（レシピの sword・shield・great・dual・gun・snipe・rocket・glove に kit: '名前' と書くと、weapons.js の前の形の代わりに使う）
   return { sword: { knight: sword, burn: burnSword, frost: frostSword }, shield: { crown: shield, burn: burnShield, frost: frostShield }, great: { heavy: heavyBlade, volcano: volcanoBlade, blizzard: blizzardBlade }, dual: { twin: twinFang, bolt: boltFang, gale: galeFang }, gun: { blue: blueGun, sun: sunGun, wind: windGun }, snipe: { crown: crownRifle }, rocket: { crown: crownCannon }, glove: { crown: crownFist }, ...W3, MT, parts: { Bag, Tris, mark, jewel, tone } };   // parts：マークの見本 mark.js が使う
 };
