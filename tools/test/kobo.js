@@ -72,12 +72,13 @@ const SP = __dirname + '/out';
     return a;
   });
   ok(r[0] === 30 && r[1] === 'whirl' && r[2], `?draft で下書きが重なる ${r.slice(0, 3)}`);
-  ok(r[3] === 19 && r[4], `元にもどせる ${r.slice(3, 5)}`);
   ok(r[5] === 5 && r[6] === '[2,5,2,2]' && r[7], `配列の形でも読める・新しい武器は足さない ${r.slice(5, 8)}`);
   ok(r[8] === 30, `自分の数字にもどる ${r[8]}`);
   const m = await ctx.newPage(); watch(m);
   await m.goto('http://localhost:8765/index.html?mock');
   await m.waitForFunction(() => window.__dbg && __dbg.gs === 'title', null, { timeout: 60000 });
-  ok(await m.evaluate(() => __dbg.MOVES.great.a1.hits[0].dmg) === 19, '?draft なしの mock はコードの数字');
+  const code = await m.evaluate(() => __dbg.MOVES.great.a1.hits[0].dmg);   // 下書きなしの、コードの数字（ここに数字を書くと、バランスを直すたびに こわれる）
+  ok(r[3] === code && code !== 30 && r[4], `元にもどせる ${r.slice(3, 5)}・コードは ${code}`);
+  ok(code === await m.evaluate(() => PP.GD.base.moves.great.a1.hits[0].dmg), `?draft なしの mock はコードの数字 ${code}`);
   console.log(errs.length ? errs.join('\n') : 'NO ERRORS'); console.log(ng.length ? `NG ${ng.length}` : 'ALL OK'); await b.close();
 })();

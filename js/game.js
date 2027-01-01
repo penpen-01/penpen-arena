@@ -591,10 +591,10 @@ const MOVES = {
     a3: { dur: .36, hits: [{ t: .12, r: 1.6, arc: 140, dmg: 2.8, kb: 2, hand: 'L', cw: .4 }], go: [[.04, .15, 2.5]], next: 'a4', open: .18, anim: 'kA3' },
     a4: { dur: .38, hits: [{ t: .12, r: 1.6, arc: 100, dmg: 2.8, kb: 1.6, hand: 'R', cw: .4, gbk: 2.6 }], go: [[.04, .15, 3.5]], next: 'a5', open: .18, anim: 'kA4' },
     a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: .8, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
-    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 7, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
+    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 8, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
     cs: { dur: .72, hits: [{ t: .16, r: 2.1, arc: 90, dmg: 10, kb: 8, hand: 'R', brk: 1 }], go: [[.04, .2, 11]], full: 1.5, fullR: 1.3, armor: [0, .3], anim: 'kCs' },
     ja: { dur: .6, fall: 16, hits: [{ t: .1, land: 1, r: 1.9, arc: 360, dmg: 7, kb: 7.5, hand: 'B' }], anim: 'kJa' },
-    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 4.5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
+    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
     gr: { dur: .92, hits: [{ t: .14, grab: 1, r: 1.5, arc: 80, dmg: 2 }, { t: .62, thr: 1, dmg: 10, kb: 13, up: 6 }], go: [[0, .12, 4]], anim: 'kGr' },
   },
   // 銃（ブラスター）：当たりに shot があると、その時刻に弾を撃つ（BUL の種類。r はねらう距離）。nf：受けた相手がひるまない（ふつうの弾）、down：下へ撃つ角度
@@ -4919,7 +4919,8 @@ function spPlate(f, name, c) {
   el.innerHTML = `<b>${esc(name)}</b><span><i></i><i></i><i></i></span>`; labels.appendChild(el);
   const o = { el, f, lv(n) { [...el.lastChild.children].forEach((e, i) => e.classList.toggle('on', i < n)); el.dataset.lv = n; } }; plates.push(o); return o;
 }
-function plateTick() { for (const o of plates) { const f = o.f, s = toScreen(f.pos.clone().setY(f.pos.y + 2.75 * (1 + (f.grow - 1) * .8))), k = clamp(1.25 - f.pos.distanceTo(camera.position) / 34, .62, 1); o.el.style.display = s.ok && !isMenu() && !GIM.unseen(f) ? '' : 'none'; o.el.style.left = clamp(s.x, 90, GW - 90) + 'px'; o.el.style.top = clamp(s.y, 92, GH - 60) + 'px'; o.el.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`; } }
+function plateTick() { for (const o of plates) { const f = o.f, s = toScreen(f.pos.clone().setY(f.pos.y + 2.75 * (1 + (f.grow - 1) * .8))), k = clamp(1.25 - f.pos.distanceTo(camera.position) / 34, .62, 1); o.el.style.display = s.ok && !isMenu() && !GIM.unseen(f) ? '' : 'none'; const y = clamp(s.y, 92, GH - 60), h = $('#hp'); if (!o.w) { o.w = o.el.offsetWidth; o.lo = h.offsetLeft + h.offsetWidth + 6; } const lo = y < 122 && GW > 520 ? o.lo + o.w * k / 2 : 90;   // 左上の体力の枠にかくれないように
+     o.el.style.left = clamp(Math.max(s.x, lo), 90, GW - 90) + 'px'; o.el.style.top = y + 'px'; o.el.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`; } }
 // 新しい4種の武器（槍・ハンマー・魔法の杖・パチンコ。js/arms.js）
 const ARMS = ArmsKit({ swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
 // 前からある武器の体の動きと刃の軌跡（js/motion.js）
@@ -5649,7 +5650,7 @@ function renderPause(v) {
     $('#pz-b').addEventListener('click', () => renderPause(''));
   } else {
     const prac = mode === 'practice', cool = mode === 'solo' && !!COOL.run, [name, info] = mode === 'solo' ? ['ひとりで', SOLO.at ? `たおれても あと${SOLO.tries}回 つづけられる・めざましどけい ${SOLO.clockUsed ? '使った' : SHOP.item.clock + 'つ'}` : SOLO.top] : [rule.name, topEl.textContent];
-    pauseEl.innerHTML = `<div class="pzp"><div class="pzh">${svg('<path d="M4 3h6v18H4zM14 3h6v18h-6z"/>')}<b>ポーズ</b></div>
+    pauseEl.innerHTML = `<div class="pzp${prac ? ' pp' : ''}"><div class="pzh">${svg('<path d="M4 3h6v18H4zM14 3h6v18h-6z"/>')}<b>ポーズ</b></div>
       ${prac ? `<div class="pzs pr"><p>相手が攻撃する<small>1羽ずつ。ロックした相手が先</small></p><button class="tog${PRAC.atk ? ' on' : ''}" id="pz-atk" aria-label="相手が攻撃する" aria-pressed="${PRAC.atk}">${PRAC.atk ? 'ON' : 'OFF'}</button></div><div class="pzs pr"><p>技ゲージ いつも満タン<small>スキルと必殺技を 何度でもためせる</small></p><button class="tog${PRAC.full ? ' on' : ''}" id="pz-full" aria-label="技ゲージ いつも満タン" aria-pressed="${PRAC.full}">${PRAC.full ? 'ON' : 'OFF'}</button></div>` : `<div class="pzs">${esc(name)}<span>${esc(info)}</span></div>`}
       <div class="pzg${prac || cool ? ' two' : ''}">${bt('pz-go', 'go1', 'つづける', PLAY)}${prac ? bt('pz-eq', 'eq', 'そうび', '<path class="f" d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z"/>') : ''}${cool ? bt('pz-ice', 'eq ice', 'クーラーボックス', '<path class="f" d="M3 10h18v10.500H3z"/><path d="M3.500 6.500h17M9 6V3h6v3"/>') : ''}
       ${bt('pz-set', '', 'せってい', '<circle cx="12" cy="12" r="5.500" stroke-width="4"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2 2M17.400 17.400l2 2M4.600 19.400l2-2M17.400 6.600l2-2" stroke-width="3.500"/>')}${bt('pz-help', '', 'あそびかた', '<circle cx="12" cy="12" r="10"/><path d="M9 9.500a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.100-1.500 2.200M12 17.600v.1"/>')}
