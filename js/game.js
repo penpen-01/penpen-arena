@@ -3375,7 +3375,7 @@ class Fighter {
     return n;
   }
   // 攻撃が前（盾のある側）から来たか。kbv：ふっとばしの向き（攻撃した側→自分）
-  facing(kbv, src) {
+  facing(kbv, src) {   // 引きよせる技（pull）は、ふっとばす向きが逆なので、撃った相手の場所で見る（kbv に null を渡す）
     let x, z;
     if (kbv && kbv.x * kbv.x + kbv.z * kbv.z > 1e-4) { x = -kbv.x; z = -kbv.z; }
     else if (src && src !== this) { x = src.pos.x - this.pos.x; z = src.pos.z - this.pos.z; }
@@ -3415,7 +3415,7 @@ class Fighter {
     dmg *= GIM.guard(this);   // 頭の装備：受けるダメージ（やけど・ガードで受ける分も）
     if (this.pw) dmg *= 1 - this.pw.guard;   // 強さの倍率：受けるダメージを減らす（やけど・ガードで受ける分も）
     if (!silent && this.iT > 0) { if (this.state === 'dodge') { if (this.stepK && !this.mkDone) this.mikiri(src); GIM.evade(this, src); } return false; }   // ステップでよけた：見切り。忍者の胴着：回避でもステップでも身代わり
-    if (!silent && this.state === 'guard' && this.facing(kbv, src) && !(x && x.ub)) { this.block(dmg, src, kbv, x); return false; }
+    if (!silent && this.state === 'guard' && this.facing(x && x.pull ? null : kbv, src) && !(x && x.ub)) { this.block(dmg, src, x && x.pull ? null : kbv, x); return false; }
     if (effect === 'burn' && GIM.noBurn(this)) effect = null;   // レスキュー：やけどしない
     const tk = GIM.take(this, dmg, src, silent, kbv, effect, x); dmg = tk.dmg; kbv = tk.kbv;   // 装備の特殊能力（tk.arm：ふんばってひるまない・ダウンしない）
     this.hp = Math.max(0, this.hp - dmg); this.flash = .12;
@@ -7104,7 +7104,7 @@ function applyHit(o, dmg, src, kbv, effect, cw, nf, x, pk) {
   if (o.iT > 0) { if (o.state === 'dodge') netEvent(ev); return false; }
   // 本当にガードできたかは相手の端末が決める。こちらでは見えている構えから「たぶんガード」を表示する
   netEvent(ev);
-  if (o.state === 'guard' && o.facing(kbv, src) && !(x && x.ub)) { const g = WT[o.wt].grd, took = g ? dmg * g.take : 0; if (took > 0 && src && src !== o) src.dealt += took; blockFx(o, took); return false; }
+  if (o.state === 'guard' && o.facing(x && x.pull ? null : kbv, src) && !(x && x.ub)) { const g = WT[o.wt].grd, took = g ? dmg * g.take : 0; if (took > 0 && src && src !== o) src.dealt += took; blockFx(o, took); return false; }
   if (src && src !== o) src.dealt += dmg;
   o.flash = .12; hitSnd(o, effect, src, dmg, kbv ? Math.hypot(kbv.x, kbv.z) : 0);
   dmgText(o, dmg, '#ffffff');
