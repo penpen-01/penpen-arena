@@ -63,7 +63,7 @@ window.CpuKit = K => {
     for (const o of fighters) {
       if (o === f || !o.alive || ally(o, f) || GIM.unseen(o)) continue;
       const busy = fighters.filter(c => c !== f && c !== o && c.alive && !ally(c, o) && K.fighting(c, o)).length;
-      const L = o.pos.distanceTo(f.pos) * (1 + 1.2 * busy) * (o === ai.target ? .75 : 1) * (lv.near >= 1 ? .7 + .3 * o.hp / o.max : 1); if (L < bs) { bs = L; best = o; }
+      const L = (o.pos.distanceTo(f.pos) + (K.nav() ? 1.5 * Math.abs(o.pos.y - f.pos.y) : 0)) * (1 + 1.2 * busy) * (o === ai.target ? .75 : 1) * (lv.near >= 1 ? .7 + .3 * o.hp / o.max : 1); if (L < bs) { bs = L; best = o; }
     }
     return best;
   }
@@ -97,7 +97,7 @@ window.CpuKit = K => {
     if (f.state === 'attack' || f.state === 'rush') { chain(q); return inp; }
     if (f.state === 'skill' || f.state === 'special') { go(mel ? .8 : -.4, .6); return inp; }
 
-    if (!climb(q)) move(q);
+    if (!route(q) && !climb(q)) move(q);
     // 見切りのあと：うでがよければ、すぐ攻撃して斬り抜ける
     if (f.mkT > 0 && rate(12 * lv.aim, dt)) { start(q); return inp; }
     if (f.state === 'guard') { guard(q); return inp; }
@@ -107,6 +107,36 @@ window.CpuKit = K => {
     if (hyp(inp.move.x, inp.move.z) > .3 && f.state === 'idle' && f.pos.distanceTo(ai.last) < dt * 1.5) { if ((ai.stuck += dt) > .3) { inp.jump = true; ai.stuck = 0; ai.strafe *= -1; } } else ai.stuck = 0;
     if (!q.up && t.pos.y > f.pos.y + .7 && f.ground && f.state === 'idle' && L < 7 && rate(2.2, dt)) inp.jump = true;   // 相手が上にいる：跳んで上がる
     ai.last.copy(f.pos); return inp;
+  }
+
+  // 高い所がある舞台（舞台の表の nav。js/nav.js）：まっすぐ行けない相手の所へ、道の表で行く。同じ高さで まっすぐ行ける時・遠い武器で見通せる時は、ふつうの間合い（move）
+  function route(q) {
+    const { f, ai, lv, inp, t, L } = q, V = K.nav(); if (!V) return false; const s = ai.nv || (ai.nv = { t: 0, on: false, L: null, i: 0 }), dy = t.pos.y - f.pos.y;
+    // 頂上のかんむり（技ゲージがはやくたまる所）をねらう：近くで戦っていない時に、ときどき決める。だれかが立っていれば、止めに行く
+    const king = K.stage().king, kg = ai.kg || (ai.kg = { t: rnd(0, 1.2), on: false }); let to = t.pos;
+    if (king) {
+      if ((kg.t -= q.dt) <= 0) { kg.t = rnd(5, 9); const held = q.hostile.some(o => K.onKing(o)); kg.on = (f.gauge < 2.4 || held) && Math.random() < (held ? .85 : [.35, .6, .7, .75][clamp(f.lv | 0, 0, 3)]); }
+      if (kg.on && !q.stop && !(L < (q.mel ? 4.2 : 5.5) && Math.abs(dy) < 1.7)) { if (K.onKing(f)) { if (f.gauge >= 2.9) { kg.on = false; kg.t = 9; } s.on = false; s.L = null; s.t = 0; if (q.mel || L > 12) return true; return false; } to = V3(king.x, king.y, king.z); }
+    }
+    s.a = f.ground ? 0 : (s.a || 0) + q.dt;   // s.a：床をはなれてからの秒。はね台の上で跳ね続けると「床の上」にならず、道を決めなおせなくなるので、長い時は落ちる間に決めなおす
+    if ((s.t -= q.dt) <= 0 && (f.ground || !s.on || (s.a > 1.5 && f.vy < 0))) {
+      s.t = rnd(.25, .4); if (to !== t.pos) { s.on = true; plan(q, to); return follow(q); } const sight = !q.mel && Math.abs(dy) < 4.5 && L < (q.W.scope ? 22 : 12) && L > 1.5 && (() => { const a = V3(f.pos.x, f.pos.y + 1.1, f.pos.z), d = V3(t.pos.x, t.pos.y + .8, t.pos.z).sub(a), l = d.length(); return K.segHit(a, d.divideScalar(l), l) >= l - .3; })();
+      s.on = !(sight || (Math.abs(dy) < 1.25 && (L < 1.9 || V.clear(f.pos, t.pos))) || (!t.ground && s.on === false && Math.abs(dy) < 2.6)); if (s.on) plan(q, t.pos); else s.L = null;
+    }
+    return s.on && follow(q);
+  }
+  function plan(q, p) { const s = q.ai.nv, l = K.nav().find(q.f.pos, p, q.lv.near === 0 ? 4 : 0); s.L = l; s.i = l && l.length > 1 ? 1 : 0; s.pad = false; s.w = 0; }
+  // 道の点を順に通る。歩ける所は、先の点までまっすぐ
+  function follow(q) {
+    const { f, ai, lv, inp } = q, s = ai.nv, V = K.nav(), P = s.L; if (!P || !P.length) return false; let c = P[s.i]; if (!c) { s.on = false; return false; }
+    const at = k => hyp(P[k].n.x - f.pos.x, P[k].n.z - f.pos.z); if (!f.ground && f.vy > 3 && P[s.i].n.pad && s.i < P.length - 1 && P[s.i + 1].m === 4 && at(s.i) < 1.8) { s.i++; s.w = 0; }   // はね台は ふれた時にはねる
+    if (!f.ground && s.i < P.length - 1 && at(s.i) < .5 && f.pos.y > P[s.i].n.y + .6 && f.vy > 0 && P[s.i].m !== 4) { s.i++; s.w = 0; }   // はね台のふちに重なった点：はねている間は「着いた」にならないので、空中で先へ進む
+    while (s.i < P.length - 1 && at(s.i) < .6 && Math.abs(P[s.i].n.y - f.pos.y) < 1 && f.ground) { s.i++; s.w = 0; } c = P[s.i];
+    if (f.ground && c.m === 1) for (let k = Math.min(P.length - 1, s.i + 4); k > s.i; k--) { let ok = true; for (let j = s.i; j <= k; j++) if (P[j].m !== 1) ok = false; if (ok && V.clear(f.pos, P[k].n)) { s.i = k; c = P[k]; break; } }
+    const dx = c.n.x - f.pos.x, dz = c.n.z - f.pos.z, d = hyp(dx, dz), w = Math.max(lv.walk, c.m === 1 ? 0 : 1); if (d > .05) inp.move = { x: dx / d * w, z: dz / d * w };
+    if (c.m === 2 && f.ground && f.state === 'idle' && d < 2.1 && c.n.y > f.pos.y - .6) inp.jump = true;
+    if (c.m === 4 && f.ground) { const b = P[s.i - 1].n, x = b.x - f.pos.x, z = b.z - f.pos.z, l = hyp(x, z); if (f.pos.y < c.n.y - 1 && l > .1) inp.move = { x: x / l, z: z / l }; }   // はね台のまん中へ乗る
+    if (d > 4.5 && c.m === 1 && f.sta > 40 && !ai.tired) inp.dash = true; if ((s.w += q.dt) > 2.2) { s.t = 0; s.w = 0; } q.up = true; return true;
   }
 
   // 高い所（舞台の表の up）にいる相手：上がる道のうち、近い所から順に通って登る。弱いCPUは坂だけ・普通は坂と積み木・強いCPUは はね台も使う
@@ -135,7 +165,9 @@ window.CpuKit = K => {
     if (mel && !tR && L > 4 && lv.near >= 1) st = .75;   // 遠い武器の相手：ななめに走って近づく
     go(a, st);
     // 柵のきわ：まん中のほうへ寄る（追いつめられないように）
-    const A = fence(); if (A && lv.near > 0) { const m = A - 2.6; for (const k of ['x', 'z']) if (Math.abs(f.pos[k]) > m && inp.move[k] * f.pos[k] > 0) { inp.move[k] *= -.4; if (rate(1.5, dt)) ai.strafe *= -1; } }
+    const A = fence(); if (A && lv.near > 0 && K.stage().bound) {   // 四角でない舞台：ふちから外へ向かう分だけ返す
+      const e = V3().copy(f.pos); if (K.stage().bound(e, 1.5)) { let x = f.pos.x - e.x, z = f.pos.z - e.z; const l = hyp(x, z) || 1; x /= l; z /= l; const o = inp.move.x * x + inp.move.z * z; if (o > 0) { inp.move.x -= x * o * 1.4; inp.move.z -= z * o * 1.4; if (rate(1.5, dt)) ai.strafe *= -1; } }
+    } else if (A && lv.near > 0) { const m = A - 2.6; for (const k of ['x', 'z']) if (Math.abs(f.pos[k]) > m && inp.move[k] * f.pos[k] > 0) { inp.move[k] *= -.4; if (rate(1.5, dt)) ai.strafe *= -1; } }
     // ダッシュ：遠い時（近い武器は早めに）・逃げる時
     const far = mel ? (lv.near >= 1 ? tR ? 6.5 : 4.5 : 9) : W.scope ? 24 : 14; if (L > far && f.sta > (lv.near >= 1 ? 45 : 50) && !ai.tired) inp.dash = true; if (!mel && L < 4.2 && f.sta > 40 && lv.near > 0 && a < 0) inp.dash = true; if (q.stop && L > R + 1.5 && f.sta > 12) inp.dash = true;
     if (f.slipT > 0 || f.flatT > 0) inp.dash = false;
@@ -285,7 +317,7 @@ window.CpuKit = K => {
     if (f.hp < 45 && f.inv.potion > 0 && L > 3.6 && rate(8 * lv.item, dt)) inp.item = 'potion';
     else if (f.inv.bomb > 0 && L > 5 && L < 11 && rate((q.gap > .3 ? 2 : .35) * lv.item, dt)) inp.item = 'bomb';
     // 近くの宝箱を取りに行く（強いCPU。相手が近くない時だけ）
-    if (lv.near >= 1 && L > 5 && !q.stop && f.inv.potion + f.inv.bomb < 2) { let c0 = null, d0 = 8.5; for (const c of K.chests()) { if (!c.active || !c.g.visible) continue; const d = hyp(c.x - f.pos.x, c.z - f.pos.z); if (d < d0 && d < L) { d0 = d; c0 = c; } } if (c0 && !inp.attack && !inp.charge && !inp.special) { const k = 1 / (d0 || 1); inp.move = { x: (c0.x - f.pos.x) * k, z: (c0.z - f.pos.z) * k }; } }
+    if (lv.near >= 1 && L > 5 && !q.stop && f.inv.potion + f.inv.bomb < 2) { let c0 = null, d0 = 8.5; for (const c of K.chests()) { if (!c.active || !c.g.visible || (K.nav() && Math.abs((c.y || 0) - f.pos.y) > .8)) continue; const d = hyp(c.x - f.pos.x, c.z - f.pos.z); if (d < d0 && d < L) { d0 = d; c0 = c; } } if (c0 && !inp.attack && !inp.charge && !inp.special) { const k = 1 / (d0 || 1); inp.move = { x: (c0.x - f.pos.x) * k, z: (c0.z - f.pos.z) * k }; } }
   }
   return { LV, input, open, threat, reach };
 };

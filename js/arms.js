@@ -451,7 +451,7 @@ window.ArmsKit = function (C) {
     const f = pr.owner, g = pr.g, K = pr.K, p = g.position, N = max(1, Math.ceil(hypot(pr.vel.x, pr.vel.z) * dt / .3)), h = dt / N;
     for (let i = 0; i < N; i++) {
       const a = p.clone(); pr.vel.y -= 26 * h; p.addScaledVector(pr.vel, h); const y = groundAt(p.x, p.z, p.y + .35) + BS * .36; if (p.y < y) { if (y - p.y > .6) return blockPop(pr, false); p.y = y; pr.vel.y = 0; }
-      const q = p.clone(), A = C.fence(); C.pushOut(q, BS * .5, p.y - .1, .4); if (A) { q.x = clamp(q.x, BS * .5 - A, A - BS * .5); q.z = clamp(q.z, BS * .5 - A, A - BS * .5); } const nx = q.x - p.x, nz = q.z - p.z, nl = hypot(nx, nz);
+      const q = p.clone(); C.pushOut(q, BS * .5, p.y - .1, .4); C.fenceIn(q, BS * .5); const nx = q.x - p.x, nz = q.z - p.z, nl = hypot(nx, nz);
       if (nl > 1e-4) { const d = (pr.vel.x * nx + pr.vel.z * nz) / nl; p.copy(q); if (d < 0) { if (pr.bn-- <= 0) return blockPop(pr, false); pr.vel.x -= 2 * d * nx / nl; pr.vel.z -= 2 * d * nz / nl; pr.set.clear(); pr.t = min(pr.t, K.life * .55); sfx('hitMagic', { pos: p }, .5); if (!f.hidden) TF.shards(p.clone(), 5, TF.hex('ice'), { v: 4, up: 2, s: .1 }); } }
       const n = pr.set.size; ballHit(pr, a, p, K.dmg, K.kb, K.r, .5); if (pr.set.size > n) return blockPop(pr, true);
     }
@@ -582,7 +582,7 @@ window.ArmsKit = function (C) {
   }
   // ワープ：スティックの向き（なければ相手と反対・うしろ）へ。壁はぬけない（少しずつ動かして、壁ぞいにすべる）。高い所の外へは落ちてもよい
   function warp(f, own) {
-    warpFx(f.pos, el(f), f, 0); if (!own) return; const m = f.inMv, d = m && hypot(m.x, m.z) > .1 ? V3(m.x, 0, m.z).normalize() : f.wpD ? f.wpD.clone() : f.fwd().negate(), p = f.pos, y = p.y; for (let i = 0; i < WARP.n; i++) { p.addScaledVector(d, WARP.d / WARP.n); C.pushOut(p, .5, p.y); const A = C.fence(); if (A) { p.x = clamp(p.x, .5 - A, A - .5); p.z = clamp(p.z, .5 - A, A - .5); } const g = groundAt(p.x, p.z, p.y + .45); if (g > p.y && g - p.y < .5) p.y = g; }
+    warpFx(f.pos, el(f), f, 0); if (!own) return; const m = f.inMv, d = m && hypot(m.x, m.z) > .1 ? V3(m.x, 0, m.z).normalize() : f.wpD ? f.wpD.clone() : f.fwd().negate(), p = f.pos, y = p.y; for (let i = 0; i < WARP.n; i++) { p.addScaledVector(d, WARP.d / WARP.n); C.pushOut(p, .5, p.y); C.fenceIn(p, .5); const g = groundAt(p.x, p.z, p.y + .45); if (g > p.y && g - p.y < .5) p.y = g; }
     if (p.y < y - .01) p.y = y; f.vy = max(0, f.vy); warpFx(p, el(f), f, 1);
   }
   function warpFx(p0, e, f, end) { const p = p0.clone(); sfx(end ? 'warpIn' : 'warp', { pos: p }); if (f.hidden) return; TF.pillar(p, .55, 2.6, e, .3, { down: !end }); TF.shards(p.clone().setY(p.y + .9), 9, TF.hex(e).concat(0xffd84f), { v: 5, up: 1, s: .13, r: .4 }); const h = TF.mesh(TF.geo('emblem', TF.emblem), TF.mat(7, e, { O: 1 }), 1); h.position.set(p.x, groundAt(p.x, p.z, p.y + .4) + .05, p.z); TF.act(h, .4, (q, k) => { h.scale.setScalar(.95 * (end ? 1.2 - .5 * k : .6 + .6 * k)); h.rotation.y = q.t * 6; h.material.uniforms.uO.value = 1 - k * k; }); }
@@ -646,7 +646,7 @@ window.ArmsKit = function (C) {
         if (!pr.full) { p.lerpVectors(a, p.clone(), u); return marbleEnd(pr, true); } TF.burst(p.clone(), .7, 'gold', 7, { v: 6 }); sfx('ballHit', { pos: p });
       }
       // 壁（玉のまん中より高い物）→ 床の順に見る。試合の柵は、柵より高い所でも はね返る（外へ出ていかないように）
-      const q = p.clone(), A = C.fence(); C.pushOut(q, pr.s + .02, p.y - .4, .4); if (A) { q.x = clamp(q.x, pr.s - A, A - pr.s); q.z = clamp(q.z, pr.s - A, A - pr.s); } const nx = q.x - p.x, nz = q.z - p.z, nl = hypot(nx, nz); if (nl > 1e-4) { if (pr.bn <= 0) return marbleEnd(pr); p.copy(q); if (pr.vel.x * nx + pr.vel.z * nz < 0) bounce(pr, V3(nx / nl, 0, nz / nl)); }
+      const q = p.clone(); C.pushOut(q, pr.s + .02, p.y - .4, .4); C.fenceIn(q, pr.s); const nx = q.x - p.x, nz = q.z - p.z, nl = hypot(nx, nz); if (nl > 1e-4) { if (pr.bn <= 0) return marbleEnd(pr); p.copy(q); if (pr.vel.x * nx + pr.vel.z * nz < 0) bounce(pr, V3(nx / nl, 0, nz / nl)); }
       const y = groundAt(p.x, p.z, p.y - .4); if (p.y < y + pr.s) { p.y = y + pr.s; if (pr.vel.y < 0) { if (pr.bn <= 0) return marbleEnd(pr); bounce(pr, V3(0, 1, 0)); } }
       if (insideSolid(p)) return marbleEnd(pr);
     }

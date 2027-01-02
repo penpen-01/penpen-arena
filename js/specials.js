@@ -279,7 +279,7 @@ window.SpecialKit = function (K) {
         const S = T.S, b = T.b, p = b.position, r = S.w; if (T.done || !b.parent) return; const V = T.v; T.sp = S.spd * (1 - .35 * sat(T.t / S.roll)); V.setLength(T.sp);
         const q0 = nearest(T, p, 11, o => !T.h.has(o)); if (q0) { const a = Math.atan2(V.x, V.z), d = angDiff(a, Math.atan2(q0.pos.x - p.x, q0.pos.z - p.z)); if (Math.abs(d) < 1.2) { const b = a + clamp(d, -S.bend * dt, S.bend * dt); V.set(Math.sin(b) * T.sp, 0, Math.cos(b) * T.sp); } }   // 近い相手の方へ少し曲がる（前の方にいる時だけ）
         for (let i = 0; i < 2; i++) {
-          p.addScaledVector(V, dt / 2); const q = p.clone(); K.pushOut(q, r * .82, p.y - r + .25, 1.6); { const A = K.fence(), e = A - r * .82; if (A) { q.x = clamp(q.x, -e, e); q.z = clamp(q.z, -e, e); } } const nx = q.x - p.x, nz = q.z - p.z, l = Math.hypot(nx, nz);
+          p.addScaledVector(V, dt / 2); const q = p.clone(); K.pushOut(q, r * .82, p.y - r + .25, 1.6); K.fenceIn(q, r * .82); const nx = q.x - p.x, nz = q.z - p.z, l = Math.hypot(nx, nz);
           if (l > 1e-4) { p.x = q.x; p.z = q.z; const d = (V.x * nx + V.z * nz) / l; if (d < 0) { V.x -= 2 * d * nx / l; V.z -= 2 * d * nz / l; T.nb++; sfx('boing', { pos: p }); sfx('slam', { pos: p }, .6); const w = V3(p.x - nx / l * r, p.y, p.z - nz / l * r); TF.burst(w, 1.2, 'gold', 12, { v: 8 }); TF.shock(V3(p.x, p.y - r, p.z), r * 1.8, T.el, { h: .6 }); if (near(p, 12)) shake(.25); } }
         }
         const y = groundAt(p.x, p.z, p.y - r + .7) + r; if (p.y > y + .02) { T.vy -= 26 * dt; p.y = Math.max(y, p.y + T.vy * dt); if (p.y === y && T.vy < -5) { sfx('slam', { pos: p }, .7); TF.dust(V3(p.x, y - r, p.z), 14, 1, 4); T.vy = 0; } } else { p.y += (y - p.y) * Math.min(1, dt * 18); T.vy = 0; }

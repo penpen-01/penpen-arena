@@ -49,7 +49,9 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/arms.js` | **新しい種類の武器の技**（2026-12-31）：技の表 `ARMS_MOVES`（`MOVES` に合流）・`ArmsKit` → `game.js` の `ARMS`：構えとキー `two`・`anims`、技の音と見た目 `fx`、軌跡 `trail`、飛ぶスキル `shoot`（槍投げ・積み木・魔法陣）、**杖の練る玉**（`f.orbT` 秒 → 段 `orbLv`。数字 `ORB`・`CIRC`・`WARP`。毎コマ `orbTick`・飛ばす `fireOrb`）、**パチンコの玉** `MB`（`shootMarble`・`marbleFly`・`bounce`）・自分を飛ばす `fling`・ビー玉ばらまき `SCT`、弾をはじく・打ち返す `parry` |
 | `js/yoyo.js` | **ヨーヨー**（2027-01-01。Claude が足した武器。いらなければ足したコミットを取り消す）：技の表 `YOYO_MOVES`・形 `YoyoShape`・`YoyoKit` → `ARMS.YO`：円盤の場所と糸 `place`（**体を曲げたあと、`sync` の最後に決める**。技ごとの道すじ `PATH`・決めポーズ `WIN`）・はなれて回す `spot`/`hit`・ひっかける `hook`（`f.yh` の段 out/stick/zip/hop/back・数字 `HK`）・スキル `orbit`・通信 `'yo'`・必殺技 `YoyoSpecial`（輪の印＝`TF.mark` の 3） |
 | `js/cpu.js` | **CPU の頭**（`CpuKit` → `game.js` の `AI`。2026-12-31）：強さ4段階の表 `LV`（席ごと。`save.cpu.lv`・`cpuLv`・Fighter の `lv`）・間合い `move`・攻め `offence`/`chain`/`ranged`・守り `defend`（反応は相手の技1回につき1回 `once`）。体力・威力は変えない |
-| `js/stage.js` | **対戦の舞台**（`StageKit` → `game.js` の `STK`・`STG`。2026-12-31）：表 `LIST`（0 つくえの上＝今までの `buildWorld`・1 おもちゃ箱。**末尾に足すだけ**。通信で番号を送る）。舞台の形・当たり・宝箱の場所・表彰の場所・CPU が登る道 `up`。えらぶ所は `stgBtn`・`stgBox`・`save.cpu.stg`、入れかえは `STG.use`（ホームと1人用では必ず 0 にもどす）、回る台は `STG.tick`（角度は試合の始めからの秒だけで決める） |
+| `js/stage.js` | **対戦の舞台**（`StageKit` → `game.js` の `STK`・`STG`。2026-12-31）：表 `LIST`（0 つくえの上＝今までの `buildWorld`・1 おもちゃ箱・2 おもちゃの山。**末尾に足すだけ**。通信で番号を送る）。舞台の形・当たり・宝箱の場所・表彰の場所・CPU が登る道 `up`。えらぶ所は `stgBtn`・`stgBox`・`save.cpu.stg`、入れかえは `STG.use`（ホームと1人用では必ず 0 にもどす）、回る台は `STG.tick`（角度は試合の始めからの秒だけで決める） |
+| `js/stage2.js` | **舞台2番「おもちゃの山」**（`StageKit2` → `STK.mt`。2027-01-02。作者が案Bをえらんだ）：高さ 8.3m の山。場所は「角度 t と長さ r」（`P(t, r)`。180度で同じ形）、段のふち `Ra`〜`Rc`・みぞ `Mi`〜`Mo`・外 `Ro`、当たりは多角形の柱 `K.makePoly`（本体の k=3）。丸い舞台の柵は `bound`（本体の `fenceIn` が使う。**技で動く物・飛ばす物を柵で止める時は、四角い `A` で計算しないで `fenceIn(p, 余白)`**）。頂上のかんむり＝舞台の表の `king`・`STG.kingTick`・`GAUGE.crown` |
+| `js/nav.js` | **CPU の道案内**（`NavKit` → `NAV`・`STG.nav()`。2027-01-02）：当たりから、立てる所と となりへの行き方（歩く・跳ぶ・下りる・はね台）の表を自動で作る。使うのは `js/cpu.js` の `route`・`plan`・`follow`。高さのある舞台は 表に `nav: true` と書くだけ |
 | `js/gear.js` | 頭と体の装備の部品キットとレシピ・布の道具 `Cloth`。`GearKit(...)`。仕様は `docs/gear.md` |
 | `js/gear2.js` | 2回目の装備15種の形（`GearKit2`。`gear.js` の表に合流する。`gear.js` より先に読む） |
 | `js/gimmick.js` | **装備の効果**（`GimKit` → `game.js` の `GIM`）。体＝動きが変わる能力（表 `BK`）か ふつうの強化（`N.body`）、頭＝数字の強化（`N.head`）。数字は `GIM.N`＝工房の `gim`、画面の文字は `GIM.text`。仕様は `docs/gear.md`「装備の効果」 |
@@ -67,7 +69,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/trial.js` | **ためしの部屋**（Claude のファイル）。地形の動き（はしご・滑る・はね台・よじ登り・ほふく）を一列に並べた部屋。右の広場にリフト・らせんスライダー・列車。左の広場に高さ 30m のらせん（台で 1.5／2／3／4周を選ぶとワープ。周の数を決めるため）。スタートの右わきの緑の台「大将」で、番人の戦い（`window.PenGuard`＝`js/solo.js`）。いちばん左の青い台「ビー玉」で、ビー玉の塔・区間1の見本（`PenGuard.marble`＝`buildMarbleRun`・数字 `MARBLE`）。その左のピンクの台「クレーン」で、区間2の見本（`PenGuard.crane`＝`buildCrane`・数字 `CRANE`）。その左の緑の台「はぐるま」で、区間3の見本（`PenGuard.cogs`＝`buildCogs`・数字 `COGS`）。その左の紫の台「砲兵長」で、塔の番人 けしごむ砲兵長（`PenGuard.hocho`＝`makeHocho`・`addHocho`・数字 `HOCHO`）。その左のオレンジの台「ドールハウス」で、ドールハウスの見本（`PenGuard.doll`＝`buildDollhouse`・数字 `DOLLS`）。「ひとりで」のカードの下のボタン（本体の `trialBtn`）から入る。**「ボスだけ ためす」**（帯の「キングだけ」「ホッチキスじゅうだけ」。`js/solo.js` の `makeRun('king'・'beast')`・本体の `renderSolo` の `duel`。テスト `solo-duel.js`）。**試してない仕掛け・モーションはここに置いて作者に試してもらう**（対戦のマップには置かない） |
 | `database.rules.json` | Firebase のルール（作者が反映する） |
 | `docs/battle.md` | **対戦の作りこみ**（2026-12-31〜2027-01-01。**1〜11 まで全部できて公開した**。新しい武器・必殺技・モーション・音・CPU の強さ・バランス・マップの決まりと数字。次は「最後」の節の「作者に見てほしい所」の感想を聞いて直す） |
-| `docs/battle2.md` | **対戦の作りこみ 2回目**（2027-01-01。作者の感想11個の原文と直し。袖・音・弾・照準・必殺技・宝箱・連続攻撃・杖はできた。**マップは案3つ（`docs/mockups/map2/`）から作者がえらぶのを待っている**） |
+| `docs/battle2.md` | **対戦の作りこみ 2回目**（2027-01-01。作者の感想11個の原文と直し。袖・音・弾・照準・必殺技・宝箱・連続攻撃・杖・マップ〔おもちゃの山〕は全部できた） |
 | `docs/next.md` | 1人用の計画（2026-12-31 からいったん後回し） |
 | `docs/design.md` | 企画書 |
 | `docs/weapons.md` | **武器の作り直しの仕様書**（15本とも作り終わって作者 OK。これからの武器の基準。お手本はアイアンソード＋盾。決まり・ペンペンマークの考え方・変えてはいけない数字・作り方・1本ずつの方針と状態・まとめて作るときの進め方） |
@@ -101,7 +103,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 - サブ武器 `doSwap`・宝箱の武器 `doRocket`・弾 `projs`/`updateProjs`
 - ボタンは指が少し動いても押せるしくみ（`tapB`）がある。新しいボタンもそのまま対象
 - `window.__dbg`：`?mock` のときだけ。テストから中を見る・`freeze`・ゲームの時計 `clock`
-- 当たり（地形）：`colliders`（箱・坂）と `ladders`（はしご）。形は `makeCol`（回した四角の上に立つ形。上の面 `ta→tb`・下の面 `ba→bb`・しるし `ledge`/`bounce`/`slide`）。4m の区画 `colGrid`/`colNear`。`groundAt`・`ceilAt`・`pushOut`（押した壁 `pushC`）・`insideSolid`・`segHit`。地形の動き `TERR`・`terrStart`/`terrMove`（ほふく `crawl`・よじ登り `clb`・はしご `lad`・滑る `sld`）。地形の動きのモーション：お腹で滑る `SLD`/`slideAnim`・よじ登り `CLB`/`climbAnim`・はしご `LAD`/`ladderAnim`・ほふく `CRW`（`slideAnim` の中。ヒレは `crawlFlips`。ほふくの間のカメラは `CAM_CRAWL`）・はねる `BNC`（前へ1回転 `flipT`。`anim` の中）・上から下りる `climbDown`（よじ登りを逆にたどる `clb.rev`・`clbK`）（終わると `restPose` で元の形と武器にもどす。はしご ↔ よじ登りは形を引きつぐ）
+- 当たり（地形）：`colliders`（箱・坂）と `ladders`（はしご）。形は `makeCol`（回した四角の上に立つ形。上の面 `ta→tb`・下の面 `ba→bb`・しるし `ledge`/`bounce`/`slide`）。上から見て多角形の柱は `makePoly`（k=3。`pts`・`h` か `plane`・`y0`。「おもちゃの山」で使う）。4m の区画 `colGrid`/`colNear`。`groundAt`・`ceilAt`・`pushOut`（押した壁 `pushC`）・`insideSolid`・`segHit`。地形の動き `TERR`・`terrStart`/`terrMove`（ほふく `crawl`・よじ登り `clb`・はしご `lad`・滑る `sld`）。地形の動きのモーション：お腹で滑る `SLD`/`slideAnim`・よじ登り `CLB`/`climbAnim`・はしご `LAD`/`ladderAnim`・ほふく `CRW`（`slideAnim` の中。ヒレは `crawlFlips`。ほふくの間のカメラは `CAM_CRAWL`）・はねる `BNC`（前へ1回転 `flipT`。`anim` の中）・上から下りる `climbDown`（よじ登りを逆にたどる `clb.rev`・`clbK`）（終わると `restPose` で元の形と武器にもどす。はしご ↔ よじ登りは形を引きつぐ）
 - **乗って動く床と道にそった滑り台**（1人用。2026-12-19。`PenGame` v6）：`Mover`/`movers`/`moverAdd`/`moverClear`（数字 `MOVER`）。形は箱・坂と同じ当たりの記録で、`c.mv` が床。`set` で ①乗っている者を集める（`ride`・`onTop`）②当たりを同じ記録のまま置きなおす（`colPlace`。ペンペンの `gc` が指しているため）③運ぶ（回る分と向きも。速さを `cv` に残す）④横の者を押し出す。よじ登りの途中も運ぶ。Fighter と Foe は空中で `cv` を足す（動かない床に下りると消える）。道 `pathMake`・らせん `spiralPts`・滑り台 `sliderMake`/`sliderMesh`（数字 `SLIDER`。板の記録の `sl` が滑り台・`sd0` が道の距離）。滑り台のカメラ `SLCAM`/`slideCamera`（道の上のうしろから。カメラの壁の当たり `segHit(…, skip)` は滑り台を見ない）
 - **敵の土台**（1人用）：`Foe`（円柱の当たり `r`・`h`）・一覧 `foes`・`updateFoes`・押し合い `foeSeparate`・札 `foeTags`・敵の攻撃 `foeStrike`/`foeArea`/`foeShot`（`applyHit` を通す）・数字 `FOE`。**ペンペンの攻撃が相手を探す所は `hitList()`（ペンペン＋敵）を見る**。打ち返せる玉は敵の `bat`（ロック中でも、相手へ走らずに玉をたたく。`batNear`）。大きい敵の分は `xr`・`dyOf`・`topOf`・`coreOf`・`midOf`（ペンペンは今までと同じ数字になる）。新しい技で相手を探すときも `hitList` とこれを使う
 - **敵は自分から高い所を下りない**（2026-12-28 作者。`js/solo.js` の `EDGE`・`atEdge`・`holdEdge`・`mindEdge`。本体は `PenGame.col.drop`）：新しい敵の歩き・追いかけ・突進も必ず通す。ペンペンの攻撃で落とすのはよい
@@ -142,6 +144,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 属性つきの4本（`js/weapons4.js`・`lanceF` など）→ `elem4.js`（約5秒）・`flick.js`
   - ヨーヨー（`js/yoyo.js`）→ `yoyo.js`（約8秒）・`netyo.js`（約25秒）・`"special.js gear_yoyo"`
   - 必殺技・スキル（`js/specials.js`・`js/techfx.js`・`SPECIALS`・`SKILLS`）→ `special.js`（約10秒）・`netsp.js`・`"power.js"`。見た目は `tech.js` のシート、重さは `spw.js`
+  - 「おもちゃの山」（`js/stage2.js`）・CPU の道案内（`js/nav.js`・`cpu.js` の `route`）→ `mount.js`（約15秒）・`"stage.js flick"`（`SG=2`）・`"stage.js cpu"`（`SG=2`）・`chest.js`・`monkey.js`
   - 対戦の舞台（`js/stage.js`・`STG`）→ `stage.js`（約15秒）・`"stage.js flick"`（ちらつき0件）・`"stage.js cpu"`・`netstg.js`。見た目は `"stage.js shot"`・`"stage.js play"`・`"stage.js pick"`、重さは `"stage.js cost"`、小さな絵は `"stage.js ui"`
   - 対戦の技・弾・ラウンドの片づけ（`clearField`）・通信の当たりを変えたら `regress.js`（約5秒。前に直した不具合がもどっていないか）
   - **対戦を大きく変えたら `monkey.js`（種を変えて4つ同時に）と `netmonkey.js`**（めちゃくちゃに操作するロボット。2027-01-01）
@@ -177,7 +180,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 
 ## 次にやること（順番は企画書の「8. 作る順番」と「次に変えること」）
 
-**いまここ（2027-01-01）：`docs/battle2.md`（対戦の作りこみ 2回目）。作者の感想11個のうち10個を直して公開した。残りは対戦マップの作り直し：案A すなばの谷・B おもちゃの山・C おふろの島 から作者がえらぶ → 作る**（今の2つの舞台を残すかも聞く。`STK.LIST` は末尾に足すだけ）。1人用は作者が言うまで後回し。下は1人用の記録
+**いまここ（2027-01-02）：`docs/battle2.md`（対戦の作りこみ 2回目）は全部できて公開した。最後のマップは、作者がえらんだ案B「おもちゃの山」を3つ目の舞台として足した**（前の2つは残した）。次は作者が遊んだ感想を聞く（かんむりの強さ・頂上の銃・カメラ・前の2つを残すか）。1人用は作者が言うまで後回し。下は1人用の記録
 
 **2026-12-31：1人用を「遊べる形」にした**（作者の大きな依頼。全部おまかせ。`docs/next.md` の F：クーラーボックス・宝箱・ペソ・回復・すべり台・タンスの道・城のひみつの部屋・ふさぐ・たむろ・ムービー・ひみつきち。公開した。**作者が遊ぶのはこれから**。ショップと、倒れたときの決まりは2回目〔下〕で作った）
 

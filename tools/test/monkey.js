@@ -17,7 +17,7 @@ const { chromium } = require('playwright'), [seed, sec] = [+process.argv[2] || 1
     const gear = () => Object.assign(S.eq, { weapon: pick(W), head: pick(H), body: pick(B) }), press = q => { const L = [...document.querySelectorAll(q)].filter(e => !e.disabled && !e.closest('[hidden]')); if (L.length) pick(L).click(); return L.length; };
     let left = 0, full = false, over = 0, cur = '', kinds = {};
     const start = () => {
-      gear(); S.sub = pick(W); if (S.eq.sub !== undefined) S.eq.sub = pick(W); S.cpu.stg = pick([0, 1, 'r']); S.cpu.rule = pick(['surv', 'score', 'duel', 'team']); S.cpu.lv = [0, 1, 2].map(() => R() * 4 | 0); S.cpu.seats = [0, 1, 2].map(() => R() < .4 ? -1 : R() * 13 | 0);
+      gear(); S.sub = pick(W); if (S.eq.sub !== undefined) S.eq.sub = pick(W); S.cpu.stg = pick([0, 1, 2, 2, 'r']); S.cpu.rule = pick(['surv', 'score', 'duel', 'team']); S.cpu.lv = [0, 1, 2].map(() => R() * 4 | 0); S.cpu.seats = [0, 1, 2].map(() => R() < .4 ? -1 : R() * 13 | 0);
       const m = R() < .25 ? 'practice' : 'cpu'; D.startLocal(m); st.runs++; if (m === 'practice') st.prac++; full = R() < .5; over = 0; cur = m + ' ' + S.cpu.rule + ' ' + S.eq.weapon + ' ' + S.eq.head + ' ' + S.eq.body; kinds = {};
       if (D.fighters.some(f => !f.alive)) st.stuck.push('始めから倒れている ' + cur);
     };

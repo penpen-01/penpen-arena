@@ -59,16 +59,17 @@ window.StageKit = K => {
   function at(x, y, z, yaw, fn) { const w = W, wy = WY; W = w.clone().multiply(new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z)); WY = wy + yaw; fn(); W = w; WY = wy; }
   const STD = (o) => new T.MeshStandardMaterial(Object.assign({ color: 0xffffff, vertexColors: true, roughness: .5, metalness: 0 }, o));
 
-  // ===== 1 番：おもちゃ箱 =====
-  function toybox() {
-    sd = 7; const B = { shiny: bag(true), matte: bag(true), wood: bag(true), dec: bag(), floor: bag(), far: bag(), lid: bag() }, cols = [], root = new T.Group(); root.name = 'stage-toy';
+  // ===== どの舞台でも使う道具（入れ物 B・当たり cols・印の絵 dec・積み木 cube） =====
+  let decT0 = null, woodT0 = null, feltT0 = null;
+  function tools(name) {
+    const B = { shiny: bag(true), matte: bag(true), wood: bag(true), dec: bag(), floor: bag(), far: bag(), lid: bag() }, cols = [], root = new T.Group(); root.name = name;
     const solid = (o, k = 0) => { const p = V3(o.x || 0, 0, o.z || 0).applyMatrix4(W), c = makeCol(Object.assign({}, o, { x: p.x, z: p.z, yaw: WY + (o.yaw || 0) }), k); cols.push(c); return c; };
     const round = (x, z, r, h, o) => { for (let i = 0; i < 4; i++) solid(Object.assign({ x, z, w: 2 * r * Math.cos(PI / 8), d: 2 * r * Math.sin(PI / 8), yaw: i * PI / 4, h }, o)); };   // 丸い物：8角形
 
     // ----- 絵（文字と印）：1枚の絵にまとめて、色は点の色で付ける。8×8 のマス。上の2段は箱のふたの字 -----
     const CELL = ['ぺ', 'ん', 'あ', 'い', 'う', 'え', 'お', 'か', '1', '2', '3', '4', 'A', 'B', 'C', 'ツ', '*star', '*heart', '*note', '*dot', '*ring', '*tri', '*moon', '*cloud', '*face', '*door', '*pips', '*swirl'];
     const FONT = '"M PLUS Rounded 1c","Noto Sans JP",sans-serif';
-    const decT = canvasTex(1024, 1024, (x, w, h) => {
+    const decT = decT0 || (decT0 = canvasTex(1024, 1024, (x, w, h) => {
       x.clearRect(0, 0, w, h); x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = x.lineCap = 'round';
       x.font = `900 190px ${FONT}`; [...'おもちゃばこ'].forEach((c, i) => { x.lineWidth = 16; const px = 92 + i * 168, py = 128 + (i % 2 ? 8 : -6); x.strokeText(c, px, py); x.fillText(c, px, py); });
       const S = 128, star = (a, b, f = true) => { x.beginPath(); for (let i = 0; i < 10; i++) { const t = i * PI / 5, q = i % 2 ? b : a; x.lineTo(Math.sin(t) * q, -Math.cos(t) * q); } x.closePath(); f ? x.fill() : x.stroke(); };
@@ -83,9 +84,9 @@ window.StageKit = K => {
           swirl: () => { x.lineWidth = 12; x.beginPath(); for (let t = 0; t < 15; t += .2) x.lineTo(Math.cos(t) * t * 3.2, Math.sin(t) * t * 3.2); x.stroke(); },
         }[c.slice(1)]; if (c[0] === '*') go(); else { x.font = `900 100px ${FONT}`; x.fillText(c, 0, 6); } x.restore();
       });
-    });
+    }));
     const plane = new T.PlaneGeometry(1, 1), cell = c => { const i = CELL.indexOf(c), a = (i % 8) / 8, b = 1 - (2 + (i >> 3) + 1) / 8, e = .004; return [a + e, b + e, a + .125 - e, b + .125 - e]; };
-    const dec = (c, w, h, col, x, y, z, o = {}) => put(B.dec, plane, col, x, y, z, Object.assign({ lo: 1, uv: cell(c) }, o));
+    const dec = (c, w, h, col, x, y, z, o = {}) => put(B.dec, plane, col, x, y, z, Object.assign({ lo: 1, uv: cell(c), s: [w, h, 1] }, o));
     // 前後左右の4面に同じ印
     const around = (w, d, f) => { for (let i = 0; i < 4; i++) { const a = i * PI / 2, q = i % 2 ? w / 2 : d / 2; f(Math.sin(a) * (q + .012), Math.cos(a) * (q + .012), a, i, i % 2 ? d : w); } };
 
@@ -95,6 +96,35 @@ window.StageKit = K => {
       around(w, d, (x, z, a, i, len) => { const pw = len - .34, ph = h - .3, s = Math.min(pw, ph) * .92; put(B.matte, plane, pale, x, y + h / 2, z, { ry: a, s: [pw, ph, 1], lo: 1, sh: false }); dec(ch[i % ch.length], s, s, mix(col, 0x20140a, .18), x + Math.sin(a) * .008, y + h / 2, z + Math.cos(a) * .008, { ry: a }); });
       if (o.top !== false) { put(B.matte, plane, lit(pale), 0, y + h + .008, 0, { rx: -PI / 2, s: [w - .34, d - .34, 1], lo: 1, sh: false }); dec(o.top || ch[0], Math.min(w, d) * .62, Math.min(w, d) * .62, mix(col, 0x20140a, .3), 0, y + h + .016, 0, { rx: -PI / 2 }); }
     }
+    return { B, cols, root, solid, round, decT, plane, cell, dec, around, cube };
+  }
+
+  const woodMap = () => woodT0 || (woodT0 = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { x.strokeStyle = `rgba(${Math.random() < .6 ? '96,54,20' : '255,240,210'},${.06 + Math.random() * .16})`; x.lineWidth = 1 + Math.random() * 3; const y = Math.random() * h; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(w * .3, y + Math.random() * 14 - 7, w * .7, y + Math.random() * 14 - 7, w, y); x.stroke(); } x.fillStyle = 'rgba(70,36,12,.55)'; for (const y of [0, 128]) x.fillRect(0, y, w, 4); }, [1, 1]));
+
+  // ===== 舞台のまわり：子供部屋（大きいおもちゃ）。遠いので、あらい形。FY：部屋の床の高さ =====
+  function room({ B, plane, around }, FY) {
+    put(B.far, new T.PlaneGeometry(170, 170).rotateX(-PI / 2), lit(0xbd8f60), 0, FY, 0, { lo: 1 }); put(B.far, new T.CircleGeometry(47, 40).rotateX(-PI / 2), lit(0x5f9f9c), 0, FY + .04, 0, { lo: 1 }); put(B.far, new T.RingGeometry(43.5, 45, 40).rotateX(-PI / 2), lit(0xe8cf98), 0, FY + .08, 0, { lo: 1 });
+    // 部屋の壁の下半分：たての板と、クリーム色のふち（上半分は空の色＝かべ紙）
+    for (let i = 0; i < 4; i++) at(0, FY, 0, i * PI / 2, () => { for (let j = 0; j < 17; j++) put(B.far, new T.PlaneGeometry(10, 11), j % 2 ? 0x7fb3b0 : 0x8abdb8, (j - 8) * 10, 5.5, -84, { lo: .9 }); put(B.far, new T.BoxGeometry(170, 1.6, 1.4), 0xe2cb9a, 0, 11.6, -83.6, { lo: 1 }); put(B.far, new T.BoxGeometry(170, 2.2, 1.2), 0xe2cb9a, 0, 1.1, -83.6, { lo: 1 }); });
+    // ビーチボール
+    put(B.far, new T.SphereGeometry(6.4, 24, 12), (p, i, g) => { const a = Math.atan2(p.x, p.z); return Math.abs(p.y) > 6 ? 0xefe0c0 : [C.red, C.crm, C.blu, C.crm, C.yel, C.crm][Math.min(5, Math.floor((faceAng(g, i) + PI) / (PI / 3)))]; }, 37, FY + 6.4, -10, { rx: .5, rz: .4, lo: .8 });
+    function faceAng(g, i) { const P = g.attributes.position; return Math.atan2(P.getX(i * 3) + P.getX(i * 3 + 1) + P.getX(i * 3 + 2), P.getZ(i * 3) + P.getZ(i * 3 + 1) + P.getZ(i * 3 + 2)); }
+    // くまのぬいぐるみ（西にすわって、こちらを見ている）
+    at(-37, FY, -7, PI / 2 - .15, () => {
+      const f = 0xb07a48, l = 0xe3bf8c, e = (r, x, y, z, s, c = f, o) => put(B.far, r > 3 ? ball(r, 16, 10) : ball(r, 11, 7), c, x, y, z, Object.assign({ s, lo: .8 }, o));
+      e(6, 0, 5.4, 0, [1, 1.02, .9]); put(B.far, new T.SphereGeometry(6.08, 22, 5, 0, 2 * PI, 0, .64).rotateX(PI / 2), l, 0, 5.4, 0, { s: [1, 1.02, .9], rx: .05, lo: .86 }); e(4.7, 0, 13.6, .6, [1.06, .94, .95]); for (const q of [-1, 1]) { e(1.7, q * 3.7, 17.2, .3, [1, 1, .6]); e(1.05, q * 3.7, 17.2, 1, [1, 1, .5], l); e(2, q * 5.6, 7.6, 2.4, [.95, 1.8, .95], f, { rz: q * .75, rx: -.5 }); e(2.4, q * 3.6, 2, 5.6, [1, .95, 1.6], f, { ry: q * .3 }); e(1.7, q * 4.5, 2.1, 9.1, [1, 1, .35], l, { ry: q * .3 }); e(.52, q * 1.7, 14.4, 4.75, 1, 0x2a1a14); }
+      e(1.95, 0, 12.4, 4.2, [1.1, .82, .8], l); e(.72, 0, 13, 5.7, [1.2, .8, .7], 0x2a1a14); put(B.far, tor(3.1, .5, 20, 6), C.red, 0, 10.1, .5, { s: [1, 1.2, .95], rx: .1 }); for (const q of [-1, 1]) e(1.25, q * 1.5, 9.8, 3.5, [1.25, .85, .5], C.red, { rz: q * .3 }); e(.6, 0, 9.8, 3.8, 1, mix(C.red, 0, .15));
+    });
+    // 大きい積み木（南東）と 絵本の山（南西）と 色えんぴつ立て（北東）
+    const big = (x, y, z, s, c, ry) => at(x, FY + y, z, ry, () => { put(B.far, rbox(s, s, s, .5), c, 0, 0, 0); around(s, s, (px, pz, a) => put(B.far, plane, mix(c, C.crm, .7), px, s / 2, pz, { ry: a, s: [s - 1.8, s - 1.8, 1], lo: 1 })); });
+    big(33, 0, 27, 8, C.yel, .3); big(42, 0, 21, 7.4, C.blu, -.25); big(37.5, 8, 25, 7, C.red, .7);
+    [[C.navy, 15, 0], [C.red, 13.6, .12], [C.grn, 14.4, -.1], [C.org, 12, .2]].forEach(([c, w, ry], i) => at(-35, FY + i * 2.1, 29, .5 + ry, () => { put(B.far, rbox(w, 2.05, w * .74, .3), c); put(B.far, new T.BoxGeometry(w - .5, 1.5, w * .74 - .3), 0xe9dcc0, .5, 1.02, .3, { lo: 1 }); }));
+    at(38, FY, -34, 0, () => { put(B.far, cyl(4.6, 5, 10, 24, true), C.teal); put(B.far, tor(5, .35, 24, 6), mix(C.teal, 0xffffff, .2), 0, 10, 0); for (let i = 0; i < 6; i++) { const c = HUE[i], a = i * 1.05; at(Math.sin(a) * 2.6, 3, Math.cos(a) * 2.6, 0, () => { put(B.far, cyl(.7, .7, 13, 6), c, 0, 0, 0, { rx: Math.cos(a) * .13, rz: -Math.sin(a) * .13, lo: 1 }); put(B.far, cyl(.7, .06, 1.9, 6), C.crm, Math.sin(a) * 1.68, 12.86, Math.cos(a) * 1.68, { rx: Math.cos(a) * .13, rz: -Math.sin(a) * .13, lo: 1 }); }); } });
+  }
+
+  // ===== 1 番：おもちゃ箱 =====
+  function toybox() {
+    sd = 7; const { B, cols, root, solid, round, decT, plane, cell, dec, around, cube } = tools('stage-toy');
 
     // ===== 床：パズルマット。すみごとに色を変える（今どこにいるか分かるように） =====
     const matT = canvasTex(512, 512, (x, w, h) => {
@@ -113,7 +143,7 @@ window.StageKit = K => {
     for (let i = 0; i < 12; i++) { const a = i * PI / 6 + PI / 12; dec(i % 2 ? '*note' : '*star', .95, .95, lit(0xf2c854), Math.sin(a) * 6.1, .02, Math.cos(a) * 6.1, { rx: -PI / 2, ry: 0, rz: a + PI }); }
 
     // ===== 箱の壁（高さ 1.8）：板・色のふち・星のかざり・すみの柱 =====
-    const woodT = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { x.strokeStyle = `rgba(${Math.random() < .6 ? '96,54,20' : '255,240,210'},${.06 + Math.random() * .16})`; x.lineWidth = 1 + Math.random() * 3; const y = Math.random() * h; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(w * .3, y + Math.random() * 14 - 7, w * .7, y + Math.random() * 14 - 7, w, y); x.stroke(); } x.fillStyle = 'rgba(70,36,12,.55)'; for (const y of [0, 128]) x.fillRect(0, y, w, 4); }, [1, 1]);
+    const woodT = woodMap();
     const RIM = [C.red, C.blu, C.yel, C.grn];   // 北・東・南・西
     for (let i = 0; i < 4; i++) at(0, 0, 0, -i * PI / 2, () => at(0, 0, -A - .4, 0, () => {
       const L = 2 * A + (i % 2 ? 0 : 1.6), col = RIM[i]; put(B.wood, new T.BoxGeometry(L, 1.7, .8).translate(0, .85, 0), 0xdcab6e, 0, 0, 0, { lo: .72, uv: [0, 0, 8, 1] });
@@ -186,9 +216,7 @@ window.StageKit = K => {
     });
 
     // ===== 箱の外：子供部屋（大きいおもちゃ）。遠いので、あらい形 =====
-    const FY = -2.4; put(B.far, new T.PlaneGeometry(170, 170).rotateX(-PI / 2), lit(0xbd8f60), 0, FY, 0, { lo: 1 }); put(B.far, new T.CircleGeometry(47, 40).rotateX(-PI / 2), lit(0x5f9f9c), 0, FY + .04, 0, { lo: 1 }); put(B.far, new T.RingGeometry(43.5, 45, 40).rotateX(-PI / 2), lit(0xe8cf98), 0, FY + .08, 0, { lo: 1 });
-    // 部屋の壁の下半分：たての板と、クリーム色のふち（上半分は空の色＝かべ紙）
-    for (let i = 0; i < 4; i++) at(0, FY, 0, i * PI / 2, () => { for (let j = 0; j < 17; j++) put(B.far, new T.PlaneGeometry(10, 11), j % 2 ? 0x7fb3b0 : 0x8abdb8, (j - 8) * 10, 5.5, -84, { lo: .9 }); put(B.far, new T.BoxGeometry(170, 1.6, 1.4), 0xe2cb9a, 0, 11.6, -83.6, { lo: 1 }); put(B.far, new T.BoxGeometry(170, 2.2, 1.2), 0xe2cb9a, 0, 1.1, -83.6, { lo: 1 }); });
+    room({ B, plane, around }, -2.4);
     // ふた：北のうしろに開いて立っている
     at(0, 1.2, -A - 1.6, 0, () => {
       const tilt = { rx: -.16 }, on = (b, g, c, x, y, z, o) => { const q = V3(0, y, z).applyAxisAngle(V3(1, 0, 0), -.16); put(b, g, c, x, q.y, q.z, Object.assign({ rx: -.16 }, o)); };
@@ -196,20 +224,6 @@ window.StageKit = K => {
       for (let i = 0; i < 6; i++) { const col = [C.red, C.org, C.yel, C.grn, C.blu, C.pur][i], x = (i - 2.5) * 5.7; for (const [k, c, z, sc] of [[0, mix(col, 0x2a1408, .72), .44, 1.0], [1, col, .47, 1]]) on(B.dec, plane, c, x + (k ? 0 : .22), 7.9 - (k ? 0 : .22), z, { s: [6.4 * sc, 9.6 * sc, 1], lo: 1, uv: [(92 + i * 168 - 84) / 1024 + .002, .752, (92 + i * 168 + 84) / 1024 - .002, .998] }); }
       for (const [x, y, c, k, q] of [[-19.6, 11.6, C.yel, '*star', 3.4], [19.6, 11.6, C.pnk, '*heart', 3.2], [-19.4, 4, C.blu, '*moon', 3], [19.4, 4, C.teal, '*note', 3.2]]) on(B.dec, plane, c, x, y, .45, { s: [q, q, 1], lo: 1, uv: cell(k) });
     });
-    // ビーチボール
-    put(B.far, new T.SphereGeometry(6.4, 24, 12), (p, i, g) => { const a = Math.atan2(p.x, p.z); return Math.abs(p.y) > 6 ? 0xefe0c0 : [C.red, C.crm, C.blu, C.crm, C.yel, C.crm][Math.min(5, Math.floor((faceAng(g, i) + PI) / (PI / 3)))]; }, 37, FY + 6.4, -10, { rx: .5, rz: .4, lo: .8 });
-    function faceAng(g, i) { const P = g.attributes.position; return Math.atan2(P.getX(i * 3) + P.getX(i * 3 + 1) + P.getX(i * 3 + 2), P.getZ(i * 3) + P.getZ(i * 3 + 1) + P.getZ(i * 3 + 2)); }
-    // くまのぬいぐるみ（西にすわって、こちらを見ている）
-    at(-37, FY, -7, PI / 2 - .15, () => {
-      const f = 0xb07a48, l = 0xe3bf8c, e = (r, x, y, z, s, c = f, o) => put(B.far, r > 3 ? ball(r, 16, 10) : ball(r, 11, 7), c, x, y, z, Object.assign({ s, lo: .8 }, o));
-      e(6, 0, 5.4, 0, [1, 1.02, .9]); put(B.far, new T.SphereGeometry(6.08, 22, 5, 0, 2 * PI, 0, .64).rotateX(PI / 2), l, 0, 5.4, 0, { s: [1, 1.02, .9], rx: .05, lo: .86 }); e(4.7, 0, 13.6, .6, [1.06, .94, .95]); for (const q of [-1, 1]) { e(1.7, q * 3.7, 17.2, .3, [1, 1, .6]); e(1.05, q * 3.7, 17.2, 1, [1, 1, .5], l); e(2, q * 5.6, 7.6, 2.4, [.95, 1.8, .95], f, { rz: q * .75, rx: -.5 }); e(2.4, q * 3.6, 2, 5.6, [1, .95, 1.6], f, { ry: q * .3 }); e(1.7, q * 4.5, 2.1, 9.1, [1, 1, .35], l, { ry: q * .3 }); e(.52, q * 1.7, 14.4, 4.75, 1, 0x2a1a14); }
-      e(1.95, 0, 12.4, 4.2, [1.1, .82, .8], l); e(.72, 0, 13, 5.7, [1.2, .8, .7], 0x2a1a14); put(B.far, tor(3.1, .5, 20, 6), C.red, 0, 10.1, .5, { s: [1, 1.2, .95], rx: .1 }); for (const q of [-1, 1]) e(1.25, q * 1.5, 9.8, 3.5, [1.25, .85, .5], C.red, { rz: q * .3 }); e(.6, 0, 9.8, 3.8, 1, mix(C.red, 0, .15));
-    });
-    // 大きい積み木（南東）と 絵本の山（南西）と 色えんぴつ立て（北東）
-    const big = (x, y, z, s, c, ry) => at(x, FY + y, z, ry, () => { put(B.far, rbox(s, s, s, .5), c, 0, 0, 0); around(s, s, (px, pz, a) => put(B.far, plane, mix(c, C.crm, .7), px, s / 2, pz, { ry: a, s: [s - 1.8, s - 1.8, 1], lo: 1 })); });
-    big(33, 0, 27, 8, C.yel, .3); big(42, 0, 21, 7.4, C.blu, -.25); big(37.5, 8, 25, 7, C.red, .7);
-    [[C.navy, 15, 0], [C.red, 13.6, .12], [C.grn, 14.4, -.1], [C.org, 12, .2]].forEach(([c, w, ry], i) => at(-35, FY + i * 2.1, 29, .5 + ry, () => { put(B.far, rbox(w, 2.05, w * .74, .3), c); put(B.far, new T.BoxGeometry(w - .5, 1.5, w * .74 - .3), 0xe9dcc0, .5, 1.02, .3, { lo: 1 }); }));
-    at(38, FY, -34, 0, () => { put(B.far, cyl(4.6, 5, 10, 24, true), C.teal); put(B.far, tor(5, .35, 24, 6), mix(C.teal, 0xffffff, .2), 0, 10, 0); for (let i = 0; i < 6; i++) { const c = HUE[i], a = i * 1.05; at(Math.sin(a) * 2.6, 3, Math.cos(a) * 2.6, 0, () => { put(B.far, cyl(.7, .7, 13, 6), c, 0, 0, 0, { rx: Math.cos(a) * .13, rz: -Math.sin(a) * .13, lo: 1 }); put(B.far, cyl(.7, .06, 1.9, 6), C.crm, Math.sin(a) * 1.68, 12.86, Math.cos(a) * 1.68, { rx: Math.cos(a) * .13, rz: -Math.sin(a) * .13, lo: 1 }); }); } });
 
     // ===== まとめる =====
     const mats = { shiny: STD({ roughness: .42 }), matte: STD({ roughness: .86 }), wood: STD({ roughness: .72, map: woodT }), dec: STD({ roughness: .7, map: decT, transparent: true, depthWrite: false, alphaTest: .02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), floor: STD({ roughness: .95, map: matT }), far: STD({ roughness: .8 }) }; mats.lid = mats.wood;
@@ -255,12 +269,17 @@ window.StageKit = K => {
   }
   const pads = [];
 
+  // ===== 2 番：おもちゃの山（形は js/stage2.js） =====
+  const feltMap = () => feltT0 || (feltT0 = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, w, h); for (let i = 0; i < 5200; i++) { const k = Math.random(); x.strokeStyle = k < .5 ? `rgba(0,0,0,${.02 + Math.random() * .035})` : `rgba(255,255,255,${.1 + Math.random() * .2})`; const a = Math.random() * 7, l = 3 + Math.random() * 6, u = Math.random() * w, v = Math.random() * h; x.beginPath(); x.moveTo(u, v); x.lineTo(u + Math.cos(a) * l, v + Math.sin(a) * l); x.stroke(); } }, [1, 1]));
+  const MT = window.StageKit2({ T, V3, K, C, HUE, mix, lit, rbox, cyl, ball, lathe, tor, starS, bag, put, mesh, split, at, STD, tools, room, woodMap, feltMap, clamp });
   // 舞台の表（末尾に足すだけ）。at：始まりの場所（なければ今までと同じ）・cer：表彰の場所・up：高い所と、そこへ上がる道（CPU 用）
   const LIST = [
     { id: 'desk', n: 'つくえの上', note: '麻雀牌・えんぴつ・積み木がならぶ、いつもの舞台', sky: 0xf1dfc2, map: '#c99f68', chests: [[-12, 2], [11, -1], [1, -6], [-5, 18], [17, -18], [-17, -13], [14, -8], [-10, 11], [6, -12], [13, 11]] },
     { id: 'toy', n: 'おもちゃ箱', note: 'まん中が ゆっくり回る。坂・積み木・はね台で 高い橋へ', sky: 0xbfe0ea, map: '#b9b48c', chests: [[11.65, -12.5], [-11.65, 12.5], [-13.6, -13.2], [13.6, 13.2], [19.6, -2.5], [-19.6, 2.5], [2, -14], [-2, 14]], cer: [0, 13], make: toybox,
       // up：[場所の四角 x0,z0,x1,z1]・ways：上がる道（順に通る点。jump：そこで跳ぶ）
       up: [0, 1].map(s => { const k = s ? -1 : 1, r = [6.8, -13.9, 16.9, -11.1].map(v => v * k); return { box: [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])], ways: [[[15.5, -3.6], [15.5, -12.2]], [[8, -8.4], [8, -10.2, 1], [8, -12.4, 1]], [[18.5, -16.9], [16, -13]]].map(w => w.map(p => [p[0] * k, p[1] * k, p[2]])) }; }) },
+    // cer：表彰の場所 [x, z, 床の高さ, 立つ所]・seats：始まりの場所（席ごと）・bound：柵（四角でない）・chests の3つ目は高さ、4つ目は出やすさ
+    { id: 'mount', n: 'おもちゃの山', note: '高さ8mの山。頂上に立つと 技ゲージが はやくたまる', sky: 0xbfe0ea, map: '#5d9c98', hue: [[0, 0x4f9fcb], [.6, 0x4f9fcb], [1.3, 0x86bf68], [3.6, 0xe99a4e], [5.9, 0xf0c64c], [8.3, 0xd8503f], [9.8, 0xf7e7a0]], make: MT.mount, nav: true, king: { x: 0, z: 0, y: 8.65, r: 1.8 }, bound: MT.bound, seats: MT.seats, cer: [0, 0, 8.3, { 1: [[0, 0]], 2: [[-.72, 0], [.72, 0]], L: [[-2.5, -.9], [2.5, -.9], [-3.9, -1.5], [3.9, -1.5]], z: 4.6 }], chests: [[0, 0, 8.65, 3], ...MT.two(141, 10, 3.6), ...MT.two(218.5, 5.15, 5.9), ...MT.two(33, 14.9, 0), ...MT.two(68, 18.6, 1.3), [0, 0, 0, 1.5]] },
   ];
-  return { LIST, make: i => { pads.length = 0; return LIST[i].make(); } };
+  return { LIST, mt: MT, make: i => { pads.length = 0; return LIST[i].make(); } };
 };

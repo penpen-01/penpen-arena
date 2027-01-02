@@ -33,7 +33,8 @@ const SC = __dirname + '/out/';
 
   // 1) 6段：攻撃6回で a1→a6。武器ボタンの名前は「つかむ」
   await set(6, 0); await W(200); await track();
-  for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) { await p.keyboard.press('KeyJ'); await p.waitForFunction(m => __dbg.player.state === 'attack' && __dbg.player.mv === m, mv, { timeout: 60000, polling: 16 }); }
+  // 押した攻撃をおぼえている時間は 0.3秒（Fighter の buf）。5段目は つながるまで 0.4秒あり、始まった瞬間に1回だけ押すと消えるので、受け付ける時間に入ってから押す（押すのは6回のまま）
+  for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) { await p.waitForFunction(() => { const f = __dbg.player; return f.state !== 'attack' || f.st >= f.mvD().open - .25; }, null, { timeout: 60000, polling: 16 }); await p.keyboard.press('KeyJ'); await p.waitForFunction(m => __dbg.player.state === 'attack' && __dbg.player.mv === m, mv, { timeout: 60000, polling: 16 }); }
   await W(900);
   const c1 = [await stop(), await E(() => [document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn').hidden])];
   check('glove combo a1-a6', c1[0].join(',').includes('attack:a1,attack:a2,attack:a3,attack:a4,attack:a5,attack:a6') && c1[1][0] === 'つかむ' && !c1[1][1], c1);

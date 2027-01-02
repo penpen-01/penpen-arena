@@ -105,6 +105,37 @@ function makeCol(o, k) {
   return { k, cx: o.x, cz: o.z, hw, hd, c, s, yaw: y, ta, tb, ba, bb, flat: ta === tb && ba === bb, h: Math.max(ta, tb), lo: Math.min(ba, bb),
     x0: o.x - ex, x1: o.x + ex, z0: o.z - ez, z1: o.z + ez, ledge: !!o.ledge, bounce: o.bounce || 0, slide: !!o.slide, see: o.see != null ? !!o.see : k === 0 && thinCol(o), q: 0 };
 }
+// 多角形の柱（k 3。対戦の舞台「おもちゃの山」。2027-01-02）：{ pts [[x, z], …] 出っぱった（へこみのない）多角形, h 上の面の高さ, plane [a, b, c] ななめの上の面 y = a + b x + c z, y0 下の面, see }
+// E 辺の外向きの向きと位置 [nx, nz, e]・gx, gz 上の面のかたむき。箱・坂と同じ記録の形にして（hw, hd はまわりの四角）、高さを見る所は共通で使う
+function makePoly(o) {
+  let P = o.pts.map(p => [p[0], p[1]]), a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } if (a < 0) P.reverse();
+  const xs = P.map(p => p[0]), zs = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), L = o.plane || [o.h, 0, 0], ys = P.map(p => L[0] + L[1] * p[0] + L[2] * p[1]), y0 = o.y0 || 0, hi = Math.max(...ys), lw = Math.min(...ys);
+  const E = P.map((p, i) => { const q = P[(i + 1) % P.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l; return [nx, nz, nx * p[0] + nz * p[1]]; });
+  return { k: 3, P, E, L, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, c: 1, s: 0, yaw: 0, ta: lw, tb: hi, ba: y0, bb: y0, flat: !L[1] && !L[2], h: hi, lo: y0, x0, x1, z0, z1, ledge: false, bounce: 0, slide: false, see: !!o.see, q: 0 };
+}
+const polyIn = (c, x, z, m) => { if (x < c.x0 - m || x > c.x1 + m || z < c.z0 - m || z > c.z1 + m) return false; for (const e of c.E) if (e[0] * x + e[1] * z - e[2] > m) return false; return true; };
+const polyTop = (c, x, z) => c.flat ? c.h : clamp(c.L[0] + c.L[1] * x + c.L[2] * z, c.ta, c.h);
+// 多角形の柱から体を押し出す。ななめの上の面は、y+0.4 より高い所だけを切り出して壁にする
+const _pc = [];
+function polyPush(c, p, r, y, hh) {
+  if (c.h <= y + .4 || c.ba >= y + hh || p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.z0 - r || p.z > c.z1 + r) return;
+  let P = c.P;
+  if (!c.flat && c.ta < y + .4) { _pc.length = 0; const f = q => c.L[0] + c.L[1] * q[0] + c.L[2] * q[1] - y - .4; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], u = f(a), v = f(b); if (u >= 0) _pc.push(a); if ((u >= 0) !== (v >= 0)) { const t = u / (u - v); _pc.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } P = _pc; if (P.length < 3) return; }
+  let inside = true, best = 1e9, bx = 0, bz = 0;
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz; if (l2 < 1e-9) continue; if ((p.x - a[0]) * dz - (p.z - a[1]) * dx > 0) inside = false; const t = clamp(((p.x - a[0]) * dx + (p.z - a[1]) * dz) / l2, 0, 1), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(p.x - qx, p.z - qz); if (d < best) { best = d; bx = qx; bz = qz; } }
+  let nx, nz;
+  if (!inside) { if (best >= r || best < 1e-6) return; nx = (p.x - bx) / best; nz = (p.z - bz) / best; }
+  else {   // 中に入ってしまった：近い辺から順に、出た先が ほかの柱の中でない所へ（となりの柱との つなぎ目へは押さない）
+    const L = P.map((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ex = dz / l, ez = -dx / l; return [ex * (a[0] - p.x) + ez * (a[1] - p.z), ex, ez]; }).sort((a, b) => a[0] - b[0]), NB0 = NB.slice(), q0 = L.find(e => !insideSolid({ x: p.x + e[1] * (e[0] + .06), y: y + .45, z: p.z + e[2] * (e[0] + .06) })) || L[0]; NB.length = 0; NB.push(...NB0);
+    nx = q0[1]; nz = q0[2]; bx = p.x + nx * q0[0]; bz = p.z + nz * q0[0];
+  }
+  p.x = bx + nx * r; p.z = bz + nz * r; pushC = c; pushNx = nx; pushNz = nz;
+}
+// 試合の舞台の柵の外へ出さない（m：柵までの余白）。出ていたら もどして true。四角でない舞台は STG.at.bound。1人用では何もしない
+function fenceIn(p, m) {
+  if (mode === 'solo') return false; if (STG.at.bound) return STG.at.bound(p, m);
+  const e = A - m, x = clamp(p.x, -e, e), z = clamp(p.z, -e, e), hit = x !== p.x || z !== p.z; p.x = x; p.z = z; return hit;
+}
 function addShape(o, k) { const c = makeCol(o, k); colliders.push(c); colGridAdd(c); return c; }
 function addCol(cx, cz, w, d, h) { return addShape({ x: cx, z: cz, w, d, h }, 0); }
 function addLadder(o) { const c = makeCol(Object.assign({ d: .2 }, o), 2); ladders.push(c); return c; }
@@ -136,6 +167,7 @@ let gHit = null;
 function groundAt(x, z, y) {
   let g = 0; gHit = null;
   for (const c of colNear(x - .15, z - .15, x + .15, z + .15)) {
+    if (c.k === 3) { if (!polyIn(c, x, z, .15)) continue; const t = polyTop(c, x, z); if (t <= y + .4 && t > g) { g = t; gHit = c; } continue; }
     toLocal(c, x, z); if (Math.abs(LX) > c.hw + .15 || Math.abs(LZ) > c.hd + .15) continue;
     const t = topAt(c, LZ); if (t <= y + .4 && t > g) { g = t; gHit = c; }
   }
@@ -148,6 +180,7 @@ function ceilAt(x, z, y) {
   let m = Infinity;
   for (const c of colNear(x, z, x, z)) {
     if (c.lo <= y + .4 && c.flat) continue;
+    if (c.k === 3) { if (c.ba > y + .4 && c.ba < m && polyIn(c, x, z, 0)) m = c.ba; continue; }
     toLocal(c, x, z); if (Math.abs(LX) > c.hw || Math.abs(LZ) > c.hd) continue;
     const b = botAt(c, LZ); if (b > y + .4 && b < m) m = b;
   }
@@ -162,6 +195,7 @@ let pushC = null, pushNx = 0, pushNz = 0;
 function pushOut(p, r, y, hh) {
   hh = hh || CRAWL_H; pushC = null;
   for (const c of colNear(p.x - r, p.z - r, p.x + r, p.z + r)) {
+    if (c.k === 3) { polyPush(c, p, r, y, hh); continue; }
     let lo = -c.hd, hi = c.hd;
     if (c.flat) { if (c.ta <= y + .4 || c.ba >= y + hh) continue; }
     else {
@@ -190,6 +224,7 @@ function pushOut(p, r, y, hh) {
 function insideSolid(p) {
   for (const c of colNear(p.x, p.z, p.x, p.z)) {
     if (p.y >= c.h || p.y < c.lo) continue;
+    if (c.k === 3) { if (polyIn(c, p.x, p.z, 0) && p.y < polyTop(c, p.x, p.z)) return true; continue; }
     toLocal(c, p.x, p.z); if (Math.abs(LX) < c.hw && Math.abs(LZ) < c.hd && p.y < topAt(c, LZ) && p.y >= botAt(c, LZ)) return true;
   }
   return false;
@@ -197,6 +232,12 @@ function insideSolid(p) {
 // 線（o から向き d へ max まで）が最初に当たりにぶつかる長さ（カメラ・光線）。高さ1より低い当たりは見ない
 // 区画は線の通るマスを順にたどる。形は6つの面（よこ2・奥行き2・上・下）の内側として調べる
 function rayCol(c, O, D, best) {
+  if (c.k === 3) {
+    let t0 = 0, t1 = best; const cut = (den, num) => { if (Math.abs(den) < 1e-9) return num >= 0; const t = num / den; if (den < 0) { if (t > t0) t0 = t; } else if (t < t1) t1 = t; return t0 <= t1; };
+    for (const e of c.E) if (!cut(e[0] * D.x + e[1] * D.z, e[2] + .1 - e[0] * O.x - e[1] * O.z)) return best;
+    if (!cut(D.y - c.L[1] * D.x - c.L[2] * D.z, c.L[0] + .1 - O.y + c.L[1] * O.x + c.L[2] * O.z) || !cut(-D.y, O.y - (c.ba === 0 ? -1 : c.ba - .1))) return best;
+    return t0 > 0 && t0 < best ? t0 : best;
+  }
   const dx = O.x - c.cx, dz = O.z - c.cz, ox = dx * c.c - dz * c.s, oz = dx * c.s + dz * c.c, vx = D.x * c.c - D.z * c.s, vz = D.x * c.s + D.z * c.c;
   const hw = c.hw + .1, hd = c.hd + .1, k = (c.tb - c.ta) / (2 * c.hd), kb = (c.bb - c.ba) / (2 * c.hd);
   const bot = c.ba === 0 && c.bb === 0 ? -1 : c.ba + kb * c.hd - .1;
@@ -650,7 +691,8 @@ const FLAT = { sec: 1, slow: .42, stun: .4 };
 const STEP = { sta: 15, dur: .22, v: 15, win: .2, cd: .2, mk: 1, far: 7 };
 // 技ゲージはストック制：gauge は「たまったストックの数」（0〜3。小数はたまりかけの1本）。スキル＝1つ、必殺技＝3つ（3つのときスキルを長押し）
 // time：1秒でたまる量、hit：攻撃を当てた1体ごと、hurt：攻撃を受けた、block：ガードで止めた（1本＝1）
-const GAUGE = { stock: 3, start: 1.15, skill: 1, special: 3, time: .07, hit: .14, hurt: .085, block: .11 };
+const GAUGE = { stock: 3, start: 1.15, skill: 1, special: 3, time: .07, crown: .2, hit: .14, hurt: .085, block: .11 };
+// crown：「おもちゃの山」の頂上のかんむりの上に立っている間、1秒ごとに さらに たまる分（上へ行く理由。2027-01-02）
 // ロック中のダッシュ攻撃に使うスタミナ（L：相手までの距離、near：ダッシュ攻撃になるいちばん近い距離）
 // far：走りよれる距離（グローブは WT の rushFar で長い。スタミナは far の所でいちばん多い）
 const rushCost = (L, near, far = STA.rushFar) => Math.round(STA.rush[0] + (STA.rush[1] - STA.rush[0]) * clamp((L - near) / Math.max(.1, far - near), 0, 1));
@@ -2791,6 +2833,7 @@ class Fighter {
     }
     // スタミナ：使ってから少し待つと回復する（ガード中はゆっくり）。技ゲージ：時間でたまる（練習モードでは早くたまる）
     if (this.staT <= 0) this.sta = Math.min(this.staMax, this.sta + dt * STA.regen * (this.pw ? 1 + this.pw.staRegen : 1) * GIM.sta(this) * (this.state === 'guard' ? .35 : 1));   // pw：強さの倍率（1人用の自分だけ）
+    if (STG.onKing(this)) this.addG(dt * GAUGE.crown);
     this.addG(dt * GAUGE.time * (mode !== 'practice' ? 1 : this.isPlayer ? 4 : PRAC.atk && this === PRAC.foe ? 3 : 1));   // 攻撃してくる練習相手も早め（炎のスキルなどを試しやすく）
     if (mode === 'practice' && PRAC.full && this.isPlayer) this.gauge = GAUGE.stock;
     if (isMenu()) { this.sta = this.staMax; this.gauge = GAUGE.stock; }   // ホームなどでは使い放題
@@ -2972,7 +3015,7 @@ class Fighter {
     if (!this.ground) { this.pos.x += this.cv.x * dt; this.pos.z += this.cv.z * dt; }   // 動く床から跳んだ・落ちた：床の速さを空中でも引きつぐ
     pushOut(this.pos, .5, this.pos.y); if (pushC && this.state === 'attack' && this.mv === 'fl' && this.st > .22) ARMS.flingWall(this, pushNx, pushNz);
     // 試合の舞台の柵：どの高さでも外へは出られない（柵は 1.8m で、ふつうのジャンプでも越えられた。2026-12-26）。元から外にいる羽（表彰など）は動かさない
-    if (mode !== 'solo') { const e = A - .5; if (Math.abs(px0) <= A) this.pos.x = clamp(this.pos.x, -e, e); if (Math.abs(pz0) <= A) this.pos.z = clamp(this.pos.z, -e, e); }
+    if (mode !== 'solo') { if (STG.at.bound) STG.at.bound(this.pos, .5); else { const e = A - .5; if (Math.abs(px0) <= A) this.pos.x = clamp(this.pos.x, -e, e); if (Math.abs(pz0) <= A) this.pos.z = clamp(this.pos.z, -e, e); } }
     const wall = pushC, wnx = pushNx, wnz = pushNz;   // ぶつかった壁（よじ登れる縁を見る）
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y), gc = gHit, gc0 = this.gc;
     {
@@ -2982,7 +3025,7 @@ class Fighter {
         if (gc && gc.bounce) { this.vy = gc.bounce; this.ground = false; if (gc.bounce >= BNC.minV) this.flipT = 0; this.sqv -= 2.5; puff(this.pos, 0xe8d2ad, 3); sfx('jump', this, .7); }   // 跳ね台：乗るとはね上がる
       }
       // 坂を下りるときは足もとについていく（坂の上・坂から出た所だけ。今の舞台の段差は今までどおり落ちる）
-      else if (this.ground && this.vy <= 0 && this.pos.y - g < .45 && ((gc && gc.k === 1) || (gc0 && gc0.k === 1))) { this.pos.y = g; this.vy = 0; }
+      else if (this.ground && this.vy <= 0 && this.pos.y - g < .45 && ((gc && (gc.k === 1 || gc.k === 3)) || (gc0 && (gc0.k === 1 || gc0.k === 3)))) { this.pos.y = g; this.vy = 0; }
       else this.ground = false;
     }
     this.gc = this.ground ? gc : null; this.sld = this.gc && this.gc.slide ? this.gc : null;
@@ -3561,8 +3604,14 @@ class Fighter {
     if (this.state === 'charge' && this.st >= (WT[this.wt].chargeT || .9) && !this.chargeFull && !WT[this.wt].knead) { this.chargeFull = true; sfx('chargeFull', this); }
     this.aimY = this.yaw;   // スナイパーのねらいの線（向きは届いた向き、上下は aimP）
     const spd = Math.hypot(this.vel.x, this.vel.z);
+    if (STG.cur && STG.cur.slides) this.remSlide(dt, spd);
     if ((this.state === 'idle' || this.state === 'guard' || this.state === 'charge') && spd > .5 && !GIM.skating(this)) this.phase += dt * 13; else this.calm(dt);
     this.anim(dt, spd); this.sync();
+  }
+  // ほかの端末の羽が 舞台のすべり台の上にいる：お腹ですべる姿勢にする（滑っているかは届かないので、場所と速さから決める）
+  remSlide(dt, spd) {
+    const q = this.pos, g = groundAt(q.x, q.z, q.y + .5), c = gHit; if (!c || !c.slide || q.y - g > .5 || spd < 1.5) { this.sld = null; this.sldT = Math.max(0, this.sldT - dt); return; }
+    const x = this.vel.x / spd, z = this.vel.z / spd, n = (g - groundAt(q.x + x * .4, q.z + z * .4, q.y + .5)) / .4, m = clamp(n, -1.2, 1.2); this.sld = c; this.sldT = .18; this.sldV = spd; this.sldDir.set(x, 0, z); this.sldNw.set(m * x, 1, m * z).normalize();
   }
   // 通信で届いた状態 [x, y, z, 向き, 状態, 状態の経過秒, HP, 武器, フラグ, 攻撃番号, 頭, 体, 技, 技の強さ, ねらいの上下] を反映する
   applyNet(a) {
@@ -4698,38 +4747,39 @@ const CHEST = { first: 2, max: 3, gap: [9, 15], drop: .62, far: 4.5 }; let chest
 function chestReset() {
   let h = 7; const id = online && match ? String(match.id) : ''; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const rn = id ? () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296 : Math.random;
   const L = chests.map((_, i) => i); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rn() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } const on = L.slice(0, CHEST.first);
-  chests.forEach((c, i) => { c.active = on.includes(i); c.g.visible = scenery === 'full' && c.active; c.g.position.y = 0; c.g.scale.setScalar(1); c.lid.rotation.x = 0; c.open = c.fall = 0; c.last = -99; }); chestT = rnd(...CHEST.gap);
+  chests.forEach((c, i) => { c.active = on.includes(i); c.g.visible = scenery === 'full' && c.active; c.g.position.y = c.y; c.g.scale.setScalar(1); c.lid.rotation.x = 0; c.open = c.fall = 0; c.last = -99; }); chestT = rnd(...CHEST.gap);
 }
 // i 番目の場所へ降らせる
-function dropChest(i) { const c = chests[i]; if (!c || c.active || c.fall > 0) return; c.fall = CHEST.drop; c.roof = groundAt(c.x, c.z, 9) > .1; c.open = 0;   // roof：上に橋がある所は、降らずに床から ふくらんで出る
-  c.lid.rotation.x = 0; c.g.visible = scenery === 'full'; c.g.position.y = c.roof ? 0 : 9; c.g.scale.setScalar(c.roof ? .01 : 1); if (!c.roof) TF.pillar(V3(c.x, 0, c.z), .55, 7, 'gold', .8, { down: true }); sfx('starFall', { pos: V3(c.x, 0, c.z) }, .5); }
+function dropChest(i) { const c = chests[i]; if (!c || c.active || c.fall > 0) return; c.fall = CHEST.drop; c.roof = groundAt(c.x, c.z, c.y + 9) > c.y + .1; c.open = 0;   // roof：上に橋や山がある所は、降らずに床から ふくらんで出る
+  c.lid.rotation.x = 0; c.g.visible = scenery === 'full'; c.g.position.y = c.y + (c.roof ? 0 : 9); c.g.scale.setScalar(c.roof ? .01 : 1); if (!c.roof) TF.pillar(V3(c.x, c.y, c.z), .55, 7, 'gold', .8, { down: true }); sfx('starFall', { pos: V3(c.x, c.y, c.z) }, .5); }
 function nextChest() {   // あいている場所から：さっき開いた所と、だれかのすぐそばは なるべくさける
   const L = chests.map((c, i) => i).filter(i => !chests[i].active && chests[i].open <= 0 && !(chests[i].fall > 0)); if (!L.length) return -1;
-  const near = c => fighters.some(f => f.alive && Math.hypot(f.pos.x - c.x, f.pos.z - c.z) < CHEST.far), G = L.filter(i => clock - chests[i].last > 20 && !near(chests[i])); return pick(G.length ? G : L);
+  const near = c => fighters.some(f => f.alive && Math.hypot(f.pos.x - c.x, f.pos.z - c.z) < CHEST.far && Math.abs(f.pos.y - c.y) < 2), G = L.filter(i => clock - chests[i].last > 20 && !near(chests[i])), Q = G.length ? G : L;
+  let w = Math.random() * Q.reduce((a, i) => a + chests[i].w, 0); return Q.find(i => (w -= chests[i].w) < 0) ?? Q[Q.length - 1];   // w：出やすさ（頂上は出やすい）
 }
 const chestPool = []; let chestWood = null;
 function buildChests(list) {
   const wood = chestWood || (chestWood = M(0x8a5a2b)); for (const c of chestPool) c.g.visible = false;
-  chests = list.map(([x, z], i) => {
-    const c = chestPool[i]; if (c) { c.g.position.set(x, 0, z); return Object.assign(c, { x, z, active: false, open: 0, fall: 0, last: -99 }); }
+  chests = list.map(([x, z, y = 0, w = 1], i) => {   // y：床の高さ（舞台の表の3つ目）
+    const c = chestPool[i]; if (c) { c.g.position.set(x, y, z); return Object.assign(c, { x, z, y, w, active: false, open: 0, fall: 0, last: -99 }); }
     const g = new THREE.Group();
     add(new THREE.Mesh(BX(1, .6, .7), wood), 0, .3, 0, g);
     const lid = new THREE.Group(); lid.position.set(0, .6, -.35); g.add(lid);
     add(new THREE.Mesh(BX(1, .28, .7), wood), 0, .14, .35, lid);
     add(new THREE.Mesh(BX(1.04, .08, .74), goldM), 0, .2, .35, lid);
     add(new THREE.Mesh(BX(.18, .22, .06), goldM), 0, .52, .37, g);
-    g.position.set(x, 0, z); scene.add(g);
-    return chestPool[i] = { g, lid, x, z, active: false, open: 0, fall: 0, last: -99 };
+    g.position.set(x, y, z); scene.add(g);
+    return chestPool[i] = { g, lid, x, z, y, w, active: false, open: 0, fall: 0, last: -99 };
   });
 }
-function openChest(c) { if (!c || !c.active) return; c.active = false; c.fall = 0; c.g.position.y = 0; c.open = .6; c.last = clock; sparks(V3(c.x, .8, c.z), 0xffe27a, 16, 4); sfx('chest', { pos: V3(c.x, 0, c.z) }); }
+function openChest(c) { if (!c || !c.active) return; c.active = false; c.fall = 0; c.g.position.y = c.y; c.open = .6; c.last = clock; sparks(V3(c.x, c.y + .8, c.z), 0xffe27a, 16, 4); sfx('chest', { pos: V3(c.x, c.y, c.z) }); }
 function updateChests(dt) {
   if (gs === 'play' && !cer && (!online || (room && room.host)) && (chestT -= dt) <= 0) { chestT = rnd(...CHEST.gap); if (chests.filter(c => c.active || c.fall > 0).length < CHEST.max) { const i = nextChest(); if (i >= 0) { dropChest(i); if (online) netEvent({ k: 'chs', i }); } } }
   for (const c of chests) {
     if (c.active) {
-      if (Math.random() < dt * 4) particle(V3(c.x + rnd(-.6, .6), rnd(.4, 1.2), c.z + rnd(-.5, .5)), 0xffe27a, V3(0, .8, 0), .6, .06, 0);
+      if (Math.random() < dt * 4) particle(V3(c.x + rnd(-.6, .6), c.y + rnd(.4, 1.2), c.z + rnd(-.5, .5)), 0xffe27a, V3(0, .8, 0), .6, .06, 0);
       for (const f of fighters) {
-        if (!f.alive || !f.owned || Math.hypot(f.pos.x - c.x, f.pos.z - c.z) > 1.25 || f.pos.y > 1.2) continue;
+        if (!f.alive || !f.owned || Math.hypot(f.pos.x - c.x, f.pos.z - c.z) > 1.25 || f.pos.y - c.y > 1.2 || f.pos.y - c.y < -.9) continue;
         // まれにロケットランチャー（持っている間は出ない）。ほかは回復薬か爆弾
         const rk = f.inv.rocket <= 0 && f.wt !== 'rocket' && Math.random() < RKT.chest, k = rk ? 'rocket' : Math.random() < .5 ? 'potion' : 'bomb';
         if (rk) f.inv.rocket = WT.rocket.mag; else f.inv[k]++;
@@ -4743,8 +4793,8 @@ function updateChests(dt) {
       c.open -= dt; c.lid.rotation.x = -Math.min(1.9, (.6 - c.open) * 6);
       if (c.open <= 0) c.g.visible = false;
     } else if (c.fall > 0) {   // 空から降ってきて、ドンと着く
-      c.fall -= dt; const k = clamp(1 - c.fall / CHEST.drop, 0, 1); if (c.roof) c.g.scale.setScalar(Math.max(.01, k)); else c.g.position.y = 9 * (1 - k * k);
-      if (c.fall <= 0) { c.g.position.y = 0; c.active = true; c.pop = .3; const q = V3(c.x, .1, c.z); TF.shock(q, 1.7, 'gold', { h: .4 }); TF.dust(q, 8, .6, 3); sparks(V3(c.x, .8, c.z), 0xffe27a, 10, 3); sfx('slam', { pos: q }, .45); }
+      c.fall -= dt; const k = clamp(1 - c.fall / CHEST.drop, 0, 1); if (c.roof) c.g.scale.setScalar(Math.max(.01, k)); else c.g.position.y = c.y + 9 * (1 - k * k);
+      if (c.fall <= 0) { c.g.position.y = c.y; c.active = true; c.pop = .3; const q = V3(c.x, c.y + .1, c.z); TF.shock(q, 1.7, 'gold', { h: .4 }); TF.dust(q, 8, .6, 3); sparks(V3(c.x, c.y + .8, c.z), 0xffe27a, 10, 3); sfx('slam', { pos: q }, .45); }
     }
     if (c.pop > 0) { c.pop -= dt; const u = Math.sin(clamp(c.pop / .3, 0, 1) * Math.PI) * .22; c.g.scale.set(1 + u, 1 - u, 1 + u); }
   }
@@ -4956,13 +5006,13 @@ function spPlate(f, name, c) {
 function plateTick() { for (const o of plates) { const f = o.f, s = toScreen(f.pos.clone().setY(f.pos.y + 2.75 * (1 + (f.grow - 1) * .8))), k = clamp(1.25 - f.pos.distanceTo(camera.position) / 34, .62, 1); o.el.style.display = s.ok && !isMenu() && !GIM.unseen(f) ? '' : 'none'; const y = clamp(s.y, 92, GH - 60), h = $('#hp'); if (!o.w) { o.w = o.el.offsetWidth; o.lo = h.offsetLeft + h.offsetWidth + 6; } const lo = y < 122 && GW > 520 ? o.lo + o.w * k / 2 : 90;   // 左上の体力の枠にかくれないように
      o.el.style.left = clamp(Math.max(s.x, lo), 90, GW - 90) + 'px'; o.el.style.top = y + 'px'; o.el.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`; } }
 // 新しい4種の武器（槍・ハンマー・魔法の杖・パチンコ。js/arms.js）
-const ARMS = ArmsKit({ AIM: () => AIM, swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
+const ARMS = ArmsKit({ AIM: () => AIM, swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fenceIn, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
 // 前からある武器の体の動きと刃の軌跡（js/motion.js）
-const FL = FlairKit({ THREE, TF, V3, rnd, clamp, keyAt, groundAt, insideSolid, sfx, puff, fxBill, IMP, scene, camera, segHit, setFov: v => setFov(v), fence: () => mode === 'solo' ? 0 : A, ending: () => gs === 'ending', held: f => f.heldT > 0 || GIM.reeling(f) });   // 決めポーズ・倒れ方・立っている時のくせ（js/flair.js）
+const FL = FlairKit({ THREE, TF, V3, rnd, clamp, keyAt, groundAt, insideSolid, sfx, puff, fxBill, IMP, scene, camera, segHit, setFov: v => setFov(v), fenceIn, fence: () => mode === 'solo' ? 0 : A, ending: () => gs === 'ending', held: f => f.heldT > 0 || GIM.reeling(f) });   // 決めポーズ・倒れ方・立っている時のくせ（js/flair.js）
 const MO = MotionKit({ ANIMS, TF, V3, sfx, armPose, clock: () => clock, own: w => !!ARMS.two[w], unseen: f => GIM.unseen(f) });
-const SPK = SpecialKit({ swSnd, elSnd, ARMS: () => ARMS, pushOut, fence: () => mode === 'solo' ? 0 : A, THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag: (f, i) => powTag(f, i), sfx, shake, dmgText, netEvent: e => netEvent(e), toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN, buildWeapon,
+const SPK = SpecialKit({ swSnd, elSnd, ARMS: () => ARMS, pushOut, fenceIn, fence: () => mode === 'solo' ? 0 : A, THREE, TF, scene, V3, rnd, pick, clamp, ease, angDiff, groundAt, segHit, hitList, xr, topOf, midOf, ally, aimOk, applyHit, ELEM, GAUGE, GIM, powTag: (f, i) => powTag(f, i), sfx, shake, dmgText, netEvent: e => netEvent(e), toonMat, fxBill, IMP, G2, DUAL, GP, GLOVE, GUN, SN, buildWeapon,
   plate: spPlate, unplate(o) { o.el.remove(); const i = plates.indexOf(o); if (i >= 0) plates.splice(i, 1); }, online: () => online, get player() { return player; } });
-const AI = CpuKit({ V3, rnd, pick, clamp, WT, MOVES, STA, STEP, GAUGE, RKT, GIM, SPK, ARMS, ally, projs, chests: () => chests, stage: () => STG.at, fighting, fighters: () => fighters, clock: () => clock, fence: () => mode === 'solo' ? 0 : A });   // CPU の頭
+const AI = CpuKit({ V3, rnd, pick, clamp, WT, MOVES, STA, STEP, GAUGE, RKT, GIM, SPK, ARMS, ally, projs, chests: () => chests, stage: () => STG.at, nav: () => mode === 'solo' ? null : STG.nav(), onKing: f => STG.onKing(f), segHit, fighting, fighters: () => fighters, clock: () => clock, fenceIn, fence: () => mode === 'solo' ? 0 : A });   // CPU の頭
 
 // ---------- lock-on & camera ----------
 // 照準：今撃つ弾の届く距離（速さ×飛ぶ秒）
@@ -5421,8 +5471,8 @@ function updateHud() {
   // minimap：試合は舞台の全部。1人用は自分をまん中に SOLO.map m まで（近くのマスの当たりだけ描く。高さは自分の足もとからくらべる）
   const solo = mode === 'solo', S = mapC.width, half = solo ? SOLO.map : A + 1, mcx = solo ? player.pos.x : 0, mcz = solo ? player.pos.z : 0, py = solo ? player.pos.y : 0;
   const k = S / (2 * half), X = x => (x - mcx + half) * k, Z = z => (z - mcz + half) * k;
-  mx.fillStyle = solo ? '#c99f68' : STG.at.map; mx.fillRect(0, 0, S, S);
-  const cl = solo ? colNear(mcx - half, mcz - half, mcx + half, mcz + half).filter(c => c.h > py - .5).sort((a, b) => a.h - b.h) : colliders;
+  mx.fillStyle = solo ? '#c99f68' : STG.at.map; mx.fillRect(0, 0, S, S); const hm = !solo && STG.at.hue; if (hm) mx.drawImage(STG.topMap(), 0, 0, S, S);
+  const cl = solo ? colNear(mcx - half, mcz - half, mcx + half, mcz + half).filter(c => c.h > py - .5).sort((a, b) => a.h - b.h) : hm ? [] : colliders;
   for (const c of cl) {
     const r = c.h - py; mx.fillStyle = r > 1.2 ? '#f6f1e2' : solo && r <= .4 ? '#dcc08e' : '#7a5a35';
     if (!c.yaw) { mx.fillRect(X(c.x0), Z(c.z0), (c.x1 - c.x0) * k, (c.z1 - c.z0) * k); continue; }
@@ -5615,6 +5665,8 @@ function pracFoe() {
   else if (!ok(PRAC.foe) || !fighters.includes(PRAC.foe)) PRAC.foe = fighters.filter(ok).sort((a, b) => d(a) - d(b))[0] || null;
   return PRAC.foe;
 }
+// 舞台ごとの始まりの場所（STG.at.seats。なければ今までの場所）
+function seatAt(list, k) { const S = STG.at.seats; if (S) list.forEach((o, i) => { const p = S[k][k === 'all' ? o.slot : i]; if (p) Object.assign(o, { x: p[0], z: p[1], y: p[2], yaw: p[3] }); }); return list; }
 function practiceRoster() {
   return offlineRoster(DUMMY_CPU).map((o, i) => Object.assign(o, { x: DUMMY_AT[i][0], z: DUMMY_AT[i][1], yaw: i ? 0 : Math.PI, dummy: i > 0, team: i ? 1 : null, potion: i ? 0 : 99, bomb: i ? 0 : 99, rocket: i ? 0 : WT.rocket.mag }));   // 練習ではロケランも最初から
 }
@@ -5640,7 +5692,7 @@ function beginCam() { runOff(); const C = CAM; cam.yaw = player.yaw; cam.pitch =
 function startLocal(m) {
   online = false; match = null; mode = m; PRAC.foe = null; GD.use();
   rule = m === 'cpu' ? RULES[curRule()] : RULES.surv; matchLen = m === 'cpu' ? RULE_N[rule.sec] : 150; STG.use(STG.roll());
-  spawnRoster(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats)); beginCam(); resStart(); gs = 'play'; timeLeft = matchLen;
+  spawnRoster(seatAt(m === 'practice' ? practiceRoster() : ruleRoster(rule, save.cpu.seats), m === 'practice' ? 'prac' : rule === RULES.duel ? 'duel' : rule.team ? 'team' : 'all')); beginCam(); resStart(); gs = 'play'; timeLeft = matchLen;
   syncGs();
   toast(m === 'practice' ? 'れんしゅう：装備は ポーズで変えられる' : rule === RULES.duel ? '1対1：相手を倒せ！'
     : rule.team ? 'チーム戦：みかたと協力して、たくさん倒せ！' : rule.re ? '撃破数：たくさん倒して、倒されるな！' : '最後の1羽になれ！'); sfx('go');
@@ -5850,28 +5902,29 @@ function scoreEnd() {
 const CER_AT = { 1: [[0, 1]], 2: [[-1.1, 1], [1.1, 1]] }, CER_LOSE = [[-2.7, -1.3], [2.7, -1.3], [-4.5, -2.4], [4.5, -2.4]];
 function placeCeremony() {
   if (cer.ord) cer.ord.forEach((id, i) => { const f = byId(id); f.place = i + 1; f.winT = f.loseT = 0; });
-  const [cx, cz] = STG.at.cer || [0, 0];   // 舞台ごとの、表彰の場所
-  clearField(); FL.camOn(null); cer.set = true; for (const f of fighters) FL.stop(f); cerCam.pos.set(cx, 1.95, cz + 5.4); cerCam.look.set(cx, 1.05, cz + 1);
+  const [cx, cz, cy = 0, C] = STG.at.cer || [0, 0], CA = C || CER_AT, CL = C ? C.L : CER_LOSE;   // 舞台ごとの、表彰の場所 [x, z, 床の高さ, 立つ所]
+  clearField(); FL.camOn(null); cer.set = true; for (const f of fighters) FL.stop(f); cerAt(0);
   const others = (rule.re ? ranking() : fighters.slice().sort((a, b) => a.place - b.place)).filter(f => !cer.win.includes(f)), W = cer.win.length ? cer.win : [];
   const put = (f, x, z) => {
     x += cx; z += cz; if (!f.alive) f.revive();
     Object.assign(f, { state: 'idle', st: 0, vy: 0, spawnT: 0, iT: 0, dash: false, hs: 0, burnT: 0, slowT: 0, flatT: 0, slipT: 0, shockT: 0, blindT: 0, flash: 0 });
-    f.kb.set(0, 0, 0); f.pos.set(x, groundAt(x, z, 0), z); f.yaw = 0; f.p.root.visible = true; f.sync();
+    f.kb.set(0, 0, 0); f.pos.set(x, groundAt(x, z, cy), z); f.yaw = 0; f.p.root.visible = true; f.sync();
   };
   // 武器をしまって、演出を始める（cerPick。チーム戦の2羽は少し内側を向き合い、0.1秒ずらす）。引き分けは みんな負けの演出
   const K = cerPick();
-  W.forEach((f, i) => { put(f, CER_AT[W.length][i][0], CER_AT[W.length][i][1]); f.winT = 1; f.stow(); f.cerA = { k: K.w, t: -.1 * i }; if (W.length > 1) f.yaw = i ? -.25 : .25; });
-  others.forEach((f, i) => { put(f, CER_LOSE[i][0], CER_LOSE[i][1]); f.loseT = 1; f.stow(); f.cerA = { k: K.l[i % K.l.length], t: -rnd(0, .25), sd: CER_LOSE[i][0] < 0 ? 1 : -1 }; });
+  W.forEach((f, i) => { put(f, CA[W.length][i][0], CA[W.length][i][1]); f.winT = 1; f.stow(); f.cerA = { k: K.w, t: -.1 * i }; if (W.length > 1) f.yaw = i ? -.25 : .25; });
+  others.forEach((f, i) => { put(f, CL[i][0], CL[i][1]); f.loseT = 1; f.stow(); f.cerA = { k: K.l[i % K.l.length], t: -rnd(0, .25), sd: CL[i][0] < 0 ? 1 : -1 }; });
   for (const a of [projs, bombs]) { for (const o of a) { if (o.wv || o.bk === 'orb' || o.circ) TF.drop(o.g); if (o.off) o.off(); scene.remove(o.g); } a.length = 0; }
   document.body.setAttribute('data-cer', '');   // 操作のボタンなどを隠す
   sfx('go');
 }
 // 勝利画面のカメラ：前から勝った羽を見る。結果を出したら、勝った羽が画面の左に来るよう右へずらす（結果は右に出る）
 const cerCam = { pos: V3(0, 1.95, 5.4), look: V3(0, 1.05, 1) };
+function cerAt(sx, k = 1) { const [cx, cz, cy = 0, C] = STG.at.cer || [0, 0], z = C ? C.z : 5.4, lz = C ? 0 : 1, up = C ? .3 : 0; cerCam.pos.lerp(V3(cx + sx, cy + 1.95 + up, cz + z), k); cerCam.look.lerp(V3(cx + sx, cy + 1.05 + up, cz + lz), k); }
 function ceremonyCamera(dt) {
   setFov(50); setFog(48, 100);
   const sx = gs === 'end' ? (cer.win.length > 1 ? 2.35 : 1.9) : 0, k = Math.min(1, dt * 3);
-  const [cx, cz] = STG.at.cer || [0, 0]; cerCam.pos.lerp(V3(cx + sx, 1.95, cz + 5.4), k); cerCam.look.lerp(V3(cx + sx, 1.05, cz + 1), k);
+  cerAt(sx, k);
   camera.position.copy(cerCam.pos); camera.lookAt(cerCam.look);
 }
 // ---------- 勝利画面の演出（2026-12-17 作者と決めた） ----------
@@ -6233,17 +6286,34 @@ function captureStage() { STAGE = scene.children.filter(o => !o.isLight && o !==
 // ---------- 対戦の舞台をえらぶ（2026-12-31。docs/battle.md の 9。形は js/stage.js） ----------
 // 0 番は今までの舞台（buildWorld）。ほかの舞台は、はじめて使う時に作って とっておき、選んだ物だけ見せて、当たり・宝箱・空の色を入れかえる。試合のほか（ホーム・1人用）では必ず 0 番にもどす
 // 回る台などは STG.tick が毎コマ動かす。角度は「試合の始めからの秒」だけで決める（通信では部屋の時計なので、みんな同じ角度になる）
-const STK = window.StageKit({ THREE, V3, makeCol, canvasTex, A, clamp, spin: .2, shd: () => SHD, sfx: (n, f, v) => sfx(n, f, v), fighters: () => fighters, mover: o => { const m = new Mover(o); m.live = true; movers.push(m); return m; } });
+const STK = window.StageKit({ THREE, V3, makeCol, makePoly, slider: o => sliderMake(Object.assign({ add: false }, o)), canvasTex, A, clamp, spin: .2, shd: () => SHD, sfx: (n, f, v) => sfx(n, f, v), fighters: () => fighters, mover: o => { const m = new Mover(o); m.live = true; movers.push(m); return m; } });
+const NAV = NavKit({ V3, groundAt, ceilAt, insideSolid, pushOut, fenceIn, hit: () => gHit, A, G, JUMP: 1.5 });
 const STG = { i: 0, at: STK.LIST[0], cur: null, made: [], base: null, t0: 0,
   // えらんでいる舞台（save.cpu.stg）：番号か 'r'（おまかせ＝試合ごとに どれか）
   want() { const v = save.cpu.stg; return v === 'r' ? 'r' : STK.LIST[v] ? v : 0; }, roll() { const v = STG.want(); return v === 'r' ? Math.floor(Math.random() * STK.LIST.length) : v; },
   use(i) {
     STG.t0 = clock; if (i === STG.i) return; if (STG.cur) { STG.cur.leave(); STG.cur.root.visible = false; }
     STG.i = i; STG.at = STK.LIST[i]; STG.cur = null;
-    if (i) { let s = STG.made[i]; if (!s) { s = STG.made[i] = STK.make(i); scene.add(s.root); seeAdd(s.root, SEE.base); } STG.cur = s; setCols(s.cols.slice()); s.enter(); } else setCols(STG.base.slice());
+    if (i) { let s = STG.made[i]; if (!s) { s = STG.made[i] = STK.make(i); scene.add(s.root); seeAdd(s.root, SEE.base); } STG.cur = s; setCols(s.cols.slice()); s.enter(); if (STG.at.nav) STG.nav(); } else setCols(STG.base.slice());
     buildChests(STG.at.chests); const m = scenery; scenery = ''; setScenery(m); if (i && !STG.cur.warm) { STG.cur.warm = true; STG.cur.root.visible = true; seeWarm(); STG.cur.root.visible = m === 'full'; }
   },
-  tick(dt) { if (STG.cur) STG.cur.tick(dt, online && match ? (Net.now() - match.startAt) / 1000 : clock - STG.t0); } };
+  // 頂上のかんむり（STG.at.king：{ x, z, y, r }）の上に立っているか
+  onKing(f) { const k = mode !== 'solo' && STG.cur && STG.at.king; return !!k && f.alive && f.pos.y > k.y - .1 && f.pos.y < k.y + .6 && Math.hypot(f.pos.x - k.x, f.pos.z - k.z) < k.r; },
+  kingTick(dt) {
+    if (!STG.at.king || gs !== 'play') return;
+    for (const f of fighters) { const on = STG.onKing(f) && !GIM.unseen(f); if (!on) { f.kgT = 0; continue; } const t0 = f.kgT || 0; f.kgT = t0 + dt; if (t0 <= .25 && f.kgT > .25) { sfx('tip', f, .9); TF.shock(f.pos.clone().setY(f.pos.y + .05), 2, 'gold', { h: .5 }); if (f.isPlayer && !STG.told) { STG.told = true; toast('かんむりの上：技ゲージが はやく たまる！'); } }
+      if (Math.random() < dt * 16) particle(V3(f.pos.x + rnd(-.8, .8), f.pos.y + rnd(.1, .5), f.pos.z + rnd(-.8, .8)), pick([0xffc62e, 0xffe27a, 0xff9d2e]), V3(0, rnd(1.4, 2.4), 0), .7, .09, 0); }
+  },
+  // CPU の道案内の表（舞台の表に nav がある所だけ。はじめて使う時に作る）
+  nav() { const s = STG.cur; if (!s || !STG.at.nav) return null; return s.nav || (s.nav = NAV.make()); },
+  // 高さの色の地図（STG.at.hue：[高さ, 色] の表）。段のふちは こくする
+  topMap() {
+    const s = STG.cur; if (s.map) return s.map; const n = 120, cv = s.map = document.createElement('canvas'), x = cv.getContext('2d'), h = new Float32Array(n * n), hf = A + 1, L = STG.at.hue.map(([y, c]) => [y, new THREE.Color(c)]), I = x.createImageData(cv.width = n, cv.height = n), q = new THREE.Color(), v = V3();
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { v.set(((i + .5) / n * 2 - 1) * hf, 0, ((j + .5) / n * 2 - 1) * hf); h[j * n + i] = STG.at.bound && STG.at.bound(v, 0) ? -9 : groundAt(v.x, v.z, 30); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const y = h[j * n + i], o = (j * n + i) * 4; if (y < -5) continue; let a = 0; while (a < L.length - 2 && y > L[a + 1][0]) a++; q.copy(L[a][1]).lerp(L[a + 1][1], clamp((y - L[a][0]) / (L[a + 1][0] - L[a][0]), 0, 1)); let e = 0; for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) e = Math.max(e, y - (h[(j + w) * n + i + u] ?? y)); const k = e > .5 ? .55 : 1; I.data[o] = q.r * 255 * k; I.data[o + 1] = q.g * 255 * k; I.data[o + 2] = q.b * 255 * k; I.data[o + 3] = 255; }
+    x.putImageData(I, 0, 0); return cv;
+  },
+  tick(dt) { STG.kingTick(dt); if (STG.cur) STG.cur.tick(dt, online && match ? (Net.now() - match.startAt) / 1000 : clock - STG.t0); } };
 // 舞台の見せ方：full（試合：全部）・clean（タイトル・ホーム・部屋：床とものさしだけ残して、うしろをすっきり）・studio（そうび・ずかん）・solo（1人用：試合の舞台は全部隠す）
 let scenery = 'full';
 function setScenery(m) {
@@ -6351,7 +6421,7 @@ function renderHelp(el) {
   else if (helpTab === 'wpn') h = `<div class="ech">${Object.keys(HELPW).map(k => `<button class="${k === helpW ? 'sel' : ''}" data-hw="${k}" aria-pressed="${k === helpW}">${WT[k].name}</button>`).join('')}</div><div class="edet">${['攻撃', 'ため', 'ボタン', 'コツ'].map((n, i) => row(n, HELPW[helpW][i])).join('')}</div>`;
   else if (helpTab === 'elem') h = `<div class="edet wide">${Object.keys(ELEM).filter(k => WLIST.some(w => wElem(w) === k)).map(k => row(ELEM[k].name, ELEM[k].note, k === 'none' ? '#dfe9f8' : '#' + ELEM[k].col.toString(16).padStart(6, '0'))).join('')}</div>`;
   else if (helpTab === 'sp') h = `<div class="edet wide">${row('出し方', '技ゲージが3つたまったら、スキルを長押し。技は武器ごとにちがう')}${row('かまえ', '3秒かまえる間は、ダメージ半分・ひるまない。技が出ている間は無敵')}${row('床の印', '必殺技が当たる場所。出る直前まで追ってくる。ロックしていない時は、スティックで動かせる')}${row('よける', '印がピカッと光って止まったら、すぐ回避・ダッシュ・ジャンプ')}${row('止める', 'かまえている相手に 合わせて45ダメージ（2羽でかかると早い）')}${row('失敗', '止められても、なくなるゲージは1つだけ。2つはもどる')}</div>`;
-  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${row('舞台', '試合の前にえらべる。「おもちゃ箱」は、まん中がゆっくり回る')}${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('宝箱', `始めは${CHEST.first}つだけ。時間がたつと、ちがう場所へ空から降ってくる`)}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '画面に映っていない敵の向き。赤は攻撃してくるところ、大きい赤は必殺技のかまえ')}</div>`; }
+  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${row('舞台', '試合の前にえらべる。「おもちゃの山」は 頂上で 技ゲージがはやくたまる')}${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('宝箱', `始めは${CHEST.first}つだけ。時間がたつと、ちがう場所へ空から降ってくる`)}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '画面に映っていない敵の向き。赤は攻撃してくるところ、大きい赤は必殺技のかまえ')}</div>`; }
   el.innerHTML = `<div class="stabs">${Object.keys(HELPT).map(k => `<button data-ht="${k}" aria-pressed="${k === helpTab}"${k === helpTab ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${HELPT[k][1]}</svg>${HELPT[k][0]}</button>`).join('')}</div>
     <div class="srows help2"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="hs scroll">${h}</div></div>`;
   el.querySelectorAll('[data-ht]').forEach(b => b.addEventListener('click', () => { helpTab = b.dataset.ht; renderHelp(el); }));
@@ -7098,11 +7168,11 @@ function startOnline(m) {
   unsub(matchSubs); match = m; online = true; mode = 'online'; rule = RULES.surv; matchLen = 150;   // 友だちとの対戦は今までのルール
   GD.use(m.gd || {});   // 部屋を作った人の数字にそろえる（なければコードの数字）
   STG.use(STK.LIST[m.sg] ? m.sg : 0);   // 舞台も、部屋を作った人が選んだ物
-  spawnRoster(list.map(r => Object.assign({}, r.cpu ? seatCpu(r.slot, r.c) : ROSTER[r.slot], r.id === Net.uid ? save.eq : {}, {
+  spawnRoster(seatAt(list.map(r => Object.assign({}, r.cpu ? seatCpu(r.slot, r.c) : ROSTER[r.slot], r.id === Net.uid ? save.eq : {}, {
     id: r.id, name: r.name, slot: r.slot, cpu: !!r.cpu, lv: cpuLv(r.slot - 1),   // 空いた席のCPU：部屋を作った人が「たいせん」で決めた強さ
     player: r.id === Net.uid,
     owned: r.id === Net.uid || (!!r.cpu && room.host),   // CPU はホストの端末が動かす
-  })));
+  })), 'all'));
   const stP = `${room.path}/st/${m.id}`;
   quiet(Net.dropOnDisconnect(`${stP}/${Net.uid}`));
   const onSt = (k, v) => { const f = byId(k); if (f && !(cer && cer.set) && !f.owned && Array.isArray(v)) f.applyNet(v); };
@@ -7941,7 +8011,7 @@ function sliderMake(o) {
     // 右（+x がよこ。toLocal の lx）＝ 世界で (c, -s)
     const x = mx + c * lat + s * sh, z = mz - s * lat + c * sh;
     const r = { x, z, w: ww, d: L0 + eA + eB, yaw: yA, h: ta - k * eA, h1: tb + k * eB, thick: th, slide };
-    const cc = makeCol(r, 1); cc.sl = S; cc.sd0 = path.len * A / n + L0 / 2 + sh; colliders.push(cc); colGridAdd(cc); cols.push(cc);
+    const cc = makeCol(r, 1); cc.sl = S; cc.sd0 = path.len * A / n + L0 / 2 + sh; if (o.add !== false) { colliders.push(cc); colGridAdd(cc); } cols.push(cc);
   };
   for (let i = 0; i < n; i++) {
     if (hole(i)) continue;   // 切れ目（guide の滑り台だけ。飛びこえる）

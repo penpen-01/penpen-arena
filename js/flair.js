@@ -107,7 +107,7 @@ window.FlairKit = function (C) {
   function ko(f, dt) {
     f.st += dt; const p = f.p, r = p.root, m = p.model, q = f.koQ || (f.koQ = koStart(f)); if (q.gone) return; q.t += dt; weapon(q, dt);
     if (q.n < 3) {
-      q.vy -= KO.g * dt; const nx = q.p.x + q.v.x * dt, nz = q.p.z + q.v.z * dt, A = C.fence(); if (insideSolid(V3(nx, q.p.y + .5, nz)) || (A && (abs(nx) > A || abs(nz) > A))) { q.v.multiplyScalar(-.35); } else { q.p.x = nx; q.p.z = nz; }
+      q.vy -= KO.g * dt; const nx = q.p.x + q.v.x * dt, nz = q.p.z + q.v.z * dt; if (insideSolid(V3(nx, q.p.y + .5, nz)) || C.fenceIn(V3(nx, 0, nz), 0)) { q.v.multiplyScalar(-.35); } else { q.p.x = nx; q.p.z = nz; }
       q.p.y += q.vy * dt; if (!q.n) q.a = -q.turn * (1 - Math.pow(1 - min(1, q.t / q.air), 1.35)); const y = groundAt(q.p.x, q.p.z, q.p.y + .5);
       if (q.p.y <= y && q.vy < 0) { q.p.y = y; q.a = -PI / 2; q.n++; const v = -q.vy; if (!f.hidden) TF.dust(q.p, q.n < 2 ? 9 : 4, .5, q.n < 2 ? 2.8 : 1.6); sfx('hitBlunt', { pos: q.p }, q.n < 2 ? .5 : .22); f.sqv = (f.sqv || 0) - (q.n < 2 ? 5.5 : 2.5); q.v.multiplyScalar(.45); q.vy = q.n < 2 ? max(2.4, v * .42) : 1.3; if (q.n === 3) { q.vy = 0; q.land = q.t; } }
     }

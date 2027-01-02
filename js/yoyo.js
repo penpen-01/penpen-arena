@@ -165,7 +165,7 @@ window.YoyoKit = function (C) {
   const megaR = (S, u) => mix(mix(1.3, S.R1, 1 - Math.pow(1 - seg(u, 0, .14), 2)), S.R2, ease(seg(u, S.spin * .44, S.spin * .6))) * (1 - .78 * seg(u, S.spin, S.spin + .3)), megaS = (S, t) => { const k = t / S.ch * 3, n = min(2, k | 0), e = TF.pop(sat((k - n) * 3.2)), L = [.9, 1.4, 1.95, 2.6]; return t >= S.ch ? 2.9 : mix(L[n], L[n + 1], n || k > 0 ? e : 0); };
 
   // 毎コマ（anim のあと）：円盤の場所を決めて、柄（p.grip）と糸の形を合わせる。どの端末でも同じ
-  const _h = V3(0, 0, 0), _w = V3(0, 0, 0), _t = V3(0, 0, 0), _s = V3(0, 0, 0), _ax = V3(0, 0, 0), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), X1 = V3(1, 0, 0), ONE = V3(1, 1, 1), PTS = Array.from({ length: 15 }, () => [0, 0, 0]);
+  const _h = V3(0, 0, 0), _v = V3(0, 0, 0), _w = V3(0, 0, 0), _t = V3(0, 0, 0), _s = V3(0, 0, 0), _ax = V3(0, 0, 0), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), X1 = V3(1, 0, 0), ONE = V3(1, 1, 1), PTS = Array.from({ length: 15 }, () => [0, 0, 0]);
   function place(f, dt) {
     const p = f.p, w = p.wpn; if (!w || !w.userData.yoyo) { f.yh = null; return; } if (!p.two || !w.parent) return;
     const Y = f.yo || (f.yo = { w: V3(0, -99, 0), v: V3(0, 0, 0), off: V3(0, 0, 0), ax: V3(1, 0, 0), a: 0, b: 0, sc: HUNG, key: '', at: null }), R = p.root, s = f.state; R.updateMatrixWorld(); p.hand.getWorldPosition(_h);
@@ -230,11 +230,11 @@ window.YoyoKit = function (C) {
   function hookTick(f, dt) {
     const H = f.yh; H.t += dt; if (!f.alive || f.state !== 'attack' || f.mv !== 'hk') { f.yh = null; return; }
     if (H.ph === 'out') {
-      f.st = min(f.st, .42); const n = max(1, Math.ceil(HK.spd * dt / .22)), h = HK.spd * dt / n, A = fence();
+      f.st = min(f.st, .42); const n = max(1, Math.ceil(HK.spd * dt / .22)), h = HK.spd * dt / n;
       for (let i = 0; i < n; i++) {
         H.w.addScaledVector(H.d, h); H.L += h; if (!f.owned && !f.hidden && H.L > HK.len + 1) { H.ph = 'back'; break; }
         if (f.owned) { for (const o of hitList()) { if (o === f || !o.alive || ally(o, f) || hypot(o.pos.x - H.w.x, o.pos.z - H.w.z) > HK.r + xr(o) || H.w.y < o.pos.y - .35 || H.w.y > topOf(o) + .35) continue; got(f, o); return; }
-          if (insideSolid(H.w) || A && max(abs(H.w.x), abs(H.w.z)) > A) { H.w.addScaledVector(H.d, -h); wall(f); return; } if (H.w.y < groundAt(H.w.x, H.w.z, H.w.y - .05) + .1 || H.L > HK.len) { H.ph = 'back'; netEvent({ k: 'yo', f: f.id, b: 1 }); return; } }
+          if (insideSolid(H.w) || C.fenceIn(_v.copy(H.w), 0)) { H.w.addScaledVector(H.d, -h); wall(f); return; } if (H.w.y < groundAt(H.w.x, H.w.z, H.w.y - .05) + .1 || H.L > HK.len) { H.ph = 'back'; netEvent({ k: 'yo', f: f.id, b: 1 }); return; } }
       }
     } else if (H.ph === 'stick') { const o = H.o; if (!o || !o.alive || H.t > .3) { H.ph = 'back'; return; } f.st = max(f.st, .44); const x = f.pos.x - o.pos.x, z = f.pos.z - o.pos.z, l = hypot(x, z) || 1; H.w.set(o.pos.x + x / l * (.4 + xr(o)), midOf(o, .8), o.pos.z + z / l * (.4 + xr(o))); }
     else if (H.ph === 'zip' || H.ph === 'hop') { f.st = min(f.st, H.ph === 'zip' ? .44 : .5); if (H.ph === 'hop') { const k = min(1, dt * 14), w = f.fwd(); H.w.y += (f.pos.y + .95 - H.w.y) * k; H.w.x += (f.pos.x + w.x * .3 - w.z * .6 - H.w.x) * k; H.w.z += (f.pos.z + w.z * .3 + w.x * .6 - H.w.z) * k; } if (!f.owned && H.t > .9) H.ph = 'back'; }
@@ -248,7 +248,7 @@ window.YoyoKit = function (C) {
   function catchIt(f, o) { const H = f.yh; if (!H) return; H.t = 0; H.ph = o ? 'stick' : 'back'; H.o = o; sfx('yoCatch', { pos: H.w }); if (!f.hidden) { TF.burst(H.w.clone(), .8, o ? 'gold' : el(f), 10, { v: 7 }); fxBill(IMP.ring, H.w, 0xffe27a, .2, 1.2, true); } if (f.isPlayer) shake(.1); }
   // 壁に引っかかった：自分が飛んでいく
   function wall(f) { const H = f.yh; if (f.owned) { const q = H.w.clone().addScaledVector(V3(H.d.x, 0, H.d.z).normalize(), .9), A = fence(), up = A ? HK.up : 1.9, top = groundAt(q.x, q.z, f.pos.y + up);   // 1人用（A が 0）では、ふつうに登れる高さまで（道を飛ばせないように）
-     H.w.addScaledVector(H.d, -.3); H.top = !(A && max(abs(q.x), abs(q.z)) > A - .2) && top > f.pos.y + .5 && top < f.pos.y + up && !insideSolid(V3(q.x, top + .3, q.z)) ? top : null; netEvent({ k: 'yo', f: f.id, z: 1, w: [r2(H.w.x), r2(H.w.y), r2(H.w.z)] }); } H.t = 0; H.ph = 'zip'; sfx('yoCatch', { pos: H.w }); if (!f.hidden) { TF.burst(H.w.clone(), .7, el(f), 9, { v: 6 }); TF.dust(f.pos, 6, .4, 2.6); } }
+     H.w.addScaledVector(H.d, -.3); H.top = !C.fenceIn(_v.copy(q), .2) && top > f.pos.y + .5 && top < f.pos.y + up && !insideSolid(V3(q.x, top + .3, q.z)) ? top : null; netEvent({ k: 'yo', f: f.id, z: 1, w: [r2(H.w.x), r2(H.w.y), r2(H.w.z)] }); } H.t = 0; H.ph = 'zip'; sfx('yoCatch', { pos: H.w }); if (!f.hidden) { TF.burst(H.w.clone(), .7, el(f), 9, { v: 6 }); TF.dust(f.pos, 6, .4, 2.6); } }
   // 飛んでいく間（Fighter の update の攻撃の中。持ち主の端末だけ）
   function zip(f, dt) {
     const H = f.yh; if (!H || H.ph !== 'zip' && H.ph !== 'hop') return false; const g = 26; f.ground = false;
