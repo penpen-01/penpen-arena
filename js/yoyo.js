@@ -7,12 +7,12 @@
 // cs：はなれた所で回しつづける（ためきりは遠くへ・大きく）。ja：体のまわりを たてに1周。ra：床をころがす「犬のさんぽ」。hk：武器ボタンの「ひっかける」
 window.YOYO_MOVES = {
   yoyo: {
-    a1: { dur: .6, hits: [{ t: .17, r: 3.7, arc: 30, dmg: 6, kb: 1.2 }, { t: .34, r: 3.5, arc: 34, dmg: 3, kb: 1.5 }], go: [[.06, .16, 2]], next: 'a2', open: .36, anim: 'yA1' },
-    a2: { dur: .72, hits: [{ t: .25, r: 3.1, arc: 210, dmg: 7.5, kb: 3 }], go: [[.1, .26, 2.6]], next: 'a3', open: .46, anim: 'yA2' },
-    a3: { dur: 1.0, hits: [{ t: .42, r: 3.7, arc: 40, dmg: 12.5, kb: 9 }], go: [[.2, .42, 2.5]], anim: 'yA3' },
-    cs: { dur: 1.5, hits: [.2, .38, .56, .74, .92].map(t => ({ t, r: .95, yo: 1, dmg: 2.3, kb: .4, cw: .5 })).concat([{ t: 1.1, r: 1.15, yo: 2, dmg: 5.5, kb: 7.5 }]), full: 1.45, walk: .5, anim: 'yCs' },
-    ja: { dur: .66, hits: [{ t: .15, r: 2.3, arc: 360, dmg: 8, kb: 5.5 }], float: .36, walk: .6, dy: 2.2, anim: 'yJa' },
-    ra: { dur: .92, hits: [.14, .26, .38].map(t => ({ t, r: 3.0, arc: 44, dmg: 2.5, kb: 2.2 })).concat([{ t: .5, r: 3.1, arc: 50, dmg: 6, kb: 7 }]), go: [[0, .46, 9.5], [.46, .56, 3]], keep: 1.5, anim: 'yRa' },
+    a1: { dur: .68, hits: [{ t: .17, r: 3.3, arc: 30, dmg: 3.5, kb: 1.2 }, { t: .34, r: 3.2, arc: 34, dmg: 2.2, kb: 1.5 }], go: [[.06, .16, 2]], next: 'a2', open: .36, anim: 'yA1' },
+    a2: { dur: .72, hits: [{ t: .25, r: 3.1, arc: 210, dmg: 5, kb: 3 }], go: [[.1, .26, 2.6]], next: 'a3', open: .46, anim: 'yA2' },
+    a3: { dur: 1.2, hits: [{ t: .42, r: 3.4, arc: 40, dmg: 8.5, kb: 9 }], go: [[.2, .42, 2.5]], anim: 'yA3' },
+    cs: { dur: 1.5, hits: [.2, .38, .56, .74, .92].map(t => ({ t, r: .95, yo: 1, dmg: 2.1, kb: .4, cw: .5 })).concat([{ t: 1.1, r: 1.15, yo: 2, dmg: 5, kb: 7.5 }]), full: 1.45, walk: .5, anim: 'yCs' },
+    ja: { dur: .66, hits: [{ t: .15, r: 2.3, arc: 360, dmg: 4.5, kb: 1.5, stg: .7 }], float: .18, drop: [.2, 13], walk: .6, dy: 2.2, next: 'a2', open: .36, gnd: 1, anim: 'yJa' },
+    ra: { dur: .92, hits: [.14, .26, .38].map(t => ({ t, r: 3.0, arc: 44, dmg: 2.2, kb: 2.2 })).concat([{ t: .5, r: 3.1, arc: 50, dmg: 5.5, kb: 7 }]), go: [[0, .46, 9.5], [.46, .56, 3]], keep: 1.5, anim: 'yRa' },
     hk: { dur: .86, hits: [{ t: .1, r: 0, hook: 1 }], sta: 20, anim: 'yHk' },
   },
 };
@@ -162,7 +162,7 @@ window.YoyoKit = function (C) {
   const whirl = (Y, k, r, y, sc) => put(sin(Y.b) * r, y + .06 * sin(Y.b * 2), cos(Y.b) * r, .2 * sin(Y.b), 1, .2 * cos(Y.b), sc, 26 + 14 * k);
   // メガスピナー：発動から u 秒の角度と、糸の長さ
   const A0 = -PI * .62; function megaA(S, u) { return A0 + (PI * 2 * S.rev - A0) * sat(u / S.spin); }   // 右うしろから回し始めて、正面で終わる
-  const megaR = (S, u) => mix(1.5, S.R, 1 - Math.pow(1 - seg(u, 0, .22), 2)) * (1 - .78 * seg(u, S.spin, S.spin + .3)), megaS = (S, t) => { const k = t / S.ch * 3, n = min(2, k | 0), e = TF.pop(sat((k - n) * 3.2)), L = [.9, 1.4, 1.95, 2.6]; return t >= S.ch ? 2.9 : mix(L[n], L[n + 1], n || k > 0 ? e : 0); };
+  const megaR = (S, u) => mix(mix(1.3, S.R1, 1 - Math.pow(1 - seg(u, 0, .14), 2)), S.R2, ease(seg(u, S.spin * .44, S.spin * .6))) * (1 - .78 * seg(u, S.spin, S.spin + .3)), megaS = (S, t) => { const k = t / S.ch * 3, n = min(2, k | 0), e = TF.pop(sat((k - n) * 3.2)), L = [.9, 1.4, 1.95, 2.6]; return t >= S.ch ? 2.9 : mix(L[n], L[n + 1], n || k > 0 ? e : 0); };
 
   // 毎コマ（anim のあと）：円盤の場所を決めて、柄（p.grip）と糸の形を合わせる。どの端末でも同じ
   const _h = V3(0, 0, 0), _w = V3(0, 0, 0), _t = V3(0, 0, 0), _s = V3(0, 0, 0), _ax = V3(0, 0, 0), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), X1 = V3(1, 0, 0), ONE = V3(1, 1, 1), PTS = Array.from({ length: 15 }, () => [0, 0, 0]);
@@ -301,13 +301,14 @@ window.YoyoKit = function (C) {
 window.YoyoSpecial = function (K) {
   const { ARMS, TF, hitList, groundAt, xr, topOf, sfx, shake, V3, hit, near, sat, at } = K, PI = Math.PI;
   return { mega: {
-    mark: S => [3, S.r1, S.r0],
+    mark: S => [1, S.w],
     fire(T) { sfx('yoBig', T.f); sfx('swYoR', T.f); TF.shock(T.p, 3, T.el, { h: .8 }); TF.dust(T.p, 14, .7, 4); if (near(T.p, 14)) shake(.3); T.a0 = ARMS().YO.megaA(T.S, 0); T.nx = 0; },
     up(T, dt) {
       const S = T.S, Y = ARMS().YO, u = T.t; if (u > S.spin + .05) return; const a = Y.megaA(S, u), r = Y.megaR(S, u), b0 = T.a0; T.a0 = a; const c = V3(T.p.x + Math.sin(T.yaw + a) * r, T.p.y, T.p.z + Math.cos(T.yaw + a) * r); c.y = groundAt(c.x, c.z, T.p.y + 1.2);
       if (a > T.nx * PI * 2) { T.nx += .5; sfx('swYoR', { pos: c }); } if (Math.random() < .9) TF.dust(c, 1, .9, 3); if (Math.random() < .5) TF.PT.put(1, V3(c.x, c.y + .5, c.z), TF.hex(T.el)[1 + (Math.random() * 2 | 0)], V3(Math.cos(T.yaw + a) * 7, 3, -Math.sin(T.yaw + a) * 7), .45, .2, 9);
       if (!T.owned || u < .1) return;
-      for (const o of hitList()) { const x = o.pos.x - T.p.x, z = o.pos.z - T.p.z, l = Math.hypot(x, z), e = .35 + xr(o); if (l < S.r0 - e || l > S.r1 + e || o.pos.y > T.p.y + 2.1 || topOf(o) < T.p.y - 1.4) continue; let d = Math.atan2(x, z) - T.yaw - b0; d -= Math.floor((d + .45) / (PI * 2)) * PI * 2; if (d > a - b0 + .32) continue;   // この1コマで円盤が通った角度（前後に円盤の大きさの分）
+      for (const o of hitList()) { const x = o.pos.x - T.p.x, z = o.pos.z - T.p.z, l = Math.hypot(x, z), e = .35 + xr(o); if (l < r - S.band - e || l > r + S.band + e || (u > S.spin * .52 && l < S.R1 + S.band - .3) || o.pos.y > T.p.y + 1.25 || topOf(o) < T.p.y - 1.4) continue;   // 低い所を回るので、ジャンプで跳びこせる（2周目は近くには当てない＝1回 跳びこせばよい）
+        let d = Math.atan2(x, z) - T.yaw - b0; d -= Math.floor((d + .45) / (PI * 2)) * PI * 2; if (d > a - b0 + .32) continue;   // この1コマで円盤が通った角度（前後に円盤の大きさの分）
         const q = V3(x / l * .8 + z / l, 0, z / l * .8 - x / l).setLength(S.kb); hit(T, o, S.dmg, q, { once: 1, x: { gbk: 2.2 } }); }
     },
     look(A, f) { const Y = f.yo; if (Y && f.p.wpn) { A.tip.copy(Y.w); A.r = .55 * Y.sc; } else A.tip.copy(f.pos).setY(f.pos.y + 2); },

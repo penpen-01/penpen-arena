@@ -398,7 +398,7 @@ const WT = {
   hammer: { name: 'ハンマー', dmg: 24, range: 2.3, arc: 120, startup: .46, active: .14, recovery: .6, kb: 9, lunge: 2.4, bars: [5, 1, 2, 3], act: 'bat', skill: 'blocks', sp: 'stamp', two: true, heavy: true, spd: .92,
     role: '両手で持つ大きなハンマー。いちばん遅くて重い。リーチは短い。横ふり→返し→振り下ろしの3段で、最後の一撃が当たると相手は1秒「ぺちゃんこ」になって動きが遅くなる。ためるほど頭が大きくなり、目の前を広くたたきつぶす。武器ボタンの「打ち返し」は、飛んでくる弾に合わせて振ると、撃った相手へ打ち返せる。走りよる攻撃は、銃の弾では止まらない' },
   staff: { name: '魔法の杖', dmg: 8, range: 12, arc: 30, startup: .1, active: .05, recovery: .25, kb: 2, lunge: 0, bars: [4, 2, 5, 1], act: 'warp', skill: 'circle', sp: 'star', two: true, ranged: true, knead: true, chargeT: 1.65, aim: 16, cone: .5, near: 2.1, kbTake: 1.05,
-    role: '長押しで魔法を練って飛ばす杖。練るほど大きく強い玉になり、体くらいまで育てると、はじけて まわりも巻きこむ。練らない火花は弱い。練った玉は持ったまま歩けるが、ひるむと消える。武器ボタンの「ワープ」でスティックの向きへ瞬間移動（練った玉は消えない）。近づかれると弱いので、はなれて戦う' },
+    role: '長押しで魔法を練って飛ばす杖。練るほど大きく強い玉になり、体くらいまで育てると、はじけて まわりも巻きこむ。練らない火花は弱い。練った玉は持ったまま歩けるが、ひるむと消える。スキルボタンの「ワープ」でスティックの向きへ瞬間移動（練った玉は消えない）、武器ボタンで「魔法陣」を出す（技ゲージを1つ使う）。近づかれると弱いので、はなれて戦う' },
   // グローブ（2026-12-18 作者と決めた。企画書「グローブの技」）：両手の大きな拳で殴る。リーチはいちばん短いが、当てると相手が長めにのけぞり（stg：ひるむ秒）、
   // ガードを早く崩す（gbk：ガードで受けたときに減るスタミナの倍率）。ためている間はひるまない（chArmor）。act 'grab'：武器ボタンでつかみ投げ（ガードしていても入る）。
   // rushFar：ロック中のダッシュ攻撃で走りよれる距離（ほかの武器は STA.rushFar。遠くの武器にやられっぱなしにならないように長い）
@@ -454,7 +454,7 @@ const SKILLS = {
   // 槍投げ（槍）：まっすぐ飛んで、当たった相手をつらぬく（out：行きの秒・spd 速さ）。刺さって stay 秒たつと手元へもどる（back の速さ。帰りも当たる＝dmg2）。飛んでいる間は攻撃できない
   lance: { name: '槍投げ', kind: 'lance', dur: 1.5, t: .24, spd: 24, out: .42, stay: .22, back: 27, r: .8, dmg: 7.5, kb: 3, dmg2: 4, kb2: 4, snd: 'swSpear', use: [2.4, 9.5, 1], note: '槍を投げて、当たった相手をつらぬく。刺さった所から手元へもどってきて、帰りも当たる' },
   blocks: { name: '積み木打ち', kind: 'blocks', dur: 1.0, t: .2, go: .52, spd: 17, ang: .24, r: .72, dmg: 9, kb: 7.5, life: 1.3, snd: 'swHam', use: [2.2, 8.5, 1], note: '床をたたいて積み木を3つ出し、前へ打ち飛ばす。近いほど たくさん当たる' },
-  circle: { name: '魔法陣', kind: 'circle', dur: .5, t: .2, r: 2.7, arc: 360, dmg: 6, kb: 9, snd: 'magic', use: [0, 14, .4], note: '足もとに8秒出る。出した時に まわりの相手を押しのけ、上にいる間は 魔法を練る速さが2倍になる' },
+  circle: { name: '魔法陣', kind: 'circle', dur: .5, t: .2, r: 3.3, arc: 360, dmg: 6, kb: 9, snd: 'magic', use: [0, 14, .4], note: '武器ボタンで出す（技ゲージ1つ）。足もとに8秒出る。出した時に まわりの相手を押しのけ、上にいる間は 魔法を練る速さが2倍になる' },
   marbles: { name: 'ビー玉ばらまき', kind: 'marbles', dur: .56, t: .2, r: 4.6, arc: 110, dmg: 5, kb: 3, snd: 'swStaff', use: [0, 5, .8], note: '前の床に ビー玉を12こ ばらまく（7秒）。踏んだ相手は すべって転ぶ。1回踏むと3つ なくなる' },
   orbit: { name: 'ぐるぐるヨーヨー', kind: 'orbit', dur: .56, t: .22, sec: 7, r: 1.9, arc: 360, dmg: 5, kb: 7, snd: 'swYo', use: [0, 6, .7], note: '小さいヨーヨー3つが、7秒 体のまわりを回る。さわった相手をはじき、飛んできた弾も受け止める。1回ごとに1つ割れる' },
   // ----- 属性の1本だけの形（2027-01-01。しくみは上の4つと同じで、起こることがちがう） -----
@@ -463,30 +463,32 @@ const SKILLS = {
   // 氷すべらし（フロストハンマー）：積み木のかわりに氷のかたまり3つ。床をすべって、壁で2回まではね返る
   blocksI: { name: '氷すべらし', kind: 'blocks', dur: 1.0, t: .2, go: .52, spd: 15.5, ang: .2, r: .8, dmg: 10, kb: 7, life: 1.5, ice: 2, snd: 'swHam', use: [2.2, 10, 1], note: '床をたたいて氷のかたまりを3つ出し、打ちすべらせる。床をすべって遠くまで行き、壁ではね返る' },
   // 月の魔法陣（クレセントロッド）：練る速さは同じ2倍。押しのける力は弱いが、上にいる間 体力が少しずつもどる（1秒に heal）
-  circleM: { name: '月の魔法陣', kind: 'circle', dur: .5, t: .2, r: 2.7, arc: 360, dmg: 3, kb: 6, heal: 1.2, snd: 'magic', use: [0, 14, .4], note: '足もとに8秒出る。上にいる間は 魔法を練る速さが2倍になり、体力も少しずつもどる' },
+  circleM: { name: '月の魔法陣', kind: 'circle', dur: .5, t: .2, r: 3.3, arc: 360, dmg: 3, kb: 6, heal: 1.2, snd: 'magic', use: [0, 14, .4], note: '武器ボタンで出す（技ゲージ1つ）。足もとに8秒出る。上にいる間は 魔法を練る速さが2倍になり、体力も少しずつもどる' },
   // つむじ風のビー玉（ウイングスリング）：踏んだ相手は転ぶかわりに、つむじ風で上へ飛ばされる
   marblesW: { name: 'つむじ風のビー玉', kind: 'marbles', dur: .56, t: .2, r: 4.6, arc: 110, dmg: 5, kb: 12, wind: true, snd: 'swStaff', use: [0, 5, .8], note: '前の床に 風をとじこめたビー玉を12こ ばらまく（7秒）。踏んだ相手は つむじ風で吹き飛ぶ。1回踏むと3つ なくなる' },
   tackle: { name: '体当たり', kind: 'tackle', dur: .55, t: .16, r: 1.5, arc: 120, dmg: 7, kb: 7, snd: 'dash', use: [1.5, 4, 1.2], note: '前へ突進して頭からぶつかる' },
 };
-// 必殺技（2026-12-31 作り直し。しくみは js/specials.js）。ch：かまえの秒（1秒ごとに3段階）・fix：向きと場所が止まって床に印が出る秒（ch の最後）・hit：発動から当たるまで・dur：ぜんぶの長さ
-// len 届く距離・w 半分の幅か丸の半径・turn かまえの間に相手を向く速さ・use：CPU が使う距離 [遠い]。合計ダメージは どれも 45 前後（なしの属性は 1.1倍）
+// 必殺技（2026-12-31 作り直し。しくみは js/specials.js）。ch：かまえの秒（1秒ごとに3段階）・fix：床の印が止まってから放つまでの秒・hit：発動から当たるまで・dur：ぜんぶの長さ
+// len 届く距離・w 半分の幅か丸の半径・z と reach：跳んでいく技の、体からの遠さ（z 〜 z+reach）・back 当て終わってから動けるまで・use：CPU が使う距離 [遠い]。合計ダメージは どれも 45 前後（なしの属性は 1.1倍）
+// 2027-01-01 作者「発動した後でも簡単に避けられる・範囲も長さも向きも放つ直前まで変えられたら」：fix .5 → .18・どれも広く・当たるまでを短く。よけやすさの表は tools/test/spdodge.js
 const SPECIALS = {
-  crown: { name: 'ビッグクラウン', kind: 'crown', ch: 3, fix: .5, hit: .24, dur: 4.3, len: 10, w: 1.25, dmg: 42, kb: 13, use: [9], note: '剣が10mの光の大剣になって、前へまっすぐ振り下ろす。長くて細い' },
-  gaia: { name: 'ガイアクラック', kind: 'gaia', ch: 3, fix: .5, hit: .15, dur: 4.5, len: 12, w: 1.2, n: 7, run: .6, dmg: 42, kb: 9, use: [10.5], note: '大剣を地面に突き刺すと、地割れが前へ走って大きな岩が次々に突き出る。いちばん遠くまで届く（足もとの床から出るので、高い所の相手には当たらない）' },
-  // def：相手がいないときに出す遠さ
-  cross: { name: 'クロスストーム', kind: 'cross', ch: 3, fix: .5, hit: .3, dur: 4.9, len: 12, def: 6, w: 2.6, h: 4.6, n: 8, tick: .13, dmg: 3, fin: 17, kb: 12, use: [11], note: 'その場で2本を交差して斬ると、ねらった場所に斬撃の竜巻が出る。中へ吸いよせながら8回斬り、最後にX の光がはじける' },
-  giga: { name: 'ギガントナックル', kind: 'giga', ch: 3, fix: .5, hit: .24, dur: 4.2, len: 7, w: 1.5, size: 3.7, dmg: 42, kb: 15, use: [6.3], note: '巨大な光のこぶしで前を打ちぬく。近いけれど幅が広く、ガードも崩す' },
-  // ang：扇の半分の角度・r 光線の太さ・more：1羽に何本も当たったときの上のせ（近いほど強い）
-  eight: { name: 'エイトレイ', kind: 'eight', ch: 3, fix: .5, hit: .1, dur: 4.35, len: 15, ang: .56, r: .34, n: 3, tick: .3, dmg: 12.5, more: .12, kb: 11, use: [11], note: '光の銃口が8つならんで、扇の形に3回いっせいに撃つ。広い範囲に届く。近いほど何本も当たる' },
-  sky: { name: 'スカイピアス', kind: 'sky', ch: 3, fix: .5, hit: .4, dur: 4.2, len: 30, def: 10, w: 2, dmg: 42, kb: 11, use: [27], note: '空へ撃った光が、ねらった場所に太い柱になって落ちる。どこにいても届く。丸の外へ出ればよけられる' },
+  crown: { name: 'ビッグクラウン', kind: 'crown', ch: 3, fix: .18, hit: .2, dur: 4.2, len: 11, w: 1.9, dmg: 42, kb: 13, use: [10], note: '剣が11mの光の大剣になって、前へまっすぐ振り下ろす。長くて、放つ直前まで相手を追う' },
+  gaia: { name: 'ガイアクラック', kind: 'gaia', ch: 3, fix: .18, hit: .12, dur: 4.3, len: 13, w: 2.1, n: 7, run: .4, dmg: 42, kb: 9, use: [11.5], note: '大剣を地面に突き刺すと、地割れが前へ走って大きな岩が次々に突き出る。いちばん遠くまで届く（足もとの床から出るので、高い所の相手には当たらない）' },
+  // def：相手がいないときに出す遠さ・chase 竜巻が近い相手を追う速さ
+  cross: { name: 'クロスストーム', kind: 'cross', ch: 3, fix: .18, hit: .26, dur: 4.8, len: 13, def: 6, w: 2.9, h: 5, chase: 2.2, n: 8, tick: .12, dmg: 3, fin: 17, kb: 12, use: [12], note: 'その場で2本を交差して斬ると、ねらった場所に斬撃の竜巻が出る。近い相手をゆっくり追いながら中へ吸いよせて8回斬り、最後にX の光がはじける' },
+  giga: { name: 'ギガントナックル', kind: 'giga', ch: 3, fix: .18, hit: .2, dur: 4.1, len: 9, w: 2.1, size: 4.4, dmg: 42, kb: 15, use: [8], note: '巨大な光のこぶしで前を打ちぬく。幅が広く、ガードも崩す' },
+  // ang：扇の半分の角度・r 光線の太さ・more：1羽に何本も当たったときの上のせ（近いほど強い）・steer 撃つ間も向きを直す速さ
+  eight: { name: 'エイトレイ', kind: 'eight', ch: 3, fix: .18, hit: .1, dur: 4.3, len: 16, ang: .5, r: .4, steer: 1.6, n: 3, tick: .28, dmg: 12.5, more: .12, kb: 11, use: [12.5], note: '光の銃口が8つならんで、扇の形に3回いっせいに撃つ。撃っている間も向きを直せる。近いほど何本も当たる' },
+  sky: { name: 'スカイピアス', kind: 'sky', ch: 3, fix: .18, hit: .3, dur: 4.1, len: 30, def: 10, w: 2.9, dmg: 42, kb: 11, use: [27], note: '空へ撃った光が、ねらった場所に太い柱になって落ちる。どこにいても届く' },
   // n：1列の本数・step 間の長さ・tick 1本ごとの間。1羽に2回まで当たる（dmg は1回分）
-  rain: { name: 'ランスレイン', kind: 'rain', ch: 3, fix: .5, hit: .34, dur: 4.7, len: 13, w: 1.7, n: 8, tick: .1, dmg: 21, kb: 8, use: [11.5], note: '空に光の槍がならび、手前から奥へ順に降ってくる。上から降るので、高い所の相手にも当たる' },
-  stamp: { name: 'ペンペンスタンプ', kind: 'stamp', ch: 3, fix: .5, hit: .5, dur: 5, z: 3.1, len: 6.6, w: 3.7, dmg: 41, kb: 9, use: [5.6], note: 'ハンマーの頭が巨大になる。跳び上がってたたきつけ、地面をペンペンマークの形にへこませる。当たると ぺちゃんこ' },
-  star: { name: 'ビッグスター', kind: 'star', ch: 3, fix: .5, hit: .75, dur: 4.6, len: 16, def: 8, w: 3.3, dmg: 41, kb: 11, use: [15], note: '大きな星が、ねらった場所へ空から落ちて はじける。丸の外へ走って出ればよけられる' },
-  marble: { name: 'ギガマーブル', kind: 'marble', ch: 3, fix: .5, hit: .12, dur: 4.2, len: 15, w: 1.5, spd: 13, roll: 3, dmg: 41, dmg2: 12, kb: 11, use: [12], note: '巨大なビー玉を打ち出す。まっすぐ転がって、壁では はね返りながら約3秒 転がりつづける。2回目に当たると威力は小さい' },
-  mega: { name: 'メガスピナー', kind: 'mega', ch: 3, fix: .5, hit: .1, dur: 5.2, w: 6.7, r0: 3.3, r1: 6.7, R: 5.05, rev: 2, spin: 1.85, dmg: 41, kb: 14, use: [6.4, 3.4], note: '巨大になったヨーヨーを、糸でぶん回す。まわり一周に当たるが、すぐそばは安全。1回のぶん回しで当たるのは1人1回' },
+  rain: { name: 'ランスレイン', kind: 'rain', ch: 3, fix: .18, hit: .24, dur: 4.5, len: 14, w: 2.3, n: 8, tick: .065, dmg: 21, kb: 8, use: [12.5], note: '空に光の槍がならび、手前から奥へ順に降ってくる。上から降るので、高い所の相手にも当たる' },
+  stamp: { name: 'ペンペンスタンプ', kind: 'stamp', ch: 3, fix: .18, hit: .42, dur: 4.9, z: 3.1, reach: 3.2, back: .8, len: 10, w: 4.1, dmg: 41, kb: 9, use: [8.6], note: 'ハンマーの頭が巨大になる。ねらった所へ跳んでいってたたきつけ、地面をペンペンマークの形にへこませる。当たると ぺちゃんこ' },
+  star: { name: 'ビッグスター', kind: 'star', ch: 3, fix: .18, hit: .5, dur: 4.4, len: 17, def: 8, w: 4, dmg: 41, kb: 11, use: [16], note: '大きな星が、ねらった場所へ空から落ちて はじける。丸がいちばん大きい' },
+  marble: { name: 'ギガマーブル', kind: 'marble', ch: 3, fix: .18, hit: .12, dur: 4.2, len: 15, w: 1.6, spd: 14.5, bend: 1, roll: 3, dmg: 41, dmg2: 12, kb: 11, use: [12.5], note: '巨大なビー玉を打ち出す。近い相手の方へ少し曲がりながら転がって、壁では はね返り、約3秒 転がりつづける。2回目に当たると威力は小さい' },
+  // rev 回る数・spin 秒・R1 と R2：1周目と2周目の糸の長さ・band 円盤の当たる幅（半分）。1周目が近く、2周目が遠く＝丸の中は全部当たる
+  mega: { name: 'メガスピナー', kind: 'mega', ch: 3, fix: .18, hit: .1, dur: 5, w: 7, R1: 2.3, R2: 5.3, band: 1.7, rev: 2, spin: 1.5, walk: 4.6, back: .36, dmg: 41, kb: 14, use: [6.6], note: '巨大になったヨーヨーを、糸でぶん回す。1周目は近く、2周目は遠くを回る。回しながら歩ける。低い所を回るので、ジャンプで跳びこせる。当たるのは1人1回' },
   // z：倒れこむ所のまん中（前へ）
-  belly: { name: 'ビッグおなか', kind: 'belly', ch: 3, fix: .5, hit: .36, dur: 4.6, z: 2.2, len: 5, w: 3.2, dmg: 40, kb: 12, use: [4.4], note: '体が3倍にふくらんで、おなかから前へ倒れこむ' },
+  belly: { name: 'ビッグおなか', kind: 'belly', ch: 3, fix: .18, hit: .34, dur: 4.6, z: 2.2, reach: 2.6, back: .84, len: 8, w: 3.6, dmg: 40, kb: 12, use: [6.8], note: '体が3倍にふくらんで、ねらった所へ おなかから倒れこむ' },
 };
 // 武器：1本ずつ名前がある。type：種類（動き・性能）、elem：属性、start：最初から持っている、desc：説明。名前と説明は仮
 // skill・sp：その1本だけ別のスキル・必殺技にするとき（書かなければ種類の基本の技）
@@ -555,30 +557,30 @@ const MOVES = {
     a2: { dur: .4, hits: [{ t: .11, r: 2.1, arc: 120, dmg: 7, kb: 1.8 }], go: [[0, .16, 3]], next: 'a3', open: .17, anim: 'cutL' },
     a3: { dur: .62, hits: [{ t: .2, r: 2.4, arc: 90, dmg: 10, kb: 7.5 }], go: [[0, .24, 4.5]], anim: 'chop', hop: .35 },
     cs: { dur: .56, hits: [{ t: .12, r: 2.8, arc: 60, dmg: 11, kb: 4.5 }], go: [[0, .22, 9]], full: 1.75, anim: 'thrust' },
-    ja: { dur: .45, hits: [{ t: .12, r: 2.1, arc: 110, dmg: 8, kb: 4 }], go: [[0, .2, 3]], anim: 'chop' },
+    ja: { dur: .52, fall: 10, hits: [{ t: .12, r: 2.1, arc: 130, dmg: 7, kb: 1.5, stg: .52 }], go: [[0, .2, 5]], next: 'a2', open: .26, gnd: 1, anim: 'chop' },
     ctr: { dur: .64, hits: [{ t: .1, r: 1.7, arc: 100, dmg: 4, kb: 3, shield: true }, { t: .34, r: 2.3, arc: 130, dmg: 7, kb: 6.5 }], go: [[0, .14, 5], [.26, .38, 3]], anim: 'bash' },
     ra: { dur: .5, hits: [{ t: .08, r: 2.3, arc: 100, dmg: 8.5, kb: 5 }], go: [[0, .14, 7]], anim: 'thrust' },
   },
   // 大剣（両手持ち）：けさ斬り → 横なぎ → 斬り上げ（浮かせる）。ためは渾身の振り下ろし（ためきりで地面に衝撃波 quake）
   great: {
-    a1: { dur: 1.0, hits: [{ t: .4, r: 2.7, arc: 120, dmg: 23, kb: 6 }], go: [[0, .34, 1.2], [.34, .5, 3.2]], armor: [.12, .5], next: 'a2', open: .58, anim: 'gKesa' },
-    a2: { dur: .95, hits: [{ t: .3, r: 2.8, arc: 170, dmg: 21, kb: 6 }], go: [[0, .3, 1.6], [.3, .42, 2.6]], armor: [.08, .4], next: 'a3', open: .5, anim: 'gSweep' },
-    a3: { dur: 1.15, hits: [{ t: .42, r: 2.6, arc: 110, dmg: 27, kb: 11 }], go: [[0, .4, 1.4], [.4, .55, 3]], armor: [.1, .56], anim: 'gRise', hop: .5 },
+    a1: { dur: 1.0, hits: [{ t: .4, r: 2.7, arc: 120, dmg: 20, kb: 6 }], go: [[0, .34, 1.2], [.34, .5, 3.2]], armor: [.12, .5], next: 'a2', open: .58, anim: 'gKesa' },
+    a2: { dur: .95, hits: [{ t: .3, r: 2.8, arc: 170, dmg: 17, kb: 6 }], go: [[0, .3, 1.6], [.3, .42, 2.6]], armor: [.08, .4], next: 'a3', open: .5, anim: 'gSweep' },
+    a3: { dur: 1.15, hits: [{ t: .42, r: 2.6, arc: 110, dmg: 22, kb: 11 }], go: [[0, .4, 1.4], [.4, .55, 3]], armor: [.1, .56], anim: 'gRise', hop: .5 },
     cs: { dur: 1.0, hits: [{ t: .22, r: 3, arc: 110, dmg: 24, kb: 10 }], go: [[0, .24, 4.5]], full: 1.5, armor: [0, .3], anim: 'gSlam', quake: { r: 2.6, dmg: 12, kb: 8 } },
-    ja: { dur: .62, hits: [{ t: .16, r: 2.4, arc: 110, dmg: 14, kb: 6 }], go: [[0, .18, 2.5]], anim: 'gSlam' },
+    ja: { dur: .78, fall: 11, hits: [{ t: .16, r: 2.5, arc: 120, dmg: 11, kb: 1.5, stg: .7 }], go: [[0, .2, 4]], next: 'a2', open: .42, gnd: 1, anim: 'gSlam' },
     ra: { dur: .9, hits: [{ t: .2, r: 2.8, arc: 110, dmg: 18, kb: 9 }], go: [[0, .26, 5]], armor: [0, .34], anim: 'gRise' },
   },
   // 双剣：右で斬る → 左で斬る → 両手を交差させて斬る → くるっと回って2回 → 八の字の斬り下げ（跳んで振りかぶり、着地しながら両手を外の下へ。ふっとばす）。
   // ためはその場で左右6回の連続斬りと、最後に両手で外へ斬り払う。ジャンプ攻撃は空中で回って3回。ダッシュ攻撃は走りながら左右で2回
   dual: {
-    a1: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 3.5, kb: 1.2, hand: 'R', fx: 'dR', cw: .4 }], go: [[0, .12, 3]], next: 'a2', open: .12, anim: 'dA1' },
-    a2: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 3.5, kb: 1.2, hand: 'L', fx: 'dL', cw: .4 }], go: [[0, .12, 3]], next: 'a3', open: .12, anim: 'dA2' },
-    a3: { dur: .4, hits: [{ t: .12, r: 2, arc: 110, dmg: 4, kb: 2, hand: 'B', fx: 'dX', cw: .5 }], go: [[0, .15, 3.5]], next: 'a4', open: .19, anim: 'dA3' },
-    a4: { dur: .48, hits: [{ t: .12, r: 2, arc: 360, dmg: 2.5, kb: 1, hand: 'B', cw: .35 }, { t: .26, r: 2, arc: 360, dmg: 2.5, kb: 1, hand: 'B', cw: .35 }], go: [[0, .3, 2.5]], next: 'a5', open: .3, anim: 'dA4' },
-    a5: { dur: .62, hits: [{ t: .16, r: 2.1, arc: 120, dmg: 7.5, kb: 8, hand: 'B', fx: 'd8' }], go: [[0, .2, 4]], anim: 'dA5', hop: .45 },
+    a1: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 4.5, kb: 1.2, hand: 'R', fx: 'dR', cw: .4 }], go: [[0, .12, 3]], next: 'a2', open: .12, anim: 'dA1' },
+    a2: { dur: .3, hits: [{ t: .08, r: 1.9, arc: 120, dmg: 4.5, kb: 1.2, hand: 'L', fx: 'dL', cw: .4 }], go: [[0, .12, 3]], next: 'a3', open: .12, anim: 'dA2' },
+    a3: { dur: .4, hits: [{ t: .12, r: 2, arc: 110, dmg: 5, kb: 2, hand: 'B', fx: 'dX', cw: .5 }], go: [[0, .15, 3.5]], next: 'a4', open: .19, anim: 'dA3' },
+    a4: { dur: .48, hits: [{ t: .12, r: 2, arc: 360, dmg: 3, kb: 1, hand: 'B', cw: .35 }, { t: .26, r: 2, arc: 360, dmg: 3, kb: 1, hand: 'B', cw: .35 }], go: [[0, .3, 2.5]], next: 'a5', open: .3, anim: 'dA4' },
+    a5: { dur: .62, hits: [{ t: .16, r: 2.1, arc: 120, dmg: 10, kb: 8, hand: 'B', fx: 'd8' }], go: [[0, .2, 4]], anim: 'dA5', hop: .45 },
     cs: { dur: .95, hits: [.1, .18, .26, .34, .42, .5].map((t, i) => ({ t, r: 2, arc: 120, dmg: 2, kb: .5, cw: .3, hand: i % 2 ? 'L' : 'R', fx: i % 2 ? 'dL' : 'dR' }))
       .concat([{ t: .66, r: 2.3, arc: 160, dmg: 6, kb: 6, hand: 'B', fx: 'dOut' }]), go: [[0, .6, 1.2]], full: 1.4, anim: 'dCs' },
-    ja: { dur: .4, hits: [.07, .16, .25].map(t => ({ t, r: 1.9, arc: 360, dmg: 3, kb: 1.5, cw: .4, hand: 'B' })), go: [[0, .3, 2]], anim: 'dJa' },
+    ja: { dur: .44, fall: 7, hits: [.07, .16, .25].map((t, i) => ({ t, r: 1.9, arc: 360, dmg: 2.5, kb: .8, cw: .4, hand: 'B', stg: i > 1 ? .42 : 0 })), go: [[0, .28, 4]], next: 'a1', open: .32, gnd: 1, anim: 'dJa' },
     ra: { dur: .42, hits: [{ t: .07, r: 2, arc: 120, dmg: 3.5, kb: 1.5, hand: 'R', fx: 'dR', cw: .5 }, { t: .19, r: 2, arc: 120, dmg: 3.5, kb: 3, hand: 'L', fx: 'dL', cw: .5 }], go: [[0, .24, 8]], anim: 'dRa' },
   },
   // グローブ：左ジャブ → 右ストレート → 左フック → 右ボディ → 左右の連打（5発）→ 右アッパー（打ち上げてダウン）。hand：どちらの拳か（L・R・B 両方）。
@@ -588,26 +590,26 @@ const MOVES = {
   glove: {
     a1: { dur: .28, hits: [{ t: .07, r: 1.6, arc: 100, dmg: 3, kb: 1, hand: 'L', cw: .35 }], go: [[0, .1, 3]], next: 'a2', open: .12, anim: 'kA1' },
     a2: { dur: .32, hits: [{ t: .09, r: 1.7, arc: 90, dmg: 3, kb: 1.4, hand: 'R', cw: .35 }], go: [[.03, .12, 4]], next: 'a3', open: .15, anim: 'kA2' },
-    a3: { dur: .36, hits: [{ t: .12, r: 1.6, arc: 140, dmg: 2.8, kb: 2, hand: 'L', cw: .4 }], go: [[.04, .15, 2.5]], next: 'a4', open: .18, anim: 'kA3' },
-    a4: { dur: .38, hits: [{ t: .12, r: 1.6, arc: 100, dmg: 2.8, kb: 1.6, hand: 'R', cw: .4, gbk: 2.6 }], go: [[.04, .15, 3.5]], next: 'a5', open: .18, anim: 'kA4' },
-    a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: .8, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
-    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 8, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
-    cs: { dur: .72, hits: [{ t: .16, r: 2.1, arc: 90, dmg: 10, kb: 8, hand: 'R', brk: 1 }], go: [[.04, .2, 11]], full: 1.5, fullR: 1.3, armor: [0, .3], anim: 'kCs' },
-    ja: { dur: .6, fall: 16, hits: [{ t: .1, land: 1, r: 1.9, arc: 360, dmg: 7, kb: 7.5, hand: 'B' }], anim: 'kJa' },
-    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
-    gr: { dur: .92, hits: [{ t: .14, grab: 1, r: 1.5, arc: 80, dmg: 2 }, { t: .62, thr: 1, dmg: 10, kb: 13, up: 6 }], go: [[0, .12, 4]], anim: 'kGr' },
+    a3: { dur: .36, hits: [{ t: .12, r: 1.6, arc: 140, dmg: 3, kb: 2, hand: 'L', cw: .4 }], go: [[.04, .15, 2.5]], next: 'a4', open: .18, anim: 'kA3' },
+    a4: { dur: .38, hits: [{ t: .12, r: 1.6, arc: 100, dmg: 3, kb: 1.6, hand: 'R', cw: .4, gbk: 2.6 }], go: [[.04, .15, 3.5]], next: 'a5', open: .18, anim: 'kA4' },
+    a5: { dur: .58, hits: [.06, .14, .22, .3, .38].map((t, i) => ({ t, r: 1.7, arc: 110, dmg: 0.9, kb: .6, hand: i % 2 ? 'R' : 'L', cw: .12 })), go: [[0, .44, 1.5]], next: 'a6', open: .4, anim: 'kA5' },
+    a6: { dur: .72, hits: [{ t: .2, r: 1.8, arc: 110, dmg: 8.5, kb: 7.5, hand: 'R', up: 7 }], go: [[.1, .22, 4]], anim: 'kA6' },
+    cs: { dur: .72, hits: [{ t: .16, r: 2.1, arc: 90, dmg: 11, kb: 8, hand: 'R', brk: 1 }], go: [[.04, .2, 11]], full: 1.5, fullR: 1.3, armor: [0, .3], anim: 'kCs' },
+    ja: { dur: .6, fall: 16, hits: [{ t: .1, land: 1, r: 1.9, arc: 360, dmg: 6.5, kb: 1.5, hand: 'B', stg: .55 }], go: [[0, .1, 9]], next: 'a2', open: .28, gnd: 1, anim: 'kJa' },
+    ra: { dur: .48, hits: [{ t: .1, r: 1.9, arc: 100, dmg: 5.5, kb: 5, hand: 'R', stg: .32 }], go: [[0, .2, 10]], anim: 'kRa' },
+    gr: { dur: .92, hits: [{ t: .14, grab: 1, r: 1.5, arc: 80, dmg: 2.2 }, { t: .62, thr: 1, dmg: 11, kb: 13, up: 6 }], go: [[0, .12, 4]], anim: 'kGr' },
   },
   // 銃（ブラスター）：当たりに shot があると、その時刻に弾を撃つ（BUL の種類。r はねらう距離）。nf：受けた相手がひるまない（ふつうの弾）、down：下へ撃つ角度
   // walk：撃ちながら歩ける速さの倍率、am：使う弾の数（なければ1発ごとに1）、slide：[始め, 終わり, 速さ] 走っていた向きへすべる。mel は近い相手を銃でなぐる
   gun: {
     // 1発ずつの間は0.3秒あける（2026-12-16 作者「最速だと速すぎて、1発目が当たらなくても3発すぐ決まる」）
-    a1: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 5.5, kb: 1.2, cw: .34, nf: 1 }], next: 'a2', open: .3, walk: .55, anim: 'bShot' },
-    a2: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 5.5, kb: 1.2, cw: .34, nf: 1 }], next: 'a3', open: .3, walk: .55, anim: 'bShot' },
-    a3: { dur: .5, hits: [{ t: .1, r: 13, shot: 'h', dmg: 10, kb: 4.5 }], go: [[.1, .22, -3.5]], walk: .3, anim: 'bShot3' },
-    cs: { dur: .6, hits: [{ t: .08, r: 15, shot: 'c', dmg: 16, kb: 7.5 }], go: [[.08, .28, -6]], am: 3, anim: 'bCs' },
-    ja: { dur: .44, hits: [{ t: .06, r: 12, shot: 'n', dmg: 4, kb: 1.5, cw: .5, down: .45 }, { t: .2, r: 12, shot: 'n', dmg: 4, kb: 1.5, cw: .5, down: .45 }], go: [[0, .3, 1.5]], anim: 'bJa' },
-    ra: { dur: .6, hits: [{ t: .14, r: 13, shot: 'n', dmg: 4.5, kb: 2, cw: .5 }, { t: .3, r: 13, shot: 'n', dmg: 4.5, kb: 2, cw: .5 }], slide: [0, .5, 13], anim: 'bRa' },
-    mel: { dur: .48, hits: [{ t: .14, r: 1.9, arc: 120, dmg: 5, kb: 7.5 }], go: [[0, .14, 3]], anim: 'bMel' },
+    a1: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 6, kb: 1.2, cw: .34, nf: 1 }], next: 'a2', open: .3, walk: .55, anim: 'bShot' },
+    a2: { dur: .42, hits: [{ t: .06, r: 13, shot: 'n', dmg: 6, kb: 1.2, cw: .34, nf: 1 }], next: 'a3', open: .3, walk: .55, anim: 'bShot' },
+    a3: { dur: .5, hits: [{ t: .1, r: 13, shot: 'h', dmg: 11, kb: 4.5 }], go: [[.1, .22, -3.5]], walk: .3, anim: 'bShot3' },
+    cs: { dur: .6, hits: [{ t: .08, r: 15, shot: 'c', dmg: 18, kb: 7.5 }], go: [[.08, .28, -6]], am: 3, anim: 'bCs' },
+    ja: { dur: .44, hits: [{ t: .06, r: 12, shot: 'n', dmg: 4.5, kb: 1.5, cw: .5, down: .45 }, { t: .2, r: 12, shot: 'n', dmg: 4.5, kb: 1.5, cw: .5, down: .45 }], go: [[0, .3, 1.5]], anim: 'bJa' },
+    ra: { dur: .6, hits: [{ t: .14, r: 13, shot: 'n', dmg: 5, kb: 2, cw: .5 }, { t: .3, r: 13, shot: 'n', dmg: 5, kb: 2, cw: .5 }], slide: [0, .5, 13], anim: 'bRa' },
+    mel: { dur: .48, hits: [{ t: .14, r: 1.9, arc: 120, dmg: 5.5, kb: 7.5 }], go: [[0, .14, 3]], anim: 'bMel' },
   },
   // スナイパー：1発ごとにボルトを引いて弾を込める（bolt：[引く, 戻す] の時刻。この間は次を撃てない）。なぐる技はない（2026-12-17 作者と決めた）
   // spr：スコープなしの弾のばらけ（ラジアン）、kick：空中で撃つと上へはねる速さ、jump：技の始めに跳ぶ速さ
@@ -629,6 +631,14 @@ Object.assign(MOVES, window.ARMS_MOVES, window.YOYO_MOVES);   // 新しい4種�
 const moveOf = (wt, mv) => (MOVES[wt] || MOVES.none)[mv] || (MOVES[wt] || MOVES.none).a1;
 for (const M of Object.values(MOVES.glove)) for (const h of M.hits) if (!h.grab && !h.thr) h.fx = 'g' + (h.hand || 'R');   // グローブの当たりの見た目（どちらの拳か。ほかの端末でも同じ）
 // 通信で番号として送る技の名前（足すときは末尾に）
+// 連続攻撃のつながり（2027-01-01 作者「最後じゃない所でふっとばしが入って止まる」「ジャンプ攻撃が入ると最後まで つながらない」）。テストは combo.js
+// 次の段がある当たりは、①ダウンさせない（たまった数が stop になったら安全のためダウン）②次の段が届くまで相手がひるむ（pad：よゆうの秒。大剣とハンマー〔heavy〕は逆に その秒だけ すきがある＝連打で よけられる）③ふっとばす速さは kb まで
+// ジャンプ攻撃（近い武器）は「1段目のかわり」：next で2段目へ（双剣は1段目へ）。gnd：着地してから次へ。stg：相手がひるむ秒
+const LINK = { stop: 5, pad: .08, heavy: -.12, kb: 6.5 };
+function linkOf(wt, M, h) {
+  const i = M.hits.indexOf(h), q = M.hits[i + 1], N = M.next && MOVES[wt][M.next]; if (i < 0 || h.shot || h.mb || h.grab || h.thr || (!q && !N)) return 0;
+  return q ? q.t - h.t + LINK.pad : Math.max(h.stg || .22, M.open - h.t + N.hits[0].t + (WT[wt].heavy ? LINK.heavy : LINK.pad));
+}
 const MVLIST = ['a1', 'a2', 'a3', 'cs', 'ctr', 'ra', 'ja', 'a4', 'a5', 'mel', 'a6', 'gr', 'sw', 'bt', 'wp', 'fl', 'hk'];
 // スタミナと技ゲージ（数字は仮）
 // rush：ロック中のダッシュ攻撃。近いと rush[0]、10m（rushFar）で rush[1] 使う（距離で決める）
@@ -759,7 +769,7 @@ function lookName(o) { const a = [HEADS[o.head], BODIES[o.body]].filter(x => x &
 const BETA = true;   // ベータ版の間は、まだ手に入れていない装備も全部使える
 const SAVE_KEY = 'penpen-save';
 // せってい の始めの値（リセットでもどる）。bgm・se：0 なし・1 小・2 中・3 大、mute 消音、q 画質（QUAL の番号）、sh 影、fps 1なら60・0なら30、shk 画面のゆれ、dmg ダメージの数字、camSpd カメラの速さ（CAM_SPD の番号）、ix・iy カメラの反転、btn ボタンの大きさ（BTNZ の番号）
-const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1, lab: 1, auto: 1, fpsv: 0 };   // auto：重いとき自動で軽くする（RES）、fpsv：コマ数を出す
+const OPT0 = { bgm: 2, se: 2, mute: 0, q: coarse ? 1 : 2, sh: 1, fps: 1, shk: 1, dmg: 1, camSpd: 2, ix: 0, iy: 0, btn: 1, lab: 1, auto: 1, fpsv: 0, aim: 1 };   // auto：重いとき自動で軽くする（RES）、fpsv：コマ数を出す
 const save = (() => {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   if (!s || typeof s !== 'object') s = {};
@@ -1903,7 +1913,7 @@ const shake = t => { shakeT = Math.max(shakeT, t); };
 
 // ---------- DOM labels ----------
 const pv = new THREE.Vector3();
-function toScreen(v) { pv.copy(v).project(camera); return { x: (pv.x + 1) / 2 * GW, y: (1 - pv.y) / 2 * GH, ok: pv.z < 1 && pv.z > -1 }; }
+function toScreen(v) { pv.copy(v).project(camera); return { x: (pv.x + 1) / 2 * GW, y: (1 - pv.y) / 2 * GH, ok: pv.z < 1 && pv.z > -1, in: pv.z < 1 && pv.z > -1 && Math.abs(pv.x) < .96 && Math.abs(pv.y) < .96 }; }
 const pops = [];
 // at：数字を出す所（なければ頭の上）。weak：弱点に入った（金色で大きく）
 function dmgText(f, v, color, at, weak) {
@@ -1968,7 +1978,7 @@ function swTick(f) {
   }
 }
 // 当たった音：材質（刃・打撃・弾・魔法・玉）×強さ×属性。src：当てた羽（分からなければ打撃）。同じ当たりで2回鳴らないように、鳴らした時刻を覚える
-const MATS = { sword: 'Blade', great: 'Blade', dual: 'Blade', spear: 'Blade', gun: 'Shot', snipe: 'Shot', staff: 'Magic' }, HE = { burn: 'fire', slow: 'ice', shock: 'thunder', blast: 'wind', blind: 'light', drain: 'dark' };
+const MATS = { sword: 'Blade', great: 'Great', dual: 'Dual', spear: 'Stab', hammer: 'Ham', gun: 'Shot', snipe: 'Shot', staff: 'Magic' }, HE = { burn: 'fire', slow: 'ice', shock: 'thunder', blast: 'wind', blind: 'light', drain: 'dark' };
 function hitSnd(o, effect, src, dmg = 6, kb = 0) {
   o.sndT = clock; const w = src && !src.foe && src.wt, el = HE[effect] || (w && src.el !== 'none' && src.el), big = dmg >= 11 || kb > 7.5;
   if (w === 'sling' && !big) sfx('ballHit', o); else sfx('hit' + (MATS[w] || 'Blunt') + (big ? 'H' : ''), o, clamp(.72 + dmg * .03, .75, 1));
@@ -2787,13 +2797,15 @@ class Fighter {
     const sp = 6.4 * (this.slowT > 0 ? .55 : 1) * (this.flatT > 0 ? FLAT.slow : 1) * (WT[this.wt].spd || 1) * (this.pw ? 1 + this.pw.speed : 1) * GIM.spd(this), mv = inp.move, ml = Math.hypot(mv.x, mv.z);
     const tgt = inp.face && inp.face.alive ? inp.face : null, tgtDir = tgt ? tgt.pos.clone().sub(this.pos).setY(0) : null;
     const act = WT[this.wt].act;
-    this.inMv = ml > .1 ? mv : null; this.inAim = tgtDir; this.faceF = tgt;
+    this.inMv = ml > .1 ? mv : null; this.inAim = tgtDir; this.faceF = tgt; this.manual = !!inp.stick;   // manual：人が動かしている（照準 js/aim.js）
+   
     if (this.hng) { this.hangMove(dt, inp); this.anim(dt, 0); this.sync(); return; }   // つるされている：場所は動かす側（PenGame.carry）が決める
     if (this.clb || this.lad) { this.terrMove(dt, inp); this.anim(dt, 0); this.sync(); return; }   // よじ登り・はしご：技は出せない
     // 先に押された技は少しの間おぼえておき、いまの動きが終わったら出す
     if (inp.attack) this.buf = .3;
     if (inp.skill) this.sBuf = .3;
     if (inp.special) this.spBuf = .3;
+    if (WT[this.wt].act === 'warp') { if (inp.step) this.wBuf = .25; else if (this.wBuf > 0 && (this.wBuf -= dt) > 0) inp = Object.assign({}, inp, { step: true }); }   // 杖のワープも、少しの間おぼえておく（続けて出しやすい）
     if (inp.swap && (this.weapons[1] || this.wt === 'rocket')) this.swBuf = SWAP.buf;
     if (inp.item === 'rocket') { inp.item = null; if (this.inv.rocket > 0 || this.wt === 'rocket') this.rkBuf = SWAP.buf; }   // ロケラン：アイテムではなく持ち替え
     if (this.spOut) { if (this.buf + this.sBuf + this.spBuf > 0) this.outA = this.buf > 0 ? 1 : this.sBuf > 0 ? 2 : 3; this.buf = this.sBuf = this.spBuf = 0; if (inp.charge || inp.step || inp.item === 'rocket' || inp.swap) inp = Object.assign({}, inp, { charge: false, step: false, swap: false, item: null }); }   // 槍を投げている間は、もどるまで技を出せない（押した技はおぼえておく）
@@ -2837,7 +2849,7 @@ class Fighter {
       else if (gun && inp.step && this.ammo < mag) this.doReload();   // 銃：武器ボタンでリロード
       else if (act === 'sweep' && inp.step && this.ground) { this.buf = 0; if (this.useSta(this.mvD('sw').sta)) this.startMove('sw'); else if (this.isPlayer) sfx('deny', this, .5); }   // 槍：武器ボタンで はらい
       else if (act === 'bat' && inp.step && this.ground) { this.buf = 0; if (this.useSta(this.mvD('bt').sta)) this.startMove('bt'); else if (this.isPlayer) sfx('deny', this, .5); }   // ハンマー：武器ボタンで打ち返し
-      else if (act === 'warp' && inp.step) this.doWarp(tgtDir);   // 杖：武器ボタンでワープ
+      else if (act === 'warp' && inp.step) this.doWarp(tgtDir);   // 杖：スキルボタンでワープ（入れかえは playerInput）
       else if (act === 'fling' && inp.step && this.ground) this.doFling();   // パチンコ：自分を玉にして飛ぶ
       else if (act === 'hook' && inp.step) { this.buf = 0; if (!this.useSta(this.mvD('hk').sta)) { if (this.isPlayer) sfx('deny', this, .5); } else { this.startMove('hk'); this.dash = false; } }   // ヨーヨー：ひっかける（空中でも）
       else if (act === 'grab' && inp.step && this.ground) { this.buf = 0; this.held = null; this.startMove('gr'); }   // グローブ：武器ボタンでつかみ投げ
@@ -2870,7 +2882,7 @@ class Fighter {
       if (M.walk && ml > .05) this.vel.set(mv.x * sp * M.walk, 0, mv.z * sp * M.walk);
       if (M.slide && t >= M.slide[0] && t < M.slide[1]) { this.vel.copy(this.slideDir).multiplyScalar(M.slide[2] * (1 - (t - M.slide[0]) / (M.slide[1] - M.slide[0])) + 2); if (Math.random() < .7) puff(this.pos, 0xe8d2ad, 1); }
       const fk = this.mvLv === 2 && M.full ? Math.sqrt(M.full) : 1;
-      if (M.float && t < M.float && this.vy < -.6) this.vy = -.6;
+      if (M.float && t < M.float && this.vy < -.6) this.vy = -.6; if (M.drop && t >= M.drop[0] && !this.ground) this.vy = Math.min(this.vy, -M.drop[1]);   // drop：その秒から すばやく下りる（ヨーヨー）
       for (const [a, b, v] of M.go || []) if (t >= a && t < b) this.vel.copy(this.fwd()).multiplyScalar(v * fk * (M.keep && ARMS.YO.reach(this, M.keep + 1) < M.keep ? .3 : 1));   // keep：円盤の先の相手に近づきすぎない（ヨーヨー）
       if (this.yh) ARMS.YO.zip(this, dt);   // ヨーヨー：壁に引っかけて飛んでいく
       // land：着地したときに当たる（グローブのジャンプ攻撃。着地しなければ技の終わりに）
@@ -2879,7 +2891,7 @@ class Fighter {
       if (M.air && t > M.air && this.ground && t < M.dur - .18) this.st = M.dur - .18;   // 飛んで着地したら、すぐ立つ
       if (this.thru) this.thruHit(t);
       if (M.bolt) boltFx(this, M);
-      if (M.next && this.buf > 0 && t >= M.open && (act !== 'reload' || this.ammo > 0 || isMenu())) { this.buf = 0; this.startMove(M.next); }
+      if (M.next && this.buf > 0 && t >= M.open && (!M.gnd || this.ground) && (act !== 'reload' || this.ammo > 0 || isMenu())) { this.buf = 0; this.startMove(M.next); }
       else if (act === 'guard' && inp.guard && this.hitI >= M.hits.length && t >= M.dur * .75) { this.state = 'guard'; this.st = 0; }
       else if (t >= M.dur) { this.state = 'idle'; this.st = 0; }
     } else if (this.state === 'charge' && WT[this.wt].scope) {
@@ -2889,7 +2901,7 @@ class Fighter {
       const kn = WT[this.wt].knead, cw = kn ? ARMS.ORB.walk : WT[this.wt].chW || .25;   // 杖：練りながら歩ける・跳べる・ワープできる・魔法陣も出せる
       if (ml > .05) this.vel.set(mv.x * sp * cw, 0, mv.z * sp * cw);
       if (kn && inp.jump && this.ground) { this.vy = GIM.jumpV(this, ARMS.ORB.jump); this.ground = false; this.sqv += 2; puff(this.pos, 0xe8d2ad, 4); sfx('jump', this, .8); }
-      const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);
+      const fd = tgtDir && tgtDir.lengthSq() > .01 ? tgtDir : AIM.aimed(this) ? AIM.solve(this).dir : (ml > .1 ? V3(mv.x, 0, mv.z) : null);   // 遠い武器は、ためている間も照準の方を向く
       if (fd) this.faceTo(fd, 8, dt);
       if (!kn && this.st >= .9 && !this.chargeFull) { this.chargeFull = true; sfx('chargeFull', this); sparks(this.tipPos(), 0xffe27a, 12, 3); }
       if (inp.dodge && this.dodgeCd <= 0) this.doDodge(mv, ml);
@@ -2929,8 +2941,8 @@ class Fighter {
       }
       if (this.state === 'skill' && this.st >= K.dur) this.state = 'idle';
     } else if (this.state === 'special') {
-      // 必殺技：かまえ → 向きと場所が止まる（床の印）→ 発動（js/specials.js）。属性の効果は必ず出る
-      if (SPK.own(this, dt, tgt, mv, ml)) this.state = 'idle';
+      // 必殺技：かまえ → 床の印が相手を追う → 止まる → 発動（js/specials.js）。属性の効果は必ず出る
+      if (SPK.own(this, dt, tgt, mv, ml, ml > .4 || inp.dodge || this.buf > 0)) { this.state = 'idle'; if (inp.dodge && this.dodgeCd <= 0) this.doDodge(mv, ml); }
     } else if (this.state === 'dodge' && this.stepK) {
       // ステップ（双剣）：短く速く動く。相手のほうを向いたまま。少し動いたら攻撃で止めて、すぐ攻撃できる
       this.vel.copy(this.dodgeDir).multiplyScalar((STEP.v * (1 - this.st / STEP.dur) + 3) * this.dodgeK);
@@ -3090,7 +3102,8 @@ class Fighter {
     if (h0.snipe) { this.tell(); return; }   // スコープ撃ち：自分で合わせたねらい（aimY・aimP）のまま。ロックの相手へは向けない
     // 銃の弾：ロック中はその相手、していなければ前のせまい角度の中の相手へ向ける
     // スナイパーのダッシュ撃ち（jump）：ロックしていなくても、いちばん近い相手へふり向いて撃ち、その相手から離れる向きへ跳ぶ（どの向きでも）
-    const a = this.inAim ? (this.aimF = this.faceF, this.inAim) : M.jump ? this.autoAim(W.aim, null, Math.PI) : W.ranged && (h0.shot || h0.rkt || h0.orb || h0.mb) ? this.autoAim(W.aim, this.inMv, W.cone) : this.autoAim(h0.hook ? ARMS.YO.HK.len + .6 : h0.yo ? ARMS.YO.SPOT[this.mvLv === 2 ? 1 : 0] + 1 : h0.r + 1.6, this.inMv);
+    const aq = AIM.aimed(this) && !M.jump && (h0.shot || h0.rkt || h0.orb || h0.mb) ? AIM.solve(this) : null; this.aimQ = !!aq;   // ロックしていない遠い武器：照準の印の所へ（js/aim.js）
+    const a = this.inAim ? (this.aimF = this.faceF, this.inAim) : aq ? (this.aimF = aq.T, V3(Math.sin(aq.yaw), 0, Math.cos(aq.yaw))) : M.jump ? this.autoAim(W.aim, null, Math.PI) : W.ranged && (h0.shot || h0.rkt || h0.orb || h0.mb) ? this.autoAim(W.aim, this.inMv, W.cone) : this.autoAim(h0.hook ? ARMS.YO.HK.len + .6 : h0.yo ? ARMS.YO.SPOT[this.mvLv === 2 ? 1 : 0] + 1 : h0.r + 1.6, this.inMv);
     if (a && a.lengthSq() > 1e-4) this.yaw = Math.atan2(a.x, a.z);
     this.tell();
   }
@@ -3182,9 +3195,9 @@ class Fighter {
   }
   // 杖のボタンをはなした：練った玉を飛ばす。まだ玉になっていなければ火花
   orbGo() { const l = ARMS.orbLv(this); this.buf = 0; if (!l) this.orbT = 0; this.startMove(!this.ground ? 'ja' : l ? 'cs' : 'a1'); }
-  // ワープ（杖の武器ボタン）：消えて、スティックの向き（なければ相手と反対）へ少しはなれて出る。消えている間は無敵。練った玉は持ったまま
+  // ワープ（杖のスキルボタン）：消えて、スティックの向き（なければ相手と反対）へ少しはなれて出る。消えている間は無敵。練った玉は持ったまま
   doWarp(tgtDir) {
-    this.buf = 0; if (!this.useSta(this.mvD('wp').sta)) { if (this.isPlayer) sfx('deny', this, .5); return false; }
+    this.buf = this.wBuf = 0; if (!this.useSta(this.mvD('wp').sta)) { if (this.isPlayer) sfx('deny', this, .5); return false; }
     const m = this.inMv; this.wpD = m && Math.hypot(m.x, m.z) > .1 ? V3(m.x, 0, m.z).normalize() : tgtDir && tgtDir.lengthSq() > .01 ? V3(-tgtDir.x, 0, -tgtDir.z).normalize() : null; const y = this.yaw; this.startMove('wp'); this.yaw = y; this.iT = Math.max(this.iT, .24); this.dash = false; return true;
   }
   // 見切り：ステップの無敵の間に攻撃を受けた。よけたことを見せて、少しの間（STEP.mk）攻撃すると反撃になる
@@ -3198,7 +3211,8 @@ class Fighter {
     if (this.gauge < GAUGE.skill && !isMenu()) { this.gFail = .5; if (this.isPlayer) sfx('deny', this, .5); return; }
     if (!isMenu()) this.gauge -= GAUGE.skill;
     this.state = 'skill'; this.st = 0; this.didHit = false; this.didHit2 = false; this.atkId++; sfx(this.SK.snd, this); elSnd(this, .7);
-    const a = this.inAim || this.autoAim(12, this.inMv); if (a) this.yaw = Math.atan2(a.x, a.z);
+    const aq = AIM.aimed(this) ? AIM.solve(this) : null; this.aimQ = !!aq; if (aq) this.aimF = aq.T;
+    const a = this.inAim || (aq ? aq.dir : this.autoAim(12, this.inMv)); if (a) this.yaw = Math.atan2(a.x, a.z);
     GIM.skill(this);
   }
   // 必殺技：ストックが3つのとき、スキルを長押し。ストックを3つ使う（かまえを止められたら2つもどる）
@@ -3225,7 +3239,7 @@ class Fighter {
     // グローブ：ひるむ時間（stg）・ガードを崩す（gbk・brk）・打ち上げ（up）を当たりにつける。ためきりは届く距離ものびる（fullR）
     let x; const W = WT[this.wt]; x = W.stg ? { stg: h.stg || W.stg, gbk: h.gbk || W.gbk } : null;
     if (x && h.brk) x.brk = 1; if (x && h.up) x.up = h.up; if (h.flat) x = Object.assign(x || {}, { flat: 1 });   // flat：ぺちゃんこ（ハンマー）
-   
+    const lk = linkOf(this.wt, M, h); if (lk) x = Object.assign(x || {}, { lk: 1, stg: Math.max(x && x.stg || 0, lk) }); else if (h.stg) x = Object.assign(x || {}, { stg: h.stg });   // 連続攻撃のつながり（LINK）   
     const r = h.r * (this.mvLv === 2 && M.fullR ? M.fullR : 1);
     const n = this.swing(r, h.arc, h.dmg * k * just * bonus, h.kb * (1 + (k - 1) * .8) * (just > 1 ? 1.3 : 1), null, h.shield ? 'bash' : h.fx || M.anim, h.cw, x, h.thru ? (this.thru = { h, r, x, end: h.t + h.thru, set: new Set(), dmg: h.dmg * k * just * bonus, kb: h.kb * (1 + (k - 1) * .8) }).set : null);
     if (n) this.addG(GAUGE.hit * n * (W.gk || 1));
@@ -3262,11 +3276,11 @@ class Fighter {
   // 銃の弾を撃つ（moveHit から）。弾を使う（ホームなどでは減らない）。ねらう相手（aimF）がいれば体の真ん中へ、いなければ前（down で下へ）
   fire(M, h) {
     if (!isMenu() && WT[this.wt].mag) { if (this.ammo <= 0) { sfx('empty', this); return; } this.ammo = Math.max(0, this.ammo - (M.am || 1)); }
-    const o = this.tipPos(), f = this.fwd(), T = this.aimF && this.aimF.alive ? this.aimF : null;
+    const o = this.tipPos(), V = AIM.shot(this, o), f = this.fwd(), T = this.aimF && this.aimF.alive ? this.aimF : null;
     let d = null;
     if (T) { d = T.pos.clone().setY(midOf(T, .85)).sub(o); if (d.length() - xr(T) > h.r + 3 || d.clone().setY(0).normalize().dot(f) < .6) d = null; }
-    if (!d) d = V3(f.x, h.down ? -h.down : 0, f.z);
-    d.normalize(); if (!h.down) d.y = clamp(d.y, -.35, .35);
+    if (!d) d = V || V3(f.x, h.down ? -h.down : 0, f.z);
+    d.normalize(); if (!h.down && !V) d.y = clamp(d.y, -.35, .35);
     // スコープなしの弾（スナイパー）：ねらいが左右・上下にばらける
     if (h.spr) { const a = rnd(-1, 1) * h.spr, b = rnd(-1, 1) * h.spr * .6, yw = Math.atan2(d.x, d.z) + a, hz = Math.hypot(d.x, d.z), pt = Math.atan2(d.y, hz) + b; d.set(Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)); }
     if (h.kick) { this.vy = Math.max(this.vy, h.kick); this.ground = false; }   // 空中で撃った反動で、少し上へはねる
@@ -3278,11 +3292,11 @@ class Fighter {
   // ロケットを撃つ（moveHit から）。弾を1つ使う。ねらう相手（aimF）がいれば体へ、いなければ前（空中は down で ななめ下へ）
   fireRocket(h) {
     if (!isMenu()) { if (this.ammo <= 0) { sfx('empty', this); return; } this.ammo--; this.inv.rocket = this.ammo; if (this.isPlayer) refreshSlots(); }
-    const o = this.tipPos(), f = this.fwd(), T = this.aimF && this.aimF.alive ? this.aimF : null;
+    const o = this.tipPos(), V = AIM.shot(this, o), f = this.fwd(), T = this.aimF && this.aimF.alive ? this.aimF : null;
     let d = null;
     if (T) { d = T.pos.clone().setY(midOf(T, .7)).sub(o); if (d.clone().setY(0).normalize().dot(f) < .6) d = null; }
-    if (!d) d = V3(f.x, h.down ? -h.down : 0, f.z);
-    d.normalize(); if (!h.down) d.y = clamp(d.y, -.3, .3);
+    if (!d) d = V || V3(f.x, h.down ? -h.down : 0, f.z);
+    d.normalize(); if (!h.down && !V) d.y = clamp(d.y, -.3, .3);
     if (h.kick) { this.vy = Math.max(this.vy, h.kick); this.ground = false; }   // 空中で撃った反動で、少し上へはねる
     spawnRocket(this, o, d.normalize());
     if (online && this.owned) netEvent({ k: 'rk', f: this.id, n: this.ammo, p: [o.x, o.y, o.z].map(r2), v: [d.x, d.y, d.z].map(r2) });
@@ -3290,7 +3304,8 @@ class Fighter {
   // ---------- スナイパー：スコープ ----------
   // のぞきはじめ：ねらいは今向いている向き（ロック中はその相手のほう。ロックの相手は追わない）。上下はロックの相手の体の高さ（いなければ水平）
   scopeStart(tgt) {
-    this.aimY = this.yaw; this.aimP = 0; this.chargeK = 0; this.swT = rnd(0, 20);
+    let sq = null; if (!tgt && AIM.aimed(this)) { sq = AIM.solve(this); this.yaw = sq.yaw; tgt = sq.T; }   // ロックしていない時は、照準の印の所からのぞく
+    this.aimY = this.yaw; this.aimP = sq && !tgt ? clamp(Math.asin(sq.dir.y), SCOPE.pmin, SCOPE.pmax) : 0; this.chargeK = 0; this.swT = rnd(0, 20);
     if (tgt) { const d = tgt.pos.clone().setY(midOf(tgt, .8)).sub(this.eyePos()); this.aimP = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), SCOPE.pmin, SCOPE.pmax); }
     // CPU：ねらいのずれ（うでが悪いほど大きい）。のぞいている間にだんだん小さくする
     if (!this.isPlayer) { const e = .02 + (1 - this.skill) * .09; this.ai.aimE = [e * (Math.random() < .5 ? -1 : 1) * rnd(.6, 1), e * rnd(-.5, .5)]; }
@@ -3423,6 +3438,8 @@ class Fighter {
     if (!this.alive || isMenu()) return false;   // 試合の外ではダメージなし
     // 復活してすぐの無敵・味方の攻撃（チーム戦）・時間切れのあと（撃破数のルールは点数を決めたあとで変えない）はダメージなし
     if (this.spawnT > 0 || ally(this, src) || (!online && mode === 'cpu' && gs !== 'play')) return false;
+    if (!silent && SPK.firing(this)) { if (src && !(this.nhT > clock - .5)) { this.nhT = clock; dmgText(this, '無敵', '#ffe9a0'); sfx('guard', this, .6); } return false; }   // 必殺技を放っている間は、終わるまで無敵
+    const raw = dmg, chg = SPK.charging(this); if (chg) dmg *= SPK.SOFT;   // かまえの間は半分
     dmg *= GIM.guard(this);   // 頭の装備：受けるダメージ（やけど・ガードで受ける分も）
     if (this.pw) dmg *= 1 - this.pw.guard;   // 強さの倍率：受けるダメージを減らす（やけど・ガードで受ける分も）
     if (!silent && this.iT > 0) { if (this.state === 'dodge') { if (this.stepK && !this.mkDone) this.mikiri(src); GIM.evade(this, src); } return false; }   // ステップでよけた：見切り。忍者の胴着：回避でもステップでも身代わり
@@ -3444,24 +3461,25 @@ class Fighter {
       if (effect === 'blind') this.blind();
       this.addG(GAUGE.hurt);
       const M = this.state === 'attack' ? this.mvD() : null;
-      // 必殺技：かまえの間は ひるまないが、合わせて15ダメージ受けるか、大きくふっとばされる・しびれる・つかまれると中止。発動してからは止まらない
-      const big = !tk.arm && !(x && (x.pull || x.hold)) && kbv && kbv.length() > 7, fire = SPK.firing(this);
-      let hold = SPK.charging(this); if (hold && SPK.hurt(this, dmg, big || effect === 'shock' || (x && (x.hold || x.up)))) { hold = false; this.combo = 3; this.state = 'stun'; this.st = 0; this.stunDur = .7; }
-      const armor = tk.arm || fire || hold || (M && M.armor && this.st >= M.armor[0] && this.st < M.armor[1]) || (this.state === 'charge' && WT[this.wt].chArmor);   // グローブはためている間もひるまない
+      // 必殺技：かまえの間は、ひるまない・ふっとばない・しびれない・つかまれない。合わせて SPK.HOLD 受けたら中止（1発では止まらない）。発動してからは無敵（上で返る）
+      const lk = !!(x && x.lk); if (lk && kbv && kbv.length() > LINK.kb) kbv = kbv.clone().setLength(LINK.kb);
+      let hold = SPK.charging(this); if (hold && SPK.hurt(this, raw)) { hold = false; this.combo = 3; this.state = 'stun'; this.st = 0; this.stunDur = .7; }
+      const fire = hold, big = !fire && !tk.arm && !lk && !(x && (x.pull || x.hold)) && kbv && kbv.length() > 7;
+      const armor = tk.arm || hold || (M && M.armor && this.st >= M.armor[0] && this.st < M.armor[1]) || (this.state === 'charge' && WT[this.wt].chArmor);   // グローブはためている間もひるまない
       if (x && x.rel) this.heldT = 0;   // 投げられた：つかみを放す（このあと大きくふっとぶ）
       // 3回続けて受けるか、大きくふっとばされるとダウン（少しの間無敵）。双剣など当たる数が多い技は cw で少しずつ数える
       if (!(x && (x.nod || x.hold))) { this.combo += cw || 1; this.comboT = 1.2; }
-      if (fire || hold) this.combo = 0;
+      if (hold) this.combo = 0;
       const kt = WT[this.wt].kbTake || 1;   // kt：ふっとびやすさ（双剣は大きい）
       if (x && x.hold && src && src !== this && !fire) {
         // つかまれた：つかんだ相手の前に持ち上げられて動けない（update の heldT）
         this.heldBy = src; this.heldT = this.heldT0 = clamp(x.ht || .6, .1, 1.5); this.state = 'stun'; this.st = 0; this.stunDur = this.heldT + .05; this.kb.set(0, 0, 0); this.dash = false;
-      } else if (!fire && ((!tk.arm && this.combo >= 3 - 1e-6) || big)) {
+      } else if (!fire && ((!tk.arm && this.combo >= (lk ? LINK.stop : 3) - 1e-6) || big)) {
         this.combo = 0; const dir = kbv && kbv.lengthSq() > 1e-4 ? kbv.clone() : (src ? this.pos.clone().sub(src.pos).setY(0) : V3(0, 0, 1));
         this.kb.copy(dir.setLength(Math.max(big ? kbv.length() : 0, 9 * tk.kt) * kt)); this.vy = 5.5;   // tk.kt：ダウンのときの いちばん小さいふっとび（9）も、ダイバーはへる
         this.state = 'stun'; this.st = 0; this.stunDur = .6; this.iT = 1.0;
       } else if (!armor && (!nf || (this.state === 'rush' && this.rushLv !== 3 && !WT[this.wt].heavy))) { if (kbv) { if (x && x.pull) this.kb.copy(kbv); else this.kb.addScaledVector(kbv, kt); } this.stunDur = x && x.stg ? x.stg : nf ? .34 : .22; this.state = 'stun'; this.st = 0; }   // nf（ひるまない弾）でも、走りよってくる相手（ダッシュ攻撃）は止まる。大剣とハンマー（heavy）は止まらない
-      else if (kbv) this.kb.add(kbv.multiplyScalar(.3));
+      else if (kbv) this.kb.add(kbv.multiplyScalar(hold ? .12 : .3));
       if (x && x.up && !armor) { this.vy = Math.max(this.vy, x.up); this.ground = false; }   // 打ち上げ（アッパー）
       // 雷：少しの間しびれて動けない
       if (effect === 'shock' && !fire) { this.state = 'stun'; this.st = 0; this.stunDur = Math.max(this.stunDur, .8); this.shockT = .8; }
@@ -3469,7 +3487,7 @@ class Fighter {
       if (x && x.slip && !tk.arm && !fire && this.hp > 0 && this.state === 'stun') { this.slipT = ARMS.SLIP * .8; dmgText(this, 'つるん！', '#9fe0ff'); }   // ビー玉ばらまき：すべって転ぶ
       if (this.isPlayer) shake(.12);
     }
-    if (silent && this.hp > 0 && SPK.charging(this) && SPK.hurt(this, dmg, false)) { this.state = 'stun'; this.st = 0; this.stunDur = .7; }
+    if (silent && this.hp > 0 && SPK.charging(this) && SPK.hurt(this, raw)) { this.state = 'stun'; this.st = 0; this.stunDur = .7; }
     if (this.hp <= 0) this.die(src);
     return true;
   }
@@ -3559,7 +3577,7 @@ class Fighter {
     if (s !== 'dead' && (s !== this.state || atk !== this.atkId)) {
       if (s === 'skill') { sfx(this.SK.snd, this); elSnd(this, .7); GIM.skill(this); }
       else if (s === 'dodge' && this.state !== 'dodge') { sfx('dodge', this); GIM.dodge(this); }
-      else if (s === 'special') { this.chD = 0; this.spAim = null; this.spFired = false; GIM.skill(this); }   // かまえの光は SPK.remote が出す
+      else if (s === 'special') { this.chD = 0; this.spAim = this.spG = null; this.spFired = this.spFix = false; GIM.skill(this); }   // かまえの光は SPK.remote が出す
       else if (s === 'charge' && this.state !== 'charge') sfx('charge', this, .7);
       else if (s === 'reload' && this.state !== 'reload') sfx('reload', this);
       this.state = s; this.st = st + .05; this.didHit = false; this.hitI = 0; this.chargeFull = false;
@@ -3569,7 +3587,7 @@ class Fighter {
     this.atkId = atk;
     if (HLIST[hc] && BLIST[bc]) this.setGear(HLIST[hc], BLIST[bc]);
     if (hp < this.hp) {
-      if (SPK.charging(this)) this.chD = Math.min(SPK.HOLD - .1, (this.chD || 0) + this.hp - hp);   // かまえの結晶が割れる（止まったかは、状態で届く）
+      if (SPK.charging(this)) this.chD = Math.min(SPK.HOLD - .1, (this.chD || 0) + Math.min(SPK.CAP, (this.hp - hp) / SPK.SOFT));   // かまえの結晶が割れる（止まったかは、状態で届く）
       this.flash = .12; this.sqv -= 2.8;
       // 当たった音：攻撃した本人の端末ではもう鳴らしているので、少し前に鳴っていたら鳴らさない
       if (clock - this.sndT > .35) { if (this.hp - hp <= 2 && fl & 2) sfx('burn', this, .7); else hitSnd(this); }
@@ -4412,23 +4430,20 @@ function gunCell(p) {
   const g = new THREE.Group(), ink = new THREE.Mesh(BG.cell, BG.ink), body = new THREE.Mesh(BG.cell, BG.core), cap = new THREE.Mesh(BG.geo, BG.core);
   ink.scale.setScalar(1.2); cap.scale.setScalar(.035); cap.position.z = .085; g.add(ink, body, cap); g.position.set(0, -.02, .07); p.lhand.add(g); return g;
 }
+const BL = BulletKit({ THREE, TF, V3, rnd, outlineM, outlineNormals, fxBill, IMP, ELEM, sparks, SHARED });
 // 弾を出す（撃った本人の端末なら当たりを決める。ほかの端末から届いた弾は見た目だけ）。b：{ dmg, kb, cw, nf, lv }、grp：散弾の1回分（属性の効果を相手ごとに1回だけ出す）
 function spawnBullet(f, k, o, dir, b, grp) {
-  const B = BUL[k], col = gunCol(f.el), [mg, mc] = bulMats(col), g = new THREE.Group(), big = k === 'c' && b.lv === 2 ? 1.35 : 1;
-  // こい色の玉＋紺のふちどり（どんな床でも見える）＋前の白い光（向かってくる弾が分かる）＋うしろの尾（飛ぶ向きが分かる）
-  const s = B.s * big, body = new THREE.Mesh(BG.geo, mg), ink = new THREE.Mesh(BG.geo, BG.ink), core = new THREE.Mesh(BG.geo, BG.core), tail = new THREE.Mesh(BG.geo, mc);
-  body.scale.set(s, s, s * 1.3); ink.scale.set(s * 1.22, s * 1.22, s * 1.5); core.scale.setScalar(s * .5); core.position.z = s * .95;
-  tail.scale.set(s * .72, s * .72, s * B.len); tail.position.z = -s * B.len * .75; g.add(ink, body, core, tail);
-  g.position.copy(o); g.quaternion.setFromUnitVectors(V3(0, 0, 1), dir); scene.add(g);
+  const B = BUL[k], col = gunCol(f.el), lv2 = k === 'c' && b.lv === 2, big = lv2 ? 1.35 : 1, g = BL.mesh(k, f.el, lv2);   // 形は js/bullets.js（種類 × 属性）
+  g.scale.setScalar(B.s * big * .92); g.position.copy(o); g.quaternion.setFromUnitVectors(V3(0, 0, 1), dir); scene.add(g);
   projs.push({ g, vel: dir.clone().multiplyScalar(B.spd * GIM.shot(f)), owner: f, owned: f.owned, life: B.life, k: 'bul', bk: k, el: f.el, r: B.r * big, col: [col, 0xffffff], shared: true,
     dmg: b.dmg || 3, kb: b.kb || 1, cw: b.cw, nf: b.nf, pierce: B.pierce, boom: k === 'c' && b.lv === 2, hitSet: [], grp, em: grp ? 'grp' : null, pk: powTag(f) });
-  fxBill(IMP.star, o, col, .08, k === 'n' || k === 'p' ? .45 : .8, false);   // 銃口の光
+  if (!f.hidden) BL.muzzle(k, f.el, o, dir, f);   // 銃口の光
   if (!grp) sfx(k === 'm' ? 'spark' : k === 's' ? 'snipe' : (k === 'c' ? 'gunC_' : k === 'h' ? 'gunH_' : 'gun_') + (f.el === 'light' || f.el === 'wind' ? f.el : 'none'), f);
 }
 // 散弾（銃のスキル）：扇形に n 発。ねらう相手がいれば、その高さへ
 function fireSpread(f) {
-  const K = f.SK, o = f.tipPos(), fw = f.fwd(), T = f.aimF && f.aimF.alive ? f.aimF : null;
-  let dy = 0; if (T) { const d = T.pos.clone().add(V3(0, .85, 0)).sub(o); dy = clamp(d.y / Math.max(1, Math.hypot(d.x, d.z)), -.3, .3); }
+  const K = f.SK, o = f.tipPos(), V = AIM.shot(f, o), fw = f.fwd(), T = f.aimF && f.aimF.alive ? f.aimF : null;
+  let dy = V ? V.y / Math.max(.3, Math.hypot(V.x, V.z)) : 0; if (T) { const d = T.pos.clone().add(V3(0, .85, 0)).sub(o); dy = clamp(d.y / Math.max(1, Math.hypot(d.x, d.z)), -.3, .3); }
   spreadShots(f, o, V3(fw.x, dy, fw.z).normalize(), K, { e: rollElem(f.el, 'roll'), hit: [] });
   if (online && f.owned) netEvent({ k: 'sg', f: f.id, p: [o.x, o.y, o.z].map(r2), v: [fw.x, dy, fw.z].map(r2) });
 }
@@ -4489,7 +4504,7 @@ function updateProjs(dt) {
       pr.fl.scale.z = .42 + Math.random() * .3; const tail = pos.clone().addScaledVector(pr.vel, -.06);
       particle(tail, 0xf2eee6, V3(rnd(-.3, .3), rnd(.2, .7), rnd(-.3, .3)), .7, .24, 0); particle(tail, pick(col), V3(0, 0, 0), .18, .14, 0);
     } else if (pr.wv) pr.tick(pr, dt);
-    else if (!pr.bk || Math.random() < .5) particle(pos, pick(col), V3(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), pr.bk ? .2 : .3, pr.bk ? .07 : .12, 0);
+    else if (pr.bk) BL.tick(pr, dt); else particle(pos, pick(col), V3(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), .3, .12, 0);
     if (!dead && !pr.dfl) for (const o of hitList()) {
       if (o === pr.owner || !o.alive || ally(o, pr.owner) || (pr.hitSet && pr.hitSet.includes(o))) continue;
       // この1コマで動いた線の上で、いちばん近い所で見る（速い弾が相手をすりぬけないように）
@@ -4510,7 +4525,7 @@ function updateProjs(dt) {
     }
     if (dead) {
       if (pr.wv) { pr.end(pr, pr.life > 0); projs.splice(i, 1); continue; }
-      if (pr.rk) rocketBoom(pr); else if (pr.boom) gunBoom(pr); else sparks(pos, col[0], pr.bk ? 5 : 10, pr.bk ? 3 : 4);
+      if (pr.rk) rocketBoom(pr); else if (pr.boom) gunBoom(pr); else if (pr.bk) BL.hit(pr, pos); else sparks(pos, col[0], 10, 4);
       scene.remove(pr.g); if (!pr.shared) pr.g.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); projs.splice(i, 1);
     }
   }
@@ -4677,12 +4692,26 @@ function explode(b) {
 
 // ---------- chests ----------
 let chests = [];
-// 宝箱：舞台ごとに場所と数が違う（STG.at.chests）。箱は使い回す
+// 宝箱：舞台ごとに、出る場所だけ決まっている（STG.at.chests。箱は使い回す）。始めは first こ、あとは gap 秒ごとに、あいている場所のどこかへ1つずつ空から降ってくる。いちどに出ているのは max こまで＝全部の場所には出ない（2027-01-01 作者）
+// 通信対戦：始めの場所は試合の番号で決める（どの端末も同じ）。途中の分は、部屋を作った人の端末が決めて 'chs' で知らせる
+const CHEST = { first: 2, max: 3, gap: [9, 15], drop: .62, far: 4.5 }; let chestT = 0;
+function chestReset() {
+  let h = 7; const id = online && match ? String(match.id) : ''; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const rn = id ? () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296 : Math.random;
+  const L = chests.map((_, i) => i); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rn() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } const on = L.slice(0, CHEST.first);
+  chests.forEach((c, i) => { c.active = on.includes(i); c.g.visible = scenery === 'full' && c.active; c.g.position.y = 0; c.g.scale.setScalar(1); c.lid.rotation.x = 0; c.open = c.fall = 0; c.last = -99; }); chestT = rnd(...CHEST.gap);
+}
+// i 番目の場所へ降らせる
+function dropChest(i) { const c = chests[i]; if (!c || c.active || c.fall > 0) return; c.fall = CHEST.drop; c.roof = groundAt(c.x, c.z, 9) > .1; c.open = 0;   // roof：上に橋がある所は、降らずに床から ふくらんで出る
+  c.lid.rotation.x = 0; c.g.visible = scenery === 'full'; c.g.position.y = c.roof ? 0 : 9; c.g.scale.setScalar(c.roof ? .01 : 1); if (!c.roof) TF.pillar(V3(c.x, 0, c.z), .55, 7, 'gold', .8, { down: true }); sfx('starFall', { pos: V3(c.x, 0, c.z) }, .5); }
+function nextChest() {   // あいている場所から：さっき開いた所と、だれかのすぐそばは なるべくさける
+  const L = chests.map((c, i) => i).filter(i => !chests[i].active && chests[i].open <= 0 && !(chests[i].fall > 0)); if (!L.length) return -1;
+  const near = c => fighters.some(f => f.alive && Math.hypot(f.pos.x - c.x, f.pos.z - c.z) < CHEST.far), G = L.filter(i => clock - chests[i].last > 20 && !near(chests[i])); return pick(G.length ? G : L);
+}
 const chestPool = []; let chestWood = null;
 function buildChests(list) {
   const wood = chestWood || (chestWood = M(0x8a5a2b)); for (const c of chestPool) c.g.visible = false;
   chests = list.map(([x, z], i) => {
-    const c = chestPool[i]; if (c) { c.g.position.set(x, 0, z); return Object.assign(c, { x, z, active: true, open: 0, respawn: 0 }); }
+    const c = chestPool[i]; if (c) { c.g.position.set(x, 0, z); return Object.assign(c, { x, z, active: false, open: 0, fall: 0, last: -99 }); }
     const g = new THREE.Group();
     add(new THREE.Mesh(BX(1, .6, .7), wood), 0, .3, 0, g);
     const lid = new THREE.Group(); lid.position.set(0, .6, -.35); g.add(lid);
@@ -4690,11 +4719,12 @@ function buildChests(list) {
     add(new THREE.Mesh(BX(1.04, .08, .74), goldM), 0, .2, .35, lid);
     add(new THREE.Mesh(BX(.18, .22, .06), goldM), 0, .52, .37, g);
     g.position.set(x, 0, z); scene.add(g);
-    return chestPool[i] = { g, lid, x, z, active: true, open: 0, respawn: 0 };
+    return chestPool[i] = { g, lid, x, z, active: false, open: 0, fall: 0, last: -99 };
   });
 }
-function openChest(c) { if (!c || !c.active) return; c.active = false; c.open = .6; sparks(V3(c.x, .8, c.z), 0xffe27a, 16, 4); sfx('chest', { pos: V3(c.x, 0, c.z) }); }
+function openChest(c) { if (!c || !c.active) return; c.active = false; c.fall = 0; c.g.position.y = 0; c.open = .6; c.last = clock; sparks(V3(c.x, .8, c.z), 0xffe27a, 16, 4); sfx('chest', { pos: V3(c.x, 0, c.z) }); }
 function updateChests(dt) {
+  if (gs === 'play' && !cer && (!online || (room && room.host)) && (chestT -= dt) <= 0) { chestT = rnd(...CHEST.gap); if (chests.filter(c => c.active || c.fall > 0).length < CHEST.max) { const i = nextChest(); if (i >= 0) { dropChest(i); if (online) netEvent({ k: 'chs', i }); } } }
   for (const c of chests) {
     if (c.active) {
       if (Math.random() < dt * 4) particle(V3(c.x + rnd(-.6, .6), rnd(.4, 1.2), c.z + rnd(-.5, .5)), 0xffe27a, V3(0, .8, 0), .6, .06, 0);
@@ -4711,10 +4741,12 @@ function updateChests(dt) {
       }
     } else if (c.open > 0) {
       c.open -= dt; c.lid.rotation.x = -Math.min(1.9, (.6 - c.open) * 6);
-      if (c.open <= 0) { c.g.visible = false; c.respawn = 14; }
-    } else if (c.respawn > 0) {
-      c.respawn -= dt; if (c.respawn <= 0) { c.active = true; c.g.visible = true; c.lid.rotation.x = 0; }
+      if (c.open <= 0) c.g.visible = false;
+    } else if (c.fall > 0) {   // 空から降ってきて、ドンと着く
+      c.fall -= dt; const k = clamp(1 - c.fall / CHEST.drop, 0, 1); if (c.roof) c.g.scale.setScalar(Math.max(.01, k)); else c.g.position.y = 9 * (1 - k * k);
+      if (c.fall <= 0) { c.g.position.y = 0; c.active = true; c.pop = .3; const q = V3(c.x, .1, c.z); TF.shock(q, 1.7, 'gold', { h: .4 }); TF.dust(q, 8, .6, 3); sparks(V3(c.x, .8, c.z), 0xffe27a, 10, 3); sfx('slam', { pos: q }, .45); }
     }
+    if (c.pop > 0) { c.pop -= dt; const u = Math.sin(clamp(c.pop / .3, 0, 1) * Math.PI) * .22; c.g.scale.set(1 + u, 1 - u, 1 + u); }
   }
 }
 
@@ -4890,15 +4922,17 @@ function playerInput(dt) {
   const s = holdKey('skl', H('KeyK', 'btn:skl'), P('KeyK', 'btn:skl'), dt, .45);
   let special = false;
   if (s.long && player.gauge >= GAUGE.special) { special = true; HOLD.sp = true; }
-  const skill = s.tap || (s.rel && !HOLD.sp);
+  let skill = s.tap || (s.rel && !HOLD.sp), step = P('KeyI', 'btn:wpn', 'mouse2');
   if (s.tap || s.rel) HOLD.sp = false;
+  // 杖：スキルボタンでワープ・武器ボタンで魔法陣（2027-01-01 作者「ワープ死ぬほど使う」）。ワープは押した瞬間に出す。ストックが3つの時だけ、長押しの必殺技と分けるために、はなした時に出す
+  if (WT[player.wt].act === 'warp') { const c = step, q = P('KeyK', 'btn:skl'); if (q) HOLD.wp = player.gauge < GAUGE.special; step = (q && HOLD.wp) || (skill && !HOLD.wp); skill = c; }
   // 回避：押した瞬間に回避、そのまま押していればダッシュ
   const d = holdKey('dodge', H('ShiftLeft', 'ShiftRight', 'btn:dodge'), P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dt, .2);
   // ロック：短く押すとロック（ロック中は次の相手へ）、0.4秒長押しでロックを外す（2026-12-16 作者「遠ざからないと外せない」）
   const lk = holdKey('lock', H('KeyL', 'Tab', 'btn:lock'), P('KeyL', 'Tab', 'btn:lock'), dt, .4);
   // stick：スティックそのまま（右が +x、上が +y）、drag：画面をなぞった量と、攻撃ボタンを押したまま指を動かした量。スナイパーのスコープでねらいを動かすのに使う
   return { move, stick: { x: ix, y: iy }, drag: [camDX + aimDX, camDY + aimDY], item, swap, attack: a.tap, charge: a.holding, skill, special, dodge: P('ShiftLeft', 'ShiftRight', 'btn:dodge'), dash: runTick(P('KeyR', 'btn:run'), l, dt) || d.holding,
-    guard: H('KeyI', 'btn:wpn', 'mouse2'), step: P('KeyI', 'btn:wpn', 'mouse2'), jump: P('Space', 'btn:jump'), jumpH: H('Space', 'btn:jump'), lock: lk.tap || (lk.long && !lockT), unlock: lk.long && !!lockT };
+    guard: H('KeyI', 'btn:wpn', 'mouse2'), step, jump: P('Space', 'btn:jump'), jumpH: H('Space', 'btn:jump'), lock: lk.tap || (lk.long && !lockT), unlock: lk.long && !!lockT };
 }
 
 // ---------- 装備の特殊能力（js/gimmick.js） ----------
@@ -4922,7 +4956,7 @@ function spPlate(f, name, c) {
 function plateTick() { for (const o of plates) { const f = o.f, s = toScreen(f.pos.clone().setY(f.pos.y + 2.75 * (1 + (f.grow - 1) * .8))), k = clamp(1.25 - f.pos.distanceTo(camera.position) / 34, .62, 1); o.el.style.display = s.ok && !isMenu() && !GIM.unseen(f) ? '' : 'none'; const y = clamp(s.y, 92, GH - 60), h = $('#hp'); if (!o.w) { o.w = o.el.offsetWidth; o.lo = h.offsetLeft + h.offsetWidth + 6; } const lo = y < 122 && GW > 520 ? o.lo + o.w * k / 2 : 90;   // 左上の体力の枠にかくれないように
      o.el.style.left = clamp(Math.max(s.x, lo), 90, GW - 90) + 'px'; o.el.style.top = y + 'px'; o.el.style.transform = `translate(-50%,-100%) scale(${k.toFixed(2)})`; } }
 // 新しい4種の武器（槍・ハンマー・魔法の杖・パチンコ。js/arms.js）
-const ARMS = ArmsKit({ swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
+const ARMS = ArmsKit({ AIM: () => AIM, swSnd, elSnd, THREE, TF, scene, V3, rnd, pick, clamp, ease, keyAt, groundAt, insideSolid, hitList, xr, topOf, midOf, ally, applyHit, ELEM, GAUGE, GIM, sfx, shake, sparks, puff, dmgText, fxBill, IMP, G2, clock: () => clock, powTag: (f, i) => powTag(f, i), netEvent: e => netEvent(e), SPK: () => SPK, buildWeapon, projs, fighters: () => fighters, player: () => player, bombs, SHOT, pushOut, fence: () => mode === 'solo' ? 0 : A, toonW: WK.K2.MT, outlineM, prop: k => WK.prop(k), rollElem });
 // 前からある武器の体の動きと刃の軌跡（js/motion.js）
 const FL = FlairKit({ THREE, TF, V3, rnd, clamp, keyAt, groundAt, insideSolid, sfx, puff, fxBill, IMP, scene, camera, segHit, setFov: v => setFov(v), fence: () => mode === 'solo' ? 0 : A, ending: () => gs === 'ending', held: f => f.heldT > 0 || GIM.reeling(f) });   // 決めポーズ・倒れ方・立っている時のくせ（js/flair.js）
 const MO = MotionKit({ ANIMS, TF, V3, sfx, armPose, clock: () => clock, own: w => !!ARMS.two[w], unseen: f => GIM.unseen(f) });
@@ -4931,6 +4965,13 @@ const SPK = SpecialKit({ swSnd, elSnd, ARMS: () => ARMS, pushOut, fence: () => m
 const AI = CpuKit({ V3, rnd, pick, clamp, WT, MOVES, STA, STEP, GAUGE, RKT, GIM, SPK, ARMS, ally, projs, chests: () => chests, stage: () => STG.at, fighting, fighters: () => fighters, clock: () => clock, fence: () => mode === 'solo' ? 0 : A });   // CPU の頭
 
 // ---------- lock-on & camera ----------
+// 照準：今撃つ弾の届く距離（速さ×飛ぶ秒）
+function aimReach(f) {
+  if (f.wt === 'rocket') return RKT.spd * RKT.life; if (f.wt === 'sling') return WT.sling.aim; if (f.wt === 'staff') { const r = ARMS.orbReach(f); if (r) return r; }
+  const B = BUL[f.wt === 'gun' && f.state === 'charge' ? 'c' : ((MOVES[f.wt].a1.hits[0].shot) || 'n')]; return B.spd * B.life * GIM.shot(f);
+}
+// 照準（js/aim.js）：ロックしていない時の「今攻撃したら どこに当たるか」の印
+const AIM = AimKit({ THREE, SHARED, scene, camera, V3, clamp, WT, MOVES, GIM, segHit, groundAt: (x, z, y) => groundAt(x, z, y), hitList: () => hitList(), ally, aimOk, midOf, xr, angDiff, toScreen, pitch: .27, cam: () => cam, player: () => player, menu: () => isMenu(), H: () => GH, box: $('#labels'), drop: f => ARMS.mbDrop(f), reach: f => aimReach(f), on: () => !!save.opt.aim && gs === 'play' && !lockT && !CINE.on && !cer && !paused });
 const lockEl = $('#lock');
 // 2026-12-27 作り直し（作者「近い順に・3体目にも行けるように・別の階や壁の向こうは入れない・倒したら次へ」）。オートロックは入れない（ロックしていないときに勝手にロックしない）
 // LOCK：r ロックできる遠さ（対戦）・solo 1人用・boss 体力の棒を出しているボス・up 足の高さの差・keep これより離れると外れる・hide 見えなくなって外れるまでの秒・again これだけ押さなかったら一巡をやり直す秒
@@ -5279,6 +5320,11 @@ const HIC = {
   guard: '<path class="f" d="M12 2l8.500 3v6c0 5.500-3.500 9-8.500 11-5-2-8.500-5.500-8.500-11V5z"/>',
   step: '<path d="M2 7h7M1 12h6M3 17h6"/><path class="f" d="M12 6h6a5 6 0 0 1 0 12h-6l2-6z"/>',
   reload: '<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path class="f" d="M21 2v6h-6z"/>',
+  sweep: '<path d="M3 15C5 7 14 3 21 7" stroke-width="3"/><path class="f" d="M22 3v7h-7z"/><path d="M5 21L17 13" stroke-width="2.600"/>',
+  bat: '<circle class="f" cx="18" cy="6.500" r="3.500"/><path d="M3 21l8-8" stroke-width="3.400"/><path d="M8.500 9.500l6 6" stroke-width="5"/><path d="M12 3.500l2 2M21 13l-2-2"/>',
+  warp: '<path d="M4 20c-3-6 1-15 8-16" stroke-dasharray="2.500 3"/><path class="f" d="M14 2.500l7 4.500-7.500 4z"/><path class="f" d="M15 13c.5 3 1.500 4 4.500 4.800-3 .8-4 1.700-4.500 4.700-.5-3-1.500-3.900-4.500-4.700 3-.8 4-1.800 4.500-4.800z"/>',
+  circ: '<ellipse cx="12" cy="15" rx="10" ry="5.500"/><ellipse cx="12" cy="15" rx="5.500" ry="2.800"/><path class="f" d="M12 2c.5 3.500 1.500 4.700 5 5.500-3.500.8-4.500 2-5 5.500-.5-3.500-1.500-4.700-5-5.500 3.500-.8 4.500-2 5-5.500z"/>',
+  fling: '<path d="M2 20c3-9 8-13 14-14" stroke-dasharray="3 3"/><circle class="f" cx="18" cy="7" r="4.500"/><path d="M4 12l3 2M8 20l2-2"/>',
   eye: '<path d="M1.500 12C5 6.500 8.500 5 12 5s7 1.500 10.500 7C19 17.500 15.500 19 12 19s-7-1.500-10.500-7z"/><circle class="f" cx="12" cy="12" r="3"/>',
   grab: '<path class="f" d="M6 12V7a1.500 1.500 0 0 1 3 0V4.500a1.500 1.500 0 0 1 3 0V4a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 0v8c0 5-2.500 7.500-6.500 7.500S6 19 4 15.500L2.500 13a1.500 1.500 0 0 1 2.500-1.500z"/>',
 };
@@ -5353,14 +5399,16 @@ function updateHud() {
   // 勝利画面では倒れた羽も並べるために起こすので、残りの数はそのまま（数えなおすと「残り 4人」になる）
   else if (!cer) topEl.textContent = `${spect && !online ? '観戦中　' : ''}残り ${fighters.filter(f => f.alive).length}人 / ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
   // スキルボタン：ストックが1つたまるまで暗く、3つで金色（長押しで必殺技）。武器ボタンは、その武器に武器の技があるときだけ出す
-  sklBtn.style.setProperty('--cd', (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%');
+  const gcd = (player.gauge >= GAUGE.skill ? 0 : (1 - player.gauge / GAUGE.skill) * 100) + '%', warp = WT[player.wt].act === 'warp';   // 杖：スキルボタンはワープ（スタミナ）、武器ボタンは魔法陣（技ゲージ）
+  sklBtn.style.setProperty('--cd', warp ? (player.sta >= MOVES.staff.wp.sta ? '0%' : (1 - player.sta / MOVES.staff.wp.sta) * 100 + '%') : gcd);
+  const sl = warp ? 'ワープ' : 'スキル'; if (sklBtn.firstChild.textContent !== sl) { sklBtn.firstChild.textContent = sl; sklBtn.querySelector('svg').innerHTML = HIC[warp ? 'warp' : 'skl']; }
   sklBtn.classList.toggle('full', player.gauge >= GAUGE.special);
   const nsk = !!WT[player.wt].noSk; if (sklBtn.classList.contains('off') !== nsk) sklBtn.classList.toggle('off', nsk);   // ロケランを持っている間：スキル・必殺技はない
   if (runBtn.classList.contains('on') !== RUN.on) { runBtn.classList.toggle('on', RUN.on); runBtn.setAttribute('aria-pressed', RUN.on); }   // ダッシュの切り替え：走る間は金色
   const act = WT[player.wt].act;
   if (wpnBtn.hidden !== !act) wpnBtn.hidden = !act;
   // 武器ボタンの名前は武器の技で変わる（盾・大剣：ガード、双剣：ステップ、銃：リロード、グローブ：つかむ）。見切りのあと反撃できる間も光らせる
-  const wl = act === 'step' ? 'ステップ' : act === 'reload' ? 'リロード' : act === 'grab' ? 'つかむ' : act === 'sweep' ? 'はらう' : act === 'bat' ? '打ち返す' : act === 'warp' ? 'ワープ' : act === 'fling' ? '飛ぶ' : act === 'hook' ? 'ひっかける' : 'ガード'; if (wpnBtn.firstChild.textContent !== wl) { wpnBtn.firstChild.textContent = wl; wpnBtn.querySelector('svg').innerHTML = HIC[HIC[act] ? act : 'guard']; }
+  const wl = act === 'step' ? 'ステップ' : act === 'reload' ? 'リロード' : act === 'grab' ? 'つかむ' : act === 'sweep' ? 'はらう' : act === 'bat' ? '打ち返す' : warp ? '魔法陣' : act === 'fling' ? '飛ぶ' : act === 'hook' ? 'ひっかける' : 'ガード'; if (wpnBtn.firstChild.textContent !== wl) { wpnBtn.firstChild.textContent = wl; wpnBtn.querySelector('svg').innerHTML = HIC[warp ? 'circ' : HIC[act] ? act : 'guard']; }
   wpnBtn.classList.toggle('on', player.state === 'guard' || player.mkT > 0 || player.state === 'reload');
   // 銃：上に残りの弾の数。空なら赤く、リロード中はボタンが時計まわりに明るくなる
   const gn = act === 'reload'; wpnBtn.classList.toggle('gun', gn);
@@ -5368,7 +5416,8 @@ function updateHud() {
     const mg = WT[player.wt].mag, am = `${player.ammo}/${mg}`; if (ammoEl.textContent !== am) ammoEl.textContent = am;
     wpnBtn.classList.toggle('empty', player.ammo <= 0);
     wpnBtn.style.setProperty('--cd', player.state === 'reload' ? (100 - player.st / WT[player.wt].rl * 100) + '%' : '0%');
-  } else if (wpnBtn.style.getPropertyValue('--cd')) wpnBtn.style.removeProperty('--cd');
+  } else if (warp) wpnBtn.style.setProperty('--cd', gcd);
+  else if (wpnBtn.style.getPropertyValue('--cd')) wpnBtn.style.removeProperty('--cd');
   // minimap：試合は舞台の全部。1人用は自分をまん中に SOLO.map m まで（近くのマスの当たりだけ描く。高さは自分の足もとからくらべる）
   const solo = mode === 'solo', S = mapC.width, half = solo ? SOLO.map : A + 1, mcx = solo ? player.pos.x : 0, mcz = solo ? player.pos.z : 0, py = solo ? player.pos.y : 0;
   const k = S / (2 * half), X = x => (x - mcx + half) * k, Z = z => (z - mcz + half) * k;
@@ -5436,7 +5485,7 @@ function updateLabels(dt) {
   }
   if (foes.length) foeTags();
   bossTick(dt); plateTick();
-  offArrows();
+  offArrows(); AIM.tick(dt);
   if (lockT) { const s = toScreen(lockT.pos.clone().setY(midOf(lockT, .8))); lockEl.style.left = s.x + 'px'; lockEl.style.top = s.y + 'px'; lockEl.style.visibility = s.ok ? 'visible' : 'hidden'; }
   for (let i = pops.length - 1; i >= 0; i--) {
     const o = pops[i]; o.t += dt; o.pos.y += dt * 1.3;
@@ -5583,7 +5632,7 @@ function spawnRoster(list) {
   TF.clear();
   for (const o of pops) o.el.remove(); pops.length = 0;
   fighters = list.map(o => new Fighter(o)); player = fighters.find(f => f.isPlayer) || fighters[0];
-  for (const c of chests) { c.active = true; c.g.visible = scenery === 'full'; c.lid.rotation.x = 0; c.open = c.respawn = 0; }
+  chestReset();
   setLock(null); refreshSlots(); spect = false; cer = null; watchF = null; round = 1; roundBrk = false;
   for (const f of fighters) if (f.tag) f.tag.classList.toggle('ally', ally(f, player));   // チーム戦の味方は青い札
 }
@@ -6201,7 +6250,7 @@ function setScenery(m) {
   if (m === scenery) return; scenery = m; studioOn = m === 'studio';
   for (const o of STAGE) o.visible = (m === 'full' && !STG.i) || (m === 'clean' && !!o.userData.base);
   if (STG.cur) STG.cur.root.visible = m === 'full';
-  for (const c of chests) c.g.visible = m === 'full' && c.active;
+  for (const c of chests) c.g.visible = m === 'full' && (c.active || c.fall > 0);
   const sky = m === 'solo' ? SOLO.sky : m === 'full' ? STG.at.sky : SKY;
   scene.background = studioOn ? studioBg : new THREE.Color(sky);
   scene.fog.color.set(sky);
@@ -6288,7 +6337,7 @@ const HELPW = {   // 武器の種類ごと：[攻撃, ため, 武器ボタン, �
   spear: ['4段。穂先で当てると強い。近い相手は柄で押し返す', '一直線に突進。何羽でもつらぬく', 'はらい。まわりの相手と弾をはじく', '離れて突く武器。近づかれすぎると弱い'],
   sling: ['ビー玉を1発ずつ。3発目は強い玉。近い相手は ゴムではたく', '引くほど速く強い。いっぱいまで引くと つらぬく', '自分を玉にして飛ぶ。壁では はね返る', '玉は壁や床で1回はね返る。はね返った玉は強くて、近くの相手へ向かう'],
   yoyo: ['まっすぐ投げる → 横なぎ → たたきつけの3段', '頭の上で回して ほうる。その場で回りつづけて、何度も当たる', 'ひっかける。相手を引きよせる。壁や積み木なら、自分が飛んでいく', '少しはなれて戦う。引きよせて、すぐ攻撃がつながる'],
-  staff: ['小さい火花（弱い）。近い相手は杖でたたく', '長押しで魔法を練り、はなすと飛ぶ。3段階で大きくなる', 'ワープ。スティックの向きへ瞬間移動（玉は消えない）', '遠くで練って、近づかれたらワープ。ひるむと玉が消える'],
+  staff: ['小さい火花（弱い）。近い相手は杖でたたく', '長押しで魔法を練り、はなすと飛ぶ。3段階で大きくなる', '魔法陣（技ゲージ1つ）。スキルボタンが ワープ＝スティックの向きへ瞬間移動（玉は消えない）', '遠くで練って、近づかれたらワープ。ひるむと玉が消える'],
   hammer: ['3段。最後は相手を ぺちゃんこにする', 'ためるほど頭が大きくなり、目の前をたたきつぶす', '打ち返し。弾をねらって振ると、撃った相手へ返る', 'いちばん遅いが いちばん重い。当てれば試合が動く'],
   snipe: ['1発ずつ（弾は5発）。スコープなしは ばらける', 'スコープ。押したまま指をすべらせて ねらい、はなすと撃つ', 'リロード', 'のぞいている間は動けず、相手に赤い線が見える'],
   rocket: ['押すたびに1発（弾は3発）。当たると爆発', 'なし', 'なし', '宝箱からまれに出る。近くで撃つと自分も爆風を受ける'],
@@ -6297,12 +6346,12 @@ function renderHelp(el) {
   const row = (k, t, c = '') => `<div><span class="k"${c ? ` style="background:${c}"` : ''}>${k}</span><p>${t}</p></div>`;
   let h = '';
   if (helpTab === 'ctl') h = `<div class="hops">${[['atk', '攻撃', 'J', '長押しで ため攻撃'], ['skl', 'スキル', 'K', '長押しで必殺技（ゲージ3つ）'], ['dodge', '回避', 'Shift', '押したままでも ダッシュ'], ['run', 'ダッシュ', 'R', '押すと走り続ける。もう一度で切れる'], ['jump', 'ジャンプ', 'Space', '空中でも攻撃できる'],
-    ['lock', 'ロック', 'L', 'もう一度で次の相手、長押しで外す'], ['guard', '武器ボタン', 'I', 'ガードなど。武器ごとに違う'], ['reload', '下のマス', '1・2・3', '左はしは持ち替え、ほかは回復薬・爆弾'], ['eye', '視点', 'ドラッグ', '画面をなぞると回る'], ['skl', '技ゲージ', '', '当てる・受ける・時間でたまる']]
+    ['lock', 'ロック', 'L', 'もう一度で次の相手、長押しで外す。ロックしていない時は、画面の照準か床の弧が 当たる所'], ['guard', '武器ボタン', 'I', 'ガードなど。武器ごとに違う'], ['reload', '下のマス', '1・2・3', '左はしは持ち替え、ほかは回復薬・爆弾'], ['eye', '視点', 'ドラッグ', '画面をなぞると回る'], ['skl', '技ゲージ', '', '当てる・受ける・時間でたまる']]
     .map(([i, n, key, t]) => `<div><i>${hic(i)}</i><p><b>${n}${key ? `<kbd class="kb-only">${key}</kbd>` : ''}</b>${t}</p></div>`).join('')}</div>`;
   else if (helpTab === 'wpn') h = `<div class="ech">${Object.keys(HELPW).map(k => `<button class="${k === helpW ? 'sel' : ''}" data-hw="${k}" aria-pressed="${k === helpW}">${WT[k].name}</button>`).join('')}</div><div class="edet">${['攻撃', 'ため', 'ボタン', 'コツ'].map((n, i) => row(n, HELPW[helpW][i])).join('')}</div>`;
   else if (helpTab === 'elem') h = `<div class="edet wide">${Object.keys(ELEM).filter(k => WLIST.some(w => wElem(w) === k)).map(k => row(ELEM[k].name, ELEM[k].note, k === 'none' ? '#dfe9f8' : '#' + ELEM[k].col.toString(16).padStart(6, '0'))).join('')}</div>`;
-  else if (helpTab === 'sp') h = `<div class="edet wide">${row('出し方', '技ゲージが3つたまったら、スキルを長押し。武器ごとに ちがう必殺技が出る')}${row('かまえ', '3秒かまえてから出る。その間は動けない。まわりを回る光が3段まで大きくなる')}${row('床の印', '必殺技が当たる場所。出たら もう向きは変わらないので、外へ走ればよけられる')}${row('止める', 'かまえている相手に 15ダメージ当てるか、大きくふっとばすと止まる')}${row('失敗', '止められても、なくなるゲージは1つだけ。2つはもどる')}</div>`;
-  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${row('舞台', '試合の前にえらべる。「おもちゃ箱」は、まん中がゆっくり回り、坂・積み木・はね台から高い橋へ上がれる')}${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '画面に映っていない敵の向き。赤は攻撃してくるところ、大きい赤は必殺技のかまえ')}</div>`; }
+  else if (helpTab === 'sp') h = `<div class="edet wide">${row('出し方', '技ゲージが3つたまったら、スキルを長押し。技は武器ごとにちがう')}${row('かまえ', '3秒かまえる間は、ダメージ半分・ひるまない。技が出ている間は無敵')}${row('床の印', '必殺技が当たる場所。出る直前まで追ってくる。ロックしていない時は、スティックで動かせる')}${row('よける', '印がピカッと光って止まったら、すぐ回避・ダッシュ・ジャンプ')}${row('止める', 'かまえている相手に 合わせて45ダメージ（2羽でかかると早い）')}${row('失敗', '止められても、なくなるゲージは1つだけ。2つはもどる')}</div>`;
+  else { const N = RULE_N, R = (k, t) => row(RULES[k].name, t); h = `<div class="edet wide">${row('舞台', '試合の前にえらべる。「おもちゃ箱」は、まん中がゆっくり回る')}${R('duel', `先に${N.duelWins}ラウンド取れば勝ち。1ラウンド ${mmss(N.roundSec)}`)}${R('surv', `最後の1羽になれば勝ち。復活なし・${mmss(N.survSec)}（友だちとの対戦もこれ）`)}${R('score', `倒されても${N.revive}秒で復活。${mmss(N.scoreSec)} で点数がいちばん多い羽の勝ち`)}${R('team', '味方のCPUと2対2。チームの点数の合計で勝負')}${row('宝箱', `始めは${CHEST.first}つだけ。時間がたつと、ちがう場所へ空から降ってくる`)}${row('点数', `とどめ ${N.killPt}点・アシスト ${N.assistPt}点・倒される －${N.deathPt}点`)}${row('矢印', '画面に映っていない敵の向き。赤は攻撃してくるところ、大きい赤は必殺技のかまえ')}</div>`; }
   el.innerHTML = `<div class="stabs">${Object.keys(HELPT).map(k => `<button data-ht="${k}" aria-pressed="${k === helpTab}"${k === helpTab ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${HELPT[k][1]}</svg>${HELPT[k][0]}</button>`).join('')}</div>
     <div class="srows help2"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="hs scroll">${h}</div></div>`;
   el.querySelectorAll('[data-ht]').forEach(b => b.addEventListener('click', () => { helpTab = b.dataset.ht; renderHelp(el); }));
@@ -6457,7 +6506,7 @@ const VOL = ['なし', '小', '中', '大'], QUAL = [1, 1.5, 2], BTNZ = [.87, 1,
 const SETS = {
   snd: ['おと', [['BGM', 'seg', 'bgm', VOL], ['効果音', 'seg', 'se', VOL], ['ぜんぶ消す', 'tog', [['mute', '']]]], '<path class="f" d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'],
   scr: ['がめん', [['画質', 'seg', 'q', ['低', '中', '高']], ['なめらかさ', 'seg', 'fps', ['30コマ', '60コマ']], ['影', 'tog', [['sh', '']]], ['えんしゅつ', 'tog', [['shk', '画面のゆれ'], ['dmg', 'ダメージの数字']]], ['重いとき', 'tog', [['auto', '自動で軽く'], ['fpsv', 'コマ数を出す']]]], '<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
-  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']], ['ボタンの文字', 'tog', [['lab', '']]], ['ボタンの配置', 'btn', 'lay-go', '動かす']], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
+  ctl: ['そうさ', [['カメラの速さ', 'seg', 'camSpd', ['1', '2', '3', '4', '5']], ['カメラの反転', 'tog', [['ix', '左右'], ['iy', '上下']]], ['ボタンの大きさ', 'seg', 'btn', ['小', '中', '大']], ['画面の表示', 'tog', [['lab', 'ボタンの文字'], ['aim', '照準']]], ['ボタンの配置', 'btn', 'lay-go', '動かす']], '<path class="f" d="M7 6h10c4 0 5 6 5 10 0 3-3 3-5 0l-1-1H8l-1 1c-2 3-5 3-5 0C2 12 3 6 7 6z"/>'],
   data: ['データ', null, '<path d="M3 3h14l4 4v14H3z"/><path class="f" d="M7 3h8v5H7zM7 13h10v8H7z"/>'],
 };
 const HELPT = {
@@ -7135,7 +7184,7 @@ function netX(x) {
   if (!x || typeof x !== 'object') return null;
   const o = {}, n = (k, a, b) => { if (x[k] !== undefined) o[k] = clamp(+x[k] || 0, a, b); };
   n('stg', 0, 2); n('gbk', 0, 5); n('up', 0, 12); n('ht', 0, 1.5);
-  for (const k of ['brk', 'ub', 'hold', 'rel', 'pull', 'nod', 'flat', 'slip', 'pj']) if (x[k]) o[k] = 1;
+  for (const k of ['brk', 'ub', 'hold', 'rel', 'pull', 'nod', 'flat', 'slip', 'pj', 'lk']) if (x[k]) o[k] = 1;
   return o;
 }
 function onEvent(e) {
@@ -7172,7 +7221,8 @@ function onEvent(e) {
   else if (e.k === 'trp') { if (f && !f.owned && f.alive && Array.isArray(e.p) && f.SK.kind === 'trap') { placeTrap(f, V3(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0), f.SK); sfx('trap', f); } }   // 罠を置いた（見た目だけ）
   else if (e.k === 'trx') { if (f && !f.owned) removeTrap(f.id, true); }   // 罠に電気が走った
   else if (e.k === 'bomb') { if (f && !f.owned && e.p && e.v) spawnBomb(V3(+e.p[0], +e.p[1], +e.p[2]), V3(+e.v[0], +e.v[1], +e.v[2]), f); }
-  else if (e.k === 'chest') openChest(chests[e.i]);
+  else if (e.k === 'chest') { const c = chests[e.i]; if (c && c.fall > 0) c.active = true; openChest(c); }
+  else if (e.k === 'chs') { if (e.u === room.hostId) dropChest(e.i); }   // 宝箱が降ってくる（部屋を作った人が決める）
   else if (e.k === 'ko') {
     const o = byId(e.to), s = byId(e.by);
     if (!o || o.owned || o.koShown) return;
@@ -7267,11 +7317,11 @@ class Foe {
       const w = this.weight, arm = this.armor, kv = kbv ? V3(kbv.x, 0, kbv.z) : null;
       if (x && x.rel) this.heldT = 0;   // 投げられた：つかみを放す（このあと大きくふっとぶ）
       if (!(x && (x.nod || x.hold))) { this.combo += cw || 1; this.comboT = 1.2; }
-      const big = !(x && (x.pull || x.hold)) && kv && kv.length() > FOE.kbDown;
+      const lk = !!(x && x.lk), big = !lk && !(x && (x.pull || x.hold)) && kv && kv.length() > FOE.kbDown;
       if (x && x.hold && src && src !== this && this.grab) {
         // つかまれた：つかんだ相手の前に持ち上げられて動けない（tick の heldT）
         this.heldBy = src; this.heldT = this.heldT0 = clamp(x.ht || .6, .1, 1.5); this.stun = this.heldT + .05; this.knock = false; this.kb.set(0, 0, 0);
-      } else if (!arm && (this.combo >= FOE.downN - 1e-6 || big)) {
+      } else if (!arm && (this.combo >= (lk ? Math.max(LINK.stop, FOE.downN) : FOE.downN) - 1e-6 || big)) {
         // ダウン：大きくふっとんで少し浮き、しばらく動けない（ダウン中も当たる）
         this.combo = 0; const dir = kv && kv.lengthSq() > 1e-4 ? kv.clone() : src ? this.pos.clone().sub(src.pos).setY(0) : this.fwd().negate();
         this.kb.copy((dir.lengthSq() > 1e-6 ? dir : V3(0, 0, 1)).setLength(Math.max(big ? kv.length() : 0, 9) / w));
@@ -8263,7 +8313,7 @@ function tick(dt) {
 
 // テスト用（?mock のときだけ）：外から試合の中身を見られるようにする
 let dbgCam = null, dbgFreeze = false;
-if (Net.mock) window.__dbg = { updCam: d => updateCamera(d), FL, insideSolid, get cam3() { return camera; }, tick, setPause, spawnRocket, get projs() { return projs; }, get paused() { return paused; }, STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
+if (Net.mock) window.__dbg = { BL, AIM, CHEST, scene, projTick: d => updateProjs(d), chestTick: d => updateChests(d), openChest, dropChest, updCam: d => updateCamera(d), FL, insideSolid, get cam3() { return camera; }, tick, setPause, spawnRocket, get projs() { return projs; }, get paused() { return paused; }, STG, STK, groundAt, insideSolid, colliders, goHome, ARMS, spawnBullet, dropTrap, toast, bossShow, SHOP, soloTick, COOL, SOLO, save, powAgain, buffTick, RES, resTick, resStart, SEE, CAMW, cineTick, updateHud, updateLabels, get camS() { return cam; }, LOCK, lockTick, lockSees, layWeapon, tightBox, WEAPONS, GIM, aimOk, aiInput, thumbs: () => Object.assign({}, ...['head', 'body'].map(k => Object.fromEntries(Object.keys(KIND[k].list).map(id => [k + '-' + id, gearThumb(k, id)]))), Object.fromEntries(WLIST.map(id => ['weapon-' + id, weaponThumb(id)]))), get fighters() { return fighters; }, get player() { return player; }, get gs() { return gs; }, get mode() { return mode; }, lob, zk, save, camera, scene, renderer, setCam(f) { dbgCam = f; }, timeUp() { timeUp(); }, get won() { return won; }, WK, buildWeapon, GUARD, G2, DUAL, STEP, GUN, RL, GK, shieldPose, STA, GAUGE, MOVES, ELEM, SKILLS, SPECIALS, WEAPONS, WS, rollElem, applyHit, setLock, projs, BUL, BOOM, get lockT() { return lockT; }, HOLD, get clock() { return clock; }, CER, buildGear, clearGear, freeze(v) { dbgFreeze = v; }, RULES, RULE_N, get rule() { return rule; }, get cer() { return cer; }, setTime(t) { timeLeft = t; }, score, SN, SCOPE, traps, scopeFov, RK, RKT, WT, GLOVE, glWrist, get chests() { return chests; }, foes, foeShots, FOE, cycleLock, BCAM, LCAM, camSpd, setCamYaw(y) { cam.yaw = y; }, setCamPitch(v) { cam.pitch = clamp(v, CAM.pmin, CAM.pmax); }, camTick(n) { for (let i = 0; i < n; i++) updateCamera(1 / 60); }, get camPitch() { return cam.pitch; }, get bcam() { return { k: cam.bk || 0, d: cam.d, fov: camera.fov }; },
   // 時計を止めたまま n コマ（1/60 秒）すすめる（ゲームの時計 clock も進む。試合の1コマと同じ順：自分 → 敵 → 押し合い → 弾・爆弾・罠）。inp：自分の入力（最初のコマだけ。move はずっと）
   cam(dt) { updateCamera(dt); }, fx(dt) { updateFx(dt); updateTrails(dt); TF.tick(dt); }, TF, SPK, SHOT, SLD, CRW, slideLow, CLB, BONE, bendBody, bendFlip, unbend, bodyW, flipExt,
   // solo：1人用の update（soloTick。動く床など）も呼ぶ

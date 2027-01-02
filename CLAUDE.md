@@ -44,6 +44,8 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/weapons4.js` | **新しい4種類の属性の1本の形**（`WeaponKit4`。2027-01-01。フレイムランス・フロストハンマー・クレセントロッド・ウイングスリング）と、すべる氷 `props.ice`。スキルは `SKILLS` の `lanceF`・`blocksI`・`circleM`・`marblesW`（しくみは `js/arms.js` の元の4つに枝を足した） |
 | `js/motion.js` | **今ある武器のモーションの仕上げ**（`MotionKit` → `game.js` の `MO`。2026-12-31）：技のキーに体の骨のキーを重ねる `lay`（表 `B`。時刻・腕・剣の向きは変えない）・技をしていない時の体の動き `bend`（息・歩き・ため・ガード・のけぞり）・刃の跡 `trail`（表 `RIB`・こぶしは `FIST`）・素手の技 `nR`/`nL`/`nCs`/`nRa`・片手剣のスキル `swWave`。**技の時刻や腕を直すのは `game.js` の `ANIMS`、体の力の入り方を直すのはここ** |
 | `js/flair.js` | **決めポーズ・倒れ方・立っている時のくせ・勝った瞬間のカメラ**（`FlairKit` → `game.js` の `FL`。2027-01-01）：武器ごとの決めポーズ `WP`（`win`・そうびで見せる `show`）・くせ `FG`・倒れ方 `ko`（武器は写しが飛ぶ。もどすのは `koEnd`）・カメラ `cam`。`anim` は `FL.pose` を通す。表彰に並ぶまでは `CER_WAIT` |
+| `js/aim.js` | **ロックしていない時の照準**（`AimKit` → `game.js` の `AIM`。2027-01-01）：遠い武器は画面の印（`solve`・`shot`。**カメラの向きへ撃つ**）、近い武器は床の弧と切る相手の印（`melee`）。効くのは `f.manual`（自分で動かしている羽）だけ。カメラは動かさない（オートロックではない）。せってい `OPT0.aim` |
+| `js/bullets.js` | **弾の見た目**（`BulletKit` → `BL`。2027-01-01）：属性と武器ごとの弾の形・撃った口の光・当たったかけら。1発2回描き。速さ・当たりは `SHOT`・`spawnBullet` |
 | `js/arms.js` | **新しい種類の武器の技**（2026-12-31）：技の表 `ARMS_MOVES`（`MOVES` に合流）・`ArmsKit` → `game.js` の `ARMS`：構えとキー `two`・`anims`、技の音と見た目 `fx`、軌跡 `trail`、飛ぶスキル `shoot`（槍投げ・積み木・魔法陣）、**杖の練る玉**（`f.orbT` 秒 → 段 `orbLv`。数字 `ORB`・`CIRC`・`WARP`。毎コマ `orbTick`・飛ばす `fireOrb`）、**パチンコの玉** `MB`（`shootMarble`・`marbleFly`・`bounce`）・自分を飛ばす `fling`・ビー玉ばらまき `SCT`、弾をはじく・打ち返す `parry` |
 | `js/yoyo.js` | **ヨーヨー**（2027-01-01。Claude が足した武器。いらなければ足したコミットを取り消す）：技の表 `YOYO_MOVES`・形 `YoyoShape`・`YoyoKit` → `ARMS.YO`：円盤の場所と糸 `place`（**体を曲げたあと、`sync` の最後に決める**。技ごとの道すじ `PATH`・決めポーズ `WIN`）・はなれて回す `spot`/`hit`・ひっかける `hook`（`f.yh` の段 out/stick/zip/hop/back・数字 `HK`）・スキル `orbit`・通信 `'yo'`・必殺技 `YoyoSpecial`（輪の印＝`TF.mark` の 3） |
 | `js/cpu.js` | **CPU の頭**（`CpuKit` → `game.js` の `AI`。2026-12-31）：強さ4段階の表 `LV`（席ごと。`save.cpu.lv`・`cpuLv`・Fighter の `lv`）・間合い `move`・攻め `offence`/`chain`/`ranged`・守り `defend`（反応は相手の技1回につき1回 `once`）。体力・威力は変えない |
@@ -54,6 +56,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/techfx.js` | **技の見た目の道具**（`TechFx` → `game.js` の `TF`。2026-12-31）。光の刃・三日月・帯・地割れ・光の柱・竜巻・はじける輪・かけら・床の印 `mark`・まとめて1回で描く粒 `PT`（`particle` もこれ）。形は `geo(名前, 作り方)` で1回だけ作り、材質は `mat(mode, 属性か色4つ, …)` で借りて使い回す。**床が明るいクリーム色なので、加算合成・うすい色は使わない（濃い色と濃いふち）** |
 | `js/specials.js` | **必殺技**（`SpecialKit` → `SPK`）。かまえ・中止・印・発動・通信の共通部分と、技ごとの中身 `KIND`（`mark` 印の形・`fire`/`up` 発動・`look` かまえの光・体のキー `keys`/`two`/`dual`/`glove`/`gun`/`snipe`）。スキルの見た目（`wave` 飛ぶ斬撃・`skillFx`・`spreadFx`・`trapFx`・`jetFx`）もここ。数字は `game.js` の `SPECIALS` |
 | `img/gear/` | そうび・ずかんの小さな絵。**頭・体・武器の形や色を変えたら `bash tools/test/run.sh thumbs.js` で作り直す**（絵の端を測って四角にぴったり入れる `thumb`。武器の置き方は、ずかんと同じ `layWeapon`） |
+| `js/foley.js` | **剣・槍・ハンマー・こぶし・銃・盾・リロードの音**（`FoleyKit`。2027-01-01。`sfx.js` の表に合流して、同じ名前の前の音と入れかわる）：本物の音が鳴るしくみ（火薬の圧力の波・刃のうしろの渦・棒のひびき）をまねて、波形を計算する。層を `lay(y, 大きさ, 作り方)` で重ねる。録音は使わない。大きさは `sfx.js` の `LV` |
 | `js/sfx.js` | **戦いの効果音**（`SfxKit`。2026-12-31。`sound.js` の表 `SE` に合流する）。名前は `sw`＋種類＋`H`強い/`R`回る・`hit`＋材質・`el_`/`he_`＋属性・`gun_`/`gunH_`/`gunC_`＋銃・`kama1〜3`。大きさをそろえる倍率 `LV`（`LV=1 … snd.js` で出す）。鳴らすのは `game.js` の `swTick`（当たる少し前に振る音）・`swSnd`・`elSnd`・`hitSnd` |
 | `js/sound.js` | 効果音とBGM（ブラウザで合成。曲は `SONGS`：`home`・`battle`・1人用の探検 `room`・大ボス `boss`。切りかえは `pickBgm` と `bossShow` の `bgm`） |
 | `js/net.js` | Firebase の接続。`?mock` で `tools/fake-firebase.js` |
@@ -64,6 +67,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 | `js/trial.js` | **ためしの部屋**（Claude のファイル）。地形の動き（はしご・滑る・はね台・よじ登り・ほふく）を一列に並べた部屋。右の広場にリフト・らせんスライダー・列車。左の広場に高さ 30m のらせん（台で 1.5／2／3／4周を選ぶとワープ。周の数を決めるため）。スタートの右わきの緑の台「大将」で、番人の戦い（`window.PenGuard`＝`js/solo.js`）。いちばん左の青い台「ビー玉」で、ビー玉の塔・区間1の見本（`PenGuard.marble`＝`buildMarbleRun`・数字 `MARBLE`）。その左のピンクの台「クレーン」で、区間2の見本（`PenGuard.crane`＝`buildCrane`・数字 `CRANE`）。その左の緑の台「はぐるま」で、区間3の見本（`PenGuard.cogs`＝`buildCogs`・数字 `COGS`）。その左の紫の台「砲兵長」で、塔の番人 けしごむ砲兵長（`PenGuard.hocho`＝`makeHocho`・`addHocho`・数字 `HOCHO`）。その左のオレンジの台「ドールハウス」で、ドールハウスの見本（`PenGuard.doll`＝`buildDollhouse`・数字 `DOLLS`）。「ひとりで」のカードの下のボタン（本体の `trialBtn`）から入る。**「ボスだけ ためす」**（帯の「キングだけ」「ホッチキスじゅうだけ」。`js/solo.js` の `makeRun('king'・'beast')`・本体の `renderSolo` の `duel`。テスト `solo-duel.js`）。**試してない仕掛け・モーションはここに置いて作者に試してもらう**（対戦のマップには置かない） |
 | `database.rules.json` | Firebase のルール（作者が反映する） |
 | `docs/battle.md` | **対戦の作りこみ**（2026-12-31〜2027-01-01。**1〜11 まで全部できて公開した**。新しい武器・必殺技・モーション・音・CPU の強さ・バランス・マップの決まりと数字。次は「最後」の節の「作者に見てほしい所」の感想を聞いて直す） |
+| `docs/battle2.md` | **対戦の作りこみ 2回目**（2027-01-01。作者の感想11個の原文と直し。袖・音・弾・照準・必殺技・宝箱・連続攻撃・杖はできた。**マップは案3つ（`docs/mockups/map2/`）から作者がえらぶのを待っている**） |
 | `docs/next.md` | 1人用の計画（2026-12-31 からいったん後回し） |
 | `docs/design.md` | 企画書 |
 | `docs/weapons.md` | **武器の作り直しの仕様書**（15本とも作り終わって作者 OK。これからの武器の基準。お手本はアイアンソード＋盾。決まり・ペンペンマークの考え方・変えてはいけない数字・作り方・1本ずつの方針と状態・まとめて作るときの進め方） |
@@ -83,7 +87,7 @@ Three.js r128 だけ・ビルドなし。GitHub Pages（https://penpen-01.github
 - **装備の効果**（2026-12-25）：`GIM`（`js/gimmick.js`）。`Fighter` から `pre`・`move`・`fall`・`dodge`・`dodgeK`（回避の長さ）・`skill`・`take`（受ける）・`vis`（見た目。`gearTick` から）・`draw`（姿を消した羽を、描く間だけ影の材質にする）・`unseen`（見えない相手。`aimOk` などが見る）、`applyHit` から `deal`・`push`・`landed`、`hurt` から `guard`（受けるダメージ）、毎コマ `tick`・片づけ `clear`。羽ごとの様子は `f.gm`。似た名前の `GM` は古い兜の材質の入れ物（別の物）
 - `ANIMS` と `keyAt`：モーションのキー（null は技の始めの姿勢）。武器ごとの構えと腕の道具：`armPose`/`armMix`（片手）・`G2`/`twoHands`/`setTwo`（両手。**左のヒレの開きは `setTwo` より先に戻す**）・`DUAL`（双剣）・`GUN`・`SN`（スナイパー）・`RK`（ロケットランチャー）・`GLOVE`/`GP`/`PK`/`glWrist`（グローブ）
 - `class Fighter`：`update`・`hurt`・`block`・`swing`・`anim`（姿勢を体に当てる）・`cerAnim`（勝利画面だけの動き。**試合の動きは `anim` に入れる**）
-- **必殺技のしくみ**（2026-12-31 作り直し。`docs/battle.md` の 2）：ストック3つで、かまえ約3秒（3段階）→ 最後の0.5秒で向きと場所が止まって床に印 → 発動。かまえの間に合計15ダメージか大きいふっとばしで中止（ゲージは1つだけ減る）。本体は動かない・発動したら止まらない。新しい必殺技は `KIND` と `SPECIALS` に足して、`special.js`・`spw.js` を回す
+- **必殺技のしくみ**（2026-12-31 作り直し。`docs/battle.md` の 2）：ストック3つで、かまえ約3秒（3段階）→ 放つ1.7秒前から床に印（相手を追う・ロックなしはスティックで動かす）→ 0.18秒前に止まる → 発動（終わるまで無敵）。かまえの間は受けるダメージ半分・ひるまない・ふっとばない。合わせて45ダメージ（1発は18まで）で中止（ゲージは1つだけ減る）。数字は `js/specials.js` の `HOLD`・`CAP`・`SOFT`・`AIM`（2027-01-01 に直した。`docs/battle2.md`）。**よけられるか・止められるかは `spdodge.js`**。新しい必殺技は `KIND` と `SPECIALS` に足して、`special.js`・`spw.js` を回す
 - `aiInput`（CPU。中身は `js/cpu.js`）・`playerInput`（長押し `HOLD`）・`CPUS`
 - **末尾に足すだけ（順番を変えない）**：`STATES`・`WLIST`・`MVLIST`・`CPUS`（古い端末と番号がずれる）。通信は `sendState`・`applyHit`・`onEvent`
 - `SHARED`（使い回す形と材質。消さない）
@@ -130,6 +134,9 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
   - 技・モーション・武器の形 → `motion`（形を変えたら `"play.js q"` で重さも）。`MVLIST` に足したら `net` も
   - 武器の形の作り直し → ちらつき `flick.js`（0件が合格）・前と新しい形を並べるシート `wcmp.js`（前の形は `5f96aa6`）・全部を並べる `wall.js`・`weight.js`・`thumbs.js`・`edge.js`。**工房は今 使っていないので `kobo.js` は回さなくてよい**（2026-12-27 作者「いったん無視してもいい」。`js/admin.js` を変えたときだけ）
   - 体の動きの仕上げ（`js/motion.js`）→ `motion`（刃の向き `edge.js` は必ず）・`tbone.js`・地形の動きの4つ・`"prac.js ph"`。見た目は `mseq.js` のコマ送り（うしろと横）。すべり・ほふく（`holdHead`・`p.ub`・`SLD.hd`・`CRW.hd`）→ `prone.js` のシート（装備つきも）・`tmotion.js`・`tcrawl.js`
+  - 照準（`js/aim.js`）→ `aim.js`（約8秒）・`snipe.js`・`arms.js`・`lock.js`。弾の見た目（`js/bullets.js`）→ `bul.js` のシート・`snipe.js`・`"play.js q"`
+  - 連続攻撃・ジャンプ攻撃のつながり（`LINK`・`next`・`open`・`kb`）→ `combo.js`。**武器の威力や間を変えたら `"balance.js wt"`**
+  - 必殺技のよけやすさ・止めやすさ（`HOLD`・`AIM`・`SPECIALS`）→ `spdodge.js`（約60秒）。杖のボタン → `staffbtn.js`。対戦の宝箱（`CHEST`・`STG` の `chests`）→ `chest.js`・`netstg.js`・`rocket.js`
   - 決めポーズ・倒れ方・くせ（`js/flair.js`）→ `flair.js`（約5秒）・`cer.js`・`regress.js`
   - 新しい種類の武器（`js/arms.js`・`js/weapons3.js`）→ `arms.js`（約5秒）・`"special.js <武器>"`。動きは `mseq.js` のコマ送り（うしろと横）で必ず見る
   - 属性つきの4本（`js/weapons4.js`・`lanceF` など）→ `elem4.js`（約5秒）・`flick.js`
@@ -170,7 +177,7 @@ bash tools/test/run.sh motion "play.js q"   # まとまりと1つずつを混ぜ
 
 ## 次にやること（順番は企画書の「8. 作る順番」と「次に変えること」）
 
-**いまここ（2027-01-01）：`docs/battle.md`（対戦の作りこみ）は 1〜11 まで全部できて公開した。作者が遊んだ感想を聞いて直すところから**（見てほしい所は `docs/battle.md` の「最後」）。1人用は作者が言うまで後回し。下は1人用の記録
+**いまここ（2027-01-01）：`docs/battle2.md`（対戦の作りこみ 2回目）。作者の感想11個のうち10個を直して公開した。残りは対戦マップの作り直し：案A すなばの谷・B おもちゃの山・C おふろの島 から作者がえらぶ → 作る**（今の2つの舞台を残すかも聞く。`STK.LIST` は末尾に足すだけ）。1人用は作者が言うまで後回し。下は1人用の記録
 
 **2026-12-31：1人用を「遊べる形」にした**（作者の大きな依頼。全部おまかせ。`docs/next.md` の F：クーラーボックス・宝箱・ペソ・回復・すべり台・タンスの道・城のひみつの部屋・ふさぐ・たむろ・ムービー・ひみつきち。公開した。**作者が遊ぶのはこれから**。ショップと、倒れたときの決まりは2回目〔下〕で作った）
 

@@ -786,8 +786,8 @@ window.GearKit = function (L) {
     B.add(decal(X));
   }
   const along = (pts, t) => { const s = clamp(t, 0, 1) * (pts.length - 1), i = min(pts.length - 2, Math.floor(s)); return pts[i].map((v, k) => mix(v, pts[i + 1][k], s - i)); };
-  // 肩ひもの道：背中の上から、ヒレの付け根の前を通って、背中の下へ（[角, 高さ]）
-  const LOOP = [[2.5, 1.0], [2.05, 1.05], [1.6, 1.05], [1.24, .97], [1.04, .83], [.98, .67], [1.07, .52], [1.36, .41], [1.8, .35], [2.35, .34]];
+  // 肩ひもの道：背中の上から、胸を通って、背中の下へ（[角, 高さ]）。前へ出した手も輪の中に入るように、胸の前のほうを通す（2027-01-01。前は腕のすぐ前を通り、手を前へ出す構えで輪だけが体の横に残った）
+  const LOOP = [[2.5, 1.0], [2.05, 1.05], [1.55, 1.05], [1.0, .965], [.68, .84], [.56, .68], [.66, .525], [1.05, .415], [1.65, .355], [2.35, .34]];
   const loopAt = (s, t, out, L = LOOP) => { const [a, y] = crv(L, t); return onBody(s * a, y, out); };
   const harness = (B, w, th, col, side, L = LOOP) => { for (const s of [1, -1]) { const P = [], N = []; for (let i = 0; i <= 22; i++) { const [a, y] = crv(L, i / 22); P.push(onBody(s * a, y, .006)); N.push([s * sin(a), .22 * (y - .5), cos(a)]); } strap(B, P, N, w, th, col, side); } };
 
@@ -838,7 +838,7 @@ window.GearKit = function (L) {
     const S = Bag(), W = Bag(), K = Bag(), C2 = Bag(), cu = { a: 0xc87c4e, d: 0x9a5a36, l: 0xdc9464 }, gd = { a: 0xd9ab55, l: 0xf0cd80, d: 0xa07a3a };
     // とまっている物：下の台・銀の留め具4つ・銅の管
     drum(S, bk(0, ZM.y, ZM.z), .205, -.16, .035, 0x5d4030, 0x5d4030, { n: 16 });
-    const PL = [[2.62, .87], [2.25, .95], [1.8, 1.01], [1.42, .98], [1.14, .88], [1.0, .7], [1.06, .52], [1.34, .4], [1.8, .36], [2.25, .42], [2.62, .53]];
+    const PL = [[2.62, .87], [2.25, .95], [1.75, 1.01], [1.2, .965], [.82, .86], [.66, .7], [.75, .53], [1.1, .41], [1.7, .36], [2.25, .42], [2.62, .53]];
     for (const s of [1, -1]) {
       const P = Array.from({ length: 27 }, (_, i) => loopAt(s, i / 26, .034, PL)); pipe(S, P, .035, 8, i => i === 6 || i === 19 ? cu.d : cu.a);
       for (const t of [.3, .7]) pipe(S, [0, .5, 1].map(k => loopAt(s, t + (k - .5) * .05, .034, PL)), .05, 9, gd.d, 1);
@@ -887,7 +887,7 @@ window.GearKit = function (L) {
     { const X = Tris(), k = .3275, w = bk(0, .985, -.42); X.quad(w(-.08, -.015, k), w(.08, -.015, k), w(.08, .015, k), w(-.08, .015, k), c.dd); S.add(decal(X)); }
     const w = bk(0, .84, -.42); drum(A, w, .09, .31, .35, gd.a, gd.d, { n: 20, r2: .064, wall: .332 }); { const X = Tris(), h = ngon(.066, 20, 0); h.forEach((p, i) => X.tri(w(0, 0, .336), w(...p, .336), w(...h[(i + 1) % 20], .336), 0xb18355)); A.add(decal(X)); }
     const q = bk(0, .565, -.42); pad(S, rr(.08, .085, .006, 1), q, .32, .336, .004, [c.l, c.l, c.d]); for (const x of [-.058, .058]) for (const y of [-.062, .062]) rivet(S, (a, b, d) => q(a + x, b + y, .335 + d), .0105, c.d, 5);
-    harness(S, .092, .036, c.dd, c.k, [...LOOP.slice(0, 6), [1.05, .54], [1.3, .46], [1.75, .45], [2.2, .5], [2.6, .56]]);
+    harness(S, .092, .036, c.dd, c.k, [...LOOP.slice(0, 6), [.68, .54], [1.05, .465], [1.65, .45], [2.2, .5], [2.6, .56]]);
     // 炎：形の原点は噴き口の高さ
     const fl = (x, z, r, L, nl) => { const X = Tris(), R = [[0, -L], [r * .42, -L * .74], [r * .92, -L * .42], [r * 1.1, -L * .2], [r * .8, 0]]; const put = (R, f, n, k) => surf(X, (u, v) => { const [a, y] = lin(R, v), p = f(sin(u * PI * 2) * a, y, cos(u * PI * 2) * a); return [p[0] + x, p[1], p[2] + z]; }, n, k, 0xffffff);
       put(R, (a, y, c) => [a, y, c], 10, 4); for (let i = 0; i < nl; i++) { const t = (i + .3) / nl * PI * 2, e = i % 2 ? .56 : .7; put([[0, -L * e], [r * .42, -L * e * .62], [r * .5, -L * .14]], (a, y, c) => { const k = r * (.6 + .85 * clamp(-y / L, 0, 1)); return [a + sin(t) * k, y, c + cos(t) * k]; }, 5, 2); } return X.geo(); };
@@ -1154,7 +1154,7 @@ window.GearKit = function (L) {
   // 肩当て（銀の丸い殻に金のふち・前とうしろに金の丸い軸）と小手はヒレについていく。ヒレは黒い下地の色にする（本体の arm）
   const AR = { a: 0xaebaca, l: 0xdfe8f0, m: 0x95a3b8, d: 0x6f7d96, k: 0x39425a, g: 0xe2b04a, gl: 0xf7d680, gd: 0xa87a30 };
   function armor() {
-    const S = Bag(), F = Bag(), A = AR, hole = y => smooth(.36, .54, y) * .42, keel = a => .034 * Math.pow(max(0, 1 - a / .8), 1.3);
+    const S = Bag(), F = Bag(), A = AR, hole = y => smooth(.36, .54, y) * .12, keel = a => .034 * Math.pow(max(0, 1 - a / .8), 1.3);
     // 黒い下地：わきと、板のすき間から見える所（前とうしろは板のかげ）
     F.add(surf(Tris(), (u, v) => { const a = u * PI * 2 + .3 * sin(u * PI * 4); return onBody(a, mix(.28, .66 + .16 * Math.pow(abs(sin(a)), 6), v), .016); }, 24, 4, A.k).geo());   // わきほど細かく分ける（あらいと白い体が透ける）
     // 胸当て：わきに腕の穴
@@ -1388,7 +1388,7 @@ window.GearKit = function (L) {
     cape: cape('red', RED), kcape: cape('blue', BLUE),
     pack() { const s = once('pack', pack), b = [meshOf(s.felt, M.felt()), meshOf(s.gold, M.gold())]; return { parts: back([...b, meshOf(s.strap, M.felt())]), tick: bounce(b, PACKP) }; },
     zenmai() {
-      const s = once('zenmai', zenmai), w = meshOf(s.wheel, M.gold()), k = meshOf(s.key, M.gold()), c = [1, -1].map(q => { const m = meshOf(s.cog, M.gold()), p = onBody(q, ZM.y, .055); m.position.set(...p); m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(q * sin(1), .02, cos(1)).normalize()); return m; });
+      const s = once('zenmai', zenmai), w = meshOf(s.wheel, M.gold()), k = meshOf(s.key, M.gold()), c = [1, -1].map(q => { const m = meshOf(s.cog, M.gold()), p = onBody(q * .66, ZM.y, .055); m.position.set(...p); m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(q * sin(.66), .02, cos(.66)).normalize()); return m; });
       for (const m of [w, k]) m.position.set(0, ZM.y, ZM.z); let sp = 1.2;
       return { parts: back([meshOf(s.base, M.gold()), w, k, ...c]), tick(dt, S) { sp += (1.2 + S.v * .95 + S.fly * 6 - sp) * (1 - Math.exp(-3.5 * dt)); const a = sp * dt; k.rotation.z += a; w.rotation.z -= a * .5; c[0].rotateZ(-a * 1.4); c[1].rotateZ(a * 1.4); } };
     },

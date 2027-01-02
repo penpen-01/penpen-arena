@@ -31,7 +31,8 @@ const fs = require('fs'), { chromium } = require('playwright');
     console.log(JSON.stringify(r.m)); console.log('手と柄のすきま ' + JSON.stringify(r.grip)); const m = r.m;
     ok(Object.values(r.grip).every(q => q[0] < .12), '技の間ずっと手が柄をつかんでいる（すきま 0.12 まで）');
     ok(m.tip.d > m.mid.d * 1.2 && m.mid.d > m.near.d * 1.5 && m.near.d > 0, `穂先が強く、近いと弱い（${m.tip.d}・${m.mid.d}・${m.near.d}）`); ok(m.out.d === 0, '届かない所には当たらない');
-    ok(m.a4.d > m.tip.d && m.a4.kb > 1, '踏みこみ突きは強く、ふっとばす'); ok(m.cs.d > 0 && m.cs2.d > m.cs.d * 1.4 && m.cs.go > 3.6, '突進（ため）は前へ進んで当たる・ためきりは強い'); ok(m.mel.d > 0 && m.mel.d < 6 && m.mel.kb > .9, '柄で押し返す：弱いけれど離せる'); ok(m.ja.d > 8, 'ジャンプ攻撃が当たる'); ok(m.sw.d > 0 && m.sw.kb > .6, 'はらいが当たる');
+    ok(m.a4.d > m.tip.d && m.a4.kb > 1, '踏みこみ突きは強く、ふっとばす'); ok(m.cs.d > 0 && m.cs2.d > m.cs.d * 1.4 && m.cs.go > 3.6, '突進（ため）は前へ進んで当たる・ためきりは強い'); ok(m.mel.d > 0 && m.mel.d < 6 && m.mel.kb > .9, '柄で押し返す：弱いけれど離せる'); ok(m.ja.d > 4, 'ジャンプ攻撃が当たる');   // 2027-01-01：ジャンプ攻撃は2段目につながる始めの1発になったので、威力は小さい
+    ok(m.sw.d > 0 && m.sw.kb > .6, 'はらいが当たる');
     const q = await ev(w => { const D = __dbg, me = S.me, o = S.o, R = {};
       // つらぬく：突進で相手の向こうへぬける。1羽に1回だけ
       S.reset(w, 2.2); let hit = 0, h = 100; me.startMove('cs', 1); S.step(40, {}, () => { if (o.hp < h) { hit++; h = o.hp; } }); R.thru = [hit, +(me.pos.z).toFixed(2), +o.pos.z.toFixed(2)];

@@ -211,7 +211,7 @@ const SC = __dirname + '/out/';
     for (const mv of ['a1', 'a2', 'a3', 'a4', 'a5']) { const M = me.mvD(mv); for (const h of M.hits) { o.pos.set(0, 0, 12.6); me.moveHit(M, h); r.push(o.state + (o.iT > 0 ? '!' : '')); } }
     return [r, Math.round(o.max - o.hp), o.stunDur];
   });
-  check('dual hits chain', dd[0].length === 6 && dd[0].slice(0, 5).every(x => x === 'stun') && dd[0][5] === 'stun!' && dd[1] === 26 && dd[2] > .5, dd);
+  check('dual hits chain', dd[0].length === 6 && dd[0].slice(0, 5).every(x => x === 'stun') && dd[0][5] === 'stun!' && dd[1] === 33 && dd[2] > .5, dd);
   await W(900);
   // 14) ステップ：武器ボタンで短く動く（スタミナ12）。攻撃の途中からも出せる
   await E(() => { const me = __dbg.player; me.state = 'idle'; me.sta = 100; me.staT = 5; me.dodgeCd = 0; me.pos.set(0, 0, 14); });
@@ -277,7 +277,7 @@ const SC = __dirname + '/out/';
   const gc = await E(() => [__dbg.player.ammo, document.querySelector('#b-wpn').firstChild.textContent, document.querySelector('#b-wpn i').textContent]);
   await W(800);
   gc.push(await E(() => { clearInterval(window.__iv); return window.__mv; }), await lost(), await E(() => { const T = window.__mvT; return Math.round((T['attack:a2'] - T['attack:a1']) * 100) / 100; }));
-  check('gun combo a1-a3 (3 shots)', gc[3].join(',').includes('attack:a1,attack:a2,attack:a3') && gc[0] === 12 && gc[1] === 'リロード' && gc[2] === '12/15' && gc[4] === 23 && gc[5] >= .28, gc);
+  check('gun combo a1-a3 (3 shots)', gc[3].join(',').includes('attack:a1,attack:a2,attack:a3') && gc[0] === 12 && gc[1] === 'リロード' && gc[2] === '12/15' && gc[4] === 25 && gc[5] >= .28, gc);
   // ふつうの弾（nf）はダメージと数え方だけ。ひるまない
   const gn = await E(() => { const o = __dbg.fighters[1], me = __dbg.player; o.state = 'idle'; o.combo = 0; o.iT = 0; const hp0 = o.hp; o.hurt(3, me, false, new THREE.Vector3(0, 0, -1), null, .34, true); return [o.state, hp0 - o.hp, o.combo > 0]; });
   check('gun no-flinch shot', gn[0] === 'idle' && gn[1] === 3 && gn[2], gn);

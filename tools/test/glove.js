@@ -101,7 +101,7 @@ const SC = __dirname + '/out/';
   const j1 = [await E(() => __dbg.player.mv), j0[0], j0[1] > .3];
   await W(600);
   const j2 = [await lost(), await E(() => __dbg.fighters[1].stunDur)];
-  check('glove jump slam', j1[0] === 'ja' && !j1[1] && j1[2] && j2[0] > 0 && j2[1] === .6, [j1, j2]);
+  check('glove jump slam', j1[0] === 'ja' && !j1[1] && j1[2] && j2[0] > 0 && j2[1] === .55, [j1, j2]);
   await W(800);
 
   // 8) ロック中のダッシュ攻撃：ほかの武器より遠く（11）からでも走りこんで殴る

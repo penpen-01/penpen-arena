@@ -44,6 +44,11 @@ body[data-scope] #scope{display:block}
 #scope .chg{fill:none;stroke:#6fd8ff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:calc(var(--k) * 100) 100;transform:rotate(-90deg);opacity:.9}
 #scope.full .chg{stroke:#ffd54a;animation:scf .25s ease-in-out infinite alternate}
 @keyframes scf{to{opacity:.45}}
+#aim{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;color:#fff;will-change:transform}
+#aim svg{width:100%;height:100%;overflow:visible;transition:transform .12s;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#aim .o{stroke:#14213d;stroke-width:6.5}#aim .i{stroke:currentColor;stroke-width:3}#aim .d{fill:currentColor;stroke:#14213d;stroke-width:1.8}#aim .s{stroke:#14213d;stroke-width:1.6;stroke-dasharray:5 5;opacity:.55}
+#aim.hot{color:#ff4126}#aim.hot svg{transform:scale(.88)}#aim.hot .i{stroke-width:3.8}#aim.hot .o{stroke-width:7.5}#aim.hot .d{stroke-width:2.4;r:3.4px}#aim.far{opacity:.5}
+body[data-scope] #aim{visibility:hidden}
 body[data-scope] #lock{border-color:#ff4d3d66;box-shadow:none}
 .oarr{position:absolute;display:none;width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:26px solid #ff8a00;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 4px #000)}
 .oarr.hot{border-left-color:#ff3b2f;animation:oarr .3s ease-in-out infinite alternate}
@@ -839,6 +844,7 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 </form></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/foley.js"></script>
 <script src="js/sfx.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/weapons.js"></script>
@@ -856,6 +862,8 @@ body.prev #equip, body.prev #toast, body.prev #labels, body.prev #home, body.pre
 <script src="js/stage.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/flair.js"></script>
+<script src="js/aim.js"></script>
+<script src="js/bullets.js"></script>
 <script src="js/net.js"></script>
 <script src="js/cooler.js"></script>
 <script src="js/shop.js"></script>

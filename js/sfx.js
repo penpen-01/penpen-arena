@@ -180,21 +180,26 @@ window.SfxKit = T => {
   [72, 74, 76, 77, 79, 81, 83, 84, 86].forEach((m, i) => { S['xylo' + i] = (d, t) => { const f = mtof(m); osc(d, t, { f, dur: .34, vol: .42, a: .001 }); osc(d, t, { f: f * 3.93, dur: .09, vol: .16, a: .001 }); osc(d, t, { f: f * 9.2, dur: .03, vol: .07, a: .001 }); noise(d, t, { f: 1700, q: 1.2, dur: .016, vol: .45, a: .001 }); return .36; }; });
 
   // 大きさ：tools/test/snd.js で測って、めあての大きさ（種類ごと）にそろえる倍率。書いてなければ 1
+  // 剣・槍・ハンマー・こぶし・銃・盾・リロードは、波形から計算した音に入れかえる（js/foley.js。2027-01-01）
+  const FO = window.FoleyKit ? FoleyKit(T) : null; if (FO) { Object.assign(S, FO.S); S.punch = S.swFist; S.swing = S.swSword; S.swingBig = S.swGreat; S.spin = S.swSwordR; S.swFistR = S.swFistH; S.hit = S.hitBlunt; S.gun = S.gun_none; S.gunH = S.gunH_none; S.gunC = S.gunC_none; }
   const LV = {
-    hitFire: 1.2, hitShock: 1.04, guard: 0.99, guardBreak: 0.57, bash: 0.84, charge: 1.27, chargeFull: 1.2, starFall: 0.87, slam: 0.64, hitIce: 1.02,
-    dash: 0.4, spread: 0.58, beam: 1.29, reload: 1.27, reloaded: 1.41, empty: 2.08, snipe: 0.73, snipeS: 0.63, bolt: 1.18, trap: 1.28, zap: 1,
-    pierce: 0.68, dodge: 0.48, step: 0.56, throw: 0.44, rocket: 0.76, boom: 0.59, roll: 0.91, swSword: 0.45, swSwordH: 0.41, swSwordR: 0.52, swGreat: 0.54,
-    swGreatH: 0.45, swGreatR: 0.59, swDual: 0.61, swDualH: 0.64, swDualR: 0.67, swSpear: 0.42, swSpearH: 0.38, swSpearR: 0.64, swHam: 1.05, swHamH: 0.66,
-    swHamR: 0.86, swFist: 0.63, swFistH: 0.55, swStaff: 0.6, swStaffH: 0.56, el_fire: 0.47, el_ice: 0.88, el_thunder: 0.58, el_wind: 0.41, el_light: 0.97,
-    el_dark: 0.73, hitBlade: 0.86, hitBladeH: 0.75, hitBlunt: 0.86, hitBluntH: 0.67, hitShot: 1.05, hitShotH: 0.83, hitMagic: 1.04, hitMagicH: 0.92,
-    he_fire: 0.69, he_ice: 1.24, he_thunder: 0.59, he_wind: 0.58, he_light: 1.14, he_dark: 0.65, kama1: 1.39, kama2: 1.07, kama3: 0.96, kamaBreak: 0.96,
-    lockon: 1.59, spGo: 1.03, gunL: 0.78, gun_none: 1.1, gunH_none: 0.91, gunC_none: 0.61, gun_light: 1.19, gunH_light: 0.99, gunC_light: 0.61,
-    gun_wind: 0.81, gunH_wind: 0.93, gunC_wind: 0.65, rack: 1.16, ballHit: 1.27, ballRoll: 1.71, ready: 0.76, waveGo: 0.65, fangX: 0.95, lanceGo: 0.61,
-    xylo0: 0.6, xylo1: 0.56, xylo2: 0.52, xylo3: 0.51, xylo4: 0.48, xylo5: 0.46, xylo6: 0.44, xylo7: 0.43, xylo8: 0.42, storm: 0.67, jetFist: 0.77, block: 0.7, swYo: 0.51, swYoH: 0.48, swYoR: 0.56, yoHook: 0.72, yoCatch: 0.74, yoEnd: 0.64, yoBig: 0.9,
+    hitFire: 1.19, hitShock: 1, guard: 0.54, guardBreak: 0.57, bash: 0.84, charge: 1.19, chargeFull: 1.2, starFall: 0.87, slam: 0.64, hitIce: 1.03,
+    dash: 0.4, spread: 0.54, beam: 1.29, reload: 0.48, reloaded: 0.25, empty: 2.08, snipe: 0.52, snipeS: 0.69, bolt: 0.194, trap: 1.28, zap: 1,
+    pierce: 0.68, dodge: 0.48, step: 0.56, throw: 0.44, rocket: 0.5, boom: 0.59, roll: 0.91, swSword: 0.33, swSwordH: 0.41, swSwordR: 0.4,
+    swGreat: 0.45, swGreatH: 0.38, swGreatR: 0.47, swDual: 0.35, swDualH: 0.42, swDualR: 0.42, swSpear: 0.34, swSpearH: 0.39, swSpearR: 0.46,
+    swHam: 0.53, swHamH: 0.56, swHamR: 0.55, swFist: 0.28, swFistH: 0.33, swStaff: 0.7, swStaffH: 0.68, el_fire: 0.47, el_ice: 0.88, el_thunder: 0.58,
+    el_wind: 0.41, el_light: 0.97, el_dark: 0.73, hitBlade: 0.62, hitBladeH: 0.8, hitBlunt: 0.39, hitBluntH: 0.55, hitShot: 0.39, hitShotH: 0.57,
+    hitMagic: 1.04, hitMagicH: 0.92, he_fire: 0.63, he_ice: 1.24, he_thunder: 0.59, he_wind: 0.58, he_light: 1.14, he_dark: 0.65, kama1: 1.39,
+    kama2: 1.07, kama3: 0.96, kamaBreak: 0.96, lockon: 1.59, spGo: 1.03, gunL: 0.78, gun_none: 0.34, gunH_none: 0.45, gunC_none: 0.56,
+    gun_light: 0.34, gunH_light: 0.43, gunC_light: 0.52, gun_wind: 0.38, gunH_wind: 0.48, gunC_wind: 0.65, rack: 0.198, ballHit: 1.27, ballRoll: 1.71,
+    ready: 0.76, waveGo: 0.65, fangX: 0.95, lanceGo: 0.61, xylo0: 0.56, xylo1: 0.53, xylo2: 0.52, xylo3: 0.48, xylo4: 0.48, xylo5: 0.46, xylo6: 0.44,
+    xylo7: 0.43, xylo8: 0.39, storm: 0.67, jetFist: 0.77, block: 0.7, swYo: 0.6, swYoH: 0.56, swYoR: 0.66, yoHook: 0.72, yoCatch: 0.74, yoEnd: 0.64,
+    yoBig: 0.9, swStaffR: 1.36, hane: 1.09, hitGreat: 0.58, hitGreatH: 0.83, hitDual: 0.64, hitDualH: 0.8, hitStab: 0.53, hitStabH: 0.74,
+    hitHam: 0.37, hitHamH: 0.45,
   };
   const done = new Map(); for (const k in S) { const f = S[k], g = LV[k] || LV[Object.keys(LV).find(n => S[n] === f)]; if (!g) continue; if (!done.has(f)) done.set(f, (d, t) => { const n = T.ctx().createGain(); n.gain.value = g; n.connect(d); return f(n, t); }); }
   for (const k in S) if (done.has(S[k])) S[k] = done.get(S[k]);   // 同じ音の別の名前も いっしょにそろえる
   // 毎回少し高さを変える音（同じ音が続くと機械っぽいため）。幅はオクターブ。ここにない音（画面・歌うような音）は変えない
   const VARY = /^(sw[A-Z]|wave|fang|lance|jet|storm|ready|zap|rocket|pierce|swing|spin|punch|hit|he_|el_|guard$|bash|gun|snipe|spread|slam|boom|dash|dodge|step|throw|reload|rack|bolt|ball|block|sling|boing|snap|orb|spark|burn|tip|jump|flat|slip|yo[A-Z])/;
-  return { SE: S, vary: n => VARY.test(n) ? (/^(sw|hit|gun_|ball|step|orb|spark)/.test(n) ? .2 : .12) : 0 };
+  return { warm: () => FO && FO.warm(), SE: S, vary: n => VARY.test(n) ? (/^(sw|hit|gun_|ball|step|orb|spark)/.test(n) ? .2 : .12) : 0 };
 };

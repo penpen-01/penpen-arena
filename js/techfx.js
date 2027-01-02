@@ -233,14 +233,16 @@ void main() { vC = aC; vec3 p = position;
   // ===== 床の印（当たる場所） =====
   // shape：0 まっすぐ（w 半分の幅・len 長さ）・1 丸（w 半径）・2 扇（w 長さ・len 半分の角度）・3 輪（w 外・len 内の半径）。床の高さにそわせる。foe：相手の技なら赤
   function mark(shape, pos, yaw, w, len, el, life) {
-    const v = [], ix = [], s = Math.sin(yaw), c = Math.cos(yaw), nx = shape === 0 ? 6 : shape === 1 ? 32 : shape === 3 ? 64 : 14, nz = shape === 0 ? Math.max(4, Math.round(len * 1.6)) : shape === 1 ? 5 : shape === 3 ? 6 : Math.round(w * 1.4);
+    const v = [], ix = [], L0 = [], s = Math.sin(yaw), c = Math.cos(yaw), nx = shape === 0 ? 6 : shape === 1 ? 32 : shape === 3 ? 64 : 14, nz = shape === 0 ? Math.max(4, Math.round(len * 1.6)) : shape === 1 ? 5 : shape === 3 ? 6 : Math.round(w * 1.4);
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
       const p = i / nx, q = j / nz; let x, z; if (shape === 0) { x = (p * 2 - 1) * w; z = q * len; } else { const a = shape === 1 || shape === 3 ? p * PI * 2 : (p * 2 - 1) * len, r = shape === 3 ? len + (w - len) * q : q * w; x = Math.sin(a) * r; z = Math.cos(a) * r; }
-      const X = pos.x + x * c + z * s, Z = pos.z - x * s + z * c; v.push([X, groundAt(X, Z, pos.y + 1.2) + .045, Z, x, z]);
+      L0.push([x, z]); const X = pos.x + x * c + z * s, Z = pos.z - x * s + z * c; v.push([X, groundAt(X, Z, pos.y + 1.2) + .045, Z, x, z]);
       if (i && j) { const a = (i - 1) * (nz + 1) + j, b = i * (nz + 1) + j; ix.push(a - 1, b - 1, a, b - 1, b, a); }
     }
     const m = mesh(build(v, ix), mat(5, el, { shape, S: [w, len], O: 0 }), 1), U = m.material.uniforms; m.frustumCulled = false;
-    return act(m, life, (o, k) => { U.uA.value = sat(k / .82); U.uO.value = o.fade ? o.fade -= .08 : sat(o.t / .12); if (o.fade !== undefined && o.fade <= 0) o.dead = true; }, () => m.geometry.dispose());
+    // move：ねらいに合わせて印を動かす（必殺技は放つ直前まで ねらいを変えられる）。lit：止まったら はっきり光る
+    const A = act(m, life, (o, k) => { U.uA.value = sat(o.full ? o.t / o.full : k / .82); U.uO.value = o.fade ? o.fade -= .08 : sat(o.t / .12) * (o.soft ? .74 : o.lit > 0 && Math.floor(o.t * 30) % 2 ? .55 : 1); if (o.fade !== undefined && o.fade <= 0) o.dead = true; }, () => m.geometry.dispose());
+    A.move = (p, y) => { const P = m.geometry.attributes.position, a = P.array, sn = Math.sin(y), cs = Math.cos(y); for (let i = 0; i < L0.length; i++) { const [x, z] = L0[i], X = p.x + x * cs + z * sn, Z = p.z - x * sn + z * cs; a[i * 3] = X; a[i * 3 + 1] = groundAt(X, Z, p.y + 1.2) + .045; a[i * 3 + 2] = Z; } P.needsUpdate = true; }; return A;
   }
 
   // ===== よく使う部品 =====

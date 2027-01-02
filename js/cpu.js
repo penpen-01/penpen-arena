@@ -95,7 +95,7 @@ window.CpuKit = K => {
     if (f.state === 'charge') { const ru = W.ranged && threat(f, hostile); if (ru && ru.o.state === 'rush' && ru.eta > .12 && (!W.knead || ARMS.orbLv(f) > 0) && once(ai, 'h' + ru.key, readP(q, ru))) ai.chargeT = 0;   // 走りよってくる相手：持っている玉を撃って止める
       if (W.knead) knead(q); else { go(L > 6 ? .6 : 0, .8); const th = threat(f, hostile); if (th && th.eta < .22 && !W.chArmor && once(ai, 'c' + th.key, lv.read * .8) && f.sta > STA.dodge) inp.dodge = true; } inp.charge = (ai.chargeT -= dt) > 0; return inp; }
     if (f.state === 'attack' || f.state === 'rush') { chain(q); return inp; }
-    if (f.state === 'skill' || f.state === 'special') { if (f.state === 'special' && f.SP.r0) go(clamp((L - f.SP.R) * 1.2, -1, 1), .25); else go(mel ? .8 : -.4, .6); return inp; }   // 輪の必殺技（ヨーヨー）：相手が輪の中に入る距離をとる
+    if (f.state === 'skill' || f.state === 'special') { go(mel ? .8 : -.4, .6); return inp; }
 
     if (!climb(q)) move(q);
     // 見切りのあと：うでがよければ、すぐ攻撃して斬り抜ける
@@ -176,7 +176,7 @@ window.CpuKit = K => {
       if (f.wt === 'spear' && L < 1.35 && f.sta > 30 && Math.random() < .35 * lv.aim) { start(q, 'step'); return true; }   // 槍：近すぎる相手は はらう
       if (act === 'hook' && L > 2.3 && !grd && f.sta > 40 && Math.random() < .12 + .1 * lv.aim) { start(q, 'step'); ai.wait = .05; return true; }   // ヨーヨー：引きよせてから攻撃
       if (Math.random() < lv.chg) { charge(q, t.state === 'stun' && t.stunDur > .5 ? rnd(.9, 1.1) : f.wt === 'hammer' ? rnd(.3, .95) : rnd(.05, .5)); return true; }
-      if (Math.random() < .07 && MOVES[f.wt].ja && lv.near > 0) { inp.jump = true; ai.air = q.clock + .7; return true; }
+      if (Math.random() < .12 && MOVES[f.wt].ja && lv.near > 0) { inp.jump = true; ai.air = q.clock + .7; return true; }
       start(q); return true;
     }
     // ヨーヨー：少し遠い相手に ひっかけて引きよせる（ガードされると引けない）。当たったら すぐ攻撃

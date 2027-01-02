@@ -1,0 +1,15 @@
+// 弾の形のシート（js/bullets.js）：種類6つ × 属性3つを、試合の床の上で大きく写す（out/bul.png）・撃っている所（out/bul-go.png）。描く回数も出す
+const fs = require('fs'), { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = []; const p = await b.newPage({ viewport: { width: 1000, height: 560 } }); p.on('pageerror', e => errs.push(e.message + (e.stack || '').slice(0, 900)));
+  await p.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(__dirname + '/.cache/three.min.js', 'utf8') })); await require('./font.js')(p);
+  await p.goto('http://localhost:8765/index.html?mock'); await p.waitForFunction(() => window.__dbg && __dbg.fighters.length === 4, { timeout: 30000 }); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.evaluate(() => { __dbg.save.cpu.stg = 0; }); await p.click('#h-vs'); await p.click('#t-prac'); await p.waitForSelector('#prac'); await p.click('#prac'); await p.waitForTimeout(500);
+  await p.addStyleTag({ content: '.hud,.ui,#labels,.btn,#joy,#slots,#top,#hp,#toast,#pausebtn{visibility:hidden!important}' });
+  await p.evaluate(() => { const D = __dbg; D.freeze(true); for (const f of D.fighters) { f.pos.set(-18, 0, 17); f.sync(); } const ks = ['n', 'h', 'c', 'c2', 'p', 's', 'm'], L = window.__L = []; ['none', 'light', 'wind'].forEach((e, i) => ks.forEach((k, j) => { const g = D.BL.mesh(k[0], e, k === 'c2'); g.scale.setScalar(.15); g.sp.rotation.z = .4; g.position.set(15 + (j - 3) * .72, .35 + (2 - i) * .62, -6); g.rotation.y = -1.15; D.scene.add(g); L.push(g); })); (c => { c.fov = 34; c.position.set(15, 1.35, -1.6); c.lookAt(15, .95, -6); c.updateProjectionMatrix(); })(D.camera); });
+  await p.waitForTimeout(500); await p.screenshot({ path: __dirname + '/out/bul.png' });
+  // 撃っている所：銃3本とスナイパー・杖を横から
+  await p.evaluate(() => { const D = __dbg; for (const g of __L) D.scene.remove(g); (c => { c.fov = 46; c.position.set(8.2, 2.6, -5.5); c.lookAt(15, .9, -5.5); c.updateProjectionMatrix(); })(D.camera); });
+  for (const [i, [w, mv, n]] of [['blue_blaster', 'a1', 16], ['flash_blaster', 'a1', 16], ['cyclone_blaster', 'a1', 16], ['blue_blaster', 'cs', 16], ['blue_sniper', 'a1', 10], ['blue_rod', 'a1', 16]].entries()) {
+    await p.evaluate(([w, mv, n]) => { const D = __dbg, f = D.fighters[1]; D.projs.splice(0).forEach(q => D.scene.remove(q.g)); f.setWeapon(w, true); f.pos.set(15, 0, -10); f.yaw = 0; f.ground = true; f.state = 'idle'; f.ammo = 9; f.manual = false; f.startMove(mv, mv === 'cs' ? 2 : 1); f.yaw = 0; f.aimF = null; for (let t = 0; t < n; t++) { D.clockUp ? D.clockUp(1 / 60) : 0; f.update(1 / 60, { move: { x: 0, z: 0 } }); D.projTick(1 / 60); D.fx(1 / 60); } f.sync(); }, [w, mv, n]); await p.waitForTimeout(260); await p.screenshot({ path: __dirname + `/out/bul-${i}.png` }); }
+  console.log(errs.length ? 'NG ' + errs.slice(0, 3).join('\n') : 'NO ERRORS'); await b.close();
+})();

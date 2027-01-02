@@ -15,6 +15,7 @@ window.Snd = (() => {
   function init() {
     if (ctx || !AC) return;
     try { ctx = new AC(); } catch (e) { return; }
+    if (FX.warm) FX.warm();   // 武器の音の波形を、すきまの時間に作っておく（js/foley.js）
     const out = ctx.createDynamicsCompressor();   // 大きい音が重なっても割れないように
     out.threshold.value = -12; out.knee.value = 10; out.ratio.value = 5; out.attack.value = .003; out.release.value = .2;
     out.connect(ctx.destination);

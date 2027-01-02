@@ -8,37 +8,37 @@
 window.ARMS_MOVES = {
   // 槍：突き → 突き → 横なぎ → 踏みこみ突き。ため：一直線に突進してつらぬく。mel：近い相手を柄で押し返す。sw：はらい（武器ボタン）。ja：真下へ突き刺す
   spear: {
-    a1: { dur: .46, hits: [{ t: .15, r: 3.2, arc: 34, dmg: 6.5, kb: 1.8 }], go: [[.06, .18, 3]], next: 'a2', open: .24, anim: 'spA1' },
-    a2: { dur: .46, hits: [{ t: .14, r: 3.2, arc: 34, dmg: 6.5, kb: 1.8 }], go: [[.05, .17, 3]], next: 'a3', open: .24, anim: 'spA2' },
-    a3: { dur: .62, hits: [{ t: .22, r: 2.9, arc: 170, dmg: 8, kb: 3 }], go: [[.08, .24, 2.4]], next: 'a4', open: .36, anim: 'spA3' },
-    a4: { dur: .84, hits: [{ t: .3, r: 3.5, arc: 36, dmg: 13, kb: 8.5 }], go: [[0, .14, -1.6], [.2, .36, 10]], anim: 'spA4' },
-    cs: { dur: .86, hits: [{ t: .14, r: 2.7, arc: 60, dmg: 14, kb: 6, thru: .3 }], go: [[.1, .44, 13]], full: 1.5, anim: 'spCs' },
-    ja: { dur: .74, fall: 17, hits: [{ t: .1, land: 1, r: 1.7, arc: 360, dmg: 11, kb: 4.5 }], anim: 'spJa' },
-    ra: { dur: .62, hits: [{ t: .1, r: 2.7, arc: 60, dmg: 9, kb: 4.5, thru: .22 }], go: [[0, .34, 12]], anim: 'spRa' },
-    mel: { dur: .46, hits: [{ t: .13, r: 1.5, arc: 130, dmg: 4, kb: 8.5 }], go: [[.04, .14, 3]], next: 'a1', open: .3, anim: 'spMel' },
-    sw: { dur: .6, hits: [{ t: .12, r: 2.1, arc: 360, dmg: 3, kb: 7, cw: .5 }, { t: .3, r: 2.1, arc: 360, dmg: 3, kb: 8 }], par: [.03, .42], sta: 14, anim: 'spSw' },
+    a1: { dur: .46, hits: [{ t: .15, r: 3.2, arc: 34, dmg: 4, kb: 1.8 }], go: [[.06, .18, 3]], next: 'a2', open: .24, anim: 'spA1' },
+    a2: { dur: .46, hits: [{ t: .14, r: 3.2, arc: 34, dmg: 4, kb: 1.8 }], go: [[.05, .17, 3]], next: 'a3', open: .24, anim: 'spA2' },
+    a3: { dur: .62, hits: [{ t: .22, r: 2.9, arc: 170, dmg: 4, kb: 3 }], go: [[.08, .24, 2.4]], next: 'a4', open: .36, anim: 'spA3' },
+    a4: { dur: .84, hits: [{ t: .3, r: 3.5, arc: 36, dmg: 7.5, kb: 8.5 }], go: [[0, .14, -1.6], [.2, .36, 10]], anim: 'spA4' },
+    cs: { dur: .86, hits: [{ t: .14, r: 2.7, arc: 60, dmg: 13, kb: 6, thru: .3 }], go: [[.1, .44, 13]], full: 1.5, anim: 'spCs' },
+    ja: { dur: .74, fall: 17, hits: [{ t: .1, land: 1, r: 1.8, arc: 360, dmg: 5, kb: 1.5, stg: .55 }], go: [[0, .1, 8]], next: 'a2', open: .32, gnd: 1, anim: 'spJa' },
+    ra: { dur: .62, hits: [{ t: .1, r: 2.7, arc: 60, dmg: 8.5, kb: 4.5, thru: .22 }], go: [[0, .34, 12]], anim: 'spRa' },
+    mel: { dur: .46, hits: [{ t: .13, r: 1.5, arc: 130, dmg: 4, kb: 6.4 }], go: [[.04, .14, 3]], next: 'a1', open: .3, anim: 'spMel' },
+    sw: { dur: .6, hits: [{ t: .12, r: 2.1, arc: 360, dmg: 2.8, kb: 7, cw: .5 }, { t: .3, r: 2.1, arc: 360, dmg: 2.8, kb: 8 }], par: [.03, .42], sta: 14, anim: 'spSw' },
   },
   // ハンマー：横ふり → 返し → 振り下ろし（ぺちゃんこ）。ため：頭が大きくなって、目の前を広くたたきつぶす。ja：頭から落ちて輪の衝撃波。ra：ハンマーに引っぱられて1回転。bt：弾を打ち返す（武器ボタン。bat の間だけ）
   // flat：当たった相手を ぺちゃんこにする（FLAT 秒。平らになって動きが遅い）
   hammer: {
-    a1: { dur: 1.08, hits: [{ t: .44, r: 2.4, arc: 150, dmg: 26, kb: 5.5 }], go: [[0, .36, 1.2], [.36, .54, 3.4]], armor: [.14, .54], next: 'a2', open: .66, anim: 'hA1' },
-    a2: { dur: 1.02, hits: [{ t: .36, r: 2.4, arc: 150, dmg: 25, kb: 5.5 }], go: [[0, .28, 1.4], [.28, .46, 3.4]], armor: [.08, .46], next: 'a3', open: .58, anim: 'hA2' },
-    a3: { dur: 1.34, hits: [{ t: .52, r: 2.35, arc: 100, dmg: 33, kb: 3, flat: 1 }], go: [[0, .4, 1.6], [.4, .54, 4]], armor: [.1, .62], anim: 'hA3', hop: .5 },
+    a1: { dur: 1.08, hits: [{ t: .44, r: 2.4, arc: 150, dmg: 24, kb: 5.5 }], go: [[0, .36, 1.2], [.36, .54, 3.4]], armor: [.14, .54], next: 'a2', open: .66, anim: 'hA1' },
+    a2: { dur: 1.02, hits: [{ t: .36, r: 2.4, arc: 150, dmg: 21.5, kb: 5.5 }], go: [[0, .28, 1.4], [.28, .46, 3.4]], armor: [.08, .46], next: 'a3', open: .58, anim: 'hA2' },
+    a3: { dur: 1.34, hits: [{ t: .52, r: 2.35, arc: 100, dmg: 29, kb: 3, flat: 1 }], go: [[0, .4, 1.6], [.4, .54, 4]], armor: [.1, .62], anim: 'hA3', hop: .5 },
     cs: { dur: 1.16, hits: [{ t: .26, r: 2.5, arc: 130, dmg: 25, kb: 4, flat: 1 }], go: [[0, .26, 4]], full: 1.42, fullR: 1.25, armor: [0, .4], anim: 'hCs' },
-    ja: { dur: .95, fall: 20, hits: [{ t: .12, land: 1, r: 2.5, arc: 360, dmg: 15, kb: 8 }], anim: 'hJa' },
-    ra: { dur: 1.0, hits: [{ t: .24, r: 2.45, arc: 360, dmg: 20, kb: 9.5 }], go: [[0, .42, 8]], armor: [0, .42], anim: 'hRa' },
-    bt: { dur: .66, hits: [{ t: .15, r: 2.0, arc: 150, dmg: 6, kb: 8 }], bat: [.05, .3], sta: 10, anim: 'hBt' },
+    ja: { dur: .95, fall: 20, hits: [{ t: .12, land: 1, r: 2.5, arc: 360, dmg: 13, kb: 1.5, stg: .85 }], go: [[0, .1, 6]], next: 'a2', open: .46, gnd: 1, anim: 'hJa' },
+    ra: { dur: 1.0, hits: [{ t: .24, r: 2.45, arc: 360, dmg: 21.5, kb: 9.5 }], go: [[0, .42, 8]], armor: [0, .42], anim: 'hRa' },
+    bt: { dur: .66, hits: [{ t: .15, r: 2.0, arc: 150, dmg: 6.5, kb: 8 }], bat: [.05, .3], sta: 10, anim: 'hBt' },
   },
   // 魔法の杖：短く押すと小さい火花（弱い）。長押しで魔法を練って、はなすと飛ばす（cs。大きさは ORB の段）。near より近いと杖でたたく（mel）。ja：ふわっと浮く（float 秒。練った玉があれば撃てる）
-  // ra：杖に乗ってすべる体当たり。wp：ワープ（武器ボタン。warp は消える時刻。練った玉は消えない）
+  // ra：杖に乗ってすべる体当たり。wp：ワープ（スキルボタン。warp は消える時刻。練った玉は消えない）
   staff: {
     a1: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2.5, kb: .8, cw: .34, nf: 1 }], next: 'a2', open: .28, walk: .6, anim: 'wA1' },
     a2: { dur: .4, hits: [{ t: .1, r: 11, shot: 'm', dmg: 2.5, kb: .8, cw: .34, nf: 1 }], next: 'a3', open: .28, walk: .6, anim: 'wA2' },
     a3: { dur: .52, hits: [{ t: .12, r: 11, shot: 'm', dmg: 2.5, kb: .8, cw: .34, nf: 1 }, { t: .21, r: 11, shot: 'm', dmg: 2.5, kb: 3, cw: .34 }], walk: .4, anim: 'wA3' },
     cs: { dur: .56, hits: [{ t: .13, r: 14, orb: 1 }], go: [[.13, .3, -3]], anim: 'wCs' },
-    ja: { dur: .7, hits: [{ t: .12, r: 11, orb: 1, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .26, r: 11, shot: 'm', dmg: 2, kb: .8, cw: .34, nf: 1 }, { t: .4, r: 11, shot: 'm', dmg: 2, kb: 2, cw: .34 }], float: .55, walk: .5, anim: 'wJa' },
-    ra: { dur: .86, hits: [{ t: .1, r: 1.35, arc: 200, dmg: 9, kb: 7, thru: .42 }], go: [[0, .1, 9], [.1, .52, 13], [.52, .66, 5]], anim: 'wRa' },
-    mel: { dur: .56, hits: [{ t: .16, r: 2.2, arc: 130, dmg: 8, kb: 8.5 }], go: [[0, .16, 2.5]], anim: 'wMel' },
+    ja: { dur: .7, hits: [{ t: .12, r: 11, orb: 1, shot: 'm', dmg: 2.3, kb: .8, cw: .34, nf: 1 }, { t: .26, r: 11, shot: 'm', dmg: 2.3, kb: .8, cw: .34, nf: 1 }, { t: .4, r: 11, shot: 'm', dmg: 2.3, kb: 2, cw: .34 }], float: .55, walk: .5, anim: 'wJa' },
+    ra: { dur: .86, hits: [{ t: .1, r: 1.35, arc: 200, dmg: 10.5, kb: 7, thru: .42 }], go: [[0, .1, 9], [.1, .52, 13], [.52, .66, 5]], anim: 'wRa' },
+    mel: { dur: .56, hits: [{ t: .16, r: 2.2, arc: 130, dmg: 9, kb: 8.5 }], go: [[0, .16, 2.5]], anim: 'wMel' },
     wp: { dur: .3, hits: [{ t: .1, r: 0, warp: 1 }], sta: 20, anim: 'wWp' },
   },
   // パチンコ：ビー玉を1発ずつ（mb は MB の玉の種類。数字はそちら）。3発目は強い玉。cs：引くほど速く強い（ためきりは つらぬく）。mel：ゴムではたく
@@ -50,8 +50,8 @@ window.ARMS_MOVES = {
     cs: { dur: .5, hits: [{ t: .03, r: 14, mb: 'c' }], walk: .3, anim: 'lCs' },
     ja: { dur: .5, hits: [{ t: .1, r: 6, mb: 'd' }], hop: 9, walk: .6, anim: 'lJa' },
     ra: { dur: .86, hits: [{ t: .46, r: 12, mb: 's' }], go: [[0, .36, 10.5], [.36, .44, 3]], anim: 'lRa' },
-    mel: { dur: .56, hits: [{ t: .17, r: 2.0, arc: 120, dmg: 6, kb: 8 }], go: [[0, .17, 2.2]], anim: 'lMel' },
-    fl: { dur: 1.1, hits: [{ t: .2, r: 0, fling: 1 }, { t: .22, r: 1.05, arc: 360, dmg: 10, kb: 8.5, thru: .6 }], go: [[.2, .95, 12]], air: .34, sta: 24, anim: 'lFl' },
+    mel: { dur: .56, hits: [{ t: .17, r: 2.0, arc: 120, dmg: 6.5, kb: 8 }], go: [[0, .17, 2.2]], anim: 'lMel' },
+    fl: { dur: 1.1, hits: [{ t: .2, r: 0, fling: 1 }, { t: .22, r: 1.05, arc: 360, dmg: 11, kb: 8.5, thru: .6 }], go: [[.2, .95, 12]], air: .34, sta: 24, anim: 'lFl' },
   },
 };
 window.ArmsKit = function (C) {
@@ -490,11 +490,11 @@ window.ArmsKit = function (C) {
   //   s 玉の大きさ・r 当たる大きさ・spd 速さ・turn 相手へ曲がる速さ（ラジアン/秒）・life 飛ぶ秒・boom はじけて巻きこむ半径（edge はしの威力の割合）
   const ORB = {
     at: [.45, .95, 1.65], walk: .5, jump: 8.6, keep: 1,
-    1: { s: .17, r: .42, dmg: 10, kb: 4.5, spd: 17, turn: 0, life: .95, cw: .7 },
-    2: { s: .32, r: .6, dmg: 19, kb: 7.5, spd: 13, turn: 1.1, life: 1.35, cw: 1 },
-    3: { s: .62, r: .95, dmg: 32, kb: 11, spd: 7.6, turn: .55, life: 2.1, cw: 1, boom: 2.5, edge: .55 },
+    1: { s: .17, r: .42, dmg: 11, kb: 4.5, spd: 17, turn: 0, life: .95, cw: .7 },
+    2: { s: .32, r: .6, dmg: 21, kb: 7.5, spd: 13, turn: 1.1, life: 1.35, cw: 1 },
+    3: { s: .62, r: .95, dmg: 35, kb: 11, spd: 7.6, turn: .55, life: 2.1, cw: 1, boom: 2.5, edge: .55 },
   };
-  const CIRC = { r: 2.5, sec: 8, rate: 2 }, WARP = { d: 4.8, n: 16 };
+  const CIRC = { r: 3.1, sec: 8, rate: 2 }, WARP = { d: 4.8, n: 16 };
   const orbLv = f => { const T = f.orbT || 0; return T >= ORB.at[2] ? 3 : T >= ORB.at[1] ? 2 : T >= ORB.at[0] ? 1 : 0; };
   // 今の大きさ（段の間は少しずつ育ち、段が上がるとポンと大きくなる）
   const orbS = T => { const A = [.06, ORB[1].s, ORB[2].s, ORB[3].s], t = [0, ...ORB.at]; for (let i = 3; i >= 0; i--) if (T >= t[i]) { if (i === 3) return A[3]; const k = (T - t[i]) / (t[i + 1] - t[i]); return A[i] + (A[i + 1] - A[i]) * .3 * k; } return .05; };
@@ -533,7 +533,7 @@ window.ArmsKit = function (C) {
   function knPose(f, P) { const k = min(1, (f.orbT || 0) / ORB.at[2]), t = clock(); P.lean -= .12 * k; P.cx -= .12 * k; P.dsq -= .06 * k; P.gz += .04 * k; P.pt += .1 * k; P.lhy += .1 * sin(t * 3.1) * .4 + .1 * k; P.lhx += .05 * cos(t * 2.7) + .1 * k; P.gy += .015 * sin(t * 4); P.fx += .05 * k; }
   // はなす：玉を飛ばす（moveHit の orb から）。練っていなければ false（火花になる）
   function fireOrb(f) {
-    const lv = orbLv(f); if (!lv) return false; const O = ORB[lv], o = orbAt(f, O.s * .6), T = f.aimF && f.aimF.alive ? f.aimF : null; let d = f.fwd(); if (T) { const q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(o); if (q.clone().setY(0).normalize().dot(d) > .6) { q.normalize(); q.y = clamp(q.y, -.7, .5); d = q.normalize(); } } else if (!f.ground) d.y = -.12;
+    const lv = orbLv(f); if (!lv) return false; const O = ORB[lv], o = orbAt(f, O.s * .6), V = C.AIM().shot(f, o), T = f.aimF && f.aimF.alive ? f.aimF : null; let d = f.fwd(); if (T) { const q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(o); if (q.clone().setY(0).normalize().dot(d) > .6) { q.normalize(); q.y = clamp(q.y, -.7, .5); d = q.normalize(); } } else if (V) d = V; else if (!f.ground) d.y = -.12;
     f.orbT = 0; f.orbP = 0; orbGo(f, lv, o, d, T); if (f.isPlayer && lv > 1) shake(.07 * lv);
     if (f.owned) netEvent({ k: 'orb', f: f.id, l: lv, p: [o.x, o.y, o.z].map(v => Math.round(v * 100) / 100), v: [d.x, d.y, d.z].map(v => Math.round(v * 1000) / 1000), o: T && T.id !== undefined ? T.id : null }); return true;
   }
@@ -594,8 +594,8 @@ window.ArmsKit = function (C) {
   //   s 玉の大きさ・r 当たる大きさ・spd 速さ・g 落ちる速さ・dmg・kb・cw・life・bn はね返る回数。はね返ったあとは BNK 倍の威力で、近くの相手へ向きを変える
   const SLC = .9, BNK = { dmg: 1.4, cos: .72, d: 9, keep: .82 };
   const MB = {
-    n: { s: .12, r: .44, spd: 21, g: 5, dmg: 6, kb: 1.6, cw: .5, life: 1.3, bn: 1 }, s: { s: .18, r: .5, spd: 24, g: 4, dmg: 10, kb: 6.5, cw: 1, life: 1.4, bn: 1 }, d: { s: .15, r: .6, spd: 24, g: 13, dmg: 8, kb: 5, cw: 1, life: .9, bn: 1 },
-    c: { s: .15, s1: .2, r: .46, spd: 21, spd1: 36, g: 5, g1: 1.5, dmg: 7, dmg1: 20, kb: 3, kb1: 9, cw: 1, life: 1.5, bn: 1 },
+    n: { s: .12, r: .44, spd: 21, g: 5, dmg: 6, kb: 1.6, cw: .5, life: 1.3, bn: 1 }, s: { s: .18, r: .5, spd: 24, g: 4, dmg: 11, kb: 6.5, cw: 1, life: 1.4, bn: 1 }, d: { s: .15, r: .6, spd: 24, g: 13, dmg: 8.5, kb: 5, cw: 1, life: .9, bn: 1 },
+    c: { s: .15, s1: .2, r: .46, spd: 21, spd1: 36, g: 5, g1: 1.5, dmg: 7.5, dmg1: 21.5, kb: 3, kb1: 9, cw: 1, life: 1.5, bn: 1 },
   };
   const MCOL = [[0x2f86ff, 0xffffff], [0xff4a3d, 0xffd94a], [0x23b86a, 0xfff2a0], [0x9a55e8, 0xffc0ea], [0x12b574, 0xffffff], [0x5fe0b8, 0x0a5a48], [0xffffff, 0x12b574], [0x0f8f8a, 0xc8ffd8]], mcv = (f, c) => (c | 0) % 4 + (f.el === 'wind' ? 4 : 0),   // 4〜7：風の玉（ウイングスリング）
      tT = { c: 0xffffff, sh: 0xb8bfe0, gl: 1 };
@@ -616,9 +616,9 @@ window.ArmsKit = function (C) {
   }
   // 撃つ（moveHit の mb から）。ロックした相手へは、落ちる分だけ上をねらう
   function shootMarble(f, h) {
-    const O = MB[h.mb], k = h.mb === 'c' ? f.slC || 0 : 0, L = (a, b) => b === undefined ? a : a + (b - a) * k, spd = L(O.spd, O.spd1) * GIM.shot(f), g = L(O.g, O.g1), w = f.p.wpn; f.p.root.updateMatrixWorld(); const o = V3(.1, 0, .42).applyMatrix4(w.matrixWorld), T = f.aimF && f.aimF.alive ? f.aimF : null; let d = f.fwd();
+    const O = MB[h.mb], k = h.mb === 'c' ? f.slC || 0 : 0, L = (a, b) => b === undefined ? a : a + (b - a) * k, spd = L(O.spd, O.spd1) * GIM.shot(f), g = L(O.g, O.g1), w = f.p.wpn; f.p.root.updateMatrixWorld(); const o = V3(.1, 0, .42).applyMatrix4(w.matrixWorld), V = h.mb === 'd' ? null : C.AIM().shot(f, o), T = f.aimF && f.aimF.alive ? f.aimF : null; let d = f.fwd();
     if (h.mb === 'd') { d = f.slJ ? d.multiplyScalar(.8).setY(-.75) : d.multiplyScalar(.1).setY(-1); d.normalize(); if (!f.slJ) { f.slJ = 1; f.vy = f.mvD().hop; f.ground = false; if (!f.hidden) TF.shock(f.pos, 1.1, el(f), { h: .3, y: f.pos.y }); } else f.vy = max(f.vy, 3); }
-    else if (T) { const q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(o), l = hypot(q.x, q.z), t = l / spd; if (q.clone().setY(0).normalize().dot(d) > .6) { d = V3(q.x / l, clamp((q.y / max(.1, t) + g * t / 2) / spd, -.8, .8), q.z / l).normalize(); } } else d.setY(.04).normalize();
+    else if (T) { const q = V3(T.pos.x, midOf(T, .85), T.pos.z).sub(o), l = hypot(q.x, q.z), t = l / spd; if (q.clone().setY(0).normalize().dot(d) > .6) { d = V3(q.x / l, clamp((q.y / max(.1, t) + g * t / 2) / spd, -.8, .8), q.z / l).normalize(); } } else if (V) d = V; else d.setY(.04).normalize();
     const full = h.mb === 'c' && k >= .999, E = { t: h.mb, k: Math.round(k * 100) / 100, c: f.slV | 0 }; marbleGo(f, E, o, d); if (f.isPlayer && (full || h.mb === 's')) shake(full ? .16 : .08);
     if (f.owned) netEvent(Object.assign({ k: 'mbl', f: f.id, p: [o.x, o.y, o.z].map(v => Math.round(v * 100) / 100), v: [d.x, d.y, d.z].map(v => Math.round(v * 1000) / 1000) }, { t: E.t, q: E.k, c: E.c }));
   }
@@ -743,5 +743,7 @@ window.ArmsKit = function (C) {
   // ===== ヨーヨー（js/yoyo.js にぜんぶ入っている） =====
   const YO = window.YoyoKit ? window.YoyoKit({ ...C, seq, back, el }) : null; if (YO) { Object.assign(two, YO.two); Object.assign(anims, YO.anims); Object.assign(fx, YO.fx); SKA.orbit = 'yOrb'; }
 
-  return { YO, onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, PJ, reflected, shoot: { lance, blocks, circle, marbles, ...(YO && YO.shoot) }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
+  const mbDrop = f => { const c = f.state === 'charge', O = c ? MB.c : MB.n, k = c ? f.slC || 0 : 0; return [(O.spd + ((O.spd1 || O.spd) - O.spd) * k) * GIM.shot(f), O.g + ((O.g1 === undefined ? O.g : O.g1) - O.g) * k, O.life]; };   // 照準：玉の速さ・落ち方・飛ぶ秒
+  const orbReach = f => { const O = ORB[orbLv(f) || (f.state === 'charge' ? 1 : 0)]; return O ? O.spd * O.life * GIM.shot(f) : 0; };   // 照準：練った玉の届く距離
+  return { orbReach, mbDrop, YO, onCirc, knRate, two, anims, pose, reach, tipHit, fx, trail, parry, PJ, reflected, shoot: { lance, blocks, circle, marbles, ...(YO && YO.shoot) }, MB, BNK, SCT, SLIP, shootMarble, marbleNet, marble, marbleG, fling, flingWall, SPR, BAT, ORB, CIRC, WARP, orbLv, orbOff, fireOrb, orbNet, warp, thin, starG, thrustFx };
 };
